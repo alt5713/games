@@ -42,6 +42,8 @@
 
       <div class="stage-badge">STAGE <span id="stage-display">1</span></div>
 
+      <button id="lb-open-top" class="lb-top-btn" title="랭킹 보기">🏆 랭킹</button>
+
       <div class="highscore-badge">
         🏆 BEST <span id="highscore-display">0</span>
       </div>
@@ -90,16 +92,46 @@
           <span id="best-score" class="val">0</span>
         </div>
       </div>
+      <div id="lb-form" class="lb-form">
+        <input id="lb-nick" type="text" maxlength="12" placeholder="닉네임 (2~12자)" autocomplete="off">
+        <button id="lb-submit" class="lb-submit">점수 등록</button>
+      </div>
+      <div id="lb-status" class="lb-status"></div>
+      <div class="lb-actions">
+        <button id="lb-open" class="lb-btn">🏆 랭킹 보기</button>
+        <button id="lb-share" class="lb-btn lb-x">𝕏에 점수 공유</button>
+      </div>
       <button id="restart-btn" class="restart-btn">다시 시작하기 🔄</button>
       <div class="key-tip">SPACE 또는 ENTER 키를 눌러 재시작 가능</div>
     </div>
   </div>
+
+  <!-- 리더보드 모달 -->
+  <div id="lb-modal" class="lb-modal">
+    <div class="lb-box">
+      <button id="lb-close" class="lb-close" aria-label="닫기">✕</button>
+      <h2 class="lb-title">🏆 랭킹 TOP 20</h2>
+      <div class="lb-tabs">
+        <button class="lb-tab active" data-tab="day">오늘</button>
+        <button class="lb-tab" data-tab="week">이번 주</button>
+        <button class="lb-tab" data-tab="all">역대</button>
+      </div>
+      <ol id="lb-list" class="lb-list"></ol>
+      <div class="lb-note">기준: 한국 시간(KST) · 주간은 월요일 시작</div>
+    </div>
+  </div>
+
+  <!-- Firebase (Firestore) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
 
   <!-- Modular Scripts -->
   <script src="js/constants.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/models.js"></script>
   <script src="js/lane.js"></script>
+  <script src="js/leaderboard.js"></script>
   <script src="js/game.js"></script>
   <script src="js/main.js"></script>
 </body>

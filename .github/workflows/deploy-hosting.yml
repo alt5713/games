@@ -25,7 +25,9 @@ jobs:
       - name: Banned-word / secret guard
         run: |
           ! grep -rniE "crossy|길건너|grok|그록|official|collab" --include=*.html --include=*.js public
-          ! grep -rnE "AIza[0-9A-Za-z_-]{20,}|sk_(live|test)_|-----BEGIN" --include=*.js --include=*.html public
+          # Firebase web apiKey is public by design and allowed only in firebase-config.js
+          ! grep -rnE "AIza[0-9A-Za-z_-]{20,}|sk_(live|test)_|-----BEGIN" --include=*.js --include=*.html public | grep -v "public/tiny-dash/js/firebase-config.js"
+          ! grep -rnE "sk_(live|test)_|-----BEGIN|private_key" public
       - name: Auth
         run: |
           echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "$RUNNER_TEMP/sa.json"
