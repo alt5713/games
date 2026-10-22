@@ -1,0 +1,54 @@
+name: Deploy games to Firebase Hosting (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "preview = temporary preview URL, live = game-alt5713.web.app"
+        required: true
+        default: preview
+        type: choice
+        options: [preview, live]
+      site_id:
+        description: "Hosting site id (created if missing)"
+        required: true
+        default: game-alt5713
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT: hwani-command-2026
+      SITE: ${{ inputs.site_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Banned-word / secret guard
+        run: |
+          ! grep -rniE "crossy|길건너|grok|그록|official|collab" --include=*.html --include=*.js public
+          ! grep -rnE "AIza[0-9A-Za-z_-]{20,}|sk_(live|test)_|-----BEGIN" --include=*.js --include=*.html public
+      - name: Auth
+        run: |
+          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: Ensure hosting site exists
+        run: |
+          npm i -g firebase-tools@13 >/dev/null
+          if ! firebase hosting:sites:get "$SITE" --project "$PROJECT" >/dev/null 2>&1; then
+            firebase hosting:sites:create "$SITE" --project "$PROJECT"
+          fi
+          sed -i "s/\"game-alt5713\"/\"$SITE\"/" .firebaserc
+      - name: Deploy
+        run: |
+          if [ "${{ inputs.channel }}" = "live" ]; then
+            firebase deploy --only hosting:games --project "$PROJECT" --non-interactive
+          else
+            firebase hosting:channel:deploy preview --only games --expires 7d --project "$PROJECT"
+          fi
+      - name: Verify
+        if: inputs.channel == 'live'
+        run: |
+          sleep 10
+          curl -fsS "https://$SITE.web.app/tiny-dash/" | grep -q "<title>Tiny Dash</title>" && echo OK
+      - name: Cleanup
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"

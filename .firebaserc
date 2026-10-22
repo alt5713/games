@@ -1,0 +1,4 @@
+{
+  "projects": { "default": "hwani-command-2026" },
+  "targets": { "hwani-command-2026": { "hosting": { "games": ["game-alt5713"] } } }
+}
