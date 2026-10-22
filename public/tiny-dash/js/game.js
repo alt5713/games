@@ -247,6 +247,11 @@ class TinyDashGame {
 
   initControls() {
     window.addEventListener('keydown', (e) => {
+      if (e.target && e.target.tagName === 'INPUT') return;
+      if (window.leaderboard && window.leaderboard.isOpen()) {
+        if (e.key === 'Escape') window.leaderboard.close();
+        return;
+      }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
         e.preventDefault();
       }
@@ -466,6 +471,7 @@ class TinyDashGame {
     if (this.stageDisplay) this.stageDisplay.textContent = '1';
     if (this.stageToast) this.stageToast.classList.remove('show');
     this.scoreDisplay.textContent = '0';
+    if (window.leaderboard) window.leaderboard.startSession();
     this.idleTime = 0;
 
     this.playerGrid = { x: 0, z: 0 };
@@ -502,6 +508,7 @@ class TinyDashGame {
     this.bestScore.textContent = this.highScore;
     this.deathReason.textContent = reason;
     this.deathIcon.textContent = icon;
+    if (window.leaderboard) window.leaderboard.onGameOver(total);
 
     setTimeout(() => {
       this.modalOverlay.style.display = 'flex';

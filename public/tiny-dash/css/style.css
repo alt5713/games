@@ -391,3 +391,48 @@ body, html {
 .stage-toast .st-main { font-family: 'Fredoka One', sans-serif; font-size: 40px; color: #ffd32a; }
 .stage-toast .st-sub { font-family: 'Noto Sans KR', sans-serif; font-weight: 800; font-size: 18px; margin-top: 4px; }
 .stage-toast .st-bonus { font-family: 'Fredoka One', sans-serif; font-size: 16px; color: #7bed9f; margin-top: 4px; }
+
+/* ---- 리더보드 ---- */
+.lb-top-btn {
+  background: rgba(0,0,0,0.35); color: #fff; border: none; padding: 6px 12px; border-radius: 14px;
+  font-family: 'Fredoka One', 'Noto Sans KR', sans-serif; font-size: 15px; cursor: pointer; pointer-events: auto;
+}
+.lb-form { display: flex; gap: 8px; margin: 14px 0 4px; }
+.lb-form input {
+  flex: 1; min-width: 0; padding: 10px 12px; border: 3px solid #222; border-radius: 12px;
+  font-family: 'Noto Sans KR', sans-serif; font-size: 15px; font-weight: 600;
+}
+.lb-submit, .lb-btn {
+  border: 3px solid #222; border-radius: 12px; padding: 8px 12px; cursor: pointer;
+  font-family: 'Noto Sans KR', sans-serif; font-weight: 800; font-size: 14px; background: #ffd32a; color: #222;
+}
+.lb-submit:disabled { opacity: .5; cursor: default; }
+.lb-status { min-height: 18px; font-size: 13px; font-weight: 600; color: #57606f; margin-bottom: 6px; }
+.lb-status.err { color: #e84118; }
+.lb-status.ok { color: #20bf6b; }
+.lb-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+.lb-actions .lb-btn { flex: 1; background: #f1f2f6; }
+.lb-actions .lb-x { background: #111; color: #fff; }
+.lb-modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 200;
+}
+.lb-modal.show { display: flex; }
+.lb-box {
+  position: relative; background: #fff; border: 6px solid #222; border-radius: 24px; box-shadow: 0 10px 0 #222;
+  width: 90%; max-width: 400px; max-height: 82vh; overflow: auto; padding: 22px 20px; font-family: 'Noto Sans KR', sans-serif;
+}
+.lb-close { position: absolute; top: 10px; right: 12px; border: none; background: none; font-size: 20px; cursor: pointer; }
+.lb-title { margin: 0 0 12px; text-align: center; font-size: 22px; }
+.lb-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.lb-tab { flex: 1; padding: 8px; border: 3px solid #222; border-radius: 12px; background: #f1f2f6; font-weight: 800; cursor: pointer; font-family: inherit; }
+.lb-tab.active { background: #2ed573; color: #fff; }
+.lb-list { list-style: none; margin: 0; padding: 0; }
+.lb-list li { display: flex; align-items: center; padding: 8px 10px; border-radius: 10px; font-weight: 600; }
+.lb-list li:nth-child(odd) { background: #f7f8fa; }
+.lb-list li.me { background: #fff3bf; outline: 3px solid #ffd32a; }
+.lb-list li em { color: #e67e22; font-style: normal; font-size: 12px; }
+.lb-list .r { width: 36px; text-align: center; font-weight: 800; }
+.lb-list .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-list .s { font-family: 'Fredoka One', sans-serif; font-size: 18px; }
+.lb-list .lb-empty { justify-content: center; color: #747d8c; background: none; text-align: center; }
+.lb-note { margin-top: 10px; font-size: 11px; color: #a4b0be; text-align: center; }
