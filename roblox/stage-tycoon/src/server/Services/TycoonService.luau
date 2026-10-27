@@ -205,6 +205,15 @@ local function buildModel(
 	return model
 end
 
+-- 프롬프트 요청은 엔진이 거리 검사를 하지만, 서버에서도 한 번 더 확인한다.
+local PROMPT_MAX_DISTANCE = 20
+
+local function isNear(player: Player, part: BasePart): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root ~= nil and (root.Position - part.Position).Magnitude <= PROMPT_MAX_DISTANCE
+end
+
 local function renderButtons(player: Player, profile: Profile, plot: Model, origin: Vector3)
 	local folder = plot:FindFirstChild("Buttons")
 	if folder == nil then
@@ -245,7 +254,7 @@ local function renderButtons(player: Player, profile: Profile, plot: Model, orig
 		prompt.MaxActivationDistance = 12
 		prompt.RequiresLineOfSight = false
 		prompt.Triggered:Connect(function(triggeringPlayer)
-			if triggeringPlayer == player then
+			if triggeringPlayer == player and isNear(player, pad) then
 				TycoonService.purchase(player, building.id)
 			end
 		end)
@@ -273,7 +282,7 @@ local function renderCollector(player: Player, plot: Model, origin: Vector3)
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Triggered:Connect(function(triggeringPlayer)
-		if triggeringPlayer == player then
+		if triggeringPlayer == player and isNear(player, pad) then
 			TycoonService.collect(player)
 		end
 	end)

@@ -5,6 +5,11 @@
 	ToClient: 서버 → 클라이언트 알림
 ]]
 
+local Buildings = require(script.Parent.Parent.Config.Buildings)
+local Catalog = require(script.Parent.Parent.Trainees.Catalog)
+local Show = require(script.Parent.Parent.Performance.Show)
+local Validate = require(script.Parent.Parent.Security.Validate)
+
 local Remotes = {}
 
 Remotes.FOLDER_NAME = "Remotes"
@@ -26,5 +31,30 @@ Remotes.ToClient = table.freeze({
 	DrawResult = "DrawResult",
 	ShowResult = "ShowResult",
 })
+
+export type Rule = {
+	args: { Validate.Validator },
+	capacity: number, -- 순간 허용 횟수
+	refill: number, -- 초당 회복량
+}
+
+--[[
+	ToServer 원격별 인자 검증과 레이트 리밋 (수치는 사람 손 속도 기준의 여유 있는 값).
+	여기에 없는 원격은 NetService 가 등록을 거부한다.
+]]
+Remotes.Rules = table.freeze({
+	Purchase = { args = { Validate.oneOf(Buildings.byId) }, capacity = 5, refill = 2 },
+	Collect = { args = {}, capacity = 5, refill = 2 },
+	Rebirth = { args = {}, capacity = 2, refill = 0.2 },
+	DrawTrainee = { args = {}, capacity = 3, refill = 1 },
+	SetLineup = {
+		args = { Validate.array(Validate.oneOf(Catalog.byId), Show.LINEUP_MAX) },
+		capacity = 5,
+		refill = 1,
+	},
+	PerformShow = { args = {}, capacity = 2, refill = 0.5 },
+	ClaimDaily = { args = {}, capacity = 2, refill = 0.2 },
+	RequestSync = { args = {}, capacity = 3, refill = 0.5 },
+} :: { [string]: Rule })
 
 return table.freeze(Remotes)
