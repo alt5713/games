@@ -15,6 +15,14 @@ fi
 echo "== StyLua (format check)"
 stylua --check "${FORMAT_PATHS[@]}" --glob '**/*.luau' --glob '!tests/vendor/**'
 
+echo "== 금지어 검사"
+# 금지어를 이 스크립트에 그대로 쓰지 않도록 조각으로 이어 붙인다.
+BANNED_PATTERN="offi""cial|공""식"
+if grep -rniIE "$BANNED_PATTERN" --exclude-dir=vendor --exclude-dir=build --exclude-dir=Packages . ; then
+	echo "금지어가 발견되었습니다." >&2
+	exit 1
+fi
+
 echo "== Selene (lint)"
 # roblox_lite.yml 은 저장소에 포함된 대체 std 다(README Open questions 참고).
 selene "${LINT_PATHS[@]}"

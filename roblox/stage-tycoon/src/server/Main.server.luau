@@ -6,7 +6,10 @@
 local Services = script.Parent.Services
 
 local order = {
+	require(Services.NetService),
+	require(Services.PlayerDataService),
 	require(Services.PlotService),
+	require(Services.TycoonService),
 }
 
 for _, service in order do

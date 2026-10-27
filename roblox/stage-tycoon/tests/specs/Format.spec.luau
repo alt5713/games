@@ -1,0 +1,22 @@
+return function()
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local Format = require(ReplicatedStorage.Shared.Economy.Format)
+
+	describe("Format.short", function()
+		it("abbreviates large numbers", function()
+			expect(Format.short(0)).to.equal("0")
+			expect(Format.short(999)).to.equal("999")
+			expect(Format.short(1000)).to.equal("1K")
+			expect(Format.short(1234)).to.equal("1.23K")
+			expect(Format.short(12345)).to.equal("12.3K")
+			expect(Format.short(100000)).to.equal("100K")
+			expect(Format.short(2500000000)).to.equal("2.5B")
+			expect(Format.short(-1500)).to.equal("-1.5K")
+		end)
+
+		it("formats durations", function()
+			expect(Format.duration(65)).to.equal("1:05")
+			expect(Format.duration(3725)).to.equal("1:02:05")
+		end)
+	end)
+end

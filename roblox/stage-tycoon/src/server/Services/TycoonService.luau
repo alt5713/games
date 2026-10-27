@@ -1,0 +1,433 @@
+--!strict
+--[[
+	타이쿤 핵심 루프(서버 권위):
+	  - 플롯에 소유 건물·건설 버튼·수집기를 프로시저럴 도형으로 배치
+	  - 1초 틱마다 드로퍼 → 컨베이어 → 수집기 정산 (Economy/Income)
+	  - 구매·수집 요청 처리 (Tycoon/BuildRules)
+	다른 서비스는 multiplier/autoCollect/snapshot 공급자를 등록해 확장한다.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
+local BuildRules = require(ReplicatedStorage.Shared.Tycoon.BuildRules)
+local Format = require(ReplicatedStorage.Shared.Economy.Format)
+local Income = require(ReplicatedStorage.Shared.Economy.Income)
+local ProfileTemplate = require(ReplicatedStorage.Shared.Data.ProfileTemplate)
+local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local Strings = require(ReplicatedStorage.Shared.Locale.Strings)
+
+local NetService = require(script.Parent.NetService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local PlotService = require(script.Parent.PlotService)
+
+type Profile = ProfileTemplate.Profile
+
+local TycoonService = {}
+
+local TICK_SECONDS = 1
+local BUTTON_SLOTS = 3
+local BUTTON_POSITIONS = { { x = -45, z = 48 }, { x = -33, z = 48 }, { x = -21, z = 48 } }
+local COLLECTOR_POSITION = { x = 30, z = 48 }
+
+local TIER_COLORS = {
+	Color3.fromRGB(200, 180, 255),
+	Color3.fromRGB(255, 170, 200),
+	Color3.fromRGB(255, 210, 120),
+	Color3.fromRGB(130, 220, 255),
+	Color3.fromRGB(255, 240, 160),
+}
+
+local multiplierProviders: { (Player, Profile) -> number } = {}
+local autoCollectProviders: { (Player, Profile) -> boolean } = {}
+local snapshotContributors: { (Player, Profile, { [string]: any }) -> () } = {}
+local lastDrops: { [Player]: { [string]: number } } = {}
+
+function TycoonService.addMultiplierProvider(provider: (Player, Profile) -> number)
+	table.insert(multiplierProviders, provider)
+end
+
+function TycoonService.addAutoCollectProvider(provider: (Player, Profile) -> boolean)
+	table.insert(autoCollectProviders, provider)
+end
+
+function TycoonService.addSnapshotContributor(contributor: (Player, Profile, { [string]: any }) -> ())
+	table.insert(snapshotContributors, contributor)
+end
+
+function TycoonService.multiplierFor(player: Player, profile: Profile): number
+	local total = 1
+	for _, provider in multiplierProviders do
+		total *= provider(player, profile)
+	end
+	return total
+end
+
+function TycoonService.isAutoCollect(player: Player, profile: Profile): boolean
+	for _, provider in autoCollectProviders do
+		if provider(player, profile) then
+			return true
+		end
+	end
+	return false
+end
+
+function TycoonService.bank(profile: Profile, amount: number)
+	if amount ~= amount or amount <= 0 or amount == math.huge then
+		return
+	end
+	profile.fans += amount
+	profile.lifetimeFans += amount
+end
+
+-- ── 렌더링 ──────────────────────────────────────────────────────────────
+
+local function plotOrigin(plot: Model): Vector3
+	local base = plot.PrimaryPart :: BasePart
+	return base.Position + Vector3.new(0, base.Size.Y / 2, 0)
+end
+
+local function makePart(parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.Position = position
+	part.Color = color
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
+end
+
+local function addLabel(part: BasePart, text: string, offsetY: number)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Label"
+	gui.Size = UDim2.fromOffset(180, 44)
+	gui.StudsOffset = Vector3.new(0, offsetY, 0)
+	gui.MaxDistance = 80
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.4
+	label.Text = text
+	label.Parent = gui
+	gui.Parent = part
+end
+
+local function buildModel(building: Buildings.Building, origin: Vector3, constructing: boolean): Model
+	local model = Instance.new("Model")
+	model.Name = building.id
+	model:SetAttribute("BuildingId", building.id)
+	local color = TIER_COLORS[building.tier] or Color3.new(1, 1, 1)
+	local at = origin + Vector3.new(building.position.x, 0, building.position.z)
+
+	if building.kind == "stage" then
+		local width = 26 + building.tier * 8
+		local height = 1 + building.tier
+		local floor = makePart(
+			model,
+			"Floor",
+			Vector3.new(width, height, 18),
+			at + Vector3.new(0, height / 2, 0),
+			color
+		)
+		floor.Material = Enum.Material.WoodPlanks
+		local wall = makePart(
+			model,
+			"Backdrop",
+			Vector3.new(width, 8 + building.tier * 3, 1),
+			at + Vector3.new(0, height + (8 + building.tier * 3) / 2, -9),
+			color:Lerp(Color3.new(0, 0, 0), 0.4)
+		)
+		wall.Material = if building.tier >= 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		addLabel(floor, Strings.get(building.nameKey, "ko"), height + 10 + building.tier * 3)
+		model.PrimaryPart = floor
+	elseif building.kind == "dropper" then
+		local body = makePart(model, "Body", Vector3.new(4, 6, 4), at + Vector3.new(0, 3, 0), color)
+		local top = makePart(
+			model,
+			"Light",
+			Vector3.new(4.2, 1, 4.2),
+			at + Vector3.new(0, 6.5, 0),
+			Color3.new(1, 1, 1)
+		)
+		top.Material = Enum.Material.Neon
+		addLabel(body, Strings.get(building.nameKey, "ko"), 6)
+		model.PrimaryPart = body
+	elseif building.kind == "conveyor" then
+		local belt = makePart(
+			model,
+			"Belt",
+			Vector3.new(16, 1, 4),
+			at + Vector3.new(0, 0.5, 0),
+			Color3.fromRGB(45, 45, 60)
+		)
+		local stripe = makePart(model, "Stripe", Vector3.new(16, 0.2, 1), at + Vector3.new(0, 1.1, 0), color)
+		stripe.Material = Enum.Material.Neon
+		addLabel(belt, Strings.get(building.nameKey, "ko"), 3)
+		model.PrimaryPart = belt
+	else
+		local pillar = makePart(model, "Pillar", Vector3.new(5, 7, 5), at + Vector3.new(0, 3.5, 0), color)
+		pillar.Shape = Enum.PartType.Cylinder
+		pillar.Size = Vector3.new(7, 5, 5)
+		pillar.CFrame = CFrame.new(at + Vector3.new(0, 3.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		pillar.Material = Enum.Material.Glass
+		addLabel(pillar, Strings.get(building.nameKey, "ko"), 6)
+		model.PrimaryPart = pillar
+	end
+
+	if constructing then
+		for _, child in model:GetDescendants() do
+			if child:IsA("BasePart") then
+				child.Transparency = 0.7
+				child.Material = Enum.Material.ForceField
+			end
+		end
+	end
+	return model
+end
+
+local function renderButtons(player: Player, profile: Profile, plot: Model, origin: Vector3)
+	local folder = plot:FindFirstChild("Buttons")
+	if folder == nil then
+		folder = Instance.new("Folder")
+		folder.Name = "Buttons"
+		(folder :: Folder).Parent = plot
+	end
+	(folder :: Folder):ClearAllChildren()
+
+	local available = BuildRules.available(profile)
+	for index = 1, math.min(BUTTON_SLOTS, #available) do
+		local building = Buildings.byId[available[index]]
+		local slot = BUTTON_POSITIONS[index]
+		local pad = makePart(
+			folder :: Folder,
+			building.id,
+			Vector3.new(8, 1, 8),
+			origin + Vector3.new(slot.x, 0.5, slot.z),
+			Color3.fromRGB(90, 220, 120)
+		)
+		pad.Material = Enum.Material.Neon
+		pad:SetAttribute("BuildingId", building.id)
+		pad:SetAttribute("Cost", building.cost)
+		addLabel(
+			pad,
+			("%s\n%s %s"):format(
+				Strings.get(building.nameKey, "ko"),
+				Format.short(building.cost),
+				Strings.get("ui.fans", "ko")
+			),
+			4
+		)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "BuildPrompt"
+		prompt.ActionText = Strings.get("ui.build", "ko")
+		prompt.ObjectText = Strings.get(building.nameKey, "ko")
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 12
+		prompt.RequiresLineOfSight = false
+		prompt.Triggered:Connect(function(triggeringPlayer)
+			if triggeringPlayer == player then
+				TycoonService.purchase(player, building.id)
+			end
+		end)
+		prompt.Parent = pad
+	end
+end
+
+local function renderCollector(player: Player, plot: Model, origin: Vector3)
+	if plot:FindFirstChild("Collector") then
+		return
+	end
+	local pad = makePart(
+		plot,
+		"Collector",
+		Vector3.new(10, 1, 10),
+		origin + Vector3.new(COLLECTOR_POSITION.x, 0.5, COLLECTOR_POSITION.z),
+		Color3.fromRGB(255, 200, 80)
+	)
+	pad.Material = Enum.Material.Neon
+	addLabel(pad, Strings.get("ui.collector", "ko"), 4)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "CollectPrompt"
+	prompt.ActionText = Strings.get("ui.collect", "ko")
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Triggered:Connect(function(triggeringPlayer)
+		if triggeringPlayer == player then
+			TycoonService.collect(player)
+		end
+	end)
+	prompt.Parent = pad
+end
+
+function TycoonService.render(player: Player)
+	local profile = PlayerDataService.get(player)
+	local plot = PlotService.getPlot(player)
+	if profile == nil or plot == nil then
+		return
+	end
+	local origin = plotOrigin(plot)
+	local folder = plot:FindFirstChild("Buildings") :: Folder
+	folder:ClearAllChildren()
+
+	-- 같은 자리의 무대는 가장 높은 단계 하나만 보인다.
+	local topTier = BuildRules.stageTier(profile.owned)
+	for _, building in Buildings.list do
+		if profile.owned[building.id] and not (building.kind == "stage" and building.tier ~= topTier) then
+			buildModel(building, origin, false).Parent = folder
+		end
+	end
+	local construction = profile.construction
+	if construction then
+		local building = Buildings.byId[construction.id]
+		if building then
+			local scaffold = buildModel(building, origin, true)
+			scaffold.Name = "Constructing_" .. building.id
+			scaffold.Parent = folder
+		end
+	end
+
+	renderButtons(player, profile, plot, origin)
+	renderCollector(player, plot, origin)
+end
+
+-- ── 동기화 ──────────────────────────────────────────────────────────────
+
+function TycoonService.snapshot(player: Player, profile: Profile): { [string]: any }
+	local multiplier = TycoonService.multiplierFor(player, profile)
+	local perSecond = Income.perSecond(profile.owned, multiplier)
+	local owned = {}
+	for id in profile.owned do
+		table.insert(owned, id)
+	end
+	local snapshot: { [string]: any } = {
+		fans = profile.fans,
+		pending = profile.pending,
+		collectorCap = Income.collectorCap(perSecond),
+		perSecond = perSecond,
+		multiplier = multiplier,
+		owned = owned,
+		available = BuildRules.available(profile),
+		construction = profile.construction and {
+			id = profile.construction.id,
+			remaining = math.max(0, profile.construction.finishAt - os.time()),
+		},
+		rebirths = profile.rebirths,
+		autoCollect = TycoonService.isAutoCollect(player, profile),
+		drops = lastDrops[player] or {},
+		serverTime = os.time(),
+	}
+	for _, contributor in snapshotContributors do
+		contributor(player, profile, snapshot)
+	end
+	return snapshot
+end
+
+function TycoonService.sync(player: Player)
+	local profile = PlayerDataService.get(player)
+	if profile then
+		NetService.fire(player, Remotes.ToClient.StateSync, TycoonService.snapshot(player, profile))
+	end
+end
+
+-- ── 행동 ────────────────────────────────────────────────────────────────
+
+function TycoonService.purchase(player: Player, id: string): boolean
+	local profile = PlayerDataService.get(player)
+	if profile == nil or Buildings.get(id) == nil then
+		return false
+	end
+	local ok, reason = BuildRules.purchase(profile, id, os.time())
+	if not ok then
+		NetService.notify(player, "err." .. (reason or "unknown"))
+		return false
+	end
+	TycoonService.render(player)
+	TycoonService.sync(player)
+	return true
+end
+
+function TycoonService.collect(player: Player): number
+	local profile = PlayerDataService.get(player)
+	if profile == nil or profile.pending <= 0 then
+		return 0
+	end
+	local amount = profile.pending
+	profile.pending = 0
+	profile.stats.collects += 1
+	TycoonService.bank(profile, amount)
+	TycoonService.sync(player)
+	return amount
+end
+
+local function tickPlayer(player: Player, profile: Profile, dt: number)
+	if BuildRules.updateConstruction(profile, os.time()) then
+		TycoonService.render(player)
+		NetService.notify(player, "msg.construction_done")
+	end
+	local multiplier = TycoonService.multiplierFor(player, profile)
+	local result = Income.step(profile.owned, profile.dropperTimers, dt, multiplier)
+	lastDrops[player] = result.drops
+	if TycoonService.isAutoCollect(player, profile) then
+		TycoonService.bank(profile, profile.pending + result.earned)
+		profile.pending = 0
+	else
+		local cap = Income.collectorCap(Income.perSecond(profile.owned, multiplier))
+		profile.pending = Income.addToCollector(profile.pending, result.earned, cap)
+	end
+	TycoonService.sync(player)
+end
+
+function TycoonService.start()
+	NetService.on(Remotes.ToServer.Purchase, function(player, id)
+		if type(id) == "string" then
+			TycoonService.purchase(player, id)
+		end
+	end)
+	NetService.on(Remotes.ToServer.Collect, function(player)
+		TycoonService.collect(player)
+	end)
+	NetService.on(Remotes.ToServer.RequestSync, function(player)
+		TycoonService.sync(player)
+	end)
+
+	PlotService.onPlotClaimed(function(player)
+		-- 프로필 로드를 기다린 뒤 렌더 (로드 실패 시 PlayerDataService 가 킥)
+		while player.Parent and PlayerDataService.get(player) == nil do
+			task.wait(0.2)
+		end
+		TycoonService.render(player)
+		TycoonService.sync(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastDrops[player] = nil
+	end)
+
+	task.spawn(function()
+		local last = os.clock()
+		while true do
+			task.wait(TICK_SECONDS)
+			local now = os.clock()
+			local dt = math.clamp(now - last, 0, 5)
+			last = now
+			for player, profile in PlayerDataService.players() do
+				if PlotService.getPlot(player) then
+					local ok, err = pcall(tickPlayer, player, profile, dt)
+					if not ok then
+						warn("[TycoonService] tick failed", player.UserId, err)
+					end
+				end
+			end
+		end
+	end)
+end
+
+return TycoonService
