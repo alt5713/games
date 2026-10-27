@@ -21,6 +21,7 @@ export type Enemy = {
 	slowTimer: number,
 	alive: boolean,
 	wave: number,
+	index: number, -- self.enemies 안의 위치 (O(1) 제거용)
 }
 
 export type State = "idle" | "running" | "intermission" | "victory" | "defeat"
@@ -138,9 +139,10 @@ function WaveSimulator:_spawn(entry): Enemy?
 		slowTimer = 0,
 		alive = true,
 		wave = entry.wave,
+		index = #self.enemies + 1,
 	}
 	self.nextId += 1
-	table.insert(self.enemies, enemy)
+	self.enemies[enemy.index] = enemy
 	self.byId[enemy.id] = enemy
 	return enemy
 end
@@ -149,13 +151,14 @@ function WaveSimulator:_remove(enemy: Enemy)
 	enemy.alive = false
 	self.byId[enemy.id] = nil
 	local list = self.enemies
-	for i = #list, 1, -1 do
-		if list[i] == enemy then
-			list[i] = list[#list]
-			list[#list] = nil
-			break
-		end
+	local i = enemy.index
+	if list[i] ~= enemy then
+		return
 	end
+	local last = list[#list]
+	list[i] = last
+	last.index = i
+	list[#list] = nil
 end
 
 -- 피해 적용. 반환: (실제 피해량, 처치 여부)
@@ -253,7 +256,9 @@ function WaveSimulator:step(dt: number): { Event }
 			self.totalLeaked += 1
 			e.alive = false
 			self.byId[e.id] = nil
-			list[i] = list[#list]
+			local last = list[#list]
+			list[i] = last
+			last.index = i
 			list[#list] = nil
 			table.insert(events, { type = "leak", enemyId = e.id, amount = e.def.lifeDamage })
 		else

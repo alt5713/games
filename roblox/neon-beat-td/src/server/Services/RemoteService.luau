@@ -5,6 +5,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local RateLimiter = require(ReplicatedStorage.Shared.Security.RateLimiter)
+local Validate = require(ReplicatedStorage.Shared.Security.Validate)
 
 local RemoteService = {}
 
@@ -12,8 +14,25 @@ local folder: Folder? = nil
 local events: { [string]: RemoteEvent } = {}
 local functions: { [string]: RemoteFunction } = {}
 
--- 레이트 리밋 훅: (player, remoteName) -> boolean. Phase 8 에서 RateLimiter 로 교체.
-RemoteService.allow = function(_player: Player, _name: string): boolean
+local limiter = RateLimiter.new(os.clock)
+local lastWarn: { [Player]: number } = {}
+RemoteService.limiter = limiter
+
+-- (1) 레이트 리밋 (2) 인자 스키마. 실패하면 핸들러를 호출하지 않는다.
+function RemoteService.allow(player: Player, name: string, ...: any): boolean
+	if not limiter:allow(player.UserId, name) then
+		if limiter:isAbusive(player.UserId) then
+			player:Kick("요청이 너무 많아요. / Too many requests.")
+		elseif os.clock() - (lastWarn[player] or 0) > 3 then
+			lastWarn[player] = os.clock()
+			RemoteService.fire("Notify", player, "notify.rateLimited")
+		end
+		return false
+	end
+	local schema = Validate.SCHEMAS[name]
+	if not schema or not Validate.args(schema, ...) then
+		return false
+	end
 	return true
 end
 
@@ -37,12 +56,16 @@ function RemoteService.init()
 	end
 	f.Parent = ReplicatedStorage
 	folder = f
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		limiter:forget(player.UserId)
+		lastWarn[player] = nil
+	end)
 end
 
 function RemoteService.on(name: string, handler: (Player, ...any) -> ())
 	local ev = assert(events[name], "unknown remote " .. name)
 	ev.OnServerEvent:Connect(function(player: Player, ...)
-		if not RemoteService.allow(player, name) then
+		if not RemoteService.allow(player, name, ...) then
 			return
 		end
 		local ok, err = pcall(handler, player, ...)
@@ -55,7 +78,7 @@ end
 function RemoteService.onInvoke(name: string, handler: (Player, ...any) -> any)
 	local fn = assert(functions[name], "unknown remote function " .. name)
 	fn.OnServerInvoke = function(player: Player, ...)
-		if not RemoteService.allow(player, name) then
+		if not RemoteService.allow(player, name, ...) then
 			return nil
 		end
 		local ok, result = pcall(handler, player, ...)

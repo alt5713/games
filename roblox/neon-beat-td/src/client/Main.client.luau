@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 local UnitDefs = require(ReplicatedStorage.Shared.Units.UnitDefs)
 local Controllers = script.Parent.Controllers
@@ -62,7 +63,12 @@ UnitPanel.init()
 Menu.init()
 
 Net.on("ProfileUpdate", applyProfile)
-Net.on("Snapshot", function(snap)
+Net.on("Snapshot", function(buf, volts)
+	local snap: any = SnapshotCodec.decode(buf)
+	if not snap then
+		return
+	end
+	snap.volts = if type(volts) == "number" then volts else 0
 	snap.enemyCount = #snap.enemies
 	Store.set("snapshot", snap)
 end)

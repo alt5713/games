@@ -262,6 +262,11 @@ function Loader:_require(target: any): any
 	return result
 end
 
+-- 색인된 소스 파일 (정적 검사 테스트용): 경로 → 내용
+function Loader.sources(): { [string]: string }
+	return table.clone(FILES)
+end
+
 -- 편의 함수: ctx:shared("Sim/Path") == require(ReplicatedStorage.Shared.Sim.Path)
 function Loader:_resolve(serviceName: string, mountName: string, rel: string)
 	local node = self.game:GetService(serviceName)[mountName]

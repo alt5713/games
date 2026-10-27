@@ -19,3 +19,4 @@ globals:
   CFrame: { any: true }
   Color3: { any: true }
   Enum: { any: true }
+  Bench: { any: true }

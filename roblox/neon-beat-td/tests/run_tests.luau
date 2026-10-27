@@ -36,6 +36,7 @@ for _, file in files do
 	local specEnv: { [string]: any } = {
 		Loader = Loader,
 		Mocks = Mocks,
+		Bench = require("./bench/LoadBench"),
 		Vector3 = roblox.Vector3,
 		Vector2 = roblox.Vector2,
 		CFrame = roblox.CFrame,

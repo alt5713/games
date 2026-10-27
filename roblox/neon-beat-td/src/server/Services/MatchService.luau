@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local MatchFactory = require(ReplicatedStorage.Shared.Match.MatchFactory)
+local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local RemoteService = require(script.Parent.RemoteService)
 
 local MatchService = {}
@@ -33,27 +34,6 @@ local function toLocal(match: any, x: any, z: any): (any, any)
 		return nil, nil
 	end
 	return x - match.origin.X, z - match.origin.Z
-end
-
-local function snapshotFor(match: any, player: Player)
-	local state = match.state
-	local sim = state.sim
-	local enemies = table.create(#sim.enemies)
-	for i, e in sim.enemies do
-		enemies[i] = { e.id, e.def.index, e.distance, e.hp / e.maxHp }
-	end
-	local p = state.players[player.UserId]
-	return {
-		wave = sim.wave,
-		totalWaves = sim.mode.totalWaves,
-		lives = sim.lives,
-		status = state.status,
-		simState = sim.state,
-		timer = sim.timer,
-		speed = state.speed,
-		volts = if p then p.volts else 0,
-		enemies = enemies,
-	}
 end
 
 local function unitList(match: any)
@@ -120,7 +100,7 @@ function MatchService.start(players: { Player }, data: { mapId: string, modeId: 
 	slotIndex += 1
 	local origin = Vector3.new(slotIndex * MATCH_SPACING, 0, 0)
 	local match = {
-		state = MatchFactory.create(data.mapId, data.modeId, inits),
+		state = MatchFactory.create(data.mapId, data.modeId, inits, { maxEnemies = GameConfig.MAX_ENEMIES }),
 		mapId = data.mapId,
 		modeId = data.modeId,
 		origin = origin,
@@ -173,9 +153,12 @@ local function step(dt: number)
 		match.snapshotAcc += dt
 		if match.snapshotAcc >= 1 / GameConfig.SNAPSHOT_RATE then
 			match.snapshotAcc = 0
+			-- 공통 상태는 매치당 1회 인코딩, 플레이어별 볼트만 따로 보낸다
+			local buf = SnapshotCodec.encode(match.state)
 			for _, player in match.players do
 				if player.Parent then
-					RemoteService.fire("Snapshot", player, snapshotFor(match, player))
+					local p = match.state.players[player.UserId]
+					RemoteService.fire("Snapshot", player, buf, if p then p.volts else 0)
 				end
 			end
 			if match.unitsDirty then
