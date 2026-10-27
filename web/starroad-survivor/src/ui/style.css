@@ -71,3 +71,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card .lv { font-size: 12px; color: var(--gold); margin-left: 6px; }
 .card .lv.new { color: var(--mint); }
 .card .ds { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.res { width: 100%; max-width: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; }
+.res-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #ffffff1a; }
+.res-row.big { font-size: 20px; border: 0; color: var(--gold); }
+.res-sub { font-size: 12px; color: var(--muted); text-align: right; }
+.tag-best { background: var(--pink); color: #fff; font-weight: 800; border-radius: 999px; padding: 4px 12px; font-size: 13px; }

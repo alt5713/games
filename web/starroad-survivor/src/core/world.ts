@@ -496,14 +496,87 @@ export class World {
     }
   }
 
-  /** 보스 행동 (Phase 4 에서 확장). 이번 프레임 이동 속도를 반환. */
-  protected bossAi(e: Enemy, _dt: number, _dx: number, _dy: number): number {
+  /**
+   * 보스 행동. 이번 프레임 추적 속도를 반환한다 (aiState 2 = 돌진은 aiX/aiY 속도로 따로 이동).
+   * - 잡음 왕관: 추적 → 0.8초 예고(정지, 빨간 선) → 0.6초 돌진. 체력 절반 이하면 돌진 후 탄막 8발.
+   * - 침묵 지휘자: 느린 추적, 3초마다 원형 탄막, 7초마다 엇박 날개 소환. 절반 이하면 탄막 강화.
+   */
+  private bossAi(e: Enemy, dt: number, dx: number, dy: number): number {
+    e.aiTimer -= dt;
+    const enraged = e.hp < e.maxHp * 0.5;
+    if (e.kind === 'crown') {
+      if (e.aiState === 0) {
+        if (e.aiTimer <= 0) {
+          e.aiState = 1;
+          e.aiTimer = 0.8;
+          e.aiX = dx * 520;
+          e.aiY = dy * 520;
+        }
+        return e.speed;
+      }
+      if (e.aiState === 1) {
+        if (e.aiTimer <= 0) {
+          e.aiState = 2;
+          e.aiTimer = 0.6;
+        }
+        return 0;
+      }
+      if (e.aiTimer <= 0) {
+        e.aiState = 0;
+        e.aiTimer = enraged ? 2.4 : 3.4;
+        if (enraged) this.radialShots(e, 8, 150, 0);
+      }
+      return 0;
+    }
+    if (e.kind === 'conductor') {
+      if (e.aiTimer <= 0) {
+        e.aiState++;
+        e.aiTimer = enraged ? 2.2 : 3;
+        this.radialShots(e, enraged ? 18 : 12, enraged ? 170 : 140, e.aiState * 0.3);
+        if (e.aiState % 3 === 0) {
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            this.spawnEnemy('wing', e.x + Math.cos(a) * 70, e.y + Math.sin(a) * 70);
+          }
+        }
+      }
+      return e.speed;
+    }
     return e.speed;
+  }
+
+  private radialShots(e: Enemy, n: number, speed: number, offset: number): void {
+    for (let i = 0; i < n; i++) {
+      const a = offset + (i / n) * Math.PI * 2;
+      this.fireShot(e.x, e.y, Math.cos(a) * speed, Math.sin(a) * speed, e.damage * 0.6);
+    }
+  }
+
+  /**
+   * 부활 (보상형 광고 등). 런당 1회. 체력 50% + 3초 무적 + 주변 잡몹 정리.
+   * 성공하면 true.
+   */
+  revive(): boolean {
+    if (this.state !== 'dead' || this.revives >= 1) return false;
+    this.revives++;
+    const p = this.player;
+    p.hp = Math.ceil(this.stats.maxHp * 0.5);
+    p.invuln = 3;
+    this.enemies.releaseWhere((e) => !e.boss && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 260 * 260);
+    this.shots.clear();
+    this.state = 'playing';
+    this.emit('revive', p.x, p.y);
+    return true;
+  }
+
+  /** 포기 (일시정지 메뉴) */
+  giveUp(): void {
+    if (this.state === 'playing' || this.state === 'levelup') this.state = 'dead';
   }
 
   hurtPlayer(amount: number): void {
     const p = this.player;
-    if (p.invuln > 0 || this.god) return;
+    if (p.invuln > 0 || this.god || this.state !== 'playing') return;
     const dmg = Math.max(1, amount - this.stats.armor);
     p.hp -= dmg;
     p.invuln = 0.5;

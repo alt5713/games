@@ -8,6 +8,8 @@ import type { GameScene } from './game/GameScene';
 import { h, clear } from './ui/dom';
 import { Hud, banner } from './ui/hud';
 import { levelUpModal } from './ui/levelup';
+import { resultsModal } from './ui/results';
+import { computeReward, summarize } from './core/rewards';
 
 export class App {
   lang: Lang = 'ko';
@@ -48,6 +50,7 @@ export class App {
       h('div', { class: 'modal', 'data-testid': 'pause-modal' },
         h('h2', {}, t(this.lang, 'pause.title')),
         h('button', { class: 'btn primary wide', onclick: () => { this.scene.paused = false; this.showModal(null); } }, t(this.lang, 'pause.resume')),
+        h('button', { class: 'btn wide', 'data-testid': 'quit', onclick: () => { this.scene.paused = false; this.world?.giveUp(); } }, t(this.lang, 'pause.quit')),
       ),
     );
   }
@@ -57,14 +60,13 @@ export class App {
     if (w.state === this.lastState) return;
     this.lastState = w.state;
     if (w.state === 'levelup') this.showLevelUp(w);
-    else if (w.state === 'dead' || w.state === 'won') {
-      this.showModal(
-        h('div', { class: 'modal' },
-          h('h2', {}, t(this.lang, w.state === 'won' ? 'result.win' : 'result.lose')),
-          h('button', { class: 'btn primary wide', onclick: () => this.startRun() }, t(this.lang, 'result.retry')),
-        ),
-      );
-    }
+    else if (w.state === 'dead' || w.state === 'won') this.finishRun(w);
+  }
+
+  private finishRun(w: World): void {
+    const s = summarize(w);
+    const r = computeReward(s, w.stats.goldMult);
+    this.showModal(resultsModal(this.lang, s, r, false, () => this.startRun(), () => this.startRun()));
   }
 
   private showLevelUp(w: World): void {

@@ -132,8 +132,12 @@ function drawEnemy(g: G, k: EnemyKind, S: number): void {
       eyes(g, c, c + 8, 12, 7, 0xffffff, 0x3a0000);
       break;
     case 'conductor': // 보스: 침묵 지휘자 (긴 망토 + 지휘봉)
-      g.fillStyle(0x1b1f3b, 1);
+      g.fillStyle(0x3949ab, 1);
       g.fillTriangle(c, c - r * 0.6, c - r, c + r, c + r, c + r);
+      g.lineStyle(3, 0x9be7ff, 1);
+      g.strokeTriangle(c, c - r * 0.6, c - r, c + r, c + r, c + r);
+      g.fillStyle(0x9be7ff, 1);
+      for (let i = -1; i <= 1; i++) fillStar(g, c + i * r * 0.4, c + r * 0.55, 4, 1.8);
       g.fillStyle(col, 1);
       g.fillCircle(c, c - r * 0.45, r * 0.5);
       g.fillStyle(0xffffff, 1);

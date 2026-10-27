@@ -1,0 +1,51 @@
+/** 런 결과 → 별조각 보상 계산 (순수 함수) */
+import type { World } from './world';
+
+export interface RunSummary {
+  won: boolean;
+  time: number;
+  level: number;
+  kills: number;
+  bossesDefeated: number;
+  /** 런 중 '별조각 주머니' 선택 보상 */
+  bonusShards: number;
+}
+
+export interface RunReward {
+  kills: number;
+  time: number;
+  bosses: number;
+  clear: number;
+  bonus: number;
+  /** 메타 업그레이드 '팬레터' 배율 반영 전 합계 */
+  subtotal: number;
+  total: number;
+}
+
+export const REWARD = {
+  killsPerShard: 8,
+  secondsPerShard: 10,
+  perBoss: 40,
+  clear: 60,
+} as const;
+
+export function summarize(w: World): RunSummary {
+  return {
+    won: w.state === 'won',
+    time: Math.floor(w.time),
+    level: w.level,
+    kills: w.kills,
+    bossesDefeated: w.bossesDefeated,
+    bonusShards: w.bonusShards,
+  };
+}
+
+export function computeReward(s: RunSummary, goldMult: number): RunReward {
+  const kills = Math.floor(Math.max(0, s.kills) / REWARD.killsPerShard);
+  const time = Math.floor(Math.max(0, Math.min(300, s.time)) / REWARD.secondsPerShard);
+  const bosses = Math.max(0, s.bossesDefeated) * REWARD.perBoss;
+  const clear = s.won ? REWARD.clear : 0;
+  const bonus = Math.max(0, s.bonusShards);
+  const subtotal = kills + time + bosses + clear + bonus;
+  return { kills, time, bosses, clear, bonus, subtotal, total: Math.round(subtotal * Math.max(1, goldMult)) };
+}
