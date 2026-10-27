@@ -203,16 +203,30 @@ function MetaService.init(d: Deps)
 	for _, player in Players:GetPlayers() do
 		task.spawn(onPlayerAdded, player)
 	end
-	Players.PlayerRemoving:Connect(function(player)
+	local finalized: { [Player]: boolean } = {}
+	-- 프로필 해제 전 정산(매치 중간 보상·세션 길이). 퇴장과 종료(BindToClose)가 겹쳐도 한 번만
+	local function finalize(player: Player)
+		if finalized[player] then
+			return
+		end
+		finalized[player] = true
 		if deps.beforeRelease then
 			local ok, e = pcall(deps.beforeRelease :: (...any) -> ...any, player)
 			if not ok then
 				warn("[MetaService] beforeRelease", e)
 			end
 		end
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		finalize(player)
 		deps.data:release(player.UserId)
+		finalized[player] = nil
 	end)
 	game:BindToClose(function()
+		-- 종료 순서는 보장되지 않으므로, 모두 해제하기 전에 남은 플레이어 정산부터
+		for _, player in Players:GetPlayers() do
+			finalize(player)
+		end
 		deps.data:releaseAll(function(fn)
 			task.spawn(fn)
 		end)

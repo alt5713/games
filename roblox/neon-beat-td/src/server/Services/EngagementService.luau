@@ -45,6 +45,33 @@ local function notifyCosmetics(player: Player, ids: { string })
 	end
 end
 
+-- 오프라인/다른 서버 초대자용 대기열에 적립 (중복 없이, 상한 MAX_TRACKED)
+local function queuePending(referrerId: number, refereeIds: { number })
+	local store = deps.referralStore
+	if not store then
+		return
+	end
+	for _ = 1, 3 do
+		local ok = pcall(function()
+			store:UpdateAsync("r_" .. referrerId, function(old: any): any
+				local rec = if type(old) == "table" and type(old.pending) == "table"
+					then old
+					else { pending = {} }
+				for _, refereeId in refereeIds do
+					if not table.find(rec.pending, refereeId) and #rec.pending < Referral.MAX_TRACKED then
+						table.insert(rec.pending, refereeId)
+					end
+				end
+				return rec
+			end)
+		end)
+		if ok then
+			return
+		end
+	end
+	warn("[Engagement] referral credit failed", referrerId)
+end
+
 -- 초대한 유저에게 적립 (같은 서버면 바로, 아니면 DataStore 대기열)
 local function creditReferrer(referrerId: number, refereeId: number)
 	local referrer = Players:GetPlayerByUserId(referrerId)
@@ -58,25 +85,7 @@ local function creditReferrer(referrerId: number, refereeId: number)
 		deps.push(referrer)
 		return
 	end
-	local store = deps.referralStore
-	if not store then
-		return
-	end
-	for _ = 1, 3 do
-		local ok = pcall(function()
-			store:UpdateAsync("r_" .. referrerId, function(old: any): any
-				local rec = if type(old) == "table" then old else { pending = {} }
-				if not table.find(rec.pending, refereeId) and #rec.pending < Referral.MAX_TRACKED then
-					table.insert(rec.pending, refereeId)
-				end
-				return rec
-			end)
-		end)
-		if ok then
-			return
-		end
-	end
-	warn("[Engagement] referral credit failed", referrerId, refereeId)
+	queuePending(referrerId, { refereeId })
 end
 
 -- 접속 시 대기 중인 초대 적립 수령
@@ -99,7 +108,7 @@ local function claimPendingReferrals(player: Player)
 		return
 	end
 	local got = {}
-	deps.data:update(player.UserId, function(data)
+	local applied = deps.data:update(player.UserId, function(data)
 		for _, refereeId in pending do
 			for _, id in Referral.credit(data, refereeId) do
 				table.insert(got, id)
@@ -107,6 +116,11 @@ local function claimPendingReferrals(player: Player)
 		end
 		return true
 	end)
+	if not applied then
+		-- 수령 도중 퇴장 등으로 프로필이 없으면 다시 대기열에 넣는다 (적립 유실 방지)
+		queuePending(player.UserId, pending)
+		return
+	end
 	notifyCosmetics(player, got)
 end
 
@@ -208,6 +222,7 @@ function EngagementService.matchFinished(player: Player, match: any, victory: bo
 	end
 	deps.analytics:onboarding(player, 5)
 	deps.analytics:custom(player, "MatchLengthSec", math.floor(match.state.elapsed))
+	deps.analytics:matchEnded(player, match.id)
 end
 
 function EngagementService.dailyClaimed(player: Player, result: any)

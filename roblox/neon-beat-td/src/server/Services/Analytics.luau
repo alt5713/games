@@ -89,13 +89,14 @@ function Analytics.custom(self: Analytics, player: Player, name: string, value: 
 	self:_call("LogCustomEvent", player, name, value or 1)
 end
 
+-- 퇴장 시 메모리 정리. 매치 퍼널 기록은 진행 중 매치에 재접속할 수 있으므로
+-- 그 매치가 끝날 때(matchEnded) 지우고, 여기서는 온보딩 위치만 지운다 (재접속 시 프로필로 복원).
 function Analytics.forget(self: Analytics, player: Player)
-	local prefix = player.UserId .. ":"
-	for key in self.funnelSteps do
-		if string.sub(key, 1, #prefix) == prefix then
-			self.funnelSteps[key] = nil
-		end
-	end
+	self.onboarded[player.UserId] = nil
+end
+
+function Analytics.matchEnded(self: Analytics, player: Player, sessionId: string)
+	self.funnelSteps[player.UserId .. ":" .. sessionId] = nil
 end
 
 return Analytics

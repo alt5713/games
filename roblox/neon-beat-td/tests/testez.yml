@@ -21,4 +21,5 @@ globals:
   Enum: { any: true }
   Bench: { any: true }
   ServerHarness: { any: true }
+  ClientHarness: { any: true }
   Instance: { any: true }

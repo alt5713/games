@@ -520,6 +520,15 @@ function MatchState.beatPosition(self: MatchState): number
 	return BeatClock.beatPosition(self.beatSteps, self.bpm)
 end
 
+-- 판정용: 아직 시뮬레이션하지 않은 고정 스텝 잔여분(_acc)까지 포함한 지금 이 순간의 박 위치
+-- (잔여분을 빼면 1배속에서 최대 50ms 늦게 판정되는 편향이 생긴다)
+function MatchState.beatPositionNow(self: MatchState): number
+	if self.status ~= "playing" then
+		return self:beatPosition()
+	end
+	return BeatClock.beatPosition(self.beatSteps + self._acc / MatchState.STEP, self.bpm)
+end
+
 function MatchState.damageMultiplier(self: MatchState): number
 	local mult = 1
 	if BeatClock.isDrop(self:beatIndex()) then
@@ -559,7 +568,7 @@ function MatchState.beatTap(
 		return false, "bad_beat" -- 같은 박 중복·과거/미래 박 거부
 	end
 	p.lastTapBeat = claimedBeat
-	local judgement = BeatClock.judge(claimedBeat, self:beatPosition(), self.bpm, self.speed, latency)
+	local judgement = BeatClock.judge(claimedBeat, self:beatPositionNow(), self.bpm, self.speed, latency)
 	p.taps[judgement] += 1
 	if judgement ~= "miss" and self.hype.beatsLeft == 0 then
 		self.hype.meter =

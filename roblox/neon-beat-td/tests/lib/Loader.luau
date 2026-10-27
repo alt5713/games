@@ -65,6 +65,8 @@ export type Options = {
 	placeId: number?,
 	jobId: string?,
 	globals: { [string]: any }?,
+	-- 서비스 컨테이너에 추가로 둘 자식 (예: ReplicatedStorage.Remotes 폴더)
+	extraChildren: { [string]: { [string]: any } }?,
 }
 
 function Loader.new(options: Options?)
@@ -100,19 +102,27 @@ function Loader.new(options: Options?)
 	self.game = game
 	self.services = services
 	self.globals = opts.globals or {}
+	self.extraChildren = opts.extraChildren or {}
 	return self
 end
 
 -- 서비스 같은 컨테이너 (자식으로 마운트된 디렉터리를 가짐)
 function Loader:_container(name: string, mount: { [string]: string })
 	local container = { Name = name, ClassName = name, ChildAdded = Signal.new() }
+	local extra = self.extraChildren[name] or {}
 	return setmetatable(container, {
 		__index = function(_, key)
 			if key == "FindFirstChild" or key == "WaitForChild" then
 				return function(_, child: string)
+					if extra[child] then
+						return extra[child]
+					end
 					local p = mount[child]
 					return p and self:_proxy(p, container) or nil
 				end
+			end
+			if extra[key] then
+				return extra[key]
 			end
 			local p = mount[key]
 			if p then

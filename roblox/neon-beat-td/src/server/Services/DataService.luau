@@ -36,6 +36,8 @@ export type Options = {
 type Lock = { jobId: string, session: string?, time: number }
 type Record = { data: any, lock: Lock? }
 
+type SaveState = { pending: boolean, release: boolean, ok: boolean, err: string? }
+
 type Fields = {
 	store: any,
 	jobId: string,
@@ -48,7 +50,8 @@ type Fields = {
 	sessions: { [number]: string },
 	dirty: { [number]: boolean },
 	loading: { [number]: { done: boolean, data: Profile.Data?, err: string? } },
-	saving: { [number]: { pending: boolean, release: boolean } },
+	saving: { [number]: SaveState },
+	releasing: { [number]: boolean },
 	sessionCounter: number,
 	stats: { retries: number, lockLost: number, saves: number },
 }
@@ -69,6 +72,7 @@ function DataService.new(opts: Options): DataService
 		dirty = {},
 		loading = {},
 		saving = {},
+		releasing = {},
 		sessionCounter = 0,
 		stats = { retries = 0, lockLost = 0, saves = 0 },
 	}
@@ -105,6 +109,11 @@ end
 -- 로드 + 세션 락 획득. 반환: (profile?, err?)
 -- err: "datastore_error: …" | "session_locked" | "newer_version"
 function DataService.load(self: DataService, userId: number): (Profile.Data?, string?)
+	-- 같은 서버로 빠르게 재접속: 이전 세션의 해제 저장이 끝날 때까지 기다린 뒤 새로 로드한다
+	-- (기다리지 않으면 곧 지워질 이전 프로필을 돌려받아 새 세션이 저장되지 않는다)
+	while self.releasing[userId] do
+		self.wait(0.1)
+	end
 	local existing = self.profiles[userId]
 	if existing then
 		return existing, nil
@@ -140,7 +149,14 @@ function DataService._load(self: DataService, userId: number): (Profile.Data?, s
 				local now: number = self.now()
 				local record: Record = if type(old) == "table" then old else { data = nil, lock = nil }
 				local lock = record.lock
-				if lock and lock.session ~= session and now - lock.time < DataService.LOCK_TIMEOUT then
+				-- 이 서버의 이전 세션이 남긴 락(해제 저장 실패 등)은 지금 이 유저를 들고 있지 않으면 인수한다
+				local ownStale = lock ~= nil and lock.jobId == self.jobId and self.sessions[userId] == nil
+				if
+					lock
+					and lock.session ~= session
+					and not ownStale
+					and now - lock.time < DataService.LOCK_TIMEOUT
+				then
 					lockedByOther = true
 					return nil -- 변경 취소
 				end
@@ -199,27 +215,30 @@ function DataService.save(self: DataService, userId: number, release: boolean?):
 	end
 	local inflight = self.saving[userId]
 	if inflight then
+		-- 진행 중인 저장에 합친다. 결과는 합쳐진 마지막 쓰기의 실제 결과를 그대로 돌려준다
 		inflight.pending = true
 		inflight.release = inflight.release or release == true
 		while self.saving[userId] == inflight do
 			self.wait(0.1)
 		end
-		if self.profiles[userId] == nil then
-			return release == true, nil -- 합쳐진 저장이 처리(또는 해제)함
-		end
-		return true, nil
+		return inflight.ok, inflight.err
 	end
-	local state = { pending = false, release = release == true }
+	local state: SaveState = { pending = false, release = release == true, ok = false, err = nil }
 	self.saving[userId] = state
 	local ok, err
 	repeat
 		state.pending = false
 		local rel = state.release
 		ok, err = self:_saveOnce(userId, rel)
-		if not ok or rel then
+		if not ok then
+			-- 실패해도 해제 요청이 합쳐져 있었다면 해제 쓰기를 한 번 더 시도 (락을 남기지 않도록)
+			if state.release and not rel and self.sessions[userId] then
+				ok, err = self:_saveOnce(userId, true)
+			end
 			break
 		end
-	until not state.pending
+	until rel or not state.pending
+	state.ok, state.err = ok, err
 	self.saving[userId] = nil
 	return ok, err
 end
@@ -260,10 +279,12 @@ function DataService._saveOnce(self: DataService, userId: number, release: boole
 end
 
 function DataService.release(self: DataService, userId: number): (boolean, string?)
+	self.releasing[userId] = true
 	local ok, err = self:save(userId, true)
 	self.profiles[userId] = nil
 	self.sessions[userId] = nil
 	self.dirty[userId] = nil
+	self.releasing[userId] = nil
 	return ok, err
 end
 

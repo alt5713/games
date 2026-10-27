@@ -39,6 +39,7 @@ local function baseEnv(): { [string]: any }
 		Mocks = Mocks,
 		Bench = require("./bench/LoadBench"),
 		ServerHarness = require("./lib/ServerHarness"),
+		ClientHarness = require("./lib/ClientHarness"),
 		Vector3 = roblox.Vector3,
 		Vector2 = roblox.Vector2,
 		CFrame = roblox.CFrame,

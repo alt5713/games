@@ -40,30 +40,34 @@ function ReceiptProcessor.new(opts: Options)
 	return self
 end
 
--- 지급이 건드리는 필드 (롤백 스냅샷 대상)
-local TOUCHED = { "cosmetics", "charges" }
-
-local function deepCopy(v: any): any
-	if type(v) ~= "table" then
-		return v
+-- 지급 적용. 반환: 되돌리기 함수 (이 지급이 "추가한 것만" 되돌린다 — 저장 대기 중 다른 변경은 보존)
+local function applyGrant(data: any, grant: Config.Grant): () -> ()
+	local addedCosmetic: string? = nil
+	if grant.cosmetic and Cosmetics.grant(data, grant.cosmetic) then
+		addedCosmetic = grant.cosmetic
 	end
-	local out = {}
-	for k, x in v do
-		out[k] = deepCopy(x)
-	end
-	return out
-end
-
-local function applyGrant(data: any, grant: Config.Grant)
-	if grant.cosmetic then
-		Cosmetics.grant(data, grant.cosmetic)
-	end
-	if grant.charges then
-		for key, amount in grant.charges do
+	local charges = grant.charges
+	if charges then
+		for key, amount in charges do
 			data.charges[key] = (data.charges[key] or 0) + amount
 		end
 	end
 	-- tip: 지급할 것 없음 (감사 메시지만)
+	return function()
+		if addedCosmetic then
+			data.cosmetics.owned[addedCosmetic] = nil
+			for kind, id in data.cosmetics.equipped do
+				if id == addedCosmetic then
+					data.cosmetics.equipped[kind] = Cosmetics.DEFAULT[kind]
+				end
+			end
+		end
+		if charges then
+			for key, amount in charges do
+				data.charges[key] = math.max(0, (data.charges[key] or 0) - amount)
+			end
+		end
+	end
 end
 
 function ReceiptProcessor:_decide(purchaseId: string, granted: boolean, reason: string)
@@ -146,18 +150,12 @@ function ReceiptProcessor:_processLocked(
 	end
 
 	-- 4) 지급 + 영수증 기록을 같은 프로필 저장으로 원자적으로 확정
-	local before = {}
-	for _, field in TOUCHED do
-		before[field] = deepCopy(data[field])
-	end
-	applyGrant(data, product.grant)
+	local undo = applyGrant(data, product.grant)
 	Profile.recordPurchase(data, purchaseId)
 	local saved = self.data:save(userId)
 	if not saved then
 		-- 롤백 후 재시도 요청
-		for _, field in TOUCHED do
-			data[field] = before[field]
-		end
+		undo()
 		local i = table.find(data.purchaseHistory, purchaseId)
 		if i then
 			table.remove(data.purchaseHistory, i)
