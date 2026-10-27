@@ -13,6 +13,7 @@ export type Deps = {
 	data: any,
 	push: (Player) -> (),
 	now: () -> number,
+	onDailyClaimed: ((Player, any) -> ())?,
 }
 
 local deps: Deps
@@ -56,6 +57,9 @@ function QuestService.init(d: Deps)
 		if ok then
 			deps.data:markDirty(player.UserId)
 			RemoteService.fire("Notify", player, "hud.gems", { n = "+" .. tostring(result.gems) })
+			if deps.onDailyClaimed then
+				deps.onDailyClaimed(player, result)
+			end
 			deps.push(player)
 		end
 	end)

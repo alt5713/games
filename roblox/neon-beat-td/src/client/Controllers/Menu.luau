@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Monetization.Config)
+local Cosmetics = require(ReplicatedStorage.Shared.Meta.Cosmetics)
 local Evolution = require(ReplicatedStorage.Shared.Meta.Evolution)
 local Format = require(ReplicatedStorage.Shared.UI.Format)
 local Inventory = require(ReplicatedStorage.Shared.Meta.Inventory)
@@ -16,18 +17,20 @@ local Make = require(script.Parent.Parent.UI.Make)
 local Net = require(script.Parent.Parent.Net)
 local Root = require(script.Parent.Parent.UI.Root)
 local Store = require(script.Parent.Parent.Store)
+local Welcome = require(script.Parent.Welcome)
 
 local Menu = {}
 
-local TABS = { "shop", "summon", "units", "quests", "settings" }
-local ICONS = { shop = "🛒", summon = "✨", units = "🎵", quests = "📋", settings = "⚙" }
+local TABS = { "shop", "summon", "units", "cosmetics", "quests", "settings" }
+local ICONS =
+	{ shop = "🛒", summon = "✨", units = "🎵", cosmetics = "🌈", quests = "📋", settings = "⚙" }
 
 local side = Make.new("Frame", {
 	Name = "MenuButtons",
 	BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 8, 0.5, 0),
-	Size = UDim2.fromOffset(150, 5 * 58),
+	Size = UDim2.fromOffset(150, #TABS * 58),
 	Parent = Root.gui,
 }, { Make.new("UIListLayout", { Padding = UDim.new(0, 8) }) })
 
@@ -244,6 +247,46 @@ function renderers.units(profile)
 			end,
 			can and not u.evolved
 		)
+	end
+end
+
+function renderers.cosmetics(profile)
+	local t = Store.t
+	local lang = Store.get("lang")
+	local cos = profile.cosmetics or { owned = {}, equipped = {} }
+	local r0 = row(64)
+	text(r0, t("invite.note"), 0.68, Theme.textDim)
+	action(r0, "💌 " .. t("invite.button"), Welcome.invite)
+	for _, kind in Cosmetics.KINDS do
+		text(row(30), t("cosmetics.kind." .. kind), 1, Theme.accent2)
+		for _, c in Cosmetics.list do
+			if c.kind ~= kind then
+				continue
+			end
+			local r = row()
+			local owned = cos.owned[c.id] == true
+			local equipped = cos.equipped[kind] == c.id
+			local source = if string.find(c.source, ":", 1, true) then "shop" else c.source
+			text(
+				r,
+				"■ "
+					.. (c.name[lang] or c.name.en)
+					.. (if owned then "" else "  · " .. t("cosmetics.source." .. source)),
+				0.68,
+				c.color
+			)
+			action(
+				r,
+				if equipped
+					then t("cosmetics.equipped")
+					elseif owned then t("cosmetics.equip")
+					else t("cosmetics.locked"),
+				function()
+					Net.fire("EquipCosmetic", c.id)
+				end,
+				owned and not equipped
+			)
+		end
 	end
 end
 

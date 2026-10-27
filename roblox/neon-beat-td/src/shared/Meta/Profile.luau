@@ -3,9 +3,12 @@
 -- 버전 규칙: 스키마를 바꾸면 VERSION 을 올리고 MIGRATIONS[이전 버전] 에 변환 함수를 추가한다.
 -- 로드 순서: isNewer 검사(새 버전 데이터는 거부) → MIGRATIONS 순차 적용 → reconcile(누락 필드 보정).
 
+local Cosmetics = require(script.Parent.Cosmetics)
+local Referral = require(script.Parent.Referral)
+
 local Profile = {}
 
-Profile.VERSION = 2
+Profile.VERSION = 3
 Profile.STARTING_GEMS = 300
 Profile.PURCHASE_HISTORY_LIMIT = 100
 
@@ -35,6 +38,9 @@ export type Data = {
 	-- v2: 첫 세션 리텐션 / 세션 지표
 	tutorial: { step: number, done: boolean },
 	sessions: { count: number, lastDay: number, totalSeconds: number },
+	-- v3: 외형 / 친구 초대
+	cosmetics: { owned: { [string]: boolean }, equipped: { [string]: string } },
+	invites: { referredBy: number, count: number, credited: { number } },
 }
 
 function Profile.default(now: number?): Data
@@ -58,6 +64,8 @@ function Profile.default(now: number?): Data
 		createdAt = now or 0,
 		tutorial = { step = 0, done = false },
 		sessions = { count = 0, lastDay = 0, totalSeconds = 0 },
+		cosmetics = Cosmetics.defaultState(),
+		invites = Referral.defaultState(),
 	}
 end
 
@@ -69,6 +77,17 @@ Profile.MIGRATIONS = {
 		data.tutorial = { step = if played then 3 else 0, done = played }
 		local playSeconds = if type(data.stats) == "table" then tonumber(data.stats.playSeconds) or 0 else 0
 		data.sessions = { count = if played then 1 else 0, lastDay = 0, totalSeconds = playSeconds }
+	end,
+	-- v2 → v3: 외형·초대 필드. 7일 연속 출석을 이미 달성한 유저에게는 해당 외형을 소급 지급.
+	[2] = function(data: any, _now: number)
+		data.cosmetics = Cosmetics.defaultState()
+		data.invites = Referral.defaultState()
+		if type(data.daily) == "table" and (tonumber(data.daily.streak) or 0) >= 7 then
+			data.cosmetics.owned.glow_violet = true
+		end
+		if type(data.tutorial) == "table" and data.tutorial.done then
+			data.cosmetics.owned.glow_magenta = true
+		end
 	end,
 } :: { [number]: (any, number) -> () }
 
@@ -167,6 +186,12 @@ function Profile.public(data: Data): { [string]: any }
 		quests = data.quests,
 		daily = table.clone(data.daily),
 		settings = table.clone(data.settings),
+		tutorial = table.clone(data.tutorial),
+		cosmetics = {
+			owned = table.clone(data.cosmetics.owned),
+			equipped = table.clone(data.cosmetics.equipped),
+		},
+		invites = { count = data.invites.count, referred = data.invites.referredBy ~= 0 },
 	}
 end
 

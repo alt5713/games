@@ -17,7 +17,9 @@ RateLimiter.RULES = {
 	SellUnit = { capacity = 6, refill = 3 },
 	SetTargeting = { capacity = 8, refill = 4 },
 	StartWave = { capacity = 3, refill = 1 },
-	BeatTap = { capacity = 4, refill = 5 }, -- 128BPM × 2배속 ≈ 초당 4.3박
+	BeatTap = { capacity = 4, refill = 5 },
+	EquipCosmetic = { capacity = 5, refill = 2 },
+	InviteFriends = { capacity = 2, refill = 0.2 }, -- 128BPM × 2배속 ≈ 초당 4.3박
 	ToggleSpeed = { capacity = 3, refill = 1 },
 	UseRevive = { capacity = 3, refill = 1 },
 	Summon = { capacity = 3, refill = 0.5 },

@@ -11,6 +11,8 @@ Remotes.Events = {
 	"LeaveQueue", -- ()
 	"PlaceUnit", -- (slot: number, x: number, z: number, req: number?) → MatchEvent placeResult
 	"BeatTap", -- (beat: number) 박자 입력 → 하이프 게이지
+	"EquipCosmetic", -- (cosmeticId: string) 외형 장착
+	"InviteFriends", -- () 초대 창을 열었음 (분석용)
 	"UpgradeUnit", -- (unitId: number)
 	"SellUnit", -- (unitId: number)
 	"SetTargeting", -- (unitId: number, mode: string)

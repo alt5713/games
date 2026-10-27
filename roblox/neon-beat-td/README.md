@@ -265,6 +265,7 @@ roblox/neon-beat-td/
 | P1 | 현재 상태 점검: 실제 TestEZ 0.4.1 러너, luau-lsp strict 타입 검사 0 오류, 서버 통합 하네스·테스트 보강 | ✅ |
 | P2 | 버그 수정: DataStore 재시도·세션 잠금·버전 마이그레이션, 재접속·웨이브 중 이탈, 동시 배치 경합, 비트 동기화 | ✅ |
 | P3 | 밸런스: Lune 시뮬레이션(`tools/balance_sim.luau`)으로 웨이브 곡선·타워 효율·보상 검증, 수치 조정 | ✅ |
+| P4 | Creator Rewards 대비: 튜토리얼 3단계, 일일 보상 팝업·7일 외형, 친구 초대(외형만), AnalyticsService 온보딩·매치 퍼널·세션 지표 | ✅ |
 
 ### P1 — 현재 상태 점검
 
@@ -311,6 +312,27 @@ roblox/neon-beat-td/
 | 서버 틱의 80% 가 `Targeting.select` (Vector3 속성 접근·할당) | 적 위치를 숫자(px/pz)로 기록, `Path.xzAt` 무할당 계산 → 매치 시뮬레이션 약 3.4배 빠름 (서버 CPU 절감) |
 
 설계 기준(`--check` 가 검사): 공격 유닛 Lv1 볼트당 DPS 가 중앙값의 0.5~2배(스나이퍼 제외), 수입형 회수 3~8웨이브, 보스 외 웨이브 난이도 급등(+35% 초과) 없음, 하드 > 일반, 신규 유저(스타터 2종)가 일반 모드를 숙련 플레이로 클리어, 하드는 미진화 스타터로는 클리어 불가·진화 유닛으로 20웨이브+, 4인 협동이 솔로보다 지나치게 쉽지 않음, 일반 승리 1회로 소환 1회 이상.
+
+### P4 — Creator Rewards (일일 참여 · 신규 유저 유입) 대비
+
+Roblox Creator Rewards 는 (1) 일일 참여 유저, (2) 새로 데려온 유저를 기준으로 보상한다. 그래서 **첫 세션에서 바로 이해하고 다음 날 돌아오게 하는 것**과 **친구 초대**에 집중했다. 모든 판정은 서버(`EngagementService`)가 하고, 보상은 무료 재화·외형뿐이다.
+
+| 기능 | 내용 | 코드 |
+| --- | --- | --- |
+| 튜토리얼 3단계 | ① 유닛 배치 → ② 업그레이드 → ③ 웨이브 3개 클리어. 순서대로만 진행, 완료 시 보석 100 + 마젠타 글로우(1회). 로비에서는 "빛나는 패드로" 안내, 매치 중에는 현재 단계 안내 띠 | `shared/Meta/Onboarding`, `client/Controllers/Welcome` |
+| 일일 보상 | 접속 시(매치 밖) 출석 팝업 자동 표시, 7일째 소환권 + **바이올렛 글로우(외형)** | `shared/Meta/Quests`, `Welcome` |
+| 친구 초대 | Roblox 기본 초대 창(`SocialService:PromptGameInvite`). 초대로 들어온 **신규 유저**(첫 접속 24시간 이내·매치 경험 없음, 자기 자신 불가)는 골드 글로우, 초대한 유저는 1/3/5명 달성 시 외형 3종. **재화·전투 보상 없음.** 초대한 유저가 다른 서버/오프라인이면 `NBT_Referrals_v1` 에 적립했다가 다음 접속에 지급 | `shared/Meta/Referral`, `EngagementService` |
+| 외형 | 유닛 글로우(유닛 발밑 네온 고리, 다른 플레이어에게도 보임)·트레일·이름표. 메뉴 🌈 탭에서 장착. 프로필 v3 마이그레이션(기존 7일 출석·튜토리얼 완료자 소급) | `shared/Meta/Cosmetics` |
+| 분석 | 아래 표 | `server/Services/Analytics` |
+
+| AnalyticsService 이벤트 | 종류 | 단계 / 값 |
+| --- | --- | --- |
+| 온보딩 퍼널 (`LogOnboardingStepEvent`) | 신규 유저 1회, 순서대로만 | 1 Joined → 2 FirstUnitPlaced → 3 FirstUpgrade → 4 Cleared3Waves → 5 FirstMatchFinished |
+| 매치 퍼널 `MatchProgress` (`LogFunnelStepEvent`, 세션 ID = 매치 ID) | 매치마다 | 1 MatchStarted → 2 Wave5 → 3 Wave10 → 4 MatchFinished → 5 Victory |
+| `SessionStart` / `ReturnNextDay` / `SessionLengthSec` | 커스텀 | 세션 수 / 전날 접속 후 재방문 / 세션 길이(초) |
+| `MatchLengthSec` / `DailyRewardClaimed` / `JoinedFromInvite` / `InvitePromptOpened` | 커스텀 | 매치 길이 / 연속 출석 일수 / 1 / 1 |
+
+분석 호출은 전부 `pcall` (분석 장애가 게임을 멈추지 않음 — 테스트로 확인), 이벤트에는 자유 텍스트를 넣지 않는다.
 
 ## 밸런스 표 (시뮬레이션 결과, 예시 데이터)
 
@@ -386,6 +408,7 @@ roblox/neon-beat-td/
 
 가정하고 진행한 부분. 제환 확인 필요.
 
+0-3. **(폴리싱) 초대 보상 지급 시점**: 초대한 유저 적립은 "초대받은 친구가 처음 접속(프로필 로드)했을 때"로 정했다. "친구가 매치 1판을 끝냈을 때"로 바꾸면 어뷰징(부계정)에 더 강하지만 보상이 늦다. 또 오프라인 적립은 수령 직후 프로필 저장 전에 서버가 죽으면 그 외형이 사라질 수 있다(외형 한정이라 감수).
 0-2. **(폴리싱) 재접속 범위**: 같은 서버로 90초 안에 돌아온 경우만 원래 매치에 합류한다. 다른 서버로 접속되면(로비/매치 Place 분리 후 실서비스) 매치 서버 예약 ID 를 프로필에 남겨 TeleportToPrivateServer 로 돌려보내는 작업이 추가로 필요하다(실제 텔레포트 구현과 함께).
 0-1. **(폴리싱) 비트 게임플레이 수치**: 드롭 ×1.25 / 하이프 ×1.15·16게이지·8박, 판정 창 퍼펙트 70ms·굿 140ms, 맵 BPM 120/100/128 은 예시 데이터. 자동 입력 매크로로 하이프를 얻을 수는 있지만 협동 PvE 버프(최대 +15%)라 허용 범위로 봤다.
 0. **(폴리싱) 시작 브랜치**: 원격에 `feat/roblox-neon-beat-td` 도, 이름에 neon 이 들어간 `claude/`·`feat/` 브랜치도 없었다. `roblox/neon-beat-td/` 가 있는 유일한 브랜치 `claude/adoring-wright-of1vct` 를 기반으로 `feat/roblox-neon-beat-td` 를 만들어 커밋·push 했다.

@@ -29,6 +29,7 @@ export type Deps = {
 	buildMap: ((mapId: string, origin: Vector3) -> Instance)?,
 	applyGemBonuses: ((player: Player, gems: number) -> number)?,
 	lobbySpawn: Vector3?,
+	unitGlow: ((userId: number) -> Color3?)?, -- 소유자가 장착한 외형 색 (표시 전용)
 }
 
 local deps: Deps
@@ -38,6 +39,7 @@ local freeSlots: { number } = {}
 local nextSlot = 1
 
 local MATCH_SPACING = 400
+local matchCounter = 0
 MatchService.REJOIN_GRACE = 90 -- 초: 이 안에 같은 서버로 돌아오면 매치에 다시 합류
 
 local function toLocal(match: any, x: any, z: any): (any, any)
@@ -60,6 +62,7 @@ local function unitList(match: any)
 			z = u.pos.Z + match.origin.Z,
 			targeting = u.targeting,
 			range = u.stats.range,
+			glow = if deps.unitGlow then deps.unitGlow(u.ownerId) else nil,
 		})
 	end
 	return list
@@ -169,7 +172,13 @@ function MatchService.start(players: { Player }, data: { mapId: string, modeId: 
 	end
 	assert(slot, "slot")
 	local origin = Vector3.new(slot * MATCH_SPACING, 0, 0)
+	matchCounter += 1
 	local match: any = {
+		id = string.format(
+			"%s-%d",
+			if game.JobId ~= "" then string.sub(game.JobId, 1, 8) else "local",
+			matchCounter
+		),
 		leftAt = {} :: { [number]: number },
 		state = MatchFactory.create(data.mapId, data.modeId, inits, { maxEnemies = GameConfig.MAX_ENEMIES }),
 		mapId = data.mapId,
@@ -205,6 +214,9 @@ function MatchService.start(players: { Player }, data: { mapId: string, modeId: 
 		)
 		-- 로드아웃은 매치 시작 시점으로 고정 → 클라이언트 핫바도 이 목록을 쓴다
 		sendStart(match, player, inits[i].loadout, false)
+		if deps.onStat then
+			deps.onStat(player, "matchStart", 1)
+		end
 	end
 	return match
 end
@@ -293,6 +305,7 @@ local function step(dt: number)
 			elseif t == "waveCleared" and deps.onStat then
 				for _, player in match.players do
 					deps.onStat(player, "waves", e.cleared or 1)
+					deps.onStat(player, "waveReached", e.wave)
 					if match.modeId == "endless" then
 						deps.onStat(player, "endlessWave", e.wave)
 					end
@@ -369,6 +382,8 @@ function MatchService.init(d: Deps)
 			local ok, reason = match.state:upgrade(player.UserId, unitId)
 			if not ok then
 				notifyFail(player, reason)
+			elseif deps.onStat then
+				deps.onStat(player, "upgrade", 1)
 			end
 		end)
 	)

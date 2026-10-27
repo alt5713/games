@@ -32,6 +32,22 @@ local function build(u: any): Model
 		Material = Enum.Material.SmoothPlastic,
 		Parent = model,
 	})
+	-- 외형: 소유자가 장착한 유닛 글로우 (얇은 네온 고리, 전투에는 영향 없음)
+	if typeof(u.glow) == "Color3" then
+		Make.new("Part", {
+			Name = "Glow",
+			Anchored = true,
+			CanCollide = false,
+			CastShadow = false,
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.2, def.radius * 2 + 0.6, def.radius * 2 + 0.6),
+			CFrame = CFrame.new(u.x, 0.05, u.z) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = u.glow,
+			Material = Enum.Material.Neon,
+			Transparency = 0.2,
+			Parent = model,
+		})
+	end
 	local bodySize = 1.6 + u.level * 0.2
 	Make.new("Part", {
 		Name = "Body",
@@ -64,7 +80,7 @@ local function sync(units: { any }?)
 	local alive = {}
 	for _, u: any in (units or {}) :: { any } do
 		alive[u.id] = true
-		local sig = table.concat({ u.level, tostring(u.evolved), u.targeting }, ":")
+		local sig = table.concat({ u.level, tostring(u.evolved), u.targeting, tostring(u.glow) }, ":")
 		local existing: Model? = models[u.id]
 		if existing == nil or signatures[u.id] ~= sig then
 			if existing then

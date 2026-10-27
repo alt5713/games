@@ -21,6 +21,7 @@ local Placement = require(Controllers.Placement)
 local Toast = require(Controllers.Toast)
 local UnitPanel = require(Controllers.UnitPanel)
 local UnitRenderer = require(Controllers.UnitRenderer)
+local Welcome = require(Controllers.Welcome)
 
 -- 비제휴 고지 (항상 표시)
 local disclaimer = Make.label({
@@ -63,6 +64,7 @@ Hotbar.init()
 UnitPanel.init()
 Menu.init()
 BeatController.init()
+Welcome.init()
 
 Net.on("ProfileUpdate", applyProfile)
 Net.on("Snapshot", function(buf, volts)

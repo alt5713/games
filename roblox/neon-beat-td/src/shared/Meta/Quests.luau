@@ -1,8 +1,9 @@
 --!strict
 -- 일일 퀘스트 + 출석 보상. 날짜는 UTC 기준 일(day) 번호.
--- 체류 시간(Premium Payouts)을 늘리는 설계: 플레이 시간 퀘스트, 무한 모드 목표, 연속 출석 보상.
+-- Creator Rewards(일일 참여) 설계: 플레이 시간 퀘스트, 무한 모드 목표, 연속 출석 보상(7일째 외형).
 
 local Rng = require(script.Parent.Parent.Util.Rng)
+local Cosmetics = require(script.Parent.Cosmetics)
 
 local Quests = {}
 
@@ -132,7 +133,9 @@ function Quests.claimDaily(data: any, now: number): (boolean, any)
 	data.gems += gems
 	local tickets = if index == #Quests.DAILY_REWARDS then 1 else 0
 	data.summonTickets += tickets
-	return true, { gems = gems, tickets = tickets, streak = streak }
+	-- 7일 연속 출석: 외형 보상 (한 번만)
+	local cosmetic = if streak >= 7 and Cosmetics.grant(data, "glow_violet") then "glow_violet" else nil
+	return true, { gems = gems, tickets = tickets, streak = streak, cosmetic = cosmetic }
 end
 
 return Quests

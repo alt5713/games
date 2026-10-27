@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Cosmetics = require(ReplicatedStorage.Shared.Meta.Cosmetics)
 local PartyQueue = require(ReplicatedStorage.Shared.Lobby.PartyQueue)
 local PlaceConfig = require(ReplicatedStorage.Shared.Places.PlaceConfig)
 local Services = script.Parent.Services
@@ -12,7 +13,9 @@ local MapService = require(Services.MapService)
 local MatchService = require(Services.MatchService)
 local QuestService = require(Services.QuestService)
 local RemoteService = require(Services.RemoteService)
+local Analytics = require(Services.Analytics)
 local DataService = require(Services.DataService)
+local EngagementService = require(Services.EngagementService)
 local MetaService = require(Services.MetaService)
 local MonetizationService = require(Services.MonetizationService)
 local MemoryDataStore = require(Services.MemoryDataStore)
@@ -77,6 +80,17 @@ local function onMatchPlayerReady(player: Player)
 	end
 end
 
+local analytics = Analytics.new(game:GetService("AnalyticsService"))
+EngagementService.init({
+	data = data,
+	push = function(player)
+		MetaService.push(player)
+	end,
+	now = os.time,
+	analytics = analytics,
+	referralStore = dataStores:GetDataStore(EngagementService.REFERRAL_STORE),
+})
+
 local monetization
 local processor = ReceiptProcessor.new({
 	data = data,
@@ -117,7 +131,8 @@ MetaService.init({
 	inMatch = function(player)
 		return MatchService.getMatch(player) ~= nil
 	end,
-	onLoaded = function(player, _profile)
+	onLoaded = function(player, profile)
+		EngagementService.onLoaded(player, profile)
 		-- 같은 서버로 재접속했으면 진행 중이던 매치에 다시 합류
 		if MatchService.tryRejoin(player) then
 			return
@@ -128,11 +143,17 @@ MetaService.init({
 	end,
 	beforeRelease = function(player)
 		MatchService.handleLeave(player) -- 중간 정산(보석)은 프로필이 아직 로드된 상태에서
+		EngagementService.beforeRelease(player)
 	end,
 })
 monetization:start()
 
-QuestService.init({ data = data, push = MetaService.push, now = os.time })
+QuestService.init({
+	data = data,
+	push = MetaService.push,
+	now = os.time,
+	onDailyClaimed = EngagementService.dailyClaimed,
+})
 
 RemoteService.on("PromptPurchase", function(player, kind, key)
 	local ok, reason = monetization:prompt(player, kind, key)
@@ -164,6 +185,10 @@ MatchService.init({
 	end,
 	buildMap = MapService.build,
 	lobbySpawn = LOBBY_SPAWN,
+	unitGlow = function(userId)
+		local profile = data:get(userId)
+		return if profile then Cosmetics.equippedColor(profile, "unitGlow") else nil
+	end,
 	applyGemBonuses = function(player, gems)
 		return monetization:applyGemBonuses(player, gems)
 	end,
@@ -181,9 +206,10 @@ MatchService.init({
 	onStat = function(player, stat, amount)
 		if stat == "endlessWave" then
 			QuestService.record(player, "endless", amount)
-		else
-			QuestService.record(player, stat, amount) -- "waves" | "place"
+		elseif stat == "waves" or stat == "place" then
+			QuestService.record(player, stat, amount)
 		end
+		EngagementService.record(player, stat, amount, MatchService.getMatch(player))
 	end,
 	onMatchEnd = function(match, results)
 		for _, r in results do
@@ -193,6 +219,7 @@ MatchService.init({
 			if r.victory then
 				QuestService.record(r.player, "win", 1)
 			end
+			EngagementService.matchFinished(r.player, match, r.victory)
 			data:update(r.player.UserId, function(profile)
 				profile.stats.matches += 1
 				if r.victory then
