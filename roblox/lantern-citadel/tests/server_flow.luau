@@ -1013,6 +1013,20 @@ check("duel: off by default, new players protected, consent + ring only, nobody 
 	Net.call(A, "Action", "light")
 	stepFor(0.6)
 	assert(fighter(C).hp == hp1, "no damage after the duel")
+	-- 결투가 끝나기 직전에 예약된 결투 피해가 늦게 도착해도 버린다(쓰러져 불씨를 잃지 않음)
+	slot(C).embers = 40
+	Combat.queueHit(
+		C,
+		{ damage = 9999, poise = 0, parryable = false, guardable = false },
+		ring.x,
+		ring.z,
+		T,
+		nil,
+		"duel"
+	)
+	stepFor(0.3)
+	assert(Combat.isAlive(C) and fighter(C).hp == hp1, "late duel hit ignored")
+	assert(slot(C).embers == 40 and slot(C).shadow == nil, "no ember drop from a late duel hit")
 end)
 
 check("cloister: new lantern, repeating mid-boss with HUD cues, first-clear bonus only once", function()

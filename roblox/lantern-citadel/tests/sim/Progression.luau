@@ -105,7 +105,8 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 		end
 	end
 	local function mark(name)
-		if milestones[name] == nil then
+		-- 시간 안(limit)에 일어난 것만 센다(마지막 전투가 10분을 넘겨 끝나면 빼기)
+		if milestones[name] == nil and t <= limit then
 			milestones[name] = t
 		end
 	end
@@ -190,7 +191,7 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 				maxSeconds = 300,
 				bossOptions = { seed = Hash.int(rng, 1e9) },
 			})
-			tick(r.seconds + 2)
+			tick(r.seconds)
 			if r.won then
 				bossWon = true
 				Embers.gain(slot, Tuning.BOSS_REWARD_EMBERS)
@@ -198,6 +199,7 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 			else
 				died = true
 			end
+			tick(2)
 		end
 
 		if died then
@@ -284,7 +286,7 @@ function Progression.summary(profileKey: string, runs: number, minutes: number?)
 			milestoneValues[name] = milestoneValues[name] or {}
 			table.insert(milestoneValues[name], at)
 		end
-		if r.final.bossWon then
+		if r.timeline[mins].bossWon then
 			clears += 1
 		end
 	end

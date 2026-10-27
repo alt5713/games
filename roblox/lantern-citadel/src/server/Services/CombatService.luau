@@ -77,6 +77,8 @@ local sources: { [string]: TargetSource } = {}
 local rayParams: RaycastParams? = nil
 -- 결투에서 진 경우 true 를 돌려주면 쓰러짐(불씨 떨어뜨림) 대신 결투 끝 처리만 한다.
 local duelDefeat: ((Player) -> boolean)? = nil
+-- 예약된 결투 피해가 확정되는 순간에도 아직 결투 중인지(끝난 뒤 늦게 도착한 피해는 버린다)
+local duelActive: ((Player) -> boolean)? = nil
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -297,6 +299,10 @@ function CombatService.setDuelDefeat(fn: (Player) -> boolean)
 	duelDefeat = fn
 end
 
+function CombatService.setDuelActive(fn: (Player) -> boolean)
+	duelActive = fn
+end
+
 --[[
 	적 공격을 플레이어에게 예약한다. fromX/fromZ 는 공격자 위치(정면 판정용).
 	확정은 LATENCY_GRACE 뒤 step 에서 한다.
@@ -335,6 +341,9 @@ local function resolvePending(now: number)
 		local state = states[item.player]
 		local root = rootOf(item.player)
 		if state == nil or root == nil or Fighter.isDead(state.fighter) then
+			continue
+		end
+		if item.source == "duel" and not (duelActive ~= nil and (duelActive :: any)(item.player)) then
 			continue
 		end
 		local p = root.CFrame.Position

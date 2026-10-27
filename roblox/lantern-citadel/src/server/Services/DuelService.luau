@@ -231,6 +231,10 @@ function DuelService.start()
 		end,
 		hit = onDuelHit,
 	})
+	CombatService.setDuelActive(function(player: Player): boolean
+		local match = Duel.matchOf(registry, player)
+		return match ~= nil and match.state == "fighting"
+	end)
 	CombatService.setDuelDefeat(function(loser: Player): boolean
 		local event = Duel.defeat(registry, loser)
 		if event == nil then
