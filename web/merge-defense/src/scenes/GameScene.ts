@@ -9,6 +9,8 @@ import { t, tk } from '../core/i18n';
 import { metaEffects, recordRun } from '../core/meta';
 import { DT, GameSim, type SimEvent, type Unit } from '../core/sim';
 import { UNITS } from '../core/units';
+import { services } from '../platform/services';
+import { playAd } from '../ui/adModal';
 import { Button } from '../ui/button';
 import { BOARD_X, BOARD_Y, CELL, COLORS, H, RARITY_COLOR, textStyle, TIER_COLOR, W } from '../ui/theme';
 
@@ -330,12 +332,44 @@ export class GameScene extends Phaser.Scene {
     this.addCardExtras(o, btnY + 80);
   }
 
-  /** Extra buttons under the card list (rewarded-ad bonus in later phases). */
-  protected addCardExtras(_o: Phaser.GameObjects.Container, _y: number): void {}
+  /** Optional rewarded ad: grant the cleared wave's bonus a second time. */
+  protected addCardExtras(o: Phaser.GameObjects.Container, y: number): void {
+    const sim = this.sim;
+    if (sim.bonusDoubled || sim.lastWaveBonus <= 0 || !services.ads.isRewardedReady()) return;
+    const btn = new Button(this, W / 2, y, 400, 64, `▶ ${t('ad.double', { n: sim.lastWaveBonus })}`, async () => {
+      btn.setEnabled(false);
+      const r = await playAd(this, () => services.ads.showRewarded('rewarded_double_bonus'));
+      if (r.status === 'rewarded' && sim.doubleWaveBonus()) {
+        this.floatText(W / 2, y - 40, `+${sim.lastWaveBonus}`, '#ffd166', 30);
+        sfx.card();
+        btn.setVisible(false);
+      } else {
+        this.showInfo(t('ad.failed'));
+        btn.setEnabled(!sim.bonusDoubled);
+      }
+    }, { color: 0x2b8a6e, fontSize: 18, name: 'ad-double' });
+    o.add(btn);
+  }
 
-  /** Called when the sim reports a loss; later phases may offer a revive first. */
+  /** On defeat, offer one rewarded-ad revive per run before showing results. */
   protected onLost(): void {
-    this.finish(false);
+    if (this.sim.revives > 0 || !services.ads.isRewardedReady()) {
+      this.finish(false);
+      return;
+    }
+    const o = this.makeOverlay();
+    o.add(this.add.text(W / 2, 340, t('ad.reviveTitle'), textStyle(36, COLORS.text, true)).setOrigin(0.5));
+    o.add(new Button(this, W / 2, 470, 340, 84, `▶ ${t('ad.revive')}`, async () => {
+      const r = await playAd(this, () => services.ads.showRewarded('rewarded_revive'));
+      if (r.status === 'rewarded' && this.sim.revive()) {
+        this.closeOverlay();
+        this.banner('♥');
+      } else {
+        this.showInfo(t('ad.failed'));
+        this.finish(false);
+      }
+    }, { color: 0x2b8a6e, fontSize: 22, name: 'ad-revive' }));
+    o.add(new Button(this, W / 2, 580, 260, 64, t('ad.giveUp'), () => this.finish(false), { fontSize: 18, name: 'give-up' }));
   }
 
   protected finish(win: boolean): void {
@@ -345,6 +379,7 @@ export class GameScene extends Phaser.Scene {
     this.overlay = null;
     if (win) sfx.win();
     else sfx.lose();
+    app.save.adCounter++;
     const shards = recordRun(app.save, {
       chapter: this.chapter.index, wavesCleared: this.sim.waveIndex, win, kills: this.sim.stats.kills, clearShards: this.chapter.clearShards,
     });
@@ -499,7 +534,7 @@ export class GameScene extends Phaser.Scene {
   private unitView(u: Unit): UnitView {
     let v = this.unitViews.get(u.id);
     if (!v) {
-      const img = this.add.image(0, 0, `unit_${u.type}`);
+      const img = this.add.image(0, 0, app.save.purchases.starterPack ? `unit_${u.type}_neon` : `unit_${u.type}`);
       const ring = this.add.graphics();
       const label = this.add.text(20, 20, '', textStyle(16, '#ffffff', true)).setOrigin(0.5);
       label.setStroke('#120f2e', 4);

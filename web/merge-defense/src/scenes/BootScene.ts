@@ -11,7 +11,10 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     const g = this.add.graphics();
     this.makeDots(g);
-    for (const t of UNIT_TYPES) this.makeUnit(g, t);
+    for (const t of UNIT_TYPES) {
+      this.makeUnit(g, t, false);
+      this.makeUnit(g, t, true);
+    }
     for (const id of Object.keys(ENEMIES) as EnemyId[]) this.makeEnemy(g, id);
     g.destroy();
     document.getElementById('boot')?.remove();
@@ -31,15 +34,17 @@ export class BootScene extends Phaser.Scene {
     g.generateTexture('star', 24, 24);
   }
 
-  private makeUnit(g: Phaser.GameObjects.Graphics, type: UnitType): void {
+  /** `neon` = cosmetic skin from the starter pack (visual only). */
+  private makeUnit(g: Phaser.GameObjects.Graphics, type: UnitType, neon: boolean): void {
     const c = UNITS[type].color;
     const S = 64;
     const cx = S / 2;
     const cy = S / 2;
     g.clear();
-    g.fillStyle(c, 0.25).fillCircle(cx, cy, 30);
-    g.fillStyle(c, 1);
-    g.lineStyle(3, 0xffffff, 0.9);
+    g.fillStyle(neon ? 0x00fff0 : c, neon ? 0.18 : 0.25).fillCircle(cx, cy, 30);
+    if (neon) g.lineStyle(2, 0x00fff0, 0.8).strokeCircle(cx, cy, 30);
+    g.fillStyle(neon ? 0x1a1240 : c, 1);
+    g.lineStyle(3, neon ? c : 0xffffff, 1);
     switch (type) {
       case 'beat': {
         const pts = starPoints(cx, cy, 27, 12, 5);
@@ -71,10 +76,11 @@ export class BootScene extends Phaser.Scene {
         break;
     }
     // little face
-    g.fillStyle(0x1b1640, 1).fillCircle(cx - 6, cy - 2, 3).fillCircle(cx + 6, cy - 2, 3);
+    const eye = neon ? c : 0x1b1640;
+    g.fillStyle(eye, 1).fillCircle(cx - 6, cy - 2, 3).fillCircle(cx + 6, cy - 2, 3);
     g.fillStyle(0xffffff, 1).fillCircle(cx - 5, cy - 3, 1).fillCircle(cx + 7, cy - 3, 1);
-    g.lineStyle(2, 0x1b1640, 1).beginPath().arc(cx, cy + 3, 4, 0.2, Math.PI - 0.2).strokePath();
-    g.generateTexture(`unit_${type}`, S, S);
+    g.lineStyle(2, eye, 1).beginPath().arc(cx, cy + 3, 4, 0.2, Math.PI - 0.2).strokePath();
+    g.generateTexture(neon ? `unit_${type}_neon` : `unit_${type}`, S, S);
   }
 
   private makeEnemy(g: Phaser.GameObjects.Graphics, id: EnemyId): void {

@@ -69,8 +69,10 @@ export class MenuScene extends Phaser.Scene {
   }
 
   protected buildFooterButtons(): void {
-    this.add.text(W / 2, 268, `✦ ${t('menu.shards', { n: app.save.shards })}`, textStyle(20, '#ffd166', true)).setOrigin(0.5);
-    new Button(this, W / 2, 646, 420, 70, `✦ ${t('menu.meta')}`, () => this.scene.start('Meta'), { color: 0x3d3590, fontSize: 22, name: 'meta' });
+    const badge = app.save.purchases.starterPack ? `   ★ ${t('shop.badge')}` : '';
+    this.add.text(W / 2, 266, `✦ ${t('menu.shards', { n: app.save.shards })}${badge}`, textStyle(20, '#ffd166', true)).setOrigin(0.5);
+    new Button(this, 175, 646, 250, 70, `✦ ${t('menu.meta')}`, () => this.scene.start('Meta'), { color: 0x3d3590, fontSize: 22, name: 'meta' });
+    new Button(this, 405, 646, 170, 70, t('menu.shop'), () => this.scene.start('Shop'), { color: 0x3d3590, fontSize: 22, name: 'shop' });
     this.settingsRow(740);
   }
 

@@ -1,5 +1,9 @@
 import Phaser from 'phaser';
+import { app, persist } from '../app';
 import { CHAPTERS } from '../core/chapters';
+import { shouldShowInterstitial } from '../platform/ads';
+import { services } from '../platform/services';
+import { playAd } from '../ui/adModal';
 import { t } from '../core/i18n';
 import { Button } from '../ui/button';
 import { COLORS, H, textStyle, W } from '../ui/theme';
@@ -42,5 +46,14 @@ export class ResultScene extends Phaser.Scene {
     }
     new Button(this, W / 2, y, 320, 80, t('result.retry'), () => this.scene.start('Game', { chapter: data.chapter }), { color: data.win ? COLORS.panelLight : 0x6b4dff, name: 'retry' });
     new Button(this, W / 2, y + 100, 320, 70, t('result.menu'), () => this.scene.start('Menu'), { name: 'menu' });
+    this.maybeInterstitial();
+  }
+
+  private maybeInterstitial(): void {
+    const s = app.save;
+    if (!shouldShowInterstitial({ removeAds: s.purchases.removeAds, runs: s.stats.runs, adCounter: s.adCounter })) return;
+    s.adCounter = 0;
+    persist();
+    this.time.delayedCall(900, () => void playAd(this, () => services.ads.showInterstitial('interstitial_run_end')));
   }
 }

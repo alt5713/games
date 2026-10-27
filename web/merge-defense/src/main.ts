@@ -4,6 +4,7 @@ import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
 import { MetaScene } from './scenes/MetaScene';
 import { ResultScene } from './scenes/ResultScene';
+import { ShopScene } from './scenes/ShopScene';
 import { H, W } from './ui/theme';
 
 const game = new Phaser.Game({
@@ -16,7 +17,7 @@ const game = new Phaser.Game({
   render: { antialias: true, powerPreference: 'high-performance' },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
-  scene: [BootScene, MenuScene, GameScene, ResultScene, MetaScene],
+  scene: [BootScene, MenuScene, GameScene, ResultScene, MetaScene, ShopScene],
 });
 
 (window as unknown as { __game?: Phaser.Game }).__game = game;
