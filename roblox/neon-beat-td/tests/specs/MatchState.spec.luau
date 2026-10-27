@@ -197,6 +197,28 @@ return function()
 			expect(m:revive()).to.equal(false)
 		end)
 
+		it("revive window counts real time even at 2x speed", function()
+			local m = newMatch("hard")
+			m:setSpeed(2)
+			m.sim.lives = 1
+			m:startWave(1)
+			for _ = 1, 400 do
+				m:tick(0.1)
+				if m.status ~= "playing" then
+					break
+				end
+			end
+			expect(m.status).to.equal("reviveWindow")
+			for _ = 1, 140 do
+				m:tick(0.1) -- 실제 14초
+			end
+			expect(m.status).to.equal("reviveWindow")
+			for _ = 1, 15 do
+				m:tick(0.1)
+			end
+			expect(m.status).to.equal("defeat")
+		end)
+
 		it("commands are rejected after the match ends", function()
 			local m = newMatch()
 			m.status = "defeat"

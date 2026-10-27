@@ -370,14 +370,6 @@ end
 
 function MatchState:_fixedStep(dt: number)
 	self.elapsed += dt
-	if self.status == "reviveWindow" then
-		self.reviveTimer -= dt
-		if self.reviveTimer <= 0 then
-			self.status = "defeat"
-			self:_emit({ type = "matchOver", victory = false })
-		end
-		return
-	end
 	if self.status ~= "playing" then
 		return
 	end
@@ -404,6 +396,17 @@ end
 
 -- 실시간 dt 를 받아 고정 스텝으로 쪼개 실행. 반환: 이번 호출 동안의 이벤트
 function MatchState:tick(realDt: number): { any }
+	if self.status == "reviveWindow" then
+		-- 부활 대기는 배속과 무관하게 실제 시간으로 센다
+		self.reviveTimer -= math.min(realDt, 0.5)
+		if self.reviveTimer <= 0 then
+			self.status = "defeat"
+			self:_emit({ type = "matchOver", victory = false })
+		end
+		local events = self._events
+		self._events = {}
+		return events
+	end
 	self._acc += math.min(realDt, 0.5) * self.speed
 	local steps = 0
 	while self._acc >= MatchState.STEP - 1e-9 and steps < 20 do

@@ -29,6 +29,10 @@ local grid = Make.new("UIGridLayout", {
 })
 
 local function entries(): { { defId: string, evolved: boolean } }
+	local match = Store.get("match")
+	if match and match.loadout then
+		return match.loadout -- 서버가 매치 시작 때 고정한 로드아웃
+	end
 	local profile = Store.get("profile")
 	local out = {}
 	if not profile then

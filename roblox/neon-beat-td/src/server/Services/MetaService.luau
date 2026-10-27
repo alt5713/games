@@ -20,6 +20,7 @@ export type Deps = {
 	hasExtraSlots: (Player) -> boolean,
 	isPremium: ((Player) -> boolean)?,
 	ownsPass: ((Player, string) -> boolean)?,
+	inMatch: ((Player) -> boolean)?,
 	onLoaded: ((Player, Profile.Data) -> ())?,
 }
 
@@ -110,6 +111,9 @@ function MetaService.init(d: Deps)
 	end)
 
 	RemoteService.on("EquipUnit", function(player: Player, uid: any, slot: any)
+		if deps.inMatch and deps.inMatch(player) then
+			return -- 매치 중에는 로드아웃 고정
+		end
 		deps.data:update(player.UserId, function(data)
 			return (Inventory.equip(data, uid, slot, Inventory.slotCount(deps.hasExtraSlots(player))))
 		end)

@@ -83,6 +83,7 @@ Net.on("MatchEvent", function(e)
 			modeId = e.modeId,
 			origin = Vector3.new(e.origin[1], 0, e.origin[2]),
 			totalWaves = e.totalWaves,
+			loadout = e.loadout,
 		})
 	elseif e.type == "units" then
 		Store.set("units", e.units)

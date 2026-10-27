@@ -108,8 +108,6 @@ resultBtn.Activated:Connect(function()
 	resultFrame.Visible = false
 end)
 
-local reviveDeadline = 0
-
 local function render()
 	local snap = Store.get("snapshot")
 	local match = Store.get("match")
@@ -139,7 +137,7 @@ local function render()
 	if reviving then
 		local profile = Store.get("profile")
 		local tokens = if profile then profile.reviveTokens else 0
-		reviveLabel.Text = t("hud.reviveCountdown", { sec = math.max(0, math.ceil(reviveDeadline - os.clock())) })
+		reviveLabel.Text = t("hud.reviveCountdown", { sec = math.max(0, math.ceil(snap.timer)) })
 		reviveBtn.Text = if tokens > 0 then t("hud.revive", { n = tokens }) else t("hud.reviveBuy")
 	end
 end
@@ -150,9 +148,8 @@ function Hud.init()
 	Store.on("lang", render)
 	Store.on("match", render)
 	Net.on("MatchEvent", function(e)
-		if e.type == "defeat" then
-			reviveDeadline = os.clock() + 15
-		elseif e.type == "result" then
+		if e.type == "result" then
+			reviveFrame.Visible = false
 			resultLabel.Text = if e.victory
 				then Store.t("result.victory", { gems = e.gems })
 				else Store.t("result.defeat", { gems = e.gems })

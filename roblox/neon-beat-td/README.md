@@ -17,7 +17,7 @@
 | 6 | 클라이언트 UI: 배치 프리뷰, HUD, 상점, 모바일 | ✅ |
 | 7 | 맵 3개, 하드·무한 모드, 일일 퀘스트 | ✅ |
 | 8 | 보안·성능 (적 200체), 익스플로잇 점검 | ✅ |
-| 9 | 셀프 리뷰 및 개선 | ⏳ |
+| 9 | 셀프 리뷰 및 개선 | ✅ |
 
 ## 빠른 시작
 
@@ -244,7 +244,19 @@ roblox/neon-beat-td/
 
 ## 테스트 결과
 
-(마지막 실행 결과 — Phase 9 에서 갱신)
+마지막 실행 (2026-10-27, `./scripts/check.sh`):
+
+| 검사 | 결과 |
+| --- | --- |
+| StyLua 포맷 (`stylua --check src tests`) | ✅ 통과 |
+| Selene 린트 (src / tests) | ✅ 0 errors, 0 warnings |
+| Lune 테스트 (`lune run tests/run_tests.luau`) | ✅ **193 passed, 0 failed** (스펙 20개) |
+| Rojo 빌드 (`rojo build default.project.json -o build/neon-beat-td.rbxl`) | ✅ 성공 |
+| 부하 벤치마크 (`lune run tests/bench/run.luau`) | ✅ 적 200 + 유닛 40: 고정 스텝 약 0.7 ms |
+
+스펙 파일: DataService, Exploit, MatchFactory, MatchState, Maps, Meta(Profile/Inventory/Summon/Evolution), Monetization(ReceiptProcessor/MonetizationService/Config), PartyQueue, Path, Performance, PlaceConfig, Quests, Rng, Security, ServerSmoke(서버 모듈 로드 + MapService 실제 Instance 생성), Strings, UI, Units, WaveSimulator, Waves.
+
+툴 버전: rojo 7.7.1, lune 0.11.1, selene 0.31.0, stylua 2.6.0 (`rokit.toml` 과 동일). 환경상 GitHub 릴리스를 받을 수 없어 cargo 로 같은 버전을 설치해 실행했다.
 
 ## Open questions
 
@@ -263,6 +275,8 @@ roblox/neon-beat-td/
 11. **확률형 판매**: 소환권(개발자 상품)은 확률형 아이템이므로 소환 화면에 확률표를 항상 표시한다. 지역별 규제(예: 확률 공개 의무)에 맞춰 문구를 최종 확인해야 한다.
 12. **밸런스 수치**: 유닛·몬스터·보상·가격은 모두 예시 데이터. 플레이 테스트 후 조정.
 13. **저장 데이터 키**: DataStore 이름 `NBT_Profiles_v1`, `NBT_Receipts_v1`. 출시 후 스키마를 바꾸면 `Profile.reconcile` 로 보정하고 이름은 유지한다.
+15. **Studio 저장 대체**: Studio 에서 DataStore 를 못 쓰면(API Services 꺼짐/미게시) 메모리 저장소로 대체하고 경고를 출력한다(저장되지 않음). 실서버에서는 대체하지 않는다.
+16. **매치 Place 파티 합류**: 파티원 프로필이 모두 로드되거나 20초가 지나면 매치를 시작한다. 그 뒤에 도착한 플레이어는 같은 맵/모드로 혼자 시작한다(진행 중 매치 합류는 미구현).
 14. **2배속 결정권**: 협동 매치에서 패스 소유자 한 명이 매치 전체 속도를 바꾼다. 다른 파티원이 불편해하면 투표 방식으로 바꿀 수 있다.
 
 
@@ -284,7 +298,18 @@ roblox/neon-beat-td/
 
 ## 진행 요약
 
-(Phase 9 에서 작성)
+- **Phase 1–8** 은 위 각 절 참고. Phase 마다 테스트·린트 통과 후 커밋했다.
+- **Phase 9 (셀프 리뷰 및 개선)**: 엔진 위에서만 도는 코드(서버 서비스·클라이언트 UI)를 별도로 리뷰해 아래 문제를 고쳤다.
+  - 매치가 끝난 뒤 플레이어를 로비로 되돌리지 않아 맵이 지워지면 떨어지던 문제 → 로비 스폰으로 이동, 매치 중 리스폰하면 매치 맵으로 다시 이동. 로비에 SpawnLocation 추가.
+  - 핫바가 볼트가 바뀔 때마다 버튼을 다시 만들어 클릭이 사라지던 문제 → 색만 갱신.
+  - 매치 중 로드아웃을 바꾸면 핫바와 서버 슬롯이 어긋나던 문제 → 시작 시 로드아웃을 클라이언트에 보내 고정, 매치 중 장착 거부.
+  - 매치 Place 에서 파티가 각자 솔로 매치로 갈라지고 프로필 로드 전에 시작되던 문제 → 프로필 로드 후 파티를 모아 한 번에 시작.
+  - Studio 에서 DataStore 접근이 없으면 전원이 킥되던 문제 → 메모리 저장소로 대체(Studio 한정).
+  - 2배속에서 부활 대기 시간이 절반이 되던 문제 → 실제 시간으로 계산, 남은 시간을 스냅샷으로 전달.
+  - 결과 화면 보석이 보너스 반영 전 값이던 문제 → 실제 지급량 표시. 결과 화면 위에 부활 창이 남던 문제 → 숨김 + 종료 시 마지막 스냅샷 전송.
+  - 메뉴 크기 제한(UISizeConstraint)이 적용되지 않던 문제, 매치 원점 좌표가 계속 커지던 문제(슬롯 재사용).
+  - 샘플 수치 모듈 전부에 "예시 데이터" 라벨 추가, 금지 단어·비밀값 점검, 서버 모듈 로드 스모크 테스트 추가.
+- 규칙 준수: main push·PR·배포·게시 없음, 비밀값 없음(`.env.example` 만), 오리지널 캐릭터·도형 아트만, 비제휴 고지를 게임 안·README 에 표시, 구독형 상품 없음.
 
 ## 사람이 해야 할 일
 

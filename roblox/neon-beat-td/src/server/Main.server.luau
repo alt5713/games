@@ -15,6 +15,7 @@ local RemoteService = require(Services.RemoteService)
 local DataService = require(Services.DataService)
 local MetaService = require(Services.MetaService)
 local MonetizationService = require(Services.MonetizationService)
+local MemoryDataStore = require(Services.MemoryDataStore)
 local ReceiptProcessor = require(Services.ReceiptProcessor)
 
 local role = PlaceConfig.getRole(game.PlaceId)
@@ -22,17 +23,56 @@ print("[NeonBeatTD] server role:", role)
 
 RemoteService.init()
 
+local LOBBY_SPAWN = Vector3.new(0, 6, 28)
+local dataStores = MemoryDataStore.resolve(game:GetService("DataStoreService"), game:GetService("RunService"):IsStudio())
+
 local data = DataService.new({
-	dataStoreService = game:GetService("DataStoreService"),
+	dataStoreService = dataStores,
 	jobId = if game.JobId ~= "" then game.JobId else "studio",
 	now = os.time,
 	wait = task.wait,
 })
 
+-- 매치 Place: 첫 플레이어의 TeleportData(재검증)로 파티 구성을 정하고,
+-- 파티원 프로필이 모두 로드되면(또는 20초 후) 한 번에 매치를 시작한다.
+local pendingParty: { data: any, ready: { Player }, started: boolean }? = nil
+local PARTY_WAIT = 20
+
+local function startPending()
+	local pending = pendingParty
+	if pending and not pending.started then
+		pending.started = true
+		MatchService.start(pending.ready, pending.data)
+	end
+end
+
+local function onMatchPlayerReady(player: Player)
+	local joinData = player:GetJoinData()
+	if not pendingParty then
+		pendingParty = {
+			data = PartyQueue.parseTeleportData(joinData and joinData.TeleportData),
+			ready = {},
+			started = false,
+		}
+		task.delay(PARTY_WAIT, startPending)
+	end
+	local pending = pendingParty :: any
+	if pending.started then
+		-- 늦게 온 플레이어: 이미 시작된 매치에는 합류시키지 않고 혼자 시작 (MVP 단순화)
+		MatchService.start({ player }, pending.data)
+		return
+	end
+	table.insert(pending.ready, player)
+	local expected = #pending.data.party
+	if expected == 0 or #pending.ready >= expected then
+		startPending()
+	end
+end
+
 local monetization
 local processor = ReceiptProcessor.new({
 	data = data,
-	receiptStore = game:GetService("DataStoreService"):GetDataStore(ReceiptProcessor.STORE_NAME),
+	receiptStore = dataStores:GetDataStore(ReceiptProcessor.STORE_NAME),
 	isPlayerInGame = function(userId)
 		return Players:GetPlayerByUserId(userId) ~= nil
 	end,
@@ -65,6 +105,14 @@ MetaService.init({
 	end,
 	ownsPass = function(player, key)
 		return monetization:owns(player, key)
+	end,
+	inMatch = function(player)
+		return MatchService.getMatch(player) ~= nil
+	end,
+	onLoaded = function(player, _profile)
+		if role == "match" then
+			onMatchPlayerReady(player)
+		end
 	end,
 })
 monetization:start()
@@ -100,6 +148,10 @@ MatchService.init({
 		return consumed
 	end,
 	buildMap = MapService.build,
+	lobbySpawn = LOBBY_SPAWN,
+	applyGemBonuses = function(player, gems)
+		return monetization:applyGemBonuses(player, gems)
+	end,
 	onStat = function(player, stat, amount)
 		if stat == "endlessWave" then
 			QuestService.record(player, "endless", amount)
@@ -135,11 +187,3 @@ if role == "lobby" or role == "combined" then
 	LobbyService.init(MatchService.start)
 end
 
-if role == "match" then
-	-- 매치 Place: 첫 플레이어의 TeleportData 로 매치를 시작 (재검증 필수)
-	Players.PlayerAdded:Connect(function(player)
-		local joinData = player:GetJoinData()
-		local teleportData = PartyQueue.parseTeleportData(joinData and joinData.TeleportData)
-		MatchService.start({ player }, teleportData)
-	end)
-end

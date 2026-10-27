@@ -73,12 +73,16 @@ function M.button(props: { [string]: any }): TextButton
 	})
 end
 
-function M.panel(props: { [string]: any }): Frame
+function M.panel(props: { [string]: any }, children: { Instance }?): Frame
 	local p = { BackgroundColor3 = Theme.panel, BackgroundTransparency = 0.08, BorderSizePixel = 0 }
 	for k, v in props do
 		p[k] = v
 	end
-	return Make("Frame", p, { M.corner(), M.padding(10) })
+	local list: { Instance } = { M.corner(), M.padding(10) }
+	for _, c in children or {} do
+		table.insert(list, c)
+	end
+	return Make("Frame", p, list)
 end
 
 return M

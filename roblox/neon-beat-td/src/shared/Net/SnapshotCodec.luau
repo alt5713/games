@@ -40,7 +40,9 @@ function SnapshotCodec.encode(state: any): buffer
 	buffer.writeu16(b, 4, math.clamp(sim.wave, 0, 65535))
 	buffer.writeu16(b, 6, math.clamp(sim.mode.totalWaves or 0, 0, 65535))
 	buffer.writeu16(b, 8, math.clamp(math.ceil(sim.lives), 0, 65535))
-	buffer.writef32(b, 10, math.max(sim.timer, 0))
+	-- timer: 부활 대기 중이면 남은 부활 시간, 아니면 인터미션 남은 시간
+	local timer = if state.status == "reviveWindow" then state.reviveTimer else sim.timer
+	buffer.writef32(b, 10, math.max(timer, 0))
 	buffer.writeu16(b, 14, n)
 	local o = SnapshotCodec.HEADER
 	for i = 1, n do

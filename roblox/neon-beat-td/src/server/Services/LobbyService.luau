@@ -93,6 +93,16 @@ function LobbyService.init(startMatch: (players: { Player }, data: any) -> ())
 	floor.Color = Color3.fromRGB(20, 18, 38)
 	floor.Material = Enum.Material.SmoothPlastic
 	floor.Parent = folder
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "LobbySpawn"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(8, 1, 8)
+	spawn.Position = Vector3.new(0, 0.5, 28)
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Color = Color3.fromRGB(70, 220, 255)
+	spawn.Material = Enum.Material.Neon
+	spawn.Parent = folder
 	for _, def in defs do
 		makePadPart(def, folder)
 	end

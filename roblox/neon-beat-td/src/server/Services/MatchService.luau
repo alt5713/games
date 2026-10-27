@@ -20,12 +20,15 @@ export type Deps = {
 	onMatchEnd: (match: any, results: { { player: Player, gems: number, victory: boolean, kills: number } }) -> (),
 	onStat: ((player: Player, stat: string, amount: number) -> ())?,
 	buildMap: ((mapId: string, origin: Vector3) -> Instance)?,
+	applyGemBonuses: ((player: Player, gems: number) -> number)?,
+	lobbySpawn: Vector3?,
 }
 
 local deps: Deps
 local matches: { [any]: boolean } = {}
 local playerMatch: { [Player]: any } = {}
-local slotIndex = 0
+local freeSlots: { number } = {}
+local nextSlot = 1
 
 local MATCH_SPACING = 400
 
@@ -62,26 +65,56 @@ local function broadcast(match: any, name: string, ...: any)
 	end
 end
 
+local function moveCharacter(player: Player, position: Vector3)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		root.CFrame = CFrame.new(position)
+	end
+end
+
+local function sendSnapshot(match: any)
+	-- 공통 상태는 매치당 1회 인코딩, 플레이어별 볼트만 따로 보낸다
+	local buf = SnapshotCodec.encode(match.state)
+	for _, player in match.players do
+		if player.Parent then
+			local p = match.state.players[player.UserId]
+			RemoteService.fire("Snapshot", player, buf, if p then p.volts else 0)
+		end
+	end
+end
+
 local function endMatch(match: any)
 	if match.ended then
 		return
 	end
 	match.ended = true
+	sendSnapshot(match) -- 마지막 상태(패배/승리)를 확실히 전달
 	local victory = match.state.status == "victory"
 	local gems = match.state:resultGems()
 	local results = {}
+	local lobby = deps.lobbySpawn or Vector3.new(0, 6, 28)
 	for _, player in match.players do
 		local ps = match.state.players[player.UserId]
 		table.insert(results, { player = player, gems = gems, victory = victory, kills = if ps then ps.kills else 0 })
 		playerMatch[player] = nil
+		if player.Parent then
+			-- 실제 지급량(2배 보석·Premium 반영)을 결과 화면에 표시
+			local granted = if deps.applyGemBonuses then deps.applyGemBonuses(player, gems) else gems
+			RemoteService.fire("MatchEvent", player, { type = "result", victory = victory, gems = granted, wave = match.state.sim.wave })
+			moveCharacter(player, lobby)
+		end
 	end
-	broadcast(match, "MatchEvent", { type = "result", victory = victory, gems = gems, wave = match.state.sim.wave })
+	for _, conn in match.connections do
+		conn:Disconnect()
+	end
 	deps.onMatchEnd(match, results)
 	matches[match] = nil
 	task.delay(8, function()
 		if match.map then
 			match.map:Destroy()
 		end
+		table.insert(freeSlots, match.slot) -- 원점 재사용 (좌표가 무한히 커지지 않게)
 	end)
 end
 
@@ -97,13 +130,19 @@ function MatchService.start(players: { Player }, data: { mapId: string, modeId: 
 	if #party == 0 then
 		return nil
 	end
-	slotIndex += 1
-	local origin = Vector3.new(slotIndex * MATCH_SPACING, 0, 0)
+	local slot = table.remove(freeSlots)
+	if not slot then
+		slot = nextSlot
+		nextSlot += 1
+	end
+	local origin = Vector3.new(slot * MATCH_SPACING, 0, 0)
 	local match = {
 		state = MatchFactory.create(data.mapId, data.modeId, inits, { maxEnemies = GameConfig.MAX_ENEMIES }),
 		mapId = data.mapId,
 		modeId = data.modeId,
 		origin = origin,
+		slot = slot,
+		connections = {} :: { RBXScriptConnection },
 		players = party,
 		snapshotAcc = 0,
 		unitsDirty = true,
@@ -114,21 +153,32 @@ function MatchService.start(players: { Player }, data: { mapId: string, modeId: 
 		match.map = deps.buildMap(data.mapId, origin)
 	end
 	matches[match] = true
-	for _, player in party do
+	local spawn = origin + Vector3.new(0, 8, 0)
+	for i, player in party do
 		playerMatch[player] = match
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if root then
-			root.CFrame = CFrame.new(origin + Vector3.new(0, 8, 0))
-		end
+		moveCharacter(player, spawn)
+		-- 매치 중 리셋/사망 후 리스폰하면 다시 매치 맵으로
+		table.insert(
+			match.connections,
+			player.CharacterAdded:Connect(function(character)
+				if playerMatch[player] == match then
+					local root = character:WaitForChild("HumanoidRootPart", 5) :: BasePart?
+					if root then
+						root.CFrame = CFrame.new(spawn)
+					end
+				end
+			end)
+		)
+		-- 로드아웃은 매치 시작 시점으로 고정 → 클라이언트 핫바도 이 목록을 쓴다
+		RemoteService.fire("MatchEvent", player, {
+			type = "start",
+			mapId = data.mapId,
+			modeId = data.modeId,
+			origin = { origin.X, origin.Z },
+			totalWaves = match.state.sim.mode.totalWaves,
+			loadout = inits[i].loadout,
+		})
 	end
-	broadcast(match, "MatchEvent", {
-		type = "start",
-		mapId = data.mapId,
-		modeId = data.modeId,
-		origin = { origin.X, origin.Z },
-		totalWaves = match.state.sim.mode.totalWaves,
-	})
 	return match
 end
 
@@ -153,14 +203,7 @@ local function step(dt: number)
 		match.snapshotAcc += dt
 		if match.snapshotAcc >= 1 / GameConfig.SNAPSHOT_RATE then
 			match.snapshotAcc = 0
-			-- 공통 상태는 매치당 1회 인코딩, 플레이어별 볼트만 따로 보낸다
-			local buf = SnapshotCodec.encode(match.state)
-			for _, player in match.players do
-				if player.Parent then
-					local p = match.state.players[player.UserId]
-					RemoteService.fire("Snapshot", player, buf, if p then p.volts else 0)
-				end
-			end
+			sendSnapshot(match)
 			if match.unitsDirty then
 				match.unitsDirty = false
 				broadcast(match, "MatchEvent", { type = "units", units = unitList(match) })
