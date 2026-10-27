@@ -2,6 +2,10 @@
 --[[
 	모든 소스(.luau)가 Luau 로 컴파일되는지 확인한다(문법 오류 검사).
 	서버·클라이언트 스크립트는 Roblox API 를 써서 Lune 에서 실행할 수 없으므로 컴파일만 본다.
+	정적 검사도 함께 한다.
+	  - 모호한 호출: 줄이 `(` 로 시작하고 앞 문장이 식으로 끝나면 Luau 가 앞 식을 함수로 부른다
+	    (예전 client/Net.luau 의 `assert(...)` 다음 줄 `(folder:WaitForChild(...))` 버그). 그런 줄을 찾으면 실패.
+	  - 문구 키: src 에 문자열로 쓴 "err.* / msg.* / shop.* / ui.* / tut.*" 키가 Strings 표에 모두 있는지.
 	사용: lune run tests/check_compile.luau
 ]]
 
@@ -12,6 +16,86 @@ local process = require("@lune/process")
 local failures = 0
 local count = 0
 
+-- 앞 줄이 이렇게 끝나면 다음 줄의 `(` 는 새 문장/식의 시작이라 안전하다.
+local SAFE_ENDINGS = {
+	"then",
+	"do",
+	"else",
+	"repeat",
+	"(",
+	"{",
+	",",
+	"=",
+	"..",
+	"and",
+	"or",
+	"not",
+	"return",
+	"[",
+	"+",
+	"-",
+	"*",
+	"/",
+}
+
+local function endsSafely(line: string): boolean
+	local trimmed = line:gsub("%-%-.*$", ""):gsub("%s+$", "")
+	if trimmed == "" then
+		return true
+	end
+	-- 함수 머리(`function f(a): T`) 다음 줄은 몸통의 첫 문장이다
+	if
+		trimmed:match("^%s*local%s+function[%s%(]")
+		or trimmed:match("^%s*function[%s%(]")
+		or trimmed:match("function%s*%(.*%)[^%)]*$")
+	then
+		return true
+	end
+	for _, ending in SAFE_ENDINGS do
+		if trimmed:sub(-#ending) == ending then
+			local before = trimmed:sub(-#ending - 1, -#ending - 1)
+			-- 키워드는 단어 경계여야 한다(예: "undo" 가 "do" 로 끝나는 것으로 보지 않게)
+			if not ending:match("^%a+$") or before == "" or not before:match("[%w_]") then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function checkAmbiguousCalls(path: string, source: string)
+	local previous = ""
+	local inBlockComment = false
+	for lineNumber, line in source:split("\n") do
+		if inBlockComment then
+			if line:find("]]", 1, true) then
+				inBlockComment = false
+			end
+			continue
+		end
+		if line:match("^%s*%-%-%[%[") then
+			inBlockComment = not line:find("]]", 1, true)
+			continue
+		end
+		if line:match("^%s*%-%-") or line:match("^%s*$") then
+			continue
+		end
+		-- StyLua 가 이어 붙인 모양: `assert(...)(` — 값을 돌려주지 않는 내장 함수의 결과를 다시 부른다
+		for _, builtin in { "assert", "print", "warn", "error" } do
+			local rest = line:match("^%s*" .. builtin .. "(%b().*)$")
+			if rest and rest:match("^%b()%s*%(") then
+				failures += 1
+				print(("AMBIGUOUS CALL %s:%d: result of %s(...) is called"):format(path, lineNumber, builtin))
+			end
+		end
+		if line:match("^%s*%(") and not endsSafely(previous) then
+			failures += 1
+			print(("AMBIGUOUS CALL %s:%d: line starts with '(' after an expression"):format(path, lineNumber))
+		end
+		previous = line
+	end
+end
+
 local function walk(dir: string)
 	for _, entry in fs.readDir(dir) do
 		local path = dir .. "/" .. entry
@@ -19,11 +103,13 @@ local function walk(dir: string)
 			walk(path)
 		elseif entry:match("%.luau$") then
 			count += 1
-			local ok, err = pcall(luau.compile, fs.readFile(path))
+			local source = fs.readFile(path)
+			local ok, err = pcall(luau.compile, source)
 			if not ok then
 				failures += 1
 				print("COMPILE ERROR " .. path .. ": " .. tostring(err))
 			end
+			checkAmbiguousCalls(path, source)
 		end
 	end
 end
@@ -42,5 +128,37 @@ end
 walk("tests/mocks")
 walk("tests/lib")
 walk("scripts")
+
+-- 문구 키 검사
+local stringsSource = fs.readFile("src/shared/Game/Locale/Strings.luau")
+local known: { [string]: boolean } = {}
+for key in stringsSource:gmatch('%["([%w_%.]+)"%]%s*=') do
+	known[key] = true
+end
+local missingKeys = 0
+local function scanKeys(dir: string)
+	for _, entry in fs.readDir(dir) do
+		local path = dir .. "/" .. entry
+		if fs.isDir(path) then
+			scanKeys(path)
+		elseif entry:match("%.luau$") and path ~= "src/shared/Game/Locale/Strings.luau" then
+			for key in fs.readFile(path):gmatch('"((%a+)%.[%w_%.]+)"') do
+				local prefix = key:match("^(%a+)%.")
+				local isMessage = prefix == "err"
+					or prefix == "msg"
+					or prefix == "shop"
+					or prefix == "ui"
+					or prefix == "tut"
+				-- "ui.stage_" .. x 처럼 이어 붙이는 접두사는 건너뛴다
+				if isMessage and not key:match("[_%.]$") and not known[key] then
+					missingKeys += 1
+					print(("MISSING STRING %s: %s"):format(path, key))
+				end
+			end
+		end
+	end
+end
+scanKeys("src")
+failures += missingKeys
 print(("compiled %d files, %d failure(s)"):format(count, failures))
 process.exit(if failures > 0 then 1 else 0)
