@@ -1,6 +1,8 @@
 --!strict
 --[[
 	플레이어 프로필(DataStore 에 저장되는 값). 버전이 바뀌면 ProfileMigrations 에 단계를 추가한다.
+	  v1: 첫 버전
+	  v2: tutorialDone(불리언) → tutorial{ step, done }, 진행 중인 판 resume, 세션 지표 stats
 ]]
 
 export type LevelRecord = {
@@ -15,6 +17,26 @@ export type LevelRecord = {
 export type BuildItem = { piece: string, rot: number, x: number, y: number, z: number }
 export type Build = { name: string, items: { BuildItem }, updatedAt: number }
 
+-- 접속이 끊긴 판을 다시 열 때 쓰는 값(캠페인·오늘의 퍼즐만). levelId == "" 이면 없음.
+export type Resume = {
+	levelId: string,
+	mode: string,
+	day: number,
+	items: { BuildItem },
+	moves: number,
+	elapsed: number,
+	hintsUsed: number,
+	savedAt: number,
+}
+
+export type Stats = {
+	sessions: number,
+	playSeconds: number,
+	firstDay: number,
+	lastDay: number,
+	daysPlayed: number,
+}
+
 export type Profile = {
 	version: number,
 	createdAt: number,
@@ -27,13 +49,28 @@ export type Profile = {
 	sandbox: { builds: { [string]: Build }, published: string },
 	likes: { received: number, day: number, given: { number } },
 	skin: string,
-	tutorialDone: boolean,
+	tutorial: { step: number, done: boolean },
+	resume: Resume,
+	stats: Stats,
 	receipts: { string },
 }
 
 local ProfileTemplate = {}
 
-ProfileTemplate.VERSION = 1
+ProfileTemplate.VERSION = 2
+
+function ProfileTemplate.emptyResume(): Resume
+	return {
+		levelId = "",
+		mode = "",
+		day = -1,
+		items = {},
+		moves = 0,
+		elapsed = 0,
+		hintsUsed = 0,
+		savedAt = 0,
+	}
+end
 
 function ProfileTemplate.new(): Profile
 	return {
@@ -48,7 +85,9 @@ function ProfileTemplate.new(): Profile
 		sandbox = { builds = {}, published = "" },
 		likes = { received = 0, day = -1, given = {} },
 		skin = "basic",
-		tutorialDone = false,
+		tutorial = { step = 0, done = false },
+		resume = ProfileTemplate.emptyResume(),
+		stats = { sessions = 0, playSeconds = 0, firstDay = -1, lastDay = -1, daysPlayed = 0 },
 		receipts = {},
 	}
 end

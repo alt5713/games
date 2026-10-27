@@ -6,6 +6,10 @@
 	  - 모드: campaign(레벨) · daily(오늘의 퍼즐) · weekly(주간 대결) · versus(친구 대결) · sandbox(자유 모드)
 	  - 힌트: campaign·daily 에서만. 쓰면 그 판 별 최대 2개(Stars).
 	  - 스킵: campaign 에서만, 스킵 토큰 1개.
+	  - 재접속 복원: campaign·daily 판은 바뀔 때마다 profile.resume 에 적어 두고(저장은 자동 저장·퇴장 저장),
+	    다시 들어오면 같은 판을 열어 조각을 서버 규칙(Board.place)으로 다시 놓는다. 힌트 사용·이동 수·시간도 이어진다.
+	    "나가기"를 누르거나 완성·스킵하면 지운다. 주간·대결은 기록 경쟁이라 복원하지 않는다.
+	  - "처음부터"를 눌러도 그 판에서 쓴 힌트 수는 남는다(힌트 → 별 최대 2개 규칙을 초기화로 피하지 못하게).
 ]]
 
 local Players = game:GetService("Players")
@@ -47,6 +51,8 @@ local sessions: { [Player]: Session } = {}
 local solutionCache: { [string]: { Solver.Placement } } = {}
 
 local HINT_MODES = { campaign = true, daily = true }
+
+PuzzleService.RESUME_CHARACTER_WAIT = 10
 
 local function referenceSolution(level: Levels.Level): { Solver.Placement }?
 	local cached = solutionCache[level.id]
@@ -124,6 +130,37 @@ function PuzzleService.session(player: Player): Session?
 	return sessions[player]
 end
 
+-- 진행 중인 판을 프로필에 적어 둔다(캠페인·오늘의 퍼즐만).
+local function rememberResume(player: Player, session: Session)
+	local level = session.level
+	if level == nil or not Progress.RESUME_MODES[session.mode] then
+		return
+	end
+	local profile = DataService.get(player)
+	if profile == nil then
+		return
+	end
+	if session.finished then
+		Progress.clearResume(profile)
+		return
+	end
+	Progress.saveResume(profile, os.time(), {
+		levelId = level.id,
+		mode = session.mode,
+		items = Board.serialize(session.board),
+		moves = session.board.moves,
+		elapsed = elapsed(session),
+		hintsUsed = session.hintsUsed,
+	})
+end
+
+local function forgetResume(player: Player)
+	local profile = DataService.get(player)
+	if profile then
+		Progress.clearResume(profile)
+	end
+end
+
 local function teardown(player: Player)
 	local session = sessions[player]
 	if session == nil then
@@ -136,6 +173,7 @@ local function teardown(player: Player)
 end
 
 function PuzzleService.leave(player: Player)
+	forgetResume(player)
 	teardown(player)
 	PuzzleService.sync(player)
 end
@@ -153,6 +191,7 @@ local function begin(
 		return nil
 	end
 	teardown(player)
+	forgetResume(player)
 	local cell = Visual.CELL
 	local origin = plot.center - Vector3.new(math.floor(size.x / 2) * cell, 0, math.floor(size.z / 2) * cell)
 	local render =
@@ -244,6 +283,9 @@ local function complete(player: Player, session: Session)
 		{ pieces = board.placedCount, moves = board.moves, time = time, hintsUsed = session.hintsUsed }
 	local score = Stars.compute(level.stars, run)
 	BoardRenderer.celebrate(session.render)
+	if Progress.RESUME_MODES[session.mode] then
+		forgetResume(player)
+	end
 
 	local result: { [string]: any } = {
 		mode = session.mode,
@@ -322,6 +364,7 @@ local function activeSession(player: Player): Session?
 end
 
 local function afterChange(player: Player, session: Session)
+	rememberResume(player, session)
 	refresh(player, session)
 	if session.mode == "versus" then
 		Bus.boardProgress:fire(player, Board.filledCount(session.board))
@@ -418,8 +461,9 @@ function PuzzleService.start()
 		Board.clear(session.board)
 		session.board.moves = 0
 		session.finished = false
-		session.hintsUsed = 0
+		-- hintsUsed 는 그대로 둔다: 힌트를 본 뒤 "처음부터"로 별 3개를 받는 우회를 막는다.
 		session.startedAt = os.clock()
+		rememberResume(player, session)
 		refresh(player, session)
 		if session.mode == "versus" then
 			Bus.boardProgress:fire(player, 0)
@@ -451,6 +495,7 @@ function PuzzleService.start()
 		end
 		Progress.consumeHint(profile, os.time(), unlimited)
 		session.hintsUsed += 1
+		rememberResume(player, session)
 		NetService.fire(player, "Hint", hint)
 		NetService.notify(player, if hint.kind == "remove" then "msg.hint_remove" else "msg.hint_place")
 		Bus.dirty:fire(player)
@@ -485,9 +530,56 @@ function PuzzleService.start()
 		end
 	end)
 
+	-- 퇴장 저장 직전에 시간까지 적어 둔다(teardown 이 먼저 돌았으면 마지막 변경 때 값이 남아 있다).
+	Bus.playerLeaving:connect(function(player: Player)
+		local session = sessions[player]
+		if session then
+			rememberResume(player, session)
+		end
+	end)
+
+	Bus.profileLoaded:connect(function(player: Player)
+		local profile = DataService.get(player)
+		if profile == nil then
+			return
+		end
+		local resume, level = Progress.resumeFor(profile, os.time())
+		if resume == nil or level == nil then
+			Progress.clearResume(profile)
+			return
+		end
+		-- 텔레포트·이동 고정에 캐릭터가 필요하다. 잠깐 기다린다.
+		local deadline = os.clock() + PuzzleService.RESUME_CHARACTER_WAIT
+		while player.Character == nil and player.Parent ~= nil and os.clock() < deadline do
+			task.wait(0.25)
+		end
+		if player.Parent == nil or sessions[player] ~= nil then
+			return
+		end
+		PuzzleService.restore(player, resume, level)
+	end)
+
 	Players.PlayerRemoving:Connect(function(player)
 		teardown(player)
 	end)
+end
+
+-- 저장된 진행 중인 판을 다시 연다. 조각은 Board.place 로 하나씩 다시 놓아 서버 규칙으로 검증한다
+-- (저장 데이터가 깨졌거나 레벨이 바뀌었으면 맞지 않는 조각은 건너뛴다).
+function PuzzleService.restore(player: Player, resume: any, level: Levels.Level): boolean
+	local items = table.clone(resume.items)
+	local moves, spent, hintsUsed = resume.moves, resume.elapsed, resume.hintsUsed
+	if not PuzzleService.startLevel(player, resume.mode, level) then
+		return false
+	end
+	local session = sessions[player]
+	Board.load(session.board, items)
+	session.board.moves = math.max(moves, session.board.placedCount)
+	session.hintsUsed = hintsUsed
+	session.startedAt = os.clock() - spent
+	NetService.notify(player, "msg.resumed", { name = level.name })
+	afterChange(player, session)
+	return true
 end
 
 -- 자유 모드 저장/불러오기에서 쓴다.

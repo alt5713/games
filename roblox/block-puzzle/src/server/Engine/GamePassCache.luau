@@ -77,6 +77,16 @@ function GamePassCache.isKnown(self: GamePassCache, userId: number, passId: numb
 	return userCache ~= nil and userCache[passId] ~= nil
 end
 
+-- 캐시를 무시하고 API 로 다시 확인한다(구매 완료 신호를 그대로 믿지 않기 위해).
+-- 반환: 보유 여부, 확정 여부
+function GamePassCache.verify(self: GamePassCache, userId: number, passId: number): (boolean, boolean)
+	local userCache = self.cache[userId]
+	if userCache then
+		userCache[passId] = nil
+	end
+	return GamePassCache.owns(self, userId, passId)
+end
+
 function GamePassCache.clear(self: GamePassCache, userId: number)
 	self.cache[userId] = nil
 end

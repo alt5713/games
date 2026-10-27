@@ -9,7 +9,11 @@
 	- load: UpdateAsync 로 락을 잡는다. 다른 서버가 lockTimeout 안에 잡고 있으면 재시도하고,
 	        그보다 오래된 락(서버 크래시)은 가져온다.
 	- save: 락이 여전히 우리 것일 때만 기록한다. 아니면 세션을 lost 로 표시하고 기록하지 않는다.
-	- release=true 로 저장하면 락을 푼다(플레이어 퇴장·서버 종료).
+	- release=true 로 저장하면 락을 푼다(플레이어 퇴장·서버 종료). 해제 저장은 재시도를 2번 더 한다.
+	- 재시도 간격은 지수적으로 늘린다(retryDelay × 2^(n-1), 최대 maxDelay).
+	- 해제 저장이 끝내 실패해 락이 남아도, 같은 서버(jobId)에 그 세션이 더 이상 살아 있지 않으면
+	  다음 로드가 바로 가져온다(퇴장 저장 실패 후 같은 서버 재접속이 lockTimeout 동안 막히지 않게).
+	- 자동 저장이 락 시간을 갱신하므로(heartbeat) lockTimeout 은 자동 저장 간격의 몇 배면 충분하다.
 
 	Roblox API 는 생성자에 주입하므로 tests/mocks 로 헤드리스 테스트한다.
 ]]
@@ -28,6 +32,7 @@ export type Options = {
 	loadAttempts: number?,
 	retryDelay: number?,
 	saveAttempts: number?,
+	maxDelay: number?,
 }
 
 export type Session = {
@@ -49,9 +54,18 @@ export type SessionStore = {
 	loadAttempts: number,
 	retryDelay: number,
 	saveAttempts: number,
+	maxDelay: number,
+	-- 이 서버에서 지금 살아 있는 세션(key → sessionId)
+	live: { [string]: string },
 }
 
 local SessionStore = {}
+
+local function backoff(self: SessionStore, attempt: number): number
+	return math.min(self.maxDelay, self.retryDelay * 2 ^ (attempt - 1))
+end
+
+SessionStore.backoff = backoff
 
 local function deepCopy(value: any): any
 	if type(value) ~= "table" then
@@ -81,6 +95,8 @@ function SessionStore.new(options: Options): SessionStore
 		loadAttempts = options.loadAttempts or 6,
 		retryDelay = options.retryDelay or 3,
 		saveAttempts = options.saveAttempts or 3,
+		maxDelay = options.maxDelay or 15,
+		live = {},
 	}
 end
 
@@ -105,7 +121,15 @@ function SessionStore.load(
 				record = record or { data = nil, meta = { createdAt = now, saveCount = 0 } }
 				record.meta = record.meta or { createdAt = now, saveCount = 0 }
 				local lock = record.meta.lock
-				if lock and lock.sessionId ~= sessionId and now - (lock.time or 0) < self.lockTimeout then
+				local staleHere = lock ~= nil
+					and lock.jobId == self.jobId
+					and self.live[key] ~= lock.sessionId
+				if
+					lock
+					and lock.sessionId ~= sessionId
+					and not staleHere
+					and now - (lock.time or 0) < self.lockTimeout
+				then
 					outcome = "locked"
 					return nil
 				end
@@ -138,6 +162,7 @@ function SessionStore.load(
 				end
 				data = preparedData
 			end
+			self.live[key] = sessionId
 			return {
 				key = key,
 				sessionId = sessionId,
@@ -151,7 +176,7 @@ function SessionStore.load(
 
 		lastReason = if outcome == "locked" then "locked" else "error"
 		if attempt < self.loadAttempts then
-			self.wait(self.retryDelay * attempt)
+			self.wait(backoff(self, attempt))
 		end
 	end
 	return nil, lastReason
@@ -165,7 +190,13 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 	if not session.active then
 		return false
 	end
-	for attempt = 1, self.saveAttempts do
+	local function forget()
+		if self.live[session.key] == session.sessionId then
+			self.live[session.key] = nil
+		end
+	end
+	local attempts = if release then self.saveAttempts + 2 else self.saveAttempts
+	for attempt = 1, attempts do
 		local now = self.now()
 		local stillOurs = false
 		local payload = deepCopy(session.data)
@@ -191,16 +222,23 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 				-- 다른 서버가 락을 가져갔다. 더 이상 이 세션으로 덮어쓰지 않는다.
 				session.lost = true
 				session.active = false
+				forget()
 				return false
 			end
 			if release then
 				session.active = false
+				forget()
 			end
 			return true
 		end
-		if attempt < self.saveAttempts then
-			self.wait(attempt)
+		if attempt < attempts then
+			self.wait(backoff(self, attempt))
 		end
+	end
+	if release then
+		-- 끝내 실패: 이 서버에서는 세션을 끝낸다. 남은 락은 같은 서버 재접속이면 바로, 아니면 lockTimeout 뒤 풀린다.
+		session.active = false
+		forget()
 	end
 	return false
 end

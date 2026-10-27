@@ -58,7 +58,8 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 		skin = Progress.skinFor(profile, ctx.passes),
 		passes = table.clone(ctx.passes),
 		unlockedPieces = Progress.unlockedPieces(profile),
-		tutorialDone = profile.tutorialDone,
+		tutorial = { step = profile.tutorial.step, done = profile.tutorial.done },
+		tutorialDone = profile.tutorial.done,
 	}
 end
 

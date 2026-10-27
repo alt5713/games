@@ -66,9 +66,11 @@ function DataService.init()
 		newSessionId = function()
 			return HttpService:GenerateGUID(false)
 		end,
-		lockTimeout = 30 * 60,
+		-- 자동 저장(90초)이 락을 갱신하므로 10분이면 6번 넘게 저장이 실패한 서버의 락만 가져온다.
+		lockTimeout = 10 * 60,
 		loadAttempts = 6,
-		retryDelay = 2,
+		retryDelay = 1,
+		maxDelay = 8,
 		saveAttempts = 3,
 	})
 end

@@ -50,6 +50,10 @@ end
 
 function MockDataStore:UpdateAsync(key, transform)
 	self:_maybeFail()
+	if self.delay then
+		-- 느린 DataStore 흉내(동시 처리 경합 테스트용): 그 사이에 다른 요청이 들어올 수 있다
+		task.wait(self.delay)
+	end
 	local result = transform(deepCopy(self.data[key]))
 	if result == nil then
 		return nil

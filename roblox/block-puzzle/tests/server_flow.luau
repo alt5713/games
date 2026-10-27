@@ -47,13 +47,13 @@ roblox.implementMethod("Model", "PivotTo", function() end)
 
 local playerAdded, playerRemoving = signal(), signal()
 local players = {}
-local function makePlayer(userId, name)
+local function makePlayer(userId, name, character)
 	return {
 		UserId = userId,
 		Name = name,
 		DisplayName = name,
 		Parent = {},
-		Character = nil,
+		Character = character,
 		kicked = nil,
 		Kick = function(self, reason)
 			self.kicked = reason
@@ -64,11 +64,14 @@ end
 local datastores = {}
 local MockDataStore -- 아래에서 로드
 
+local ownedPasses = {}
 local marketplace = {
 	PromptGamePassPurchaseFinished = signal(),
 	prompts = {},
-	UserOwnsGamePassAsync = function()
-		return false
+	ownsCalls = 0,
+	UserOwnsGamePassAsync = function(self, userId, passId)
+		self.ownsCalls += 1
+		return ownedPasses[userId .. ":" .. passId] == true
 	end,
 	PromptProductPurchase = function(self, player, id)
 		table.insert(self.prompts, { player = player, id = id })
@@ -168,6 +171,7 @@ rawset(Server.Services.NetService, "_filePath", process.cwd .. "/tests/lib/FakeN
 local Monetization = virtualRequire(Shared.Game.Config.Monetization)
 Monetization.productByKey.hint_pack_3.id = 9001
 Monetization.productByKey.skip_token.id = 9002
+Monetization.passByKey.skin_pack.id = 7001
 
 local Levels = virtualRequire(Shared.Levels)
 local Solver = virtualRequire(Shared.Puzzle.Solver)
@@ -406,6 +410,85 @@ check("state sync carries progress", function()
 	assert(state.receipts == nil)
 end)
 
+check("server validates every placement (inventory, overlap, bounds, no board)", function()
+	Net.call(A, "StartLevel", "t04_bench")
+	local session = PuzzleService.session(A)
+	Net.call(A, "Place", "bar4", 1, 0, 0, 0)
+	assert(Net.last(A, "Notify") == "err.no_piece", "piece not given in this level")
+	Net.call(A, "Place", "cube", 1, 0, 0, 0)
+	Net.call(A, "Place", "cube", 1, 0, 0, 0)
+	assert(Net.last(A, "Notify") == "err.overlap", "overlap")
+	Net.call(A, "Place", "cube", 1, 20, 0, 0)
+	assert(Net.last(A, "Notify") == "err.out_of_bounds", "outside the work table")
+	Net.call(A, "Place", "cube", 1, 0, -1, 0)
+	assert(Net.last(A, "Notify") == "err.out_of_bounds", "below the floor")
+	assert(session.board.placedCount == 1 and session.board.inventory.cube == 1, "only one cube placed")
+	-- 클라이언트가 남은 조각 수를 속여도 서버 인벤토리로만 판정한다
+	Net.call(A, "Place", "cube", 1, 2, 0, 0)
+	Net.call(A, "Place", "cube", 1, 1, 0, 0)
+	assert(Net.last(A, "Notify") == "err.no_piece", "no third cube")
+	Net.call(A, "LeaveBoard")
+	Net.call(A, "Place", "cube", 1, 0, 0, 0)
+	assert(Net.last(A, "Notify") == "err.no_board", "no board after leaving")
+end)
+
+check("reset keeps the hint star cap", function()
+	Net.call(A, "StartLevel", "t02_little_tower")
+	Net.call(A, "RequestHint")
+	local hint = Net.last(A, "Hint")
+	assert(hint and hint.kind == "place", "hint")
+	Net.call(A, "ResetBoard")
+	assert(PuzzleService.session(A).hintsUsed == 1, "hint count survives reset")
+	solveCurrent(A)
+	local result = Net.last(A, "Result")
+	assert(result.levelId == "t02_little_tower" and result.stars == 2 and result.hintCapped, "capped")
+	Net.call(A, "LeaveBoard")
+end)
+
+check("game pass purchase signal is verified before granting", function()
+	local MonetizationService = virtualRequire(Server.Services.MonetizationService)
+	local calls = marketplace.ownsCalls
+	-- 가짜 '구매 완료' 신호(실제로는 안 삼): 반영하지 않는다
+	marketplace.PromptGamePassPurchaseFinished.fire(A, 7001, true)
+	assert(marketplace.ownsCalls == calls + 1, "asked the API again")
+	assert(MonetizationService.passesFor(A).skin_pack ~= true, "not granted without ownership")
+	-- 진짜 구매
+	ownedPasses["101:7001"] = true
+	marketplace.PromptGamePassPurchaseFinished.fire(A, 7001, true)
+	assert(MonetizationService.passesFor(A).skin_pack == true, "granted after verification")
+	assert(Net.last(A, "Notify") == "msg.purchase_thanks")
+	-- 모르는 패스 id 는 무시
+	marketplace.PromptGamePassPurchaseFinished.fire(A, 123456, true)
+end)
+
+check("concurrent receipts with a slow DataStore grant once per PurchaseId", function()
+	local store = datastores[DataService.STORE_NAME]
+	local before = DataService.get(A).hints.tokens
+	store.delay = 0.05
+	local results = {}
+	for i, id in { "C-1", "C-1", "C-2" } do
+		task.spawn(function()
+			results[i] = marketplace.ProcessReceipt({ PurchaseId = id, PlayerId = 101, ProductId = 9001 })
+		end)
+	end
+	task.wait(0.3)
+	store.delay = nil
+	local Decision = roblox.Enum.ProductPurchaseDecision
+	assert(results[1] == Decision.PurchaseGranted, "first granted")
+	assert(results[2] == Decision.NotProcessedYet, "duplicate in flight deferred")
+	assert(results[3] == Decision.PurchaseGranted, "other purchase granted")
+	assert(
+		DataService.get(A).hints.tokens == before + 6,
+		"two packs, got " .. DataService.get(A).hints.tokens
+	)
+	-- Roblox 가 미룬 영수증을 다시 부르면 중복 없이 확인만 한다
+	assert(
+		marketplace.ProcessReceipt({ PurchaseId = "C-1", PlayerId = 101, ProductId = 9001 })
+			== Decision.PurchaseGranted
+	)
+	assert(DataService.get(A).hints.tokens == before + 6)
+end)
+
 check("leaving saves and releases the lock", function()
 	playerRemoving.fire(A)
 	task.wait()
@@ -414,6 +497,57 @@ check("leaving saves and releases the lock", function()
 	assert(record.meta.lock == nil, "lock released")
 	assert(record.data.levels.t01_first_piece.stars == 3, "saved progress")
 	assert(table.find(record.data.receipts, "R-1"), "receipt id saved with the grant")
+end)
+
+check("reconnect restores the board in progress (pieces, moves, hint cap)", function()
+	Net.call(C, "StartLevel", "t01_first_piece")
+	Net.call(C, "Place", "bar2", 1, 0, 0, 0)
+	task.wait()
+	Net.call(C, "StartLevel", "t02_little_tower")
+	Net.call(C, "RequestHint")
+	local p = Net.last(C, "Hint").placement
+	Net.call(C, "Place", p.piece, p.rot, p.x, p.y, p.z)
+	-- 접속 끊김(나가기 버튼이 아님)
+	C.Parent = nil
+	table.remove(players, table.find(players, C))
+	playerRemoving.fire(C)
+	task.wait()
+	local record = datastores[DataService.STORE_NAME].data.player_103
+	assert(record.meta.lock == nil, "released")
+	assert(record.data.resume.levelId == "t02_little_tower", "resume saved")
+	assert(#record.data.resume.items == 1 and record.data.resume.hintsUsed == 1, "pieces and hints saved")
+
+	local character = {
+		FindFirstChild = function()
+			return nil
+		end,
+		FindFirstChildOfClass = function()
+			return nil
+		end,
+	}
+	local C2 = makePlayer(103, "Chan", character)
+	table.insert(players, C2)
+	playerAdded.fire(C2)
+	task.wait(0.1)
+	local session = PuzzleService.session(C2)
+	assert(session and session.level.id == "t02_little_tower", "board reopened")
+	assert(session.board.placedCount == 1 and session.hintsUsed == 1, "pieces and hints restored")
+	assert(session.board.moves >= 1, "moves restored")
+	assert(Net.count(C2, "Notify", "msg.resumed") == 1, "resume notice")
+	solveCurrent(C2)
+	local result = Net.last(C2, "Result")
+	assert(result and result.stars == 2 and result.hintCapped, "hint cap carried over")
+	assert(DataService.get(C2).resume.levelId == "", "resume cleared after clearing the level")
+	Net.call(C2, "LeaveBoard")
+end)
+
+check("pressing leave forgets the board in progress", function()
+	local C2 = players[#players]
+	Net.call(C2, "StartLevel", "t03_stepping_stones")
+	Net.call(C2, "Place", "cube", 1, 0, 0, 0)
+	assert(DataService.get(C2).resume.levelId == "t03_stepping_stones")
+	Net.call(C2, "LeaveBoard")
+	assert(DataService.get(C2).resume.levelId == "", "cleared")
 end)
 
 print(("FLOW OK: %d checks"):format(checks))

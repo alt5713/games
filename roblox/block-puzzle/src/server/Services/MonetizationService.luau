@@ -1,7 +1,7 @@
 --!strict
 --[[
 	게임 패스·개발자 상품.
-	  - 패스 보유: GamePassCache(실패는 캐시하지 않고 재시도). 구매 완료 이벤트로 즉시 반영.
+	  - 패스 보유: GamePassCache(실패는 캐시하지 않고 재시도). 구매 완료 이벤트가 오면 API 로 다시 확인하고 반영.
 	  - 개발자 상품: MarketplaceService.ProcessReceipt 는 이 파일에서 한 번만 지정한다(단일 콜백).
 	    ReceiptProcessor 가 PurchaseId 를 프로필에 기록해 같은 영수증을 두 번 지급하지 않는다.
 	  - id 가 0(아직 Creator Hub 에서 안 만듦)인 상품은 구매 창을 띄우지 않는다.
@@ -70,6 +70,18 @@ local function refreshPasses(player: Player)
 	Bus.dirty:fire(player)
 end
 
+function MonetizationService.passKeyForId(passId: number): string?
+	if type(passId) ~= "number" or passId <= 0 then
+		return nil
+	end
+	for _, pass in Monetization.passes do
+		if pass.id == passId then
+			return pass.key
+		end
+	end
+	return nil
+end
+
 local function findPlayer(userId: number): Player?
 	return Players:GetPlayerByUserId(userId)
 end
@@ -115,18 +127,27 @@ function MonetizationService.start()
 			else Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
+	-- 구매 완료 신호만 믿지 않고 UserOwnsGamePassAsync 로 다시 확인한 뒤 반영한다.
+	-- 확인 API 가 실패하면 지금은 반영하지 않고 안내만 한다(다음 접속 때 refreshPasses 가 다시 확인).
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 		if not purchased then
 			return
 		end
-		GamePassCache.grant(passCache, player.UserId, passId)
-		for _, pass in Monetization.passes do
-			if pass.id == passId then
-				local set = owned[player] or {}
-				owned[player] = set
-				set[pass.key] = true
-			end
+		local key = MonetizationService.passKeyForId(passId)
+		if key == nil then
+			return
 		end
+		local owns, known = GamePassCache.verify(passCache, player.UserId, passId)
+		if not known then
+			NetService.notify(player, "msg.purchase_pending")
+			return
+		end
+		if not owns or player.Parent == nil then
+			return
+		end
+		local set = owned[player] or {}
+		owned[player] = set
+		set[key] = true
 		NetService.notify(player, "msg.purchase_thanks")
 		Bus.passesChanged:fire(player)
 		Bus.dirty:fire(player)

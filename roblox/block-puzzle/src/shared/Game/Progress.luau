@@ -86,7 +86,8 @@ function Progress.recordClear(
 		r.bestPieces = run.pieces
 	end
 	if level.number >= 3 then
-		profile.tutorialDone = true
+		profile.tutorial.step = math.max(profile.tutorial.step, 3)
+		profile.tutorial.done = true
 	end
 	return { firstClear = firstClear, improved = r.stars > before, gained = r.stars - before, stars = r.stars }
 end
@@ -124,6 +125,69 @@ function Progress.unlockedPieces(profile: Profile): { [string]: boolean }
 		end
 	end
 	return set
+end
+
+-- ── 진행 중인 판 저장(재접속 시 복원) ─────────────────────
+-- 캠페인·오늘의 퍼즐만 저장한다. 주간·대결은 기록 경쟁이라 끊기면 처음부터(시간 조작 방지).
+
+Progress.RESUME_MODES = table.freeze({ campaign = true, daily = true })
+Progress.RESUME_MAX_AGE = 7 * 86400 -- 이보다 오래된 판은 버린다(예시 데이터)
+Progress.RESUME_MAX_ELAPSED = 24 * 3600
+
+export type ResumeInput = {
+	levelId: string,
+	mode: string,
+	items: { ProfileTemplate.BuildItem },
+	moves: number,
+	elapsed: number,
+	hintsUsed: number,
+}
+
+function Progress.saveResume(profile: Profile, now: number, input: ResumeInput)
+	if not Progress.RESUME_MODES[input.mode] or Levels.byId[input.levelId] == nil then
+		Progress.clearResume(profile)
+		return
+	end
+	local items = {}
+	for _, item in input.items do
+		table.insert(items, { piece = item.piece, rot = item.rot, x = item.x, y = item.y, z = item.z })
+	end
+	profile.resume = {
+		levelId = input.levelId,
+		mode = input.mode,
+		day = Day.index(now),
+		items = items,
+		moves = math.max(0, math.floor(input.moves)),
+		elapsed = math.clamp(input.elapsed, 0, Progress.RESUME_MAX_ELAPSED),
+		hintsUsed = math.max(0, math.floor(input.hintsUsed)),
+		savedAt = now,
+	}
+end
+
+function Progress.clearResume(profile: Profile)
+	profile.resume = ProfileTemplate.emptyResume()
+end
+
+-- 지금 이어서 할 수 있는 판(없으면 nil). 레벨이 잠겼거나, 오래됐거나, 오늘의 퍼즐 날짜가 지났으면 버린다.
+function Progress.resumeFor(profile: Profile, now: number): (ProfileTemplate.Resume?, Level?)
+	local resume = profile.resume
+	local level = Levels.byId[resume.levelId]
+	if level == nil or not Progress.RESUME_MODES[resume.mode] then
+		return nil, nil
+	end
+	if now - resume.savedAt > Progress.RESUME_MAX_AGE or resume.savedAt > now + 60 then
+		return nil, nil
+	end
+	if resume.mode == "campaign" and not Progress.isUnlocked(profile, level.number) then
+		return nil, nil
+	end
+	if
+		resume.mode == "daily"
+		and (resume.day ~= Day.index(now) or Progress.dailyLevel(Day.index(now)).id ~= level.id)
+	then
+		return nil, nil
+	end
+	return resume, level
 end
 
 -- ── 힌트 ────────────────────────────────────────────────

@@ -74,7 +74,7 @@ local function recordReceipt(profile: any, purchaseId: string, maxReceipts: numb
 	end
 end
 
--- 프로필 테이블의 정체성(다른 서비스가 참조 중)을 유지한 채 내용을 교체한다.
+-- 프로필 테이블의 정체성(다른 서비스가 참조 중)을 하위 테이블까지 유지한 채 내용을 교체한다.
 local function commit(target: any, source: any)
 	for key in target do
 		if source[key] == nil then
@@ -82,9 +82,16 @@ local function commit(target: any, source: any)
 		end
 	end
 	for key, value in source do
-		target[key] = value
+		local current = target[key]
+		if type(value) == "table" and type(current) == "table" then
+			commit(current, value)
+		else
+			target[key] = value
+		end
 	end
 end
+
+ReceiptProcessor.commit = commit
 
 function ReceiptProcessor.process(self: ReceiptProcessor, receipt: ReceiptInfo): Decision
 	local purchaseId = tostring(receipt.PurchaseId)
