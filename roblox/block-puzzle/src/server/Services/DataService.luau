@@ -61,7 +61,9 @@ end
 function DataService.init()
 	store = SessionStore.new({
 		store = pickBackingStore(),
-		jobId = if game.JobId ~= "" then game.JobId else "studio",
+		-- Studio 는 JobId 가 비어 있다. 여러 Studio 세션(팀 테스트)이 서로를 "같은 서버"로 착각해
+		-- 잠금을 바로 가져가지 않도록 세션마다 다른 이름을 붙인다.
+		jobId = if game.JobId ~= "" then game.JobId else "studio-" .. HttpService:GenerateGUID(false),
 		now = os.time,
 		wait = task.wait,
 		newSessionId = function()
