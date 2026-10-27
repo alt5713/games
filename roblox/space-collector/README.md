@@ -18,12 +18,12 @@
 | 항목 | 상태 |
 |---|---|
 | `rojo build` | ✅ `build/space-collector.rbxl`, 빌드 결과에 소스 90개 모두 들어감(`tests/check_project.luau`) |
-| Lune + TestEZ 헤드리스 테스트 | ✅ **262개 통과**, 실패 0 (폴리싱 시작 시 152개 → +110) |
+| Lune + TestEZ 헤드리스 테스트 | ✅ **264개 통과**, 실패 0 (폴리싱 시작 시 152개 → +112) |
 | Lune 스모크(실제 Roblox API 덤프로 월드·배·UI 조립) | ✅ **12개 검사 통과** (시작 시 7개) |
 | luau-lsp `--!strict` 타입 검사 | ✅ 오류 0 (시작 시 28건 → 이번에 처음 CI에 넣고 모두 고침) |
 | Selene / StyLua / 컴파일 / 금지어·비밀값 검사 | ✅ 오류·경고 0 |
 | 밸런스 시뮬레이션 | ✅ 첫 15분 목표 이정표 모두 충족 (`docs/balance.md`) |
-| 공통 엔진을 쓰는 C "별광맥 항로" | ✅ 바뀐 엔진으로 C 의 CI 전체 통과(C 100개 + 엔진 262개, 타입 0, 빌드 검사 0 누락) |
+| 공통 엔진을 쓰는 C "별광맥 항로" | ✅ 바뀐 엔진으로 C 의 CI 전체 통과(C 100개 + 엔진 264개, 타입 0, 빌드 검사 0 누락) |
 | **Roblox Studio 실제 플레이** | ⚠️ **아직 못 해 봄**(이 작업 환경에 Studio 없음). 8절 체크리스트로 사람이 확인해야 합니다 |
 | 게임 패스·개발자 상품 id | ⚠️ 전부 `0`(아직 없음) → 상점 버튼은 "준비 중" |
 
@@ -92,7 +92,7 @@ rojo build default.project.json -o build/space-collector.rbxl
 | 4 리텐션·지표 | `63545ac` | 튜토리얼 **3단계 묶음 + 묶음 보상**, 출석 창 자동 열기·내일 보상 미리 보기, **친구 초대 보너스는 꾸미기만**, AnalyticsService **온보딩 퍼널·세션 길이 퍼널**·경제 이벤트, 프로필 **v2 마이그레이션** |
 | 5 수익화 | `bfb7b86` | 상품을 편의·외형·시간 절약으로 분류해 정책 테스트, 가격·구성은 **그대로 두고 예시 데이터 표시**, ProcessReceipt **멱등 처리 종단 테스트**(실제 저장 계층 사용) |
 | 6 UI/UX | `62451af` | **한국어+영어 문자열 표**(로캘 자동 선택 + 언어 버튼), **터치 버튼 56px 기준·작은 화면에서도 44pt 이상**, 폰 가로 화면 메뉴 2줄 격자, 고지 문구 표시 |
-| 7 셀프 리뷰 | (이 커밋) | 독립 리뷰로 찾은 문제 수정(9절), README 정리 |
+| 7 셀프 리뷰 | (마지막 커밋) | 독립 리뷰로 찾은 5건 수정(9절), README 정리 |
 
 ### 2-1. Phase 2 에서 고친 버그
 
@@ -101,7 +101,7 @@ rojo build default.project.json -o build/space-collector.rbxl
 | 저장 경합 | 자동 저장이 늦게 실행되면 **먼저 복사해 둔 옛 데이터**가 그 사이 저장된 영수증 지급을 덮어쓸 수 있었음 | 저장할 데이터를 `UpdateAsync` 변환 함수가 **실제로 실행되는 순간**에 복사(`SessionStore.save`) |
 | 세션 잠금 | 이전 서버가 크래시하면 잠금이 **30분** 동안 안 풀려 그동안 접속 불가 | 약 30초(5번) 기다려도 안 풀리면 **넘겨받기**(`forceLoadAfter`). 옛 서버는 다음 저장에서 lost 를 보고 더 쓰지 않음 |
 | 저장 재시도 | 퇴장 저장도 3번만 시도 | 퇴장(해제) 저장은 5번(`releaseAttempts`), DataStore 요청 예산이 0 이면 잠깐 대기(`budget`) |
-| 퇴장 처리 | `Bus.playerLeaving` 이 프로필을 지운 **뒤**에 와서, 퇴장 직전 정리(C 의 워프 도착 처리 등)가 프로필을 못 읽음 | `Engine/SessionRegistry`: 정리 훅 → 대장에서 제거 → 해제 저장, 한 번만. 서버 종료 대기 카운트 버그도 수정 |
+| 퇴장 처리 | `Bus.playerLeaving` 이 프로필을 지운 **뒤**에 와서, 퇴장 직전 정리(C 의 워프 도착 처리 등)가 프로필을 못 읽음 | `Engine/SessionRegistry`: 정리 훅 → 해제 저장 → 대장에서 제거, 한 번만(Phase 7 에서 순서 바로잡음). 서버 종료 대기 카운트 버그도 수정 |
 | 데이터 손상 | 필드 하나가 손상(예: 테이블 자리에 문자열, NaN)되면 **로드가 매번 실패**해 계정을 영영 못 씀 | `Migrations.repair`: 타입이 틀린 값·NaN·무한대를 기본값으로 되돌리고 고친 경로를 기록 |
 | 순간이동 검증 | ① `Board` 를 1초마다 보내면 이동 검사 유예가 **계속 이어져** 자유 순간이동 ② 유예 중에는 행성 밖 검사도 꺼짐 ③ 검사(0.5초) 사이에 패드로 순간이동해 바로 `Sell` 하면 판매됨 | ① 유예는 "묶임 → 조종" 전환 때만 ② 행성 밖은 항상 되돌림, 유예 중에도 큰 이동은 되돌림(`MovementGuard.observeStrict`) ③ 판매·흡입은 `ShipService.trustedPosition`(검사 사이 불가능한 이동이면 마지막 확인 위치) |
 | 리스폰·재접속 | 배가 월드 아래로 떨어져 엔진이 지우면 **다시 들어올 때까지 배 없음** | 다음 이동 검사에서 감지해 다시 만듦. 같은 서버 빠른 재접속은 이전 세션 해제 후 로드(기존 동작 유지, 테스트 추가) |
@@ -267,20 +267,20 @@ roblox/space-collector/
 ├─ src/client/                 Main(★) · Net · Store · UI(Theme · Make · Layout★ · Locale★)
 │                              Controllers(Flight · Suction · Hud★ · Menus★ · Tutorial★ · Effects · Toast)
 └─ tests/  run_tests · smoke(★ 12) · check_compile · check_project(★) · lib/VirtualGame · mocks · balance/BalanceSim(★)
-           specs/ 22개 파일 262개
+           specs/ 22개 파일 264개
 ```
 
 **C 와 함께 쓰는 파일:** `src/shared/Engine/**`, `src/server/Engine/**`, `src/server/Bus.luau`, Services 의 Net·Data·Monetization·Friend·Leaderboard, client 의 Net·Store·UI/Make·Controllers/Toast. 이번 변경은 모두 **추가만** 했고(새 함수·선택 옵션·선택 필드), 기존 함수의 이름·인자·결과는 그대로입니다. C 의 CI 로 확인했습니다.
 
-### 테스트 결과 (262개, 실패 0)
+### 테스트 결과 (264개, 실패 0)
 
 | 파일 | 개수 | 파일 | 개수 |
 |---|---|---|---|
 | Balance(★) | 6 | Purchases | 8 |
 | Content | 7 | ReceiptProcessor | 11 |
-| Economy | 13 | Retention(★) | 18 |
+| Economy | 13 | Retention(★) | 19 |
 | Events | 8 | Rewards | 13 |
-| Extensions | 8 | Robustness(★) | 17 |
+| Extensions | 8 | Robustness(★) | 18 |
 | Foundation(★) | 17 | Security | 9 |
 | GameFlow | 21 | SessionStore | 10 |
 | MarketEngine | 11 | Suction | 14 |
@@ -288,7 +288,7 @@ roblox/space-collector/
 | Monetization(★) | 16 | TravelContractEngine | 13 |
 | Persistence | 8 | Progression | 20 |
 
-스모크 12개: 월드·수집물·배 5종·거대 잔해·UI 조립·이동 검사 2·★순간이동 후 신뢰 위치·★재탑승 유예·★사라진 배·★분석/초대 서비스·★터치 크기와 언어 전환·Net 전송.
+스모크 12개: 월드·수집물·배 5종·거대 잔해·UI 조립·이동 검사 2·★순간이동 후 신뢰 위치·★재탑승·내렸다 타기 유예·★사라진 배·★분석/초대 서비스·★터치 크기와 언어 전환·Net 전송.
 
 ---
 
@@ -347,7 +347,25 @@ roblox/space-collector/
 
 ## 9. 셀프 리뷰 (Phase 7)
 
-(독립 리뷰 진행 중 — 결과와 수정 내용을 Phase 7 커밋에서 채웁니다.)
+Phase 1~6 을 마친 뒤, 제 결론을 주지 않고 코드만 넘긴 **독립 리뷰**(별도 에이전트, 읽기 전용)를 돌렸습니다. 5건이 나왔고 모두 코드로 확인한 뒤 고쳤습니다.
+
+| # | 심각도 | 문제 | 수정 | 회귀 테스트 |
+|---|---|---|---|---|
+| 1 | 높음 | Phase 2 의 `SessionRegistry.release` 가 저장 **전에** 대장에서 세션을 빼서, 마지막 플레이어가 나갈 때 `BindToClose` 가 기다릴 것이 없다고 보고 서버가 꺼질 수 있었음(퇴장 저장 유실 + 잠금 30초 남음) | 해제 저장이 끝날 때까지 대장에 남김(그동안 save·autosave·중복 release 는 무시) | Robustness: 대기 중 count·get·save·release 확인 |
+| 2 | 중상 | 배를 다시 만들 때(`SetTrail`·배 구매·VIP 갱신) **지금 위치**를 써서, 순간이동 → `SetTrail("default")` 로 그 자리를 정상 위치로 인정받을 수 있었음 | 다시 만들 때 마지막 검증 위치(`lastGood`) 사용 | (Studio 확인 항목, 8-1) |
+| 3 | 중 | 내렸다 다시 타면 유예가 또 생겨 "내리기 → 타기 → 빠르게 날기" 반복으로 속도 핵 | 유예는 서버가 옮긴 직후(placeAt) 첫 탑승에만(`pendingGrace`) | 스모크: 내렸다 다시 타도 유예 없음 |
+| 4 | 중하 | 1 과 같은 원인으로 리더보드의 `PlayerRemoving` 이 프로필을 못 읽어 마지막 점수가 순위표에 안 올라감(C 도 영향) | 1 의 수정으로 해결(해제 저장 끝날 때까지 읽을 수 있음) | 1 과 같은 테스트 |
+| 5 | 낮음 | v1 → v2 이전에서 튜토리얼을 **건너뛴** 플레이어도 수료자로 처리(탐험가 꼬리 빛·퍼널 전부 보냄) | 건너뛴 경우 실제로 마친 단계까지만 | Retention: 건너뛴 v1 플레이어 |
+
+리뷰가 문제없다고 확인한 것: AnalyticsService·DataStore 예산·GetJoinData·LocalizationService·UIGridLayout API 사용, 영수증 멱등성, 묶음 보상 1회, 이전·복구 순서, C 와의 공유 파일 호환(C 의 설정에 필요한 필드가 모두 있음).
+
+**남은 한계(정직하게)**
+- **Studio·실기기에서 돌려 보지 못했습니다.** 물리 조종감, 이동 검사 오탐 여부, 모바일 버튼 배치(조이스틱과 겹침), 결제 창, AnalyticsService 실제 기록은 8-1 체크리스트로 확인해야 합니다.
+- 배 물리는 클라이언트가 소유하므로 이동 검사는 "되돌리기" 방식입니다. 허용 여유(1.6배 + 12) 안의 작은 속도 핵은 통과할 수 있습니다(흡입·판매 결과는 서버가 정하므로 피해는 제한적).
+- 리뷰 2번(다시 만들기 위치)은 `ShipService.spawn` 이 실제 DataService 를 필요로 해 헤드리스 테스트를 못 붙였습니다.
+- 밸런스 시뮬레이터는 단순 모형이라 실제 아이 플레이와 차이가 있습니다(특히 튜토리얼 시간).
+- 오늘의 의뢰 진행은 자동 저장(90초)·퇴장 때만 저장됩니다. 서버 크래시 시 최대 90초 진행이 사라질 수 있습니다(결제는 즉시 저장).
+- 아트·사운드는 자리표시입니다.
 
 ---
 

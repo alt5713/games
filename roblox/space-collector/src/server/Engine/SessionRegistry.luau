@@ -3,7 +3,9 @@
 	플레이어 ↔ 저장 세션 대장(DataService 의 본체). Roblox API 를 모르는 순수 모듈이라 헤드리스 테스트한다.
 
 	  - release(owner): 퇴장·서버 종료가 겹쳐도 한 번만 실행한다. onLeaving(owner) 는 프로필을 아직 읽을 수
-	    있을 때 부른다(퇴장 직전 정리: 워프 도착 처리 등). 그 뒤 대장에서 빼고 잠금 해제 저장을 한다.
+	    있을 때 부른다(퇴장 직전 정리: 워프 도착 처리 등). 해제 저장이 끝날 때까지 세션은 대장에 남아
+	    get 으로 읽을 수 있고(다른 PlayerRemoving 처리기용) count 에 잡힌다(BindToClose 가 기다리게).
+	    그동안 save·autosave·release 는 아무것도 안 한다.
 	  - autosave(onLost): 활성 세션을 모두 저장하고, 다른 서버에 잠금을 빼앗긴 세션은 onLost 로 알린다.
 	  - releaseAll(): 서버 종료(BindToClose)용. 모든 세션을 동시에 해제 저장한다(spawn 주입).
 ]]
@@ -77,8 +79,8 @@ function SessionRegistry.release(self: Registry, owner: any): boolean
 	if not ok then
 		self.log("onLeaving error: " .. tostring(err))
 	end
-	self.sessions[owner] = nil
 	local saved = SessionStore.save(self.store, session, true)
+	self.sessions[owner] = nil
 	self.releasing[owner] = nil
 	if not saved then
 		self.log("release save failed for " .. tostring(owner))
@@ -103,7 +105,9 @@ end
 function SessionRegistry.releaseAll(self: Registry, onDone: (() -> ())?): number
 	local owners = {}
 	for owner in self.sessions do
-		table.insert(owners, owner)
+		if not self.releasing[owner] then
+			table.insert(owners, owner)
+		end
 	end
 	for _, owner in owners do
 		self.spawn(function()

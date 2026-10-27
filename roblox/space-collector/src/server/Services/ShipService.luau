@@ -42,6 +42,7 @@ type Record = {
 	lastGood: CFrame,
 	lastCheck: number,
 	sucking: boolean,
+	pendingGrace: boolean, -- 서버가 옮긴 뒤(placeAt) 첫 탑승에만 유예를 준다
 }
 
 local records: { [Player]: Record } = {}
@@ -214,6 +215,7 @@ local function buildModel(player: Player, shipId: string, trailId: string, vip: 
 		lastGood = hull.CFrame,
 		lastCheck = os.clock(),
 		sucking = false,
+		pendingGrace = false,
 	}
 end
 
@@ -312,6 +314,8 @@ function ShipService.board(player: Player): boolean
 		return false
 	end
 	local wasAnchored = record.hull.Anchored
+	local grant = wasAnchored and record.pendingGrace
+	record.pendingGrace = false
 	setAnchored(record, false)
 	if record.seat.Occupant ~= humanoid then
 		-- 캐릭터를 좌석 위로 옮긴 뒤 앉힌다
@@ -329,11 +333,13 @@ function ShipService.board(player: Player): boolean
 		end
 	end)
 	if wasAnchored then
-		-- 묶임(서버 소유) → 플레이어 조종으로 바뀌는 순간에만 물리 튐 유예를 준다.
-		-- 이미 타고 있는데 Board 를 또 보내도 유예가 늘지 않는다(유예 이어 붙이기 순간이동 방지).
+		-- 묶임 → 조종 전환: 기준 위치를 지금으로. 유예는 서버가 옮긴 직후(placeAt)의 첫 탑승에만 준다.
+		-- 이미 타고 있을 때 Board 를 또 보내거나, 내렸다 다시 타도 유예가 생기지 않는다(유예 이어 붙이기 방지).
 		record.lastPos = record.hull.Position
 		record.lastCheck = os.clock()
-		MovementGuard.grant(record.tracker, os.clock(), Tuning.WARP_GRACE_SECONDS)
+		if grant then
+			MovementGuard.grant(record.tracker, os.clock(), Tuning.WARP_GRACE_SECONDS)
+		end
 	end
 	return true
 end
@@ -343,6 +349,7 @@ local function placeAt(record: Record, cf: CFrame)
 	record.model:PivotTo(cf)
 	record.lastPos = cf.Position
 	record.lastGood = cf
+	record.pendingGrace = true
 	MovementGuard.grant(record.tracker, os.clock(), Tuning.WARP_GRACE_SECONDS)
 end
 
@@ -353,7 +360,9 @@ function ShipService.spawn(player: Player)
 	end
 	local old = records[player]
 	local wasSeated = old ~= nil and ShipService.isSeated(player)
-	local oldCFrame = if old then old.hull.CFrame else nil
+	-- 다시 만들 때는 마지막으로 검증된 위치를 쓴다(지금 위치는 클라이언트가 옮겼을 수 있음:
+	-- 순간이동 → SetTrail 로 다시 만들기 → 그 자리를 정상 위치로 인정받는 수법 방지)
+	local oldCFrame = if old then old.lastGood else nil
 	if old then
 		old.model:Destroy()
 		records[player] = nil

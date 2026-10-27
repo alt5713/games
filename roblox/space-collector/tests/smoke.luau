@@ -352,11 +352,16 @@ check("re-boarding does not extend the movement grace", function()
 	ShipService._records[localPlayer] = record
 	record.hull.Position = record.hull.CFrame.Position
 	record.hull.Anchored = true
+	record.pendingGrace = true -- 서버가 막 옮긴 상태(placeAt)
 	assert(ShipService.board(localPlayer), "board failed")
-	assert(record.tracker.graceUntil > os.clock(), "first boarding grants grace")
+	assert(record.tracker.graceUntil > os.clock(), "first boarding after a server move grants grace")
 	record.tracker.graceUntil = 0
 	assert(ShipService.board(localPlayer), "second board failed")
 	assert(record.tracker.graceUntil == 0, "re-boarding must not grant grace again")
+	-- 리뷰 반영: 내렸다(묶임) 다시 타도 유예가 생기지 않는다(내리기 → 타기 반복 속도 핵)
+	record.hull.Anchored = true
+	assert(ShipService.board(localPlayer), "re-board after leaving the seat failed")
+	assert(record.tracker.graceUntil == 0, "leaving and re-boarding must not grant grace")
 	ShipService._records[localPlayer] = nil
 	localPlayer.Character = nil
 	record.model:Destroy()

@@ -298,6 +298,16 @@ return function()
 			expect(migrated.cosmetics.unlocked.explorer).to.equal(nil)
 		end)
 
+		it("a v1 player who skipped the tutorial is not treated as a graduate", function()
+			local p = v1Profile()
+			p.tutorial = { step = 2, progress = 0, done = true }
+			local migrated = ProfileMigrations.prepare(p)
+			expect(migrated.cosmetics.unlocked.explorer).to.equal(nil)
+			expect(migrated.onboarding.funnel.launch).to.equal(true)
+			expect(migrated.onboarding.funnel.first_suck).to.equal(nil)
+			expect(migrated.onboarding.stagesRewarded.s1).to.equal(nil)
+		end)
+
 		it("an untouched v1 profile still counts as a brand-new player", function()
 			local migrated = ProfileMigrations.prepare(v1Profile())
 			expect(migrated.sessions.count).to.equal(0)

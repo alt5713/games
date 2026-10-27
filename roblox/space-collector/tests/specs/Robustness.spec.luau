@@ -192,6 +192,36 @@ return function()
 			expect(env.ds.data.p1.data.credits).to.equal(77)
 		end)
 
+		it(
+			"keeps a releasing session readable and counted until its save finishes (shutdown waits)",
+			function()
+				local ds = deferredStore()
+				local store = SessionStore.new({ store = ds, jobId = "A", now = os.time })
+				local registry = SessionRegistry.new({ store = store })
+				local session
+				coroutine.resume(coroutine.create(function()
+					session = SessionStore.load(store, "p1", default)
+				end))
+				ds.run(1)
+				SessionRegistry.add(registry, "u1", session)
+				session.data.credits = 9
+				local done = false
+				coroutine.resume(coroutine.create(function()
+					done = SessionRegistry.release(registry, "u1")
+				end))
+				-- 해제 저장이 아직 대기열에 있다
+				expect(SessionRegistry.count(registry)).to.equal(1)
+				expect(SessionRegistry.get(registry, "u1").credits).to.equal(9)
+				expect(SessionRegistry.save(registry, "u1")).to.equal(false)
+				expect(SessionRegistry.release(registry, "u1")).to.equal(false)
+				expect(SessionRegistry.releaseAll(registry)).to.equal(0)
+				ds.run(1)
+				expect(done).to.equal(true)
+				expect(SessionRegistry.count(registry)).to.equal(0)
+				expect(ds.inner.data.p1.data.credits).to.equal(9)
+			end
+		)
+
 		it("keeps releasing when a leave handler errors", function()
 			local env = setup()
 			env.registry.onLeaving = function()

@@ -44,7 +44,8 @@ local steps: { [number]: Migrations.Step } = {
 		local tutorial = asTable(data.tutorial)
 		local done = tutorial.done == true
 		local step = if type(tutorial.step) == "number" then tutorial.step else 1
-		local reached = if done then #V1_TUTORIAL_IDS + 1 else step
+		-- 건너뛴 아이(done 인데 step 이 끝까지 안 감)는 실제로 마친 단계까지만 친다(v2 규칙과 같게)
+		local reached = if done and step > #V1_TUTORIAL_IDS then #V1_TUTORIAL_IDS + 1 else step
 
 		local funnel = { joined = true }
 		for i = 1, math.min(reached - 1, #V1_TUTORIAL_IDS) do
