@@ -10,30 +10,50 @@ local Services = script.Parent.Services
 local LobbyService = require(Services.LobbyService)
 local MatchService = require(Services.MatchService)
 local RemoteService = require(Services.RemoteService)
+local DataService = require(Services.DataService)
+local MetaService = require(Services.MetaService)
 
 local role = PlaceConfig.getRole(game.PlaceId)
 print("[NeonBeatTD] server role:", role)
 
 RemoteService.init()
 
-local DEFAULT_LOADOUT = {
-	{ defId = "kick_drummer", evolved = false },
-	{ defId = "hihat_sprite", evolved = false },
-}
+local data = DataService.new({
+	dataStoreService = game:GetService("DataStoreService"),
+	jobId = if game.JobId ~= "" then game.JobId else "studio",
+	now = os.time,
+	wait = task.wait,
+})
+
+MetaService.init({
+	data = data,
+	hasExtraSlots = function(_player)
+		return false -- Phase 5: MonetizationService 로 교체
+	end,
+})
 
 MatchService.init({
-	getLoadout = function(_player)
-		return DEFAULT_LOADOUT -- Phase 4: DataService 인벤토리로 교체
-	end,
+	getLoadout = MetaService.getLoadout,
 	hasSpeedPass = function(_player)
 		return false -- Phase 5: MonetizationService 로 교체
 	end,
 	consumeRevive = function(_player)
 		return false
 	end,
-	onMatchEnd = function(_match, results)
+	onMatchEnd = function(match, results)
 		for _, r in results do
-			print("[NeonBeatTD] result", r.player.Name, r.victory, r.gems)
+			data:update(r.player.UserId, function(profile)
+				profile.gems += r.gems
+				profile.stats.matches += 1
+				if r.victory then
+					profile.stats.wins += 1
+				end
+				if match.modeId == "endless" then
+					profile.stats.bestEndless = math.max(profile.stats.bestEndless, match.state.sim.wave)
+				end
+				return true
+			end)
+			MetaService.push(r.player)
 		end
 	end,
 })
@@ -46,7 +66,7 @@ if role == "match" then
 	-- 매치 Place: 첫 플레이어의 TeleportData 로 매치를 시작 (재검증 필수)
 	Players.PlayerAdded:Connect(function(player)
 		local joinData = player:GetJoinData()
-		local data = PartyQueue.parseTeleportData(joinData and joinData.TeleportData)
-		MatchService.start({ player }, data)
+		local teleportData = PartyQueue.parseTeleportData(joinData and joinData.TeleportData)
+		MatchService.start({ player }, teleportData)
 	end)
 end
