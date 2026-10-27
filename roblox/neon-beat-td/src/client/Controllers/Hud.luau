@@ -45,7 +45,12 @@ local controls = Make.new("Frame", {
 	Size = UDim2.fromOffset(200, 120),
 	Visible = false,
 	Parent = Root.gui,
-}, { Make.new("UIListLayout", { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Right }) })
+}, {
+	Make.new(
+		"UIListLayout",
+		{ Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Right }
+	),
+})
 
 local nextWaveBtn = Make.button({ Name = "NextWave", Size = UDim2.fromOffset(200, 52), Parent = controls })
 local speedBtn = Make.button({ Name = "Speed", Size = UDim2.fromOffset(200, 52), Parent = controls })

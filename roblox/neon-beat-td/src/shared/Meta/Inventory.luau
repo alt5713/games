@@ -106,7 +106,12 @@ function Inventory.duplicates(data: any, uid: string): { string }
 		return out
 	end
 	for otherUid, u in data.units do
-		if otherUid ~= uid and u.defId == target.defId and not u.evolved and not table.find(data.loadout, otherUid) then
+		if
+			otherUid ~= uid
+			and u.defId == target.defId
+			and not u.evolved
+			and not table.find(data.loadout, otherUid)
+		then
 			table.insert(out, otherUid)
 		end
 	end

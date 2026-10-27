@@ -5,10 +5,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 
-local function Make(className: string, props: { [string]: any }?, children: { Instance }?): any
+local function Make(className: string, props: { [string]: any }?, children: { any }?): any
 	local inst = Instance.new(className)
 	local parent = nil
-	for k, v in props or {} do
+	for k, v in (props or {}) :: { [string]: any } do
 		if k == "Parent" then
 			parent = v
 		elseif type(v) == "function" and typeof((inst :: any)[k]) == "RBXScriptSignal" then
@@ -17,7 +17,7 @@ local function Make(className: string, props: { [string]: any }?, children: { In
 			(inst :: any)[k] = v
 		end
 	end
-	for _, child in children or {} do
+	for _, child in (children or {}) :: { any } do
 		child.Parent = inst
 	end
 	if parent then
@@ -49,7 +49,8 @@ function M.label(props: { [string]: any }): TextLabel
 	for k, v in props do
 		p[k] = v
 	end
-	local label = Make("TextLabel", p, { Make("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 12 }) })
+	local label =
+		Make("TextLabel", p, { Make("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 12 }) })
 	return label
 end
 
@@ -66,20 +67,23 @@ function M.button(props: { [string]: any }): TextButton
 		p[k] = v
 	end
 	return Make("TextButton", p, {
-		M.corner(),
+		M.corner() :: any,
 		M.padding(6),
 		Make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 12 }),
-		Make("UIStroke", { Color = Theme.accent2, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		Make(
+			"UIStroke",
+			{ Color = Theme.accent2, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }
+		),
 	})
 end
 
-function M.panel(props: { [string]: any }, children: { Instance }?): Frame
+function M.panel(props: { [string]: any }, children: { any }?): Frame
 	local p = { BackgroundColor3 = Theme.panel, BackgroundTransparency = 0.08, BorderSizePixel = 0 }
 	for k, v in props do
 		p[k] = v
 	end
-	local list: { Instance } = { M.corner(), M.padding(10) }
-	for _, c in children or {} do
+	local list: { any } = { M.corner(), M.padding(10) }
+	for _, c in (children or {}) :: { any } do
 		table.insert(list, c)
 	end
 	return Make("Frame", p, list)

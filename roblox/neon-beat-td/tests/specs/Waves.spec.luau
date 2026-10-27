@@ -5,7 +5,9 @@ return function()
 
 	describe("Waves", function()
 		it("grows enemy count with wave number", function()
-			expect(Waves.enemyCount(Waves.generate("normal", 10)) > Waves.enemyCount(Waves.generate("normal", 1))).to.equal(true)
+			expect(
+				Waves.enemyCount(Waves.generate("normal", 10)) > Waves.enemyCount(Waves.generate("normal", 1))
+			).to.equal(true)
 		end)
 		it("puts a boss on every 10th wave", function()
 			local function hasBoss(w)

@@ -17,7 +17,10 @@ local container = Make.new("Frame", {
 	Size = UDim2.fromOffset(420, 200),
 	Parent = Root.gui,
 }, {
-	Make.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }),
+	Make.new(
+		"UIListLayout",
+		{ Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }
+	),
 })
 
 function Toast.show(key: string, args: { [string]: any }?)
@@ -34,7 +37,11 @@ function Toast.show(key: string, args: { [string]: any }?)
 			label:Destroy()
 			return
 		end
-		local tween = TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1, BackgroundTransparency = 1 })
+		local tween = TweenService:Create(
+			label,
+			TweenInfo.new(0.4),
+			{ TextTransparency = 1, BackgroundTransparency = 1 }
+		)
 		tween:Play()
 		tween.Completed:Wait()
 		label:Destroy()

@@ -102,7 +102,9 @@ function Summon.perform(data: any, rng: RngLike, bannerId: any, count: any, now:
 end
 
 -- 공개용 확률표: 등급별 확률과 유닛별 확률 (퍼센트, 합계 100)
-function Summon.ratesTable(bannerId: string): { { rarity: string, percent: number, units: { { defId: string, percent: number } } } }?
+function Summon.ratesTable(
+	bannerId: string
+): { { rarity: string, percent: number, units: { { defId: string, percent: number } } } }?
 	local banner = Summon.banners[bannerId]
 	if not banner then
 		return nil

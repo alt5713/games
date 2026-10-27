@@ -17,7 +17,14 @@ export type Data = {
 	nextUid: number,
 	loadout: { string }, -- 장착된 uid 목록 (슬롯 순서)
 	pity: number, -- 마지막 전설 이후 소환 횟수
-	stats: { kills: number, waves: number, wins: number, matches: number, playSeconds: number, bestEndless: number },
+	stats: {
+		kills: number,
+		waves: number,
+		wins: number,
+		matches: number,
+		playSeconds: number,
+		bestEndless: number,
+	},
 	quests: { day: number, list: { any } },
 	daily: { lastDay: number, streak: number },
 	purchaseHistory: { string }, -- 지급 완료한 PurchaseId (중복 지급 방지)

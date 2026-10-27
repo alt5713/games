@@ -72,7 +72,12 @@ function SnapshotCodec.decode(b: any): Snapshot?
 	local enemies = table.create(n)
 	local o = SnapshotCodec.HEADER
 	for i = 1, n do
-		enemies[i] = { buffer.readu32(b, o), buffer.readu8(b, o + 4), buffer.readf32(b, o + 5), buffer.readu8(b, o + 9) / 255 }
+		enemies[i] = {
+			buffer.readu32(b, o),
+			buffer.readu8(b, o + 4),
+			buffer.readf32(b, o + 5),
+			buffer.readu8(b, o + 9) / 255,
+		}
 		o += SnapshotCodec.PER_ENEMY
 	end
 	return {

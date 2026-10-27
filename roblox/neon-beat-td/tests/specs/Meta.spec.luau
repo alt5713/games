@@ -15,7 +15,12 @@ return function()
 			expect(d.units[d.loadout[1]].defId).to.equal("kick_drummer")
 		end)
 		it("reconcile fills missing fields and keeps existing values", function()
-			local d = Profile.reconcile({ gems = 999, units = { u7 = { defId = "prism_diva", evolved = true, obtainedAt = 1 } }, loadout = { "u7" }, stats = { kills = 5 } })
+			local d = Profile.reconcile({
+				gems = 999,
+				units = { u7 = { defId = "prism_diva", evolved = true, obtainedAt = 1 } },
+				loadout = { "u7" },
+				stats = { kills = 5 },
+			})
 			expect(d.gems).to.equal(999)
 			expect(d.stats.kills).to.equal(5)
 			expect(d.stats.wins).to.equal(0)
@@ -108,9 +113,11 @@ return function()
 			end
 		end)
 		it("pity guarantees a legendary within the limit", function()
-			local alwaysCommon = { next = function()
-				return 0
-			end }
+			local alwaysCommon = {
+				next = function()
+					return 0
+				end,
+			}
 			local banner = Summon.banners.standard
 			local pity = 0
 			local gotAt = nil

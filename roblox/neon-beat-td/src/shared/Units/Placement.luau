@@ -19,7 +19,13 @@ local function finite(n: any): boolean
 end
 Placement.finite = finite
 
-function Placement.validate(area: Area, occupants: { Occupant }, x: any, z: any, radius: number): (boolean, string?)
+function Placement.validate(
+	area: Area,
+	occupants: { Occupant },
+	x: any,
+	z: any,
+	radius: number
+): (boolean, string?)
 	if not finite(x) or not finite(z) then
 		return false, "bad_position"
 	end
@@ -31,7 +37,7 @@ function Placement.validate(area: Area, occupants: { Occupant }, x: any, z: any,
 	if area.path:distanceToPoint(pos) < area.pathWidth / 2 + radius then
 		return false, "on_path"
 	end
-	for _, zone in area.blocked or {} do
+	for _, zone in (area.blocked or {}) :: { { center: Vector3, radius: number } } do
 		local r = zone.radius + radius
 		if Targeting.distSq(zone.center, pos) < r * r then
 			return false, "blocked"

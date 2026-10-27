@@ -19,7 +19,16 @@ end
 local MapDefs: { [string]: MapDef } = {
 	neon_avenue = {
 		id = "neon_avenue",
-		waypoints = { v(-60, -40), v(-60, 20), v(-20, 20), v(-20, -20), v(20, -20), v(20, 30), v(60, 30), v(60, -45) },
+		waypoints = {
+			v(-60, -40),
+			v(-60, 20),
+			v(-20, 20),
+			v(-20, -20),
+			v(20, -20),
+			v(20, 30),
+			v(60, 30),
+			v(60, -45),
+		},
 		bounds = { minX = -75, maxX = 75, minZ = -55, maxZ = 45 },
 		pathWidth = 7,
 		theme = {

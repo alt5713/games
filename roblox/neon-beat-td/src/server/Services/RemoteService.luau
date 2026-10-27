@@ -68,7 +68,7 @@ function RemoteService.on(name: string, handler: (Player, ...any) -> ())
 		if not RemoteService.allow(player, name, ...) then
 			return
 		end
-		local ok, err = pcall(handler, player, ...)
+		local ok, err = pcall(handler :: (...any) -> ...any, player, ...)
 		if not ok then
 			warn(string.format("[Remote:%s] %s: %s", name, player.Name, tostring(err)))
 		end

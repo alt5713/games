@@ -8,7 +8,14 @@ local Quests = {}
 
 Quests.PER_DAY = 3
 
-export type Quest = { id: string, kind: string, target: number, progress: number, reward: number, claimed: boolean }
+export type Quest = {
+	id: string,
+	kind: string,
+	target: number,
+	progress: number,
+	reward: number,
+	claimed: boolean,
+}
 
 -- 종류별 후보 (target, reward). 보상은 보석. 수치는 예시 데이터.
 Quests.POOL = {

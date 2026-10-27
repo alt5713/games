@@ -25,8 +25,13 @@ function MatchFactory.area(mapId: string)
 	return area
 end
 
-function MatchFactory.create(mapId: string, modeId: string, players: { MatchState.PlayerInit }, opts: { [string]: any }?)
-	local o = opts or {}
+function MatchFactory.create(
+	mapId: string,
+	modeId: string,
+	players: { MatchState.PlayerInit },
+	opts: { [string]: any }?
+)
+	local o: { [string]: any } = opts or {}
 	return MatchState.new({
 		area = MatchFactory.area(mapId),
 		modeId = modeId,

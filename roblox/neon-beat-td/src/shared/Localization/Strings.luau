@@ -7,7 +7,8 @@ local Strings = {}
 
 export type Lang = "ko" | "en"
 Strings.LANGS = { "ko", "en" } :: { Lang }
-Strings.DEFAULT = "ko" :: Lang
+local DEFAULT_LANG: Lang = "ko"
+Strings.DEFAULT = DEFAULT_LANG
 
 Strings.tables = {
 	ko = {
@@ -275,7 +276,10 @@ function Strings.fromLocale(localeId: string?): Lang
 	if type(localeId) == "string" and string.sub(string.lower(localeId), 1, 2) == "ko" then
 		return "ko"
 	end
-	return if localeId == nil then Strings.DEFAULT else "en"
+	if localeId == nil then
+		return DEFAULT_LANG
+	end
+	return "en"
 end
 
 return Strings

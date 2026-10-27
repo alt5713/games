@@ -55,29 +55,51 @@ export type Options = {
 	maxEnemies: number?,
 }
 
-function MatchState.new(opts: Options)
+type Fields = {
+	area: Placement.Area,
+	modeId: string,
+	sim: WaveSimulator.WaveSimulator,
+	players: { [number]: PlayerState },
+	units: { Unit },
+	unitsById: { [number]: Unit },
+	nextUnitId: number,
+	speed: number,
+	status: Status,
+	reviveTimer: number,
+	revivesUsed: number,
+	wavesCleared: number,
+	elapsed: number,
+	_acc: number,
+	_events: { any },
+}
+
+export type MatchState = typeof(setmetatable({} :: Fields, MatchState))
+
+function MatchState.new(opts: Options): MatchState
 	assert(ModeDefs[opts.modeId], "unknown mode")
-	local self = setmetatable({}, MatchState)
-	self.area = opts.area
-	self.modeId = opts.modeId
-	self.sim = WaveSimulator.new({
-		path = opts.area.path,
+	local fields: Fields = {
+		area = opts.area,
 		modeId = opts.modeId,
-		intermission = opts.intermission,
-		maxEnemies = opts.maxEnemies,
-	})
-	self.players = {} :: { [number]: PlayerState }
-	self.units = {} :: { Unit }
-	self.unitsById = {} :: { [number]: Unit }
-	self.nextUnitId = 1
-	self.speed = 1
-	self.status = "playing" :: Status
-	self.reviveTimer = 0
-	self.revivesUsed = 0
-	self.wavesCleared = 0
-	self.elapsed = 0
-	self._acc = 0
-	self._events = {} :: { any }
+		sim = WaveSimulator.new({
+			path = opts.area.path,
+			modeId = opts.modeId,
+			intermission = opts.intermission,
+			maxEnemies = opts.maxEnemies,
+		}),
+		players = {},
+		units = {},
+		unitsById = {},
+		nextUnitId = 1,
+		speed = 1,
+		status = "playing",
+		reviveTimer = 0,
+		revivesUsed = 0,
+		wavesCleared = 0,
+		elapsed = 0,
+		_acc = 0,
+		_events = {},
+	}
+	local self = setmetatable(fields, MatchState)
 	local startVolts = ModeDefs[opts.modeId].startVolts
 	for _, p in opts.players do
 		self:addPlayer(p.userId, p.loadout, startVolts)
@@ -85,7 +107,7 @@ function MatchState.new(opts: Options)
 	return self
 end
 
-function MatchState:addPlayer(userId: number, loadout: { LoadoutEntry }, volts: number?)
+function MatchState.addPlayer(self: MatchState, userId: number, loadout: { LoadoutEntry }, volts: number?)
 	if self.players[userId] then
 		self.players[userId].connected = true
 		return
@@ -100,26 +122,26 @@ function MatchState:addPlayer(userId: number, loadout: { LoadoutEntry }, volts: 
 	}
 end
 
-function MatchState:removePlayer(userId: number)
+function MatchState.removePlayer(self: MatchState, userId: number)
 	local p = self.players[userId]
 	if p then
 		p.connected = false -- 배치된 유닛은 팀을 위해 남겨둔다
 	end
 end
 
-function MatchState:_emit(event: any)
+function MatchState._emit(self: MatchState, event: any)
 	table.insert(self._events, event)
 end
 
-function MatchState:_addVolts(p: PlayerState, amount: number)
+function MatchState._addVolts(_self: MatchState, p: PlayerState, amount: number)
 	p.volts = math.clamp(p.volts + math.floor(amount), 0, MatchState.MAX_VOLTS)
 end
 
-function MatchState:isOver(): boolean
+function MatchState.isOver(self: MatchState): boolean
 	return self.status == "victory" or self.status == "defeat"
 end
 
-function MatchState:_countOwned(userId: number, defId: string?): number
+function MatchState._countOwned(self: MatchState, userId: number, defId: string?): number
 	local n = 0
 	for _, u in self.units do
 		if u.ownerId == userId and (defId == nil or u.def.id == defId) then
@@ -130,7 +152,7 @@ function MatchState:_countOwned(userId: number, defId: string?): number
 end
 
 -- 명령: 유닛 배치 (slot = 로드아웃 슬롯 번호)
-function MatchState:place(userId: number, slot: any, x: any, z: any): (boolean, any)
+function MatchState.place(self: MatchState, userId: number, slot: any, x: any, z: any): (boolean, any)
 	local p = self.players[userId]
 	if not p or not p.connected then
 		return false, "no_player"
@@ -159,7 +181,7 @@ function MatchState:place(userId: number, slot: any, x: any, z: any): (boolean, 
 	if p.volts < cost then
 		return false, "not_enough"
 	end
-	local ok, reason = Placement.validate(self.area, self.units, x, z, def.radius)
+	local ok, reason = Placement.validate(self.area, self.units :: { any }, x, z, def.radius)
 	if not ok then
 		return false, reason
 	end
@@ -185,7 +207,7 @@ function MatchState:place(userId: number, slot: any, x: any, z: any): (boolean, 
 	return true, unit
 end
 
-local function ownedUnit(self, userId: number, unitId: any): (Unit?, string?)
+local function ownedUnit(self: MatchState, userId: number, unitId: any): (Unit?, string?)
 	if type(unitId) ~= "number" then
 		return nil, "bad_unit"
 	end
@@ -199,14 +221,14 @@ local function ownedUnit(self, userId: number, unitId: any): (Unit?, string?)
 	return unit, nil
 end
 
-function MatchState:upgradeCost(unit: Unit): number?
+function MatchState.upgradeCost(_self: MatchState, unit: Unit): number?
 	if unit.level >= UnitDefs.MAX_LEVEL then
 		return nil
 	end
 	return unit.def.levels[unit.level + 1].cost
 end
 
-function MatchState:upgrade(userId: number, unitId: any): (boolean, any)
+function MatchState.upgrade(self: MatchState, userId: number, unitId: any): (boolean, any)
 	local p = self.players[userId]
 	if not p or self:isOver() then
 		return false, "no_player"
@@ -229,7 +251,7 @@ function MatchState:upgrade(userId: number, unitId: any): (boolean, any)
 	return true, unit
 end
 
-function MatchState:sell(userId: number, unitId: any): (boolean, any)
+function MatchState.sell(self: MatchState, userId: number, unitId: any): (boolean, any)
 	local p = self.players[userId]
 	if not p or self:isOver() then
 		return false, "no_player"
@@ -249,7 +271,7 @@ function MatchState:sell(userId: number, unitId: any): (boolean, any)
 	return true, refund
 end
 
-function MatchState:setTargeting(userId: number, unitId: any, mode: any): (boolean, string?)
+function MatchState.setTargeting(self: MatchState, userId: number, unitId: any, mode: any): (boolean, string?)
 	local unit, err = ownedUnit(self, userId, unitId)
 	if not unit then
 		return false, err
@@ -261,12 +283,12 @@ function MatchState:setTargeting(userId: number, unitId: any, mode: any): (boole
 	return true, nil
 end
 
-function MatchState:earlyBonus(): number
+function MatchState.earlyBonus(self: MatchState): number
 	return 20 + 5 * (self.sim.wave + 1)
 end
 
 -- 다음 웨이브 조기 시작 (누구나 가능, 적이 남아 있으면 전원에게 보너스)
-function MatchState:startWave(userId: number): (boolean, string?)
+function MatchState.startWave(self: MatchState, userId: number): (boolean, string?)
 	if not self.players[userId] or self.status ~= "playing" then
 		return false, "no_player"
 	end
@@ -283,16 +305,16 @@ function MatchState:startWave(userId: number): (boolean, string?)
 	return true, nil
 end
 
-function MatchState:setSpeed(mult: number)
+function MatchState.setSpeed(self: MatchState, mult: number)
 	self.speed = if mult >= 2 then 2 else 1
 end
 
 -- 부활: 패배 직후 REVIVE_WINDOW 초 안에만 가능 (MatchService 가 토큰 소모 후 호출)
-function MatchState:canRevive(): boolean
+function MatchState.canRevive(self: MatchState): boolean
 	return self.status == "reviveWindow"
 end
 
-function MatchState:revive(): boolean
+function MatchState.revive(self: MatchState): boolean
 	if self.status ~= "reviveWindow" then
 		return false
 	end
@@ -305,14 +327,14 @@ function MatchState:revive(): boolean
 	return false
 end
 
-function MatchState:_updateEnemyPositions()
+function MatchState._updateEnemyPositions(self: MatchState)
 	local path = self.sim.path
 	for _, e in self.sim.enemies do
 		(e :: any).pos = path:positionAt(e.distance)
 	end
 end
 
-function MatchState:_unitsStep(dt: number)
+function MatchState._unitsStep(self: MatchState, dt: number)
 	local sim = self.sim
 	local enemies = sim.enemies
 	for _, unit in self.units do
@@ -330,7 +352,9 @@ function MatchState:_unitsStep(dt: number)
 			continue
 		end
 		unit.cooldownLeft = s.cooldown
-		local victims = if s.splash > 0 then Targeting.within(enemies, (target :: any).pos, s.splash) else { target }
+		local victims: { WaveSimulator.Enemy } = if s.splash > 0
+			then Targeting.within(enemies, (target :: any).pos, s.splash)
+			else { target }
 		local owner = self.players[unit.ownerId]
 		for _, enemy in victims do
 			if s.slow > 0 then
@@ -347,11 +371,12 @@ function MatchState:_unitsStep(dt: number)
 	end
 end
 
-function MatchState:_onWaveCleared(event)
+function MatchState._onWaveCleared(self: MatchState, event: WaveSimulator.Event)
 	local cleared = event.cleared or 1
+	local lastWave = event.wave or self.sim.wave
 	self.wavesCleared += cleared
 	local bonus = 0
-	for w = event.wave - cleared + 1, event.wave do
+	for w = lastWave - cleared + 1, lastWave do
 		bonus += Waves.generate(self.modeId, w).clearBonus
 	end
 	for _, p in self.players do
@@ -368,7 +393,7 @@ function MatchState:_onWaveCleared(event)
 	end
 end
 
-function MatchState:_fixedStep(dt: number)
+function MatchState._fixedStep(self: MatchState, dt: number)
 	self.elapsed += dt
 	if self.status ~= "playing" then
 		return
@@ -395,7 +420,7 @@ function MatchState:_fixedStep(dt: number)
 end
 
 -- 실시간 dt 를 받아 고정 스텝으로 쪼개 실행. 반환: 이번 호출 동안의 이벤트
-function MatchState:tick(realDt: number): { any }
+function MatchState.tick(self: MatchState, realDt: number): { any }
 	if self.status == "reviveWindow" then
 		-- 부활 대기는 배속과 무관하게 실제 시간으로 센다
 		self.reviveTimer -= math.min(realDt, 0.5)
@@ -420,7 +445,7 @@ function MatchState:tick(realDt: number): { any }
 end
 
 -- 매치 결과 보상 (보석). Premium/패스 배율은 서버 서비스에서 곱한다.
-function MatchState:resultGems(): number
+function MatchState.resultGems(self: MatchState): number
 	local mode = ModeDefs[self.modeId]
 	local gems = self.wavesCleared * mode.gemsPerWave
 	if self.status == "victory" then

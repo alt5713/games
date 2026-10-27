@@ -23,7 +23,9 @@ return function()
 					expect(p.Z >= def.bounds.minZ and p.Z <= def.bounds.maxZ).to.equal(true)
 				end
 				for _, zone in def.blocked do
-					expect(area.path:distanceToPoint(zone.center) > def.pathWidth / 2 + zone.radius).to.equal(true)
+					expect(area.path:distanceToPoint(zone.center) > def.pathWidth / 2 + zone.radius).to.equal(
+						true
+					)
 				end
 				expect(area.path.length > 200).to.equal(true)
 			end
@@ -91,7 +93,10 @@ return function()
 				for _, s in MapBuilder.build(def) do
 					if string.match(s.name, "^Pillar") then
 						local p = s.cframe.Position
-						local inside = p.X > def.bounds.minX and p.X < def.bounds.maxX and p.Z > def.bounds.minZ and p.Z < def.bounds.maxZ
+						local inside = p.X > def.bounds.minX
+							and p.X < def.bounds.maxX
+							and p.Z > def.bounds.minZ
+							and p.Z < def.bounds.maxZ
 						expect(inside).to.equal(false)
 					end
 				end
@@ -111,7 +116,13 @@ return function()
 		-- 각 맵에서 간단한 봇이 길 옆에 유닛을 배치해 초반 웨이브를 막을 수 있는지
 		local function bot(mapId, mode, waves)
 			local m = MatchFactory.create(mapId, mode, {
-				{ userId = 1, loadout = { { defId = "kick_drummer", evolved = false }, { defId = "synth_caster", evolved = false } } },
+				{
+					userId = 1,
+					loadout = {
+						{ defId = "kick_drummer", evolved = false },
+						{ defId = "synth_caster", evolved = false },
+					},
+				},
 			}, { intermission = 2 })
 			local def = MapDefs[mapId]
 			local area = MatchFactory.area(mapId)

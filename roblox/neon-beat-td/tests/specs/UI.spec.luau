@@ -65,22 +65,27 @@ return function()
 	describe("PlacementPreview", function()
 		local origin = Vector3.new(400, 0, 0)
 		it("converts world to local coordinates and validates like the server", function()
-			local r = PlacementPreview.evaluate("neon_avenue", origin, {}, 400 - 40, 0, "kick_drummer", false, 1000)
+			local r =
+				PlacementPreview.evaluate("neon_avenue", origin, {}, 400 - 40, 0, "kick_drummer", false, 1000)
 			expect(r.localX).to.equal(-40)
 			expect(r.ok).to.equal(true)
-			local onPath = PlacementPreview.evaluate("neon_avenue", origin, {}, 400 - 60, 0, "kick_drummer", false, 1000)
+			local onPath =
+				PlacementPreview.evaluate("neon_avenue", origin, {}, 400 - 60, 0, "kick_drummer", false, 1000)
 			expect(onPath.ok).to.equal(false)
 			expect(onPath.reason).to.equal("on_path")
 		end)
 		it("reports overlaps with existing units and missing volts", function()
 			local units = { { x = 360, z = 0, defId = "kick_drummer" } }
-			local r = PlacementPreview.evaluate("neon_avenue", origin, units, 361, 1, "kick_drummer", false, 1000)
+			local r =
+				PlacementPreview.evaluate("neon_avenue", origin, units, 361, 1, "kick_drummer", false, 1000)
 			expect(r.reason).to.equal("overlap")
-			local poor = PlacementPreview.evaluate("neon_avenue", origin, {}, 360, 0, "kick_drummer", false, 10)
+			local poor =
+				PlacementPreview.evaluate("neon_avenue", origin, {}, 360, 0, "kick_drummer", false, 10)
 			expect(poor.reason).to.equal("not_enough")
 		end)
 		it("uses evolved range", function()
-			local a = PlacementPreview.evaluate("neon_avenue", origin, {}, 360, 0, "kick_drummer", false, 1000)
+			local a =
+				PlacementPreview.evaluate("neon_avenue", origin, {}, 360, 0, "kick_drummer", false, 1000)
 			local b = PlacementPreview.evaluate("neon_avenue", origin, {}, 360, 0, "kick_drummer", true, 1000)
 			expect(b.range > a.range).to.equal(true)
 		end)
@@ -103,7 +108,9 @@ return function()
 	describe("Client UI strings", function()
 		local Strings = ctx:shared("Localization/Strings")
 		it("has a localized message for every placement failure reason", function()
-			for _, reason in { "on_path", "overlap", "out_of_bounds", "blocked", "not_enough", "bad_position" } do
+			for _, reason in
+				{ "on_path", "overlap", "out_of_bounds", "blocked", "not_enough", "bad_position" }
+			do
 				expect(Strings.tables.ko["reason." .. reason] ~= nil).to.equal(true)
 				expect(Strings.tables.en["reason." .. reason] ~= nil).to.equal(true)
 			end

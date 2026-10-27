@@ -17,7 +17,10 @@ export type Deps = {
 	getLoadout: (Player) -> { { defId: string, evolved: boolean } },
 	hasSpeedPass: (Player) -> boolean,
 	consumeRevive: (Player) -> boolean,
-	onMatchEnd: (match: any, results: { { player: Player, gems: number, victory: boolean, kills: number } }) -> (),
+	onMatchEnd: (
+		match: any,
+		results: { { player: Player, gems: number, victory: boolean, kills: number } }
+	) -> (),
 	onStat: ((player: Player, stat: string, amount: number) -> ())?,
 	buildMap: ((mapId: string, origin: Vector3) -> Instance)?,
 	applyGemBonuses: ((player: Player, gems: number) -> number)?,
@@ -96,12 +99,19 @@ local function endMatch(match: any)
 	local lobby = deps.lobbySpawn or Vector3.new(0, 6, 28)
 	for _, player in match.players do
 		local ps = match.state.players[player.UserId]
-		table.insert(results, { player = player, gems = gems, victory = victory, kills = if ps then ps.kills else 0 })
+		table.insert(
+			results,
+			{ player = player, gems = gems, victory = victory, kills = if ps then ps.kills else 0 }
+		)
 		playerMatch[player] = nil
 		if player.Parent then
 			-- 실제 지급량(2배 보석·Premium 반영)을 결과 화면에 표시
 			local granted = if deps.applyGemBonuses then deps.applyGemBonuses(player, gems) else gems
-			RemoteService.fire("MatchEvent", player, { type = "result", victory = victory, gems = granted, wave = match.state.sim.wave })
+			RemoteService.fire(
+				"MatchEvent",
+				player,
+				{ type = "result", victory = victory, gems = granted, wave = match.state.sim.wave }
+			)
 			moveCharacter(player, lobby)
 		end
 	end
@@ -130,13 +140,14 @@ function MatchService.start(players: { Player }, data: { mapId: string, modeId: 
 	if #party == 0 then
 		return nil
 	end
-	local slot = table.remove(freeSlots)
-	if not slot then
+	local slot: number? = table.remove(freeSlots)
+	if slot == nil then
 		slot = nextSlot
 		nextSlot += 1
 	end
+	assert(slot, "slot")
 	local origin = Vector3.new(slot * MATCH_SPACING, 0, 0)
-	local match = {
+	local match: any = {
 		state = MatchFactory.create(data.mapId, data.modeId, inits, { maxEnemies = GameConfig.MAX_ENEMIES }),
 		mapId = data.mapId,
 		modeId = data.modeId,

@@ -62,16 +62,21 @@ function RateLimiter:allow(userId: number, name: string): boolean
 	end
 	local d = self.denials[userId]
 	if not d or now - d.windowStart > RateLimiter.ABUSE_WINDOW then
-		d = { count = 0, windowStart = now }
-		self.denials[userId] = d
+		local fresh = { count = 0, windowStart = now }
+		self.denials[userId] = fresh
+		d = fresh
 	end
-	d.count += 1
+	assert(d).count += 1
 	return false
 end
 
 function RateLimiter:isAbusive(userId: number): boolean
 	local d = self.denials[userId]
-	return d ~= nil and d.count >= RateLimiter.ABUSE_LIMIT and self.now() - d.windowStart <= RateLimiter.ABUSE_WINDOW
+	if d == nil then
+		return false
+	end
+	local now: number = self.now()
+	return d.count >= RateLimiter.ABUSE_LIMIT and now - d.windowStart <= RateLimiter.ABUSE_WINDOW
 end
 
 function RateLimiter:forget(userId: number)

@@ -109,7 +109,15 @@ local list: { UnitDef } = {
 		radius = 2,
 		placementLimit = 4,
 		defaultTargeting = "first",
-		levels = buildLevels({ cost = 400, damage = 4, range = 11, cooldown = 1.0, splash = 4, slow = 0.6, slowDuration = 1.5 }),
+		levels = buildLevels({
+			cost = 400,
+			damage = 4,
+			range = 11,
+			cooldown = 1.0,
+			splash = 4,
+			slow = 0.6,
+			slowDuration = 1.5,
+		}),
 	},
 	{
 		id = "echo_sniper",

@@ -12,10 +12,19 @@ local Store = require(script.Parent.Parent.Store)
 
 local EnemyRenderer = {}
 
-local fxFolder = workspace:FindFirstChild("ClientFX") or Make.new("Folder", { Name = "ClientFX", Parent = workspace })
+local fxFolder = workspace:FindFirstChild("ClientFX")
+	or Make.new("Folder", { Name = "ClientFX", Parent = workspace })
 local folder = Make.new("Folder", { Name = "Enemies", Parent = fxFolder })
 
-type Visual = { part: BasePart, def: any, distance: number, target: number, velocity: number, hp: number, seen: number }
+type Visual = {
+	part: BasePart,
+	def: any,
+	distance: number,
+	target: number,
+	velocity: number,
+	hp: number,
+	seen: number,
+}
 
 local visuals: { [number]: Visual } = {}
 local pool: { BasePart } = {}
@@ -42,9 +51,23 @@ local function acquire(def): BasePart
 	p.Transparency = 0
 	p:ClearAllChildren()
 	if def.boss then
-		local bb = Make.new("BillboardGui", { Size = UDim2.fromOffset(120, 14), StudsOffset = Vector3.new(0, def.size, 0), AlwaysOnTop = true, Parent = p })
-		local back = Make.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), Parent = bb })
-		Make.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 80, 80), BorderSizePixel = 0, Parent = back })
+		local bb = Make.new("BillboardGui", {
+			Size = UDim2.fromOffset(120, 14),
+			StudsOffset = Vector3.new(0, def.size, 0),
+			AlwaysOnTop = true,
+			Parent = p,
+		})
+		local back = Make.new(
+			"Frame",
+			{ Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), Parent = bb }
+		)
+		Make.new("Frame", {
+			Name = "Fill",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.fromRGB(255, 80, 80),
+			BorderSizePixel = 0,
+			Parent = back,
+		})
 	end
 	return p
 end
@@ -69,7 +92,15 @@ local function onSnapshot(snap)
 		if not v then
 			local def = EnemyDefs.byIndex[index]
 			if def then
-				v = { part = acquire(def), def = def, distance = distance, target = distance, velocity = 0, hp = hpFrac, seen = snapCount }
+				v = {
+					part = acquire(def),
+					def = def,
+					distance = distance,
+					target = distance,
+					velocity = 0,
+					hp = hpFrac,
+					seen = snapCount,
+				}
 				visuals[id] = v
 			end
 		end

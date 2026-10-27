@@ -25,12 +25,16 @@ local panel = Make.panel({
 	Visible = false,
 	Parent = Root.gui,
 })
-Make.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = panel })
+Make.new(
+	"UIListLayout",
+	{ Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = panel }
+)
 local title = Make.label({ Size = UDim2.new(1, 0, 0, 30), Parent = panel })
 local upgradeBtn = Make.button({ Size = UDim2.new(1, 0, 0, 48), Parent = panel })
 local sellBtn = Make.button({ Size = UDim2.new(1, 0, 0, 48), Parent = panel })
 local targetBtn = Make.button({ Size = UDim2.new(1, 0, 0, 48), Parent = panel })
-local closeBtn = Make.button({ Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.panel, Parent = panel })
+local closeBtn =
+	Make.button({ Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.panel, Parent = panel })
 
 local function selectedUnit()
 	local id = Store.get("selectedUnitId")
@@ -58,7 +62,9 @@ local function render()
 	title.TextColor3 = Theme.rarity[def.rarity]
 	local mine = u.ownerId == Players.LocalPlayer.UserId
 	local nextLevel = def.levels[u.level + 1]
-	upgradeBtn.Text = if nextLevel then "⬆ " .. Store.t("unit.upgrade", { cost = nextLevel.cost }) else Store.t("unit.maxLevel")
+	upgradeBtn.Text = if nextLevel
+		then "⬆ " .. Store.t("unit.upgrade", { cost = nextLevel.cost })
+		else Store.t("unit.maxLevel")
 	sellBtn.Text = "💰 " .. Store.t("unit.sell", { refund = UnitDefs.sellValue(def, u.level) })
 	targetBtn.Text = "🎯 " .. Store.t("target." .. u.targeting)
 	for _, b in { upgradeBtn, sellBtn, targetBtn } do

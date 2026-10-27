@@ -57,7 +57,12 @@ return function()
 
 	describe("TeleportData", function()
 		it("round-trips valid data", function()
-			local data = PartyQueue.buildTeleportData({ padId = "b", mapId = "subway_echo", modeId = "hard", userIds = { 7, 8 } })
+			local data = PartyQueue.buildTeleportData({
+				padId = "b",
+				mapId = "subway_echo",
+				modeId = "hard",
+				userIds = { 7, 8 },
+			})
 			local parsed = PartyQueue.parseTeleportData(data)
 			expect(parsed.mapId).to.equal("subway_echo")
 			expect(parsed.modeId).to.equal("hard")

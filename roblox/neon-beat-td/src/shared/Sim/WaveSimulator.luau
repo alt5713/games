@@ -45,43 +45,73 @@ export type Options = {
 
 local MIN_SLOW = 0.3 -- 최대 70% 감속까지만
 
-function WaveSimulator.new(opts: Options)
+type SpawnEntry = { t: number, enemy: string, hpMult: number, speedMult: number, wave: number }
+
+type Fields = {
+	path: Path.Path,
+	modeId: string,
+	mode: ModeDefs.ModeDef,
+	intermission: number,
+	autoStart: boolean,
+	maxEnemies: number,
+	wave: number,
+	lastClearedWave: number,
+	lives: number,
+	maxLives: number,
+	state: State,
+	timer: number, -- 인터미션 남은 시간
+	waveTime: number,
+	enemies: { Enemy },
+	byId: { [number]: Enemy },
+	nextId: number,
+	spawnQueue: { SpawnEntry },
+	spawnIndex: number,
+	currentWave: Waves.Wave?,
+	totalKilled: number,
+	totalLeaked: number,
+	_events: { Event },
+}
+
+export type WaveSimulator = typeof(setmetatable({} :: Fields, WaveSimulator))
+
+function WaveSimulator.new(opts: Options): WaveSimulator
 	local mode = assert(ModeDefs[opts.modeId], "unknown mode " .. tostring(opts.modeId))
-	local self = setmetatable({}, WaveSimulator)
-	self.path = opts.path
-	self.modeId = opts.modeId
-	self.mode = mode
-	self.intermission = opts.intermission or 8
-	self.autoStart = if opts.autoStart == nil then true else opts.autoStart
-	self.maxEnemies = opts.maxEnemies or 300
-	self.wave = 0
-	self.lastClearedWave = 0
-	self.lives = mode.lives
-	self.maxLives = mode.lives
-	self.state = "idle" :: State
-	self.timer = 0 -- 인터미션 남은 시간
-	self.waveTime = 0
-	self.enemies = {} :: { Enemy }
-	self.byId = {} :: { [number]: Enemy }
-	self.nextId = 1
-	self.spawnQueue = {} :: { { t: number, enemy: string, hpMult: number, speedMult: number, wave: number } }
-	self.spawnIndex = 1
-	self.currentWave = nil :: Waves.Wave?
-	self.totalKilled = 0
-	self.totalLeaked = 0
-	self._events = {} :: { Event }
-	return self
+	local fields: Fields = {
+		path = opts.path,
+		modeId = opts.modeId,
+		mode = mode,
+		intermission = opts.intermission or 8,
+		autoStart = if opts.autoStart == nil then true else opts.autoStart,
+		maxEnemies = opts.maxEnemies or 300,
+		wave = 0,
+		lastClearedWave = 0,
+		lives = mode.lives,
+		maxLives = mode.lives,
+		state = "idle",
+		timer = 0,
+		waveTime = 0,
+		enemies = {},
+		byId = {},
+		nextId = 1,
+		spawnQueue = {},
+		spawnIndex = 1,
+		currentWave = nil,
+		totalKilled = 0,
+		totalLeaked = 0,
+		_events = {},
+	}
+	return setmetatable(fields, WaveSimulator)
 end
 
-function WaveSimulator:spawnsPending(): boolean
+function WaveSimulator.spawnsPending(self: WaveSimulator): boolean
 	return self.spawnIndex <= #self.spawnQueue
 end
 
-function WaveSimulator:isOver(): boolean
+function WaveSimulator.isOver(self: WaveSimulator): boolean
 	return self.state == "victory" or self.state == "defeat"
 end
 
-function WaveSimulator:canStartNextWave(): boolean
+function WaveSimulator.canStartNextWave(self: WaveSimulator): boolean
 	if self:isOver() or Waves.isFinal(self.modeId, self.wave) then
 		return false
 	end
@@ -90,7 +120,7 @@ function WaveSimulator:canStartNextWave(): boolean
 end
 
 -- 다음 웨이브 시작. early = 적이 남아 있는 상태에서 조기 시작했는지
-function WaveSimulator:startNextWave(): (boolean, boolean)
+function WaveSimulator.startNextWave(self: WaveSimulator): (boolean, boolean)
 	if not self:canStartNextWave() then
 		return false, false
 	end
@@ -98,7 +128,7 @@ function WaveSimulator:startNextWave(): (boolean, boolean)
 	self.wave += 1
 	local wave = Waves.generate(self.modeId, self.wave)
 	-- 남은 큐를 정리하고 새 웨이브 스폰을 시간순으로 적재
-	local queue = {}
+	local queue: { SpawnEntry } = {}
 	for _, g in wave.groups do
 		for i = 0, g.count - 1 do
 			table.insert(queue, {
@@ -122,7 +152,7 @@ function WaveSimulator:startNextWave(): (boolean, boolean)
 	return true, early
 end
 
-function WaveSimulator:_spawn(entry): Enemy?
+function WaveSimulator._spawn(self: WaveSimulator, entry: SpawnEntry): Enemy?
 	if #self.enemies >= self.maxEnemies then
 		return nil
 	end
@@ -147,7 +177,7 @@ function WaveSimulator:_spawn(entry): Enemy?
 	return enemy
 end
 
-function WaveSimulator:_remove(enemy: Enemy)
+function WaveSimulator._remove(self: WaveSimulator, enemy: Enemy)
 	enemy.alive = false
 	self.byId[enemy.id] = nil
 	local list = self.enemies
@@ -162,7 +192,7 @@ function WaveSimulator:_remove(enemy: Enemy)
 end
 
 -- 피해 적용. 반환: (실제 피해량, 처치 여부)
-function WaveSimulator:damage(enemy: Enemy, amount: number): (number, boolean)
+function WaveSimulator.damage(self: WaveSimulator, enemy: Enemy, amount: number): (number, boolean)
 	if not enemy.alive or amount <= 0 or self:isOver() then
 		return 0, false
 	end
@@ -176,7 +206,7 @@ function WaveSimulator:damage(enemy: Enemy, amount: number): (number, boolean)
 	return dealt, false
 end
 
-function WaveSimulator:applySlow(enemy: Enemy, factor: number, duration: number)
+function WaveSimulator.applySlow(_self: WaveSimulator, enemy: Enemy, factor: number, duration: number)
 	if not enemy.alive or enemy.def.slowImmune then
 		return
 	end
@@ -187,12 +217,12 @@ function WaveSimulator:applySlow(enemy: Enemy, factor: number, duration: number)
 	end
 end
 
-function WaveSimulator:positionOf(enemy: Enemy): Vector3
+function WaveSimulator.positionOf(self: WaveSimulator, enemy: Enemy): Vector3
 	return self.path:positionAt(enemy.distance)
 end
 
 -- 부활: 패배 상태에서 라이프를 회복하고 진행 재개 (부활 토큰)
-function WaveSimulator:revive(lives: number?): boolean
+function WaveSimulator.revive(self: WaveSimulator, lives: number?): boolean
 	if self.state ~= "defeat" then
 		return false
 	end
@@ -202,7 +232,7 @@ function WaveSimulator:revive(lives: number?): boolean
 	return true
 end
 
-function WaveSimulator:step(dt: number): { Event }
+function WaveSimulator.step(self: WaveSimulator, dt: number): { Event }
 	local events = self._events
 	self._events = {}
 	if self:isOver() then
@@ -239,7 +269,7 @@ function WaveSimulator:step(dt: number): { Event }
 	local list = self.enemies
 	local i = 1
 	while i <= #list do
-		local e = list[i]
+		local e: Enemy = list[i]
 		if e.slowTimer > 0 then
 			e.slowTimer -= dt
 			if e.slowTimer <= 0 then
@@ -275,10 +305,11 @@ function WaveSimulator:step(dt: number): { Event }
 
 	-- 웨이브 클리어
 	if self.state == "running" and not self:spawnsPending() and #list == 0 then
-		local cleared = self.wave - self.lastClearedWave
-		self.lastClearedWave = self.wave
-		table.insert(events, { type = "waveCleared", wave = self.wave, cleared = cleared })
-		if Waves.isFinal(self.modeId, self.wave) then
+		local wave: number = self.wave
+		local cleared = wave - self.lastClearedWave
+		self.lastClearedWave = wave
+		table.insert(events, { type = "waveCleared", wave = wave, cleared = cleared })
+		if Waves.isFinal(self.modeId, wave) then
 			self.state = "victory"
 			table.insert(events, { type = "victory", wave = self.wave })
 		else

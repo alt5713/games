@@ -38,7 +38,12 @@ return function()
 	end
 
 	local function receipt(purchaseId, productId, userId)
-		return { PlayerId = userId or 1, ProductId = productId or 1001, PurchaseId = purchaseId, CurrencySpent = 49 }
+		return {
+			PlayerId = userId or 1,
+			ProductId = productId or 1001,
+			PurchaseId = purchaseId,
+			CurrencySpent = 49,
+		}
 	end
 
 	describe("ReceiptProcessor", function()
@@ -225,7 +230,8 @@ return function()
 			local svc, market, players, changes = svcSetup()
 			svc:start()
 			local normal = players:add(Mocks.Players.newPlayer(1))
-			local premium = players:add(Mocks.Players.newPlayer(2, { MembershipType = Enum.MembershipType.Premium }))
+			local premium =
+				players:add(Mocks.Players.newPlayer(2, { MembershipType = Enum.MembershipType.Premium }))
 			expect(svc:isPremium(normal)).to.equal(false)
 			expect(svc:isPremium(premium)).to.equal(true)
 			expect(svc:applyGemBonuses(normal, 100)).to.equal(100)
@@ -241,7 +247,8 @@ return function()
 			local svc, market, players = svcSetup()
 			market.owned["2:503"] = true
 			svc:start()
-			local p = players:add(Mocks.Players.newPlayer(2, { MembershipType = Enum.MembershipType.Premium }))
+			local p =
+				players:add(Mocks.Players.newPlayer(2, { MembershipType = Enum.MembershipType.Premium }))
 			expect(svc:applyGemBonuses(p, 60)).to.equal(132)
 		end)
 	end)
@@ -273,7 +280,9 @@ return function()
 		it("every pass/product has localized names", function()
 			local Strings = Loader.new():shared("Localization/Strings")
 			for _, p in Config.passes do
-				expect(Strings.tables.ko[p.nameKey] ~= nil and Strings.tables.en[p.descKey] ~= nil).to.equal(true)
+				expect(Strings.tables.ko[p.nameKey] ~= nil and Strings.tables.en[p.descKey] ~= nil).to.equal(
+					true
+				)
 			end
 			for _, p in Config.products do
 				expect(Strings.tables.ko[p.nameKey] ~= nil).to.equal(true)

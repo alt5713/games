@@ -34,7 +34,7 @@ end
 
 function Store.set(key: string, value: any)
 	(Store.state :: any)[key] = value
-	for _, fn in listeners[key] or {} do
+	for _, fn in (listeners[key] or {}) :: { (any) -> () } do
 		task.spawn(fn, value)
 	end
 end

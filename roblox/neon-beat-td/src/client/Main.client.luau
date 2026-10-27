@@ -41,7 +41,7 @@ local function applyProfile(profile)
 	if not profile then
 		return
 	end
-	local settings = profile.settings or {}
+	local settings: any = profile.settings or {}
 	if settings.lang and settings.lang ~= Store.get("lang") then
 		Store.set("lang", settings.lang)
 	end

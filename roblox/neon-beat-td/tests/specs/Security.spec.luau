@@ -18,7 +18,10 @@ return function()
 		end)
 		it("tracks players and remotes independently", function()
 			local clock = Mocks.Clock.new(0)
-			local rl = RateLimiter.new(clock.now, { X = { capacity = 1, refill = 0 }, Y = { capacity = 1, refill = 0 } })
+			local rl = RateLimiter.new(
+				clock.now,
+				{ X = { capacity = 1, refill = 0 }, Y = { capacity = 1, refill = 0 } }
+			)
 			expect(rl:allow(1, "X")).to.equal(true)
 			expect(rl:allow(1, "X")).to.equal(false)
 			expect(rl:allow(1, "Y")).to.equal(true)

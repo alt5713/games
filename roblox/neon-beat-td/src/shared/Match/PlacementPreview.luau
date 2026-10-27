@@ -8,7 +8,15 @@ local UnitDefs = require(script.Parent.Parent.Units.UnitDefs)
 
 local PlacementPreview = {}
 
-export type Result = { ok: boolean, reason: string?, localX: number, localZ: number, range: number, radius: number, cost: number }
+export type Result = {
+	ok: boolean,
+	reason: string?,
+	localX: number,
+	localZ: number,
+	range: number,
+	radius: number,
+	cost: number,
+}
 
 -- units: 서버가 보낸 유닛 목록(월드 좌표 x,z)
 function PlacementPreview.evaluate(
@@ -28,7 +36,10 @@ function PlacementPreview.evaluate(
 	for _, u in units do
 		local d = UnitDefs.byId[u.defId]
 		if d then
-			table.insert(occupants, { pos = Vector3.new(u.x - origin.X, 0, u.z - origin.Z), radius = d.radius })
+			table.insert(
+				occupants,
+				{ pos = Vector3.new(u.x - origin.X, 0, u.z - origin.Z), radius = d.radius }
+			)
 		end
 	end
 	local stats = UnitDefs.stats(def, 1, evolved)
@@ -36,7 +47,15 @@ function PlacementPreview.evaluate(
 	if ok and volts < def.levels[1].cost then
 		ok, reason = false, "not_enough"
 	end
-	return { ok = ok, reason = reason, localX = lx, localZ = lz, range = stats.range, radius = def.radius, cost = def.levels[1].cost }
+	return {
+		ok = ok,
+		reason = reason,
+		localX = lx,
+		localZ = lz,
+		range = stats.range,
+		radius = def.radius,
+		cost = def.levels[1].cost,
+	}
 end
 
 return PlacementPreview

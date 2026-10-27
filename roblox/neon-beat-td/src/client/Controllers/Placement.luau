@@ -16,7 +16,8 @@ local Store = require(script.Parent.Parent.Store)
 
 local Placement = {}
 
-local fxFolder = workspace:FindFirstChild("ClientFX") or Make.new("Folder", { Name = "ClientFX", Parent = workspace })
+local fxFolder = workspace:FindFirstChild("ClientFX")
+	or Make.new("Folder", { Name = "ClientFX", Parent = workspace })
 local ghostFolder = Make.new("Folder", { Name = "PlacementGhost", Parent = fxFolder })
 
 local ghost: Part = Make.new("Part", {
@@ -69,7 +70,12 @@ local touchBar = Make.new("Frame", {
 		Padding = UDim.new(0, 12),
 	}),
 })
-local placeBtn = Make.button({ Size = UDim2.fromOffset(160, 60), BackgroundColor3 = Theme.good, TextColor3 = Theme.background, Parent = touchBar })
+local placeBtn = Make.button({
+	Size = UDim2.fromOffset(160, 60),
+	BackgroundColor3 = Theme.good,
+	TextColor3 = Theme.background,
+	Parent = touchBar,
+})
 local cancelBtn = Make.button({ Size = UDim2.fromOffset(160, 60), Parent = touchBar })
 
 local current: { slot: number, defId: string, evolved: boolean }? = nil
@@ -142,7 +148,9 @@ local function update()
 	if not screen then
 		return
 	end
-	local ray = if pointerIsScreen then camera:ScreenPointToRay(screen.X, screen.Y) else camera:ViewportPointToRay(screen.X, screen.Y)
+	local ray = if pointerIsScreen
+		then camera:ScreenPointToRay(screen.X, screen.Y)
+		else camera:ViewportPointToRay(screen.X, screen.Y)
 	local exclude: { Instance } = { fxFolder }
 	local character = game:GetService("Players").LocalPlayer.Character
 	if character then
@@ -178,7 +186,9 @@ local function update()
 	local status = if result.ok
 		then "✓ " .. Store.t("unit.valid")
 		else "✕ " .. Store.t(if result.reason then "reason." .. result.reason else "unit.invalid")
-	hint.Text = status .. "  ·  " .. Store.t(if Root.isTouch then "placement.hintTouch" else "placement.hintPc")
+	hint.Text = status
+		.. "  ·  "
+		.. Store.t(if Root.isTouch then "placement.hintTouch" else "placement.hintPc")
 	hint.TextColor3 = color
 	placeBtn.AutoButtonColor = result.ok
 	placeBtn.BackgroundTransparency = if result.ok then 0 else 0.5

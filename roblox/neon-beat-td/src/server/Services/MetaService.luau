@@ -73,7 +73,9 @@ local function onPlayerAdded(player: Player)
 	local data, err = deps.data:load(player.UserId)
 	if not data then
 		warn("[MetaService] load failed", player.UserId, err)
-		player:Kick("데이터를 불러오지 못했어요. 잠시 후 다시 접속해 주세요. / Couldn't load your data, please rejoin.")
+		player:Kick(
+			"데이터를 불러오지 못했어요. 잠시 후 다시 접속해 주세요. / Couldn't load your data, please rejoin."
+		)
 		return
 	end
 	if player.Parent == nil then
@@ -128,7 +130,11 @@ function MetaService.init(d: Deps)
 		local ok, reason = Evolution.evolve(data, uid)
 		if ok then
 			deps.data:markDirty(player.UserId)
-			RemoteService.fire("MatchEvent", player, { type = "evolved", uid = uid, defId = data.units[uid].defId })
+			RemoteService.fire(
+				"MatchEvent",
+				player,
+				{ type = "evolved", uid = uid, defId = data.units[uid].defId }
+			)
 		elseif reason == "not_enough" then
 			RemoteService.fire("Notify", player, "notify.notEnough")
 		end

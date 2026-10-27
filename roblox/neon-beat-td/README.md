@@ -258,9 +258,26 @@ roblox/neon-beat-td/
 
 툴 버전: rojo 7.7.1, lune 0.11.1, selene 0.31.0, stylua 2.6.0 (`rokit.toml` 과 동일). 환경상 GitHub 릴리스를 받을 수 없어 cargo 로 같은 버전을 설치해 실행했다.
 
+## 폴리싱 로그 (StarRoad 게임개발센터)
+
+| Phase | 내용 | 상태 |
+| --- | --- | --- |
+| P1 | 현재 상태 점검: 실제 TestEZ 0.4.1 러너, luau-lsp strict 타입 검사 0 오류, 서버 통합 하네스·테스트 보강 | ✅ |
+
+### P1 — 현재 상태 점검
+
+- 툴체인을 GitHub 릴리스에서 `rokit.toml` 과 같은 버전으로 받아 실행 (rojo 7.7.1, lune 0.11.1, selene 0.31.0, stylua 2.6.0, wally 0.3.2) + **luau-lsp 1.70.1 추가**.
+- 깨져 있던 것: `stylua --check` 실패(포맷 미적용 45개 파일) → 포맷 적용. strict 타입 오류 **89건(고유)** → 0건.
+  `WaveSimulator`/`MatchState` 는 `typeof(setmetatable({} :: Fields, Class))` 패턴으로 self 타입을 명시했다.
+- **실제 TestEZ**: `tests/vendor/TestEZ` (roblox/testez v0.4.1, Apache-2.0, LICENSE 포함)의 TestPlanner/TestRunner 로 스펙을 실행. 예전 경량 러너는 `--lite` 로 남김.
+- `scripts/typecheck.sh` (luau-lsp analyze, Roblox 타입 정의는 build/ 에 캐시), `scripts/check.sh` 에 타입 검사 단계 추가.
+- `tests/lib/ServerHarness.luau`: `Main.server` 를 모킹된 엔진 위에서 통째로 부팅(가짜 RemoteEvent, 가상 시계 task 스케줄러). `ServerFlow.spec` 으로 접속→프로필 push, 잘못된 원격 인자 무시, 소환·출석 원격, 로비 큐→매치→월드 좌표 배치, 전원 이탈 시 매치 종료, BindToClose 저장을 검증.
+
 ## Open questions
 
 가정하고 진행한 부분. 제환 확인 필요.
+
+0. **(폴리싱) 시작 브랜치**: 원격에 `feat/roblox-neon-beat-td` 도, 이름에 neon 이 들어간 `claude/`·`feat/` 브랜치도 없었다. `roblox/neon-beat-td/` 가 있는 유일한 브랜치 `claude/adoring-wright-of1vct` 를 기반으로 `feat/roblox-neon-beat-td` 를 만들어 커밋·push 했다.
 
 1. **작업 브랜치**: 브리프는 `feat/roblox-neon-beat-td` 를 지정했지만, 이 세션의 개발 브랜치 규칙상 `claude/adoring-wright-of1vct` 에 커밋·push 했다. 필요하면 해당 브랜치로 옮겨 이름만 바꾸면 된다.
 2. **TestEZ 설치**: 세션 환경에서 GitHub(Wally 레지스트리) 접근이 막혀 TestEZ 를 받을 수 없었다. 대신 TestEZ 와 같은 API(`describe/it/expect(...).to.equal`)를 가진 경량 러너 `tests/lib/TestEZLite.luau` 를 포함했다. 스펙 파일은 TestEZ 형식이라 Studio 에서 TestEZ 로도 그대로 돌릴 수 있다. (`wally.toml` 에 dev-dependency 로 기재)

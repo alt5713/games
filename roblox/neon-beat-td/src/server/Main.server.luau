@@ -24,7 +24,8 @@ print("[NeonBeatTD] server role:", role)
 RemoteService.init()
 
 local LOBBY_SPAWN = Vector3.new(0, 6, 28)
-local dataStores = MemoryDataStore.resolve(game:GetService("DataStoreService"), game:GetService("RunService"):IsStudio())
+local dataStores =
+	MemoryDataStore.resolve(game:GetService("DataStoreService"), game:GetService("RunService"):IsStudio())
 
 local data = DataService.new({
 	dataStoreService = dataStores,
@@ -186,4 +187,3 @@ MatchService.init({
 if role == "lobby" or role == "combined" then
 	LobbyService.init(MatchService.start)
 end
-

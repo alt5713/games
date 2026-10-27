@@ -183,7 +183,14 @@ function Loader:_proxy(path: string, parent: any)
 					if dir then
 						for _, entry in CHILDREN[path] or {} do
 							if not string.match(entry, "^init%.") then
-								local c = child((string.gsub(entry, "%.server%.luau$", ""):gsub("%.client%.luau$", ""):gsub("%.luau$", "")))
+								local c = child(
+									(
+										string
+											.gsub(entry, "%.server%.luau$", "")
+											:gsub("%.client%.luau$", "")
+											:gsub("%.luau$", "")
+									)
+								)
 								if c then
 									table.insert(list, c)
 								end

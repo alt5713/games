@@ -42,7 +42,12 @@ return function()
 		end)
 		it("endless quests track the best wave rather than summing", function()
 			local d = Profile.default()
-			d.quests = { day = Quests.dayNumber(T0), list = { { id = "x", kind = "endless", target = 15, progress = 0, reward = 50, claimed = false } } }
+			d.quests = {
+				day = Quests.dayNumber(T0),
+				list = {
+					{ id = "x", kind = "endless", target = 15, progress = 0, reward = 50, claimed = false },
+				},
+			}
 			Quests.record(d, "endless", 8, T0, 1)
 			Quests.record(d, "endless", 5, T0, 1)
 			expect(d.quests.list[1].progress).to.equal(8)
@@ -94,7 +99,12 @@ return function()
 			expect(h.players[1].volts < n.players[1].volts).to.equal(true)
 		end)
 		it("endless never reaches victory", function()
-			local m = MatchFactory.create("rooftop_fest", "endless", { { userId = 1, loadout = {} } }, { intermission = 0.1 })
+			local m = MatchFactory.create(
+				"rooftop_fest",
+				"endless",
+				{ { userId = 1, loadout = {} } },
+				{ intermission = 0.1 }
+			)
 			m:startWave(1)
 			for _ = 1, 4000 do
 				m:tick(0.25)

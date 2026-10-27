@@ -42,9 +42,27 @@ Config.products = {
 	{ key = "gems_small", id = 0, price = 49, nameKey = "product.gems_small", grant = { gems = 100 } }, -- TODO(제환): ID 입력 / 가격 예시 데이터
 	{ key = "gems_medium", id = 0, price = 199, nameKey = "product.gems_medium", grant = { gems = 450 } }, -- TODO(제환): ID 입력 / 가격 예시 데이터
 	{ key = "gems_large", id = 0, price = 499, nameKey = "product.gems_large", grant = { gems = 1250 } }, -- TODO(제환): ID 입력 / 가격 예시 데이터
-	{ key = "revive_token", id = 0, price = 39, nameKey = "product.revive_token", grant = { reviveTokens = 1 } }, -- TODO(제환): ID 입력 / 가격 예시 데이터
-	{ key = "summon_ticket_1", id = 0, price = 59, nameKey = "product.summon_ticket_1", grant = { summonTickets = 1 } }, -- TODO(제환): ID 입력 / 가격 예시 데이터
-	{ key = "summon_ticket_10", id = 0, price = 499, nameKey = "product.summon_ticket_10", grant = { summonTickets = 10 } }, -- TODO(제환): ID 입력 / 가격 예시 데이터
+	{
+		key = "revive_token",
+		id = 0,
+		price = 39,
+		nameKey = "product.revive_token",
+		grant = { reviveTokens = 1 },
+	}, -- TODO(제환): ID 입력 / 가격 예시 데이터
+	{
+		key = "summon_ticket_1",
+		id = 0,
+		price = 59,
+		nameKey = "product.summon_ticket_1",
+		grant = { summonTickets = 1 },
+	}, -- TODO(제환): ID 입력 / 가격 예시 데이터
+	{
+		key = "summon_ticket_10",
+		id = 0,
+		price = 499,
+		nameKey = "product.summon_ticket_10",
+		grant = { summonTickets = 10 },
+	}, -- TODO(제환): ID 입력 / 가격 예시 데이터
 } :: { Product }
 
 -- Premium 회원 소소한 혜택 (페이투윈 아님: 보석 획득량만 +10%)
@@ -95,7 +113,8 @@ end
 
 -- 최종 보석 = 기본 × (2배 보석 패스) × (Premium +10%), 내림
 function Config.applyGemBonuses(base: number, hasGems2x: boolean, isPremium: boolean): number
-	local mult = (if hasGems2x then Config.GEMS2X_MULTIPLIER else 1) * (if isPremium then 1 + Config.PREMIUM_GEM_BONUS else 1)
+	local mult = (if hasGems2x then Config.GEMS2X_MULTIPLIER else 1)
+		* (if isPremium then 1 + Config.PREMIUM_GEM_BONUS else 1)
 	return math.floor(base * mult + 1e-9)
 end
 

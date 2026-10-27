@@ -19,10 +19,13 @@ local queue: any = nil
 local padLabels: { [string]: TextLabel } = {}
 
 local function buildPads(): { PartyQueue.PadDef }
-	local defs = {}
+	local defs: { any } = {}
 	for mi, mapId in GameConfig.MAPS do
 		for di, modeId in GameConfig.MODES do
-			table.insert(defs, { id = mapId .. ":" .. modeId, mapId = mapId, modeId = modeId, row = mi, col = di })
+			table.insert(
+				defs,
+				{ id = mapId .. ":" .. modeId, mapId = mapId, modeId = modeId, row = mi, col = di }
+			)
 		end
 	end
 	return defs
@@ -40,7 +43,9 @@ local function makePadPart(def: any, parent: Instance)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Join"
-	prompt.ObjectText = Strings.get("en", "map." .. def.mapId) .. " / " .. Strings.get("en", "mode." .. def.modeId)
+	prompt.ObjectText = Strings.get("en", "map." .. def.mapId)
+		.. " / "
+		.. Strings.get("en", "mode." .. def.modeId)
 	prompt.HoldDuration = 0
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = part
@@ -72,7 +77,11 @@ local function refreshLabels()
 			local modeName = Strings.get("ko", "mode." .. pad.def.modeId)
 			local status = if pad.timer
 				then Strings.get("ko", "lobby.starting", { sec = math.ceil(pad.timer) })
-				else Strings.get("ko", "lobby.waiting", { count = #pad.members, max = GameConfig.MAX_PARTY_SIZE })
+				else Strings.get(
+					"ko",
+					"lobby.waiting",
+					{ count = #pad.members, max = GameConfig.MAX_PARTY_SIZE }
+				)
 			label.Text = mapName .. " · " .. modeName .. "\n" .. status
 		end
 	end

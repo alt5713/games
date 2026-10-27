@@ -40,8 +40,17 @@ local modal = Make.panel({
 	ZIndex = 5,
 	Parent = Root.gui,
 }, { Make.new("UISizeConstraint", { MaxSize = Vector2.new(820, 620), MinSize = Vector2.new(320, 300) }) })
-local header = Make.label({ Size = UDim2.new(1, -120, 0, 36), TextXAlignment = Enum.TextXAlignment.Left, Parent = modal })
-local closeBtn = Make.button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(110, 40), Parent = modal })
+local header = Make.label({
+	Size = UDim2.new(1, -120, 0, 36),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Parent = modal,
+})
+local closeBtn = Make.button({
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, 0, 0, 0),
+	Size = UDim2.fromOffset(110, 40),
+	Parent = modal,
+})
 local scroll = Make.new("ScrollingFrame", {
 	Position = UDim2.new(0, 0, 0, 46),
 	Size = UDim2.new(1, 0, 1, -46),
@@ -74,7 +83,7 @@ local function row(height: number?): Frame
 		Size = UDim2.new(1, -12, 0, height or 56),
 		Parent = scroll,
 	}, {
-		Make.corner(8),
+		Make.corner(8) :: any,
 		Make.padding(6),
 		Make.new("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
@@ -144,7 +153,15 @@ end
 function renderers.summon(profile)
 	local t = Store.t
 	local banner = Summon.banners.standard
-	text(row(34), "💎 " .. t("hud.gems", { n = Format.number(profile.gems) }) .. "   🎟 " .. t("summon.ticket", { n = profile.summonTickets }), 1, Theme.gold)
+	text(
+		row(34),
+		"💎 "
+			.. t("hud.gems", { n = Format.number(profile.gems) })
+			.. "   🎟 "
+			.. t("summon.ticket", { n = profile.summonTickets }),
+		1,
+		Theme.gold
+	)
 	text(row(30), t("summon.pity", { n = banner.pity - profile.pity }), 1, Theme.textDim)
 	local r = row(60)
 	action(r, t("summon.one", { cost = banner.costOne }), function()
@@ -155,9 +172,18 @@ function renderers.summon(profile)
 	end)
 	-- 확률 공개 (소환 화면에 항상 표시)
 	text(row(34), t("rates.title"), 1, Theme.accent2)
-	for _, entry in Summon.ratesTable("standard") or {} do
+	local rates: { any } = Summon.ratesTable("standard") or {}
+	for _, entry in rates do
 		local rr = row(34)
-		text(rr, t("rates.rarity", { rarity = t("rarity." .. entry.rarity), percent = Format.percent(entry.percent) }), 0.35, Theme.rarity[entry.rarity])
+		text(
+			rr,
+			t(
+				"rates.rarity",
+				{ rarity = t("rarity." .. entry.rarity), percent = Format.percent(entry.percent) }
+			),
+			0.35,
+			Theme.rarity[entry.rarity]
+		)
 		local names = {}
 		for _, u in entry.units do
 			table.insert(names, unitName(u.defId, false) .. " " .. Format.percent(u.percent))
@@ -205,9 +231,19 @@ function renderers.units(profile)
 		end, equippedAt == nil)
 		local req = Evolution.requirementFor(u.defId)
 		local can = Evolution.canEvolve(profile, uid)
-		action(r, if u.evolved then "★" else t("evolve.button") .. "\n" .. t("evolve.need", { dupes = req and req.dupes or 0, gems = req and req.gems or 0 }), function()
-			Net.fire("EvolveUnit", uid)
-		end, can and not u.evolved)
+		action(
+			r,
+			if u.evolved
+				then "★"
+				else t("evolve.button") .. "\n" .. t(
+					"evolve.need",
+					{ dupes = req and req.dupes or 0, gems = req and req.gems or 0 }
+				),
+			function()
+				Net.fire("EvolveUnit", uid)
+			end,
+			can and not u.evolved
+		)
 	end
 end
 
@@ -220,10 +256,15 @@ function renderers.quests(profile)
 		Net.fire("ClaimDaily")
 	end, daily.canClaim == true)
 	text(row(34), t("quest.title"), 1, Theme.accent2)
-	for _, q in profile.quests.list or {} do
+	for _, q: any in (profile.quests.list or {}) :: { any } do
 		local qr = row(56)
 		local progress = math.min(q.progress, q.target)
-		text(qr, t("quest." .. q.kind, { n = q.target }) .. string.format("  (%d/%d)  💎%d", progress, q.target, q.reward), 0.68)
+		text(
+			qr,
+			t("quest." .. q.kind, { n = q.target })
+				.. string.format("  (%d/%d)  💎%d", progress, q.target, q.reward),
+			0.68
+		)
 		action(qr, if q.claimed then t("quest.claimed") else t("quest.claim"), function()
 			Net.fire("ClaimQuest", q.id)
 		end, not q.claimed and q.progress >= q.target)

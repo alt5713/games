@@ -49,11 +49,16 @@ local function applyGrant(data: any, grant: Config.Grant)
 end
 
 function ReceiptProcessor:_decide(purchaseId: string, granted: boolean, reason: string)
-	table.insert(self.log, { purchaseId = purchaseId, decision = if granted then "granted" else "retry", reason = reason })
+	table.insert(
+		self.log,
+		{ purchaseId = purchaseId, decision = if granted then "granted" else "retry", reason = reason }
+	)
 	if #self.log > 200 then
 		table.remove(self.log, 1)
 	end
-	return if granted then Enum.ProductPurchaseDecision.PurchaseGranted else Enum.ProductPurchaseDecision.NotProcessedYet
+	return if granted
+		then Enum.ProductPurchaseDecision.PurchaseGranted
+		else Enum.ProductPurchaseDecision.NotProcessedYet
 end
 
 function ReceiptProcessor:_recordGlobal(purchaseId: string, userId: number, productId: number)
@@ -67,7 +72,12 @@ function ReceiptProcessor:process(receipt: any)
 		return self:_decide("?", false, "bad_receipt")
 	end
 	local userId, productId, purchaseId = receipt.PlayerId, receipt.ProductId, receipt.PurchaseId
-	if type(userId) ~= "number" or type(productId) ~= "number" or type(purchaseId) ~= "string" or purchaseId == "" then
+	if
+		type(userId) ~= "number"
+		or type(productId) ~= "number"
+		or type(purchaseId) ~= "string"
+		or purchaseId == ""
+	then
 		return self:_decide(tostring(purchaseId), false, "bad_receipt")
 	end
 	if self.inFlight[purchaseId] then
@@ -85,7 +95,12 @@ function ReceiptProcessor:process(receipt: any)
 	return decision
 end
 
-function ReceiptProcessor:_processLocked(userId: number, productId: number, purchaseId: string, product: Config.Product)
+function ReceiptProcessor:_processLocked(
+	userId: number,
+	productId: number,
+	purchaseId: string,
+	product: Config.Product
+)
 	-- 1) 전역 영수증 기록 확인 (다른 서버에서 이미 지급된 경우)
 	local okGet, existing = pcall(function()
 		return self.receiptStore:GetAsync(purchaseId)

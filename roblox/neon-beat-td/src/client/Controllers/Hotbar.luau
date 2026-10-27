@@ -79,7 +79,9 @@ local function rebuild()
 	for slot, entry in list do
 		local def = UnitDefs.byId[entry.defId]
 		local cost = def.levels[1].cost
-		local name = if entry.evolved then def.evoName[lang] or def.evoName.en else def.name[lang] or def.name.en
+		local name = if entry.evolved
+			then def.evoName[lang] or def.evoName.en
+			else def.name[lang] or def.name.en
 		local key = if slot <= 9 then tostring(slot) .. ". " else ""
 		local btn = Make.button({
 			Name = "Slot" .. slot,
@@ -115,7 +117,7 @@ function Hotbar.init()
 		end
 	end)
 	-- 숫자 키로 슬롯 선택 (PC)
-	UserInputService.InputBegan:Connect(function(input, processed)
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if processed or Store.get("match") == nil then
 			return
 		end

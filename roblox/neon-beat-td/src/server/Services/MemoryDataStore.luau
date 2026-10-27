@@ -40,7 +40,9 @@ function MemoryDataStore.resolve(dataStoreService: any, isStudio: boolean): (any
 	if ok or not isStudio then
 		return dataStoreService, false
 	end
-	warn("[NeonBeatTD] DataStore 를 쓸 수 없어 메모리 저장소로 대체합니다 (Studio 전용, 저장되지 않음).")
+	warn(
+		"[NeonBeatTD] DataStore 를 쓸 수 없어 메모리 저장소로 대체합니다 (Studio 전용, 저장되지 않음)."
+	)
 	return MemoryDataStore.new(), true
 end
 

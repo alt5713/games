@@ -64,7 +64,7 @@ function QuestService.init(d: Deps)
 		while true do
 			task.wait(60)
 			for _, player in Players:GetPlayers() do
-				deps.data:update(player.UserId, function(data)
+				deps.data:update(player.UserId, function(data: any)
 					data.stats.playSeconds += 60
 					Quests.record(data, "play", 1, deps.now(), player.UserId)
 					return true

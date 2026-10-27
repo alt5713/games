@@ -61,7 +61,11 @@ local function makeExpectation(value: any)
 		return expectation
 	end
 	function methods.ok()
-		assertCond(value ~= nil and value ~= false, "Expected value to be ok, got " .. fmt(value), "Expected value not to be ok, got " .. fmt(value))
+		assertCond(
+			value ~= nil and value ~= false,
+			"Expected value to be ok, got " .. fmt(value),
+			"Expected value not to be ok, got " .. fmt(value)
+		)
 		return expectation
 	end
 	function methods.near(expected: number, limit: number?)
@@ -90,7 +94,9 @@ local function makeExpectation(value: any)
 		end
 		assertCond(
 			matched,
-			"Expected function to throw" .. (substring and (" containing " .. fmt(substring)) or "") .. (ok and "" or (", got: " .. tostring(err))),
+			"Expected function to throw"
+				.. (substring and (" containing " .. fmt(substring)) or "")
+				.. (ok and "" or (", got: " .. tostring(err))),
 			"Expected function not to throw, got: " .. tostring(err)
 		)
 		return expectation
@@ -117,7 +123,10 @@ end
 
 export type Result = { passed: number, failed: number, skipped: number, failures: { string } }
 
-function TestEZLite.run(specs: { { name: string, fn: (env: { [string]: any }) -> () } }, reporter: ((string) -> ())?): Result
+function TestEZLite.run(
+	specs: { { name: string, fn: (env: { [string]: any }) -> () } },
+	reporter: ((string) -> ())?
+): Result
 	local out = reporter or print
 	local result: Result = { passed = 0, failed = 0, skipped = 0, failures = {} }
 

@@ -56,19 +56,21 @@ return function()
 	end)
 
 	describe("Server modules load", function()
-		for _, name in {
-			"RemoteService",
-			"TeleportStub",
-			"LobbyService",
-			"MatchService",
-			"DataService",
-			"MetaService",
-			"ReceiptProcessor",
-			"MonetizationService",
-			"QuestService",
-			"MapService",
-			"MemoryDataStore",
-		} do
+		for _, name in
+			{
+				"RemoteService",
+				"TeleportStub",
+				"LobbyService",
+				"MatchService",
+				"DataService",
+				"MetaService",
+				"ReceiptProcessor",
+				"MonetizationService",
+				"QuestService",
+				"MapService",
+				"MemoryDataStore",
+			}
+		do
 			it(name, function()
 				local ctx = Loader.new({ services = services(), globals = globals })
 				local mod = ctx:server("Services/" .. name)

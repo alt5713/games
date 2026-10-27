@@ -11,12 +11,13 @@ local Store = require(script.Parent.Parent.Store)
 
 local UnitRenderer = {}
 
-local fxFolder = workspace:FindFirstChild("ClientFX") or Make.new("Folder", { Name = "ClientFX", Parent = workspace })
+local fxFolder = workspace:FindFirstChild("ClientFX")
+	or Make.new("Folder", { Name = "ClientFX", Parent = workspace })
 local folder = Make.new("Folder", { Name = "Units", Parent = fxFolder })
 local models: { [number]: Model } = {}
 local signatures: { [number]: string } = {}
 
-local function build(u): Model
+local function build(u: any): Model
 	local def = UnitDefs.byId[u.defId]
 	local model = Make.new("Model", { Name = "Unit" .. u.id })
 	model:SetAttribute("UnitId", u.id)
@@ -43,9 +44,13 @@ local function build(u): Model
 		Material = Enum.Material.Neon,
 		Parent = model,
 	})
-	local bb = Make.new("BillboardGui", { Size = UDim2.fromOffset(70, 22), StudsOffset = Vector3.new(0, 3.2, 0), Parent = base })
+	local bb = Make.new(
+		"BillboardGui",
+		{ Size = UDim2.fromOffset(70, 22), StudsOffset = Vector3.new(0, 3.2, 0), Parent = base }
+	)
 	Make.label({
-		Text = Store.t("unit.level", { n = u.level }) .. (if u.ownerId == Players.LocalPlayer.UserId then " ★" else ""),
+		Text = Store.t("unit.level", { n = u.level })
+			.. (if u.ownerId == Players.LocalPlayer.UserId then " ★" else ""),
 		Size = UDim2.fromScale(1, 1),
 		TextStrokeTransparency = 0.3,
 		Parent = bb,
@@ -55,14 +60,15 @@ local function build(u): Model
 	return model
 end
 
-local function sync(units)
+local function sync(units: { any }?)
 	local alive = {}
-	for _, u in units or {} do
+	for _, u: any in (units or {}) :: { any } do
 		alive[u.id] = true
 		local sig = table.concat({ u.level, tostring(u.evolved), u.targeting }, ":")
-		if models[u.id] == nil or signatures[u.id] ~= sig then
-			if models[u.id] then
-				models[u.id]:Destroy()
+		local existing: Model? = models[u.id]
+		if existing == nil or signatures[u.id] ~= sig then
+			if existing then
+				existing:Destroy()
 			end
 			models[u.id] = build(u)
 			signatures[u.id] = sig

@@ -64,7 +64,7 @@ function PartyQueue:leave(userId: number)
 	end
 end
 
-function PartyQueue:getPad(padId: string)
+function PartyQueue:getPad(padId: string): { def: PadDef, members: { number }, timer: number? }?
 	local pad = self.pads[padId]
 	if not pad then
 		return nil
@@ -119,7 +119,12 @@ function PartyQueue.parseTeleportData(data: any): { mapId: string, modeId: strin
 			if i > 16 or #result.party >= GameConfig.MAX_PARTY_SIZE then
 				break
 			end
-			if type(uid) == "number" and uid == math.floor(uid) and uid > 0 and not table.find(result.party, uid) then
+			if
+				type(uid) == "number"
+				and uid == math.floor(uid)
+				and uid > 0
+				and not table.find(result.party, uid)
+			then
 				table.insert(result.party, uid)
 			end
 		end

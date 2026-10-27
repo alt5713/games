@@ -73,17 +73,17 @@ function DataService:load(userId: number): (Profile.Data?, string?)
 				-- UpdateAsync 콜백은 여러 번 호출될 수 있으므로 매번 초기화
 				lockedByOther = false
 				loaded = nil
-				local now = self.now()
+				local now: number = self.now()
 				local record: Record = if type(old) == "table" then old else { data = nil, lock = nil }
 				local lock = record.lock
 				if lock and lock.jobId ~= self.jobId and now - lock.time < DataService.LOCK_TIMEOUT then
 					lockedByOther = true
-					return nil -- 변경 취소
+					return nil :: any -- 변경 취소
 				end
 				record.data = Profile.reconcile(record.data, now)
 				record.lock = { jobId = self.jobId, time = now }
 				loaded = record.data
-				return record
+				return record :: any
 			end)
 		end)
 		if not ok then
@@ -121,11 +121,11 @@ function DataService:save(userId: number, release: boolean?): (boolean, string?)
 			local record: Record = if type(old) == "table" then old else { data = nil, lock = nil }
 			if record.lock and record.lock.jobId ~= self.jobId then
 				stolen = true
-				return nil
+				return nil :: any
 			end
 			record.data = data
 			record.lock = if release then nil else { jobId = self.jobId, time = self.now() }
-			return record
+			return record :: any
 		end)
 	end)
 	if not ok then
