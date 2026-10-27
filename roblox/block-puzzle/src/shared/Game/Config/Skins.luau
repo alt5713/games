@@ -63,7 +63,14 @@ local skins: { Skin } = {
 		palette = basicPalette,
 		pass = "skin_pack",
 	},
-	{ key = "neon", name = "네온", material = "Neon", transparency = 0, palette = basicPalette, pass = "skin_pack" },
+	{
+		key = "neon",
+		name = "네온",
+		material = "Neon",
+		transparency = 0,
+		palette = basicPalette,
+		pass = "skin_pack",
+	},
 	{
 		key = "wood",
 		name = "나무결",

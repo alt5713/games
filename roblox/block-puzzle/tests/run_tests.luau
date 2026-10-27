@@ -39,5 +39,11 @@ if results.failureCount > 0 or #results.errors > 0 then
 	print(("\nFAILED: %d failure(s), %d error(s)"):format(results.failureCount, #results.errors))
 	process.exit(1)
 end
-print(("\nOK: %d passed, %d skipped (%.1fs)"):format(results.successCount, results.skippedCount, os.clock() - startClock))
+print(
+	("\nOK: %d passed, %d skipped (%.1fs)"):format(
+		results.successCount,
+		results.skippedCount,
+		os.clock() - startClock
+	)
+)
 process.exit(0)

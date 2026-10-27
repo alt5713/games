@@ -74,7 +74,11 @@ function Board.newPuzzle(target: Shape.Target, inventory: { [string]: number }):
 	}
 end
 
-function Board.newSandbox(size: { x: number, y: number, z: number }, allowed: { [string]: boolean }, maxPieces: number): Board
+function Board.newSandbox(
+	size: { x: number, y: number, z: number },
+	allowed: { [string]: boolean },
+	maxPieces: number
+): Board
 	return {
 		target = nil,
 		bounds = { minX = 0, minY = 0, minZ = 0, maxX = size.x - 1, maxY = size.y - 1, maxZ = size.z - 1 },
@@ -97,7 +101,14 @@ function Board.inBounds(board: Board, x: number, y: number, z: number): boolean
 end
 
 -- 반환: 가능 여부, 실패 사유, 칸 목록
-function Board.check(board: Board, piece: string, rot: number, x: number, y: number, z: number): (boolean, string?, { Cell }?)
+function Board.check(
+	board: Board,
+	piece: string,
+	rot: number,
+	x: number,
+	y: number,
+	z: number
+): (boolean, string?, { Cell }?)
 	if Pieces.byKey[piece] == nil then
 		return false, "unknown_piece", nil
 	end
@@ -134,7 +145,14 @@ function Board.check(board: Board, piece: string, rot: number, x: number, y: num
 end
 
 -- 반환: 성공 여부, 배치 id 또는 실패 사유
-function Board.place(board: Board, piece: string, rot: number, x: number, y: number, z: number): (boolean, any)
+function Board.place(
+	board: Board,
+	piece: string,
+	rot: number,
+	x: number,
+	y: number,
+	z: number
+): (boolean, any)
 	local ok, reason, cells = Board.check(board, piece, rot, x, y, z)
 	if not ok or cells == nil then
 		return false, reason
@@ -147,7 +165,8 @@ function Board.place(board: Board, piece: string, rot: number, x: number, y: num
 		board.occupied[key] = id
 		table.insert(keys, key)
 	end
-	board.placements[id] = { id = id, piece = piece, rot = rot, x = x, y = y, z = z, cells = cells, keys = keys }
+	board.placements[id] =
+		{ id = id, piece = piece, rot = rot, x = x, y = y, z = z, cells = cells, keys = keys }
 	table.insert(board.order, id)
 	if not board.unlimited then
 		board.inventory[piece] -= 1

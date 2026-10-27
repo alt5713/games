@@ -29,6 +29,18 @@ local function walk(dir: string)
 end
 
 walk("src")
-walk("tests/specs")
+for _, entry in fs.readDir("tests") do
+	if entry:match("%.luau$") then
+		count += 1
+		local ok, err = pcall(luau.compile, fs.readFile("tests/" .. entry))
+		if not ok then
+			failures += 1
+			print("COMPILE ERROR tests/" .. entry .. ": " .. tostring(err))
+		end
+	end
+end
+walk("tests/mocks")
+walk("tests/lib")
+walk("scripts")
 print(("compiled %d files, %d failure(s)"):format(count, failures))
 process.exit(if failures > 0 then 1 else 0)

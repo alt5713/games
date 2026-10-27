@@ -179,9 +179,17 @@ return function()
 
 		it("honours fixed placements", function()
 			local target = Shape.parse({ { "###" } })
-			local blocked = Solver.solve(target, { bar2 = 1 }, { fixed = { { piece = "cube", rot = 1, x = 1, y = 0, z = 0 } } })
+			local blocked = Solver.solve(
+				target,
+				{ bar2 = 1 },
+				{ fixed = { { piece = "cube", rot = 1, x = 1, y = 0, z = 0 } } }
+			)
 			expect(blocked.solved).to.equal(false)
-			local ok = Solver.solve(target, { bar2 = 1 }, { fixed = { { piece = "cube", rot = 1, x = 0, y = 0, z = 0 } } })
+			local ok = Solver.solve(
+				target,
+				{ bar2 = 1 },
+				{ fixed = { { piece = "cube", rot = 1, x = 0, y = 0, z = 0 } } }
+			)
 			expect(ok.solved).to.equal(true)
 			expect(ok.placements[1].x).to.equal(1)
 		end)

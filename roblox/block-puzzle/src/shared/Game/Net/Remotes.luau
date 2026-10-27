@@ -94,7 +94,11 @@ Remotes.Rules = table.freeze({
 	LeaveBoard = { args = {}, capacity = 3, refill = 0.5 },
 	RequestHint = { args = {}, capacity = 3, refill = 0.5 },
 	UseSkip = { args = {}, capacity = 2, refill = 0.2 },
-	SaveBuild = { args = { Validate.oneOf(slotSet), Validate.oneOf(Sandbox.TITLES) }, capacity = 3, refill = 0.3 },
+	SaveBuild = {
+		args = { Validate.oneOf(slotSet), Validate.oneOf(Sandbox.TITLES) },
+		capacity = 3,
+		refill = 0.3,
+	},
 	LoadBuild = { args = { Validate.oneOf(slotSet) }, capacity = 3, refill = 0.3 },
 	PublishBuild = { args = { Validate.oneOf(publishSet) }, capacity = 3, refill = 0.3 },
 	LikeBuild = { args = { userId }, capacity = 5, refill = 1 },

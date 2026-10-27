@@ -44,15 +44,31 @@ Pieces.full = full
 
 local defs: { PieceDef } = {
 	{ key = "cube", name = "정육면체", colorIndex = 1, starter = true, cells = { full(0, 0, 0) } },
-	{ key = "bar2", name = "짧은 막대", colorIndex = 2, starter = true, cells = { full(0, 0, 0), full(1, 0, 0) } },
-	{ key = "bar3", name = "막대", colorIndex = 3, cells = { full(0, 0, 0), full(1, 0, 0), full(2, 0, 0) } },
+	{
+		key = "bar2",
+		name = "짧은 막대",
+		colorIndex = 2,
+		starter = true,
+		cells = { full(0, 0, 0), full(1, 0, 0) },
+	},
+	{
+		key = "bar3",
+		name = "막대",
+		colorIndex = 3,
+		cells = { full(0, 0, 0), full(1, 0, 0), full(2, 0, 0) },
+	},
 	{
 		key = "bar4",
 		name = "긴 막대",
 		colorIndex = 4,
 		cells = { full(0, 0, 0), full(1, 0, 0), full(2, 0, 0), full(3, 0, 0) },
 	},
-	{ key = "corner3", name = "꺾쇠", colorIndex = 5, cells = { full(0, 0, 0), full(1, 0, 0), full(0, 0, 1) } },
+	{
+		key = "corner3",
+		name = "꺾쇠",
+		colorIndex = 5,
+		cells = { full(0, 0, 0), full(1, 0, 0), full(0, 0, 1) },
+	},
 	{
 		key = "ell4",
 		name = "L자",
@@ -90,7 +106,12 @@ local defs: { PieceDef } = {
 		cells = { full(0, 0, 0), full(2, 0, 0), full(0, 1, 0), full(1, 1, 0), full(2, 1, 0) },
 	},
 	{ key = "wedge1", name = "경사", colorIndex = 12, cells = { wedge(0, 0, 0, A.NY, A.NX) } },
-	{ key = "ramp2", name = "비탈", colorIndex = 13, cells = { full(0, 0, 0), wedge(1, 0, 0, A.NY, A.NX) } },
+	{
+		key = "ramp2",
+		name = "비탈",
+		colorIndex = 13,
+		cells = { full(0, 0, 0), wedge(1, 0, 0, A.NY, A.NX) },
+	},
 	{
 		key = "roof2",
 		name = "지붕마루",

@@ -57,7 +57,12 @@ end
 export type ClearOutcome = { firstClear: boolean, improved: boolean, gained: number, stars: number }
 
 -- 캠페인 레벨 완성 기록. score 는 Stars.compute 결과.
-function Progress.recordClear(profile: Profile, level: Level, score: Stars.Score, run: Stars.Run): ClearOutcome
+function Progress.recordClear(
+	profile: Profile,
+	level: Level,
+	score: Stars.Score,
+	run: Stars.Run
+): ClearOutcome
 	local record = profile.levels[level.id]
 	local firstClear = record == nil or record.stars == 0
 	if record == nil then
@@ -98,7 +103,8 @@ function Progress.useSkip(profile: Profile, level: Level): (boolean, string?)
 		return false, "no_token"
 	end
 	profile.skipTokens -= 1
-	profile.levels[level.id] = { stars = 0, bestTime = 0, bestMoves = 0, bestPieces = 0, clears = 0, skipped = true }
+	profile.levels[level.id] =
+		{ stars = 0, bestTime = 0, bestMoves = 0, bestPieces = 0, clears = 0, skipped = true }
 	return true, nil
 end
 
@@ -253,7 +259,12 @@ function Progress.canLike(profile: Profile, now: number, targetUserId: number): 
 	return true, nil
 end
 
-function Progress.recordLike(giver: Profile, receiver: Profile, now: number, receiverUserId: number): (boolean, string?)
+function Progress.recordLike(
+	giver: Profile,
+	receiver: Profile,
+	now: number,
+	receiverUserId: number
+): (boolean, string?)
 	local ok, reason = Progress.canLike(giver, now, receiverUserId)
 	if not ok then
 		return false, reason

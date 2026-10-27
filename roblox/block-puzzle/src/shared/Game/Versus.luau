@@ -29,7 +29,14 @@ export type Ranked = { userId: number, rank: number, finished: boolean, time: nu
 
 local Versus = {}
 
-function Versus.new(id: number, levelId: string, userIds: { number }, now: number, countdown: number, limit: number): Match
+function Versus.new(
+	id: number,
+	levelId: string,
+	userIds: { number },
+	now: number,
+	countdown: number,
+	limit: number
+): Match
 	local entries = {}
 	for _, userId in userIds do
 		entries[userId] = { userId = userId, finished = false, time = 0, moves = 0, filled = 0, left = false }

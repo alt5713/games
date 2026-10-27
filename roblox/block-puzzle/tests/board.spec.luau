@@ -101,17 +101,27 @@ return function()
 	describe("Stars", function()
 		local criteria = { pieces = 3, moves = 4, time = 45 }
 		it("gives 3 stars for a par run", function()
-			expect(Stars.compute(criteria, { pieces = 3, moves = 4, time = 40, hintsUsed = 0 }).stars).to.equal(3)
+			expect(Stars.compute(criteria, { pieces = 3, moves = 4, time = 40, hintsUsed = 0 }).stars).to.equal(
+				3
+			)
 		end)
 		it("gives 2 stars when slow or wasteful in moves", function()
-			expect(Stars.compute(criteria, { pieces = 3, moves = 9, time = 40, hintsUsed = 0 }).stars).to.equal(2)
-			expect(Stars.compute(criteria, { pieces = 3, moves = 4, time = 99, hintsUsed = 0 }).stars).to.equal(2)
+			expect(Stars.compute(criteria, { pieces = 3, moves = 9, time = 40, hintsUsed = 0 }).stars).to.equal(
+				2
+			)
+			expect(Stars.compute(criteria, { pieces = 3, moves = 4, time = 99, hintsUsed = 0 }).stars).to.equal(
+				2
+			)
 		end)
 		it("gives 2 stars when using extra pieces but fast", function()
-			expect(Stars.compute(criteria, { pieces = 4, moves = 4, time = 40, hintsUsed = 0 }).stars).to.equal(2)
+			expect(Stars.compute(criteria, { pieces = 4, moves = 4, time = 40, hintsUsed = 0 }).stars).to.equal(
+				2
+			)
 		end)
 		it("gives 1 star for any completion", function()
-			expect(Stars.compute(criteria, { pieces = 9, moves = 99, time = 999, hintsUsed = 3 }).stars).to.equal(1)
+			expect(Stars.compute(criteria, { pieces = 9, moves = 99, time = 999, hintsUsed = 3 }).stars).to.equal(
+				1
+			)
 		end)
 		it("caps at 2 stars after a hint (hints cannot buy stars)", function()
 			local score = Stars.compute(criteria, { pieces = 3, moves = 4, time = 40, hintsUsed = 1 })

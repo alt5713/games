@@ -24,7 +24,8 @@ return function()
 			local ds = MockDataStore.new()
 			local clock = { t = 1000 }
 			local store = makeStore(ds, "A", clock)
-			local session = SessionStore.load(store, "player_1", ProfileTemplate.new, ProfileMigrations.prepare)
+			local session =
+				SessionStore.load(store, "player_1", ProfileTemplate.new, ProfileMigrations.prepare)
 			expect(session).to.be.ok()
 			session.data.hints.tokens = 4
 			expect(SessionStore.save(store, session, true)).to.equal(true)
@@ -63,7 +64,12 @@ return function()
 			local ds = MockDataStore.new()
 			ds.data.p = { data = { version = ProfileTemplate.VERSION + 1 }, meta = { saveCount = 1 } }
 			local clock = { t = 1000 }
-			local session, reason = SessionStore.load(makeStore(ds, "A", clock), "p", ProfileTemplate.new, ProfileMigrations.prepare)
+			local session, reason = SessionStore.load(
+				makeStore(ds, "A", clock),
+				"p",
+				ProfileTemplate.new,
+				ProfileMigrations.prepare
+			)
 			expect(session).to.equal(nil)
 			expect(reason).to.equal("error")
 			expect(ds.data.p.meta.lock).to.equal(nil)

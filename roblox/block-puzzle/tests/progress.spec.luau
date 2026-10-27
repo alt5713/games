@@ -203,7 +203,10 @@ return function()
 			local data = ProfileMigrations.prepare({})
 			expect(data.version).to.equal(ProfileTemplate.VERSION)
 			expect(data.hints.tokens).to.equal(0)
-			local old = ProfileMigrations.prepare({ hints = { tokens = 5 }, levels = { t01_first_piece = { stars = 9 } } })
+			local old = ProfileMigrations.prepare({
+				hints = { tokens = 5 },
+				levels = { t01_first_piece = { stars = 9 } },
+			})
 			expect(old.hints.tokens).to.equal(5)
 			expect(old.hints.freeUsed).to.equal(0)
 			expect(old.levels.t01_first_piece.stars).to.equal(3)

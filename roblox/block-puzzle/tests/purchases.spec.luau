@@ -41,27 +41,40 @@ return function()
 	describe("ProcessReceipt (single callback + PurchaseId dedupe)", function()
 		it("grants a hint pack once per PurchaseId", function()
 			local env = setup()
-			expect(ReceiptProcessor.process(env.processor, receipt("P1", HINT_ID))).to.equal("PurchaseGranted")
-			expect(ReceiptProcessor.process(env.processor, receipt("P1", HINT_ID))).to.equal("PurchaseGranted")
+			expect(ReceiptProcessor.process(env.processor, receipt("P1", HINT_ID))).to.equal(
+				"PurchaseGranted"
+			)
+			expect(ReceiptProcessor.process(env.processor, receipt("P1", HINT_ID))).to.equal(
+				"PurchaseGranted"
+			)
 			expect(env.profile.hints.tokens).to.equal(3)
-			expect(ReceiptProcessor.process(env.processor, receipt("P2", HINT_ID))).to.equal("PurchaseGranted")
+			expect(ReceiptProcessor.process(env.processor, receipt("P2", HINT_ID))).to.equal(
+				"PurchaseGranted"
+			)
 			expect(env.profile.hints.tokens).to.equal(6)
 		end)
 
 		it("save failure → NotProcessedYet, retry does not grant twice", function()
 			local env = setup()
 			env.saveOk = false
-			expect(ReceiptProcessor.process(env.processor, receipt("S1", SKIP_ID))).to.equal("NotProcessedYet")
+			expect(ReceiptProcessor.process(env.processor, receipt("S1", SKIP_ID))).to.equal(
+				"NotProcessedYet"
+			)
 			expect(env.profile.skipTokens).to.equal(1)
 			env.saveOk = true
-			expect(ReceiptProcessor.process(env.processor, receipt("S1", SKIP_ID))).to.equal("PurchaseGranted")
+			expect(ReceiptProcessor.process(env.processor, receipt("S1", SKIP_ID))).to.equal(
+				"PurchaseGranted"
+			)
 			expect(env.profile.skipTokens).to.equal(1)
 		end)
 
 		it("unknown product or offline player is not granted", function()
 			local env = setup()
 			expect(ReceiptProcessor.process(env.processor, receipt("U1", 9))).to.equal("NotProcessedYet")
-			local offline = ReceiptProcessor.process(env.processor, { PurchaseId = "U2", PlayerId = 2, ProductId = HINT_ID })
+			local offline = ReceiptProcessor.process(
+				env.processor,
+				{ PurchaseId = "U2", PlayerId = 2, ProductId = HINT_ID }
+			)
 			expect(offline).to.equal("NotProcessedYet")
 			expect(#env.profile.receipts).to.equal(0)
 		end)

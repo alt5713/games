@@ -62,7 +62,8 @@ return function()
 		end)
 
 		it("does not use banned words in names or tips", function()
-			local banned = { "le" .. "go", "offi" .. "cial", "공" .. "식", "미니" .. "피규어", "스" .. "터드" }
+			local banned =
+				{ "le" .. "go", "offi" .. "cial", "공" .. "식", "미니" .. "피규어", "스" .. "터드" }
 			local texts = {}
 			for _, level in Levels.list do
 				table.insert(texts, level.name)
@@ -81,13 +82,16 @@ return function()
 
 	describe("every level is solvable", function()
 		for _, level in Levels.list do
-			it(("#%d %s is solvable and 3-star pieces == solver minimum"):format(level.number, level.id), function()
-				local result = solve(level)
-				expect(result.solved).to.equal(true)
-				expect(result.exhausted).to.equal(false)
-				expect(result.optimal).to.equal(true)
-				expect(result.pieces).to.equal(level.stars.pieces)
-			end)
+			it(
+				("#%d %s is solvable and 3-star pieces == solver minimum"):format(level.number, level.id),
+				function()
+					local result = solve(level)
+					expect(result.solved).to.equal(true)
+					expect(result.exhausted).to.equal(false)
+					expect(result.optimal).to.equal(true)
+					expect(result.pieces).to.equal(level.stars.pieces)
+				end
+			)
 
 			it(("#%d %s solution replays on a real board"):format(level.number, level.id), function()
 				local result = solve(level)
@@ -112,7 +116,11 @@ return function()
 			for n = 1, 10 do
 				local level = Levels.list[n]
 				expect(stageOf(level)).to.equal("tutorial")
-				local result = Solver.solve(Levels.target(level), level.pieces, { minimize = false, identityOnly = true })
+				local result = Solver.solve(
+					Levels.target(level),
+					level.pieces,
+					{ minimize = false, identityOnly = true }
+				)
 				expect(result.solved).to.equal(true)
 			end
 		end)
@@ -121,7 +129,11 @@ return function()
 			for n = 11, 20 do
 				local level = Levels.list[n]
 				expect(stageOf(level)).to.equal("rotation")
-				local result = Solver.solve(Levels.target(level), level.pieces, { minimize = false, identityOnly = true })
+				local result = Solver.solve(
+					Levels.target(level),
+					level.pieces,
+					{ minimize = false, identityOnly = true }
+				)
 				expect(result.solved).to.equal(false)
 				expect(result.exhausted).to.equal(false)
 			end

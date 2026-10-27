@@ -47,9 +47,13 @@ function Hint.next(board: Board.Board, reference: { Solver.Placement }?): HintRe
 
 	local fixed = {}
 	for _, placed in good do
-		table.insert(fixed, { piece = placed.piece, rot = placed.rot, x = placed.x, y = placed.y, z = placed.z })
+		table.insert(
+			fixed,
+			{ piece = placed.piece, rot = placed.rot, x = placed.x, y = placed.y, z = placed.z }
+		)
 	end
-	local result = Solver.solve(target, board.inventory, { minimize = false, fixed = fixed, maxNodes = Hint.MAX_NODES })
+	local result =
+		Solver.solve(target, board.inventory, { minimize = false, fixed = fixed, maxNodes = Hint.MAX_NODES })
 	if result.solved then
 		local pick = lowest(result.placements)
 		if pick then

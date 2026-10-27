@@ -1,0 +1,98 @@
+--!strict
+--[[
+	로비 화면: 별 합계·힌트·연속 출석 표시 + 메뉴 버튼(레벨 · 오늘의 퍼즐/주간 대결 · 친구 대결 · 자유 모드 · 쇼케이스 · 스킨 · 상점).
+	판을 하는 중에는 메뉴를 숨기고 상단 요약만 남긴다. 결제 버튼은 여기 없다(상점 창 안에만).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Net = require(script.Parent.Parent.Net)
+local Store = require(script.Parent.Parent.Store)
+local Make = require(script.Parent.Parent.UI.Make)
+local Theme = require(script.Parent.Parent.UI.Theme)
+
+local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
+
+local Hud = {}
+
+local statsLabel: TextLabel
+local menu: Frame
+local handlers: { [string]: () -> () } = {}
+
+function Hud.onMenu(name: string, fn: () -> ())
+	handlers[name] = fn
+end
+
+function Hud.render(state: { [string]: any })
+	local hints = state.hints
+	local hintText = if hints.unlimited
+		then Strings.get("ui.unlimited_hints")
+		else Strings.format("ui.free_hints", { free = hints.free, tokens = hints.tokens })
+	statsLabel.Text = ("%s   ★ %d/%d   %s   %s"):format(
+		Strings.GAME_TITLE,
+		state.totalStars,
+		state.maxStars,
+		hintText,
+		Strings.format("ui.streak", { streak = state.daily.streak })
+	)
+end
+
+function Hud.setPlaying(playing: boolean)
+	menu.Visible = not playing
+end
+
+function Hud.mount(screen: ScreenGui)
+	statsLabel = Make.label(Strings.GAME_TITLE, {
+		Size = UDim2.new(0, 520, 0, 36),
+		Position = UDim2.new(0, 12, 1, -48),
+		BackgroundTransparency = 0.25,
+		BackgroundColor3 = Theme.PANEL,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = screen,
+	})
+	Make.corner(10).Parent = statsLabel
+	Make.padding(6).Parent = statsLabel
+
+	menu = Make.new("Frame", {
+		Name = "Menu",
+		Size = UDim2.new(0, 190, 0, 470),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		BackgroundTransparency = 1,
+		Parent = screen,
+	}, { Make.list(8) })
+	local entries = {
+		{ "levels", "ui.play", Theme.GOOD },
+		{ "challenges", "ui.daily", Theme.ACCENT },
+		{ "versus", "ui.versus", Theme.BLUE },
+		{ "sandbox", "ui.sandbox", Theme.BLUE },
+		{ "showcase", "ui.showcase", Theme.ROW },
+		{ "skins", "ui.skins", Theme.ROW },
+		{ "shop", "ui.shop", Theme.PAY },
+		{ "invite", "ui.invite", Theme.ROW },
+	}
+	for index, entry in entries do
+		local name, key, color = entry[1], entry[2], entry[3]
+		local text = Strings.get(key)
+		if name == "challenges" then
+			text = Strings.get("ui.daily") .. " · " .. Strings.get("ui.weekly")
+		end
+		Make.button(text, color, function()
+			local fn = handlers[name]
+			if fn then
+				fn()
+			end
+		end, { Size = UDim2.new(1, 0, 0, 50), LayoutOrder = index, Parent = menu })
+	end
+	Hud.onMenu("sandbox", function()
+		Net.send("OpenSandbox")
+	end)
+end
+
+function Hud.start()
+	Store.subscribe("state", function(state)
+		Hud.render(state)
+	end)
+end
+
+return Hud

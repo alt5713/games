@@ -42,7 +42,13 @@ function Sandbox.isSlot(slot: string): boolean
 	return table.find(Sandbox.SLOTS, slot) ~= nil
 end
 
-function Sandbox.save(profile: Profile, slot: string, title: string, board: Board.Board, now: number): (boolean, string?)
+function Sandbox.save(
+	profile: Profile,
+	slot: string,
+	title: string,
+	board: Board.Board,
+	now: number
+): (boolean, string?)
 	if not Sandbox.isSlot(slot) then
 		return false, "bad_slot"
 	end
