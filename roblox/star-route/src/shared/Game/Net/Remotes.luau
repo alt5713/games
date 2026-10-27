@@ -94,17 +94,34 @@ local function targetKey(): Validate.Validator
 	end
 end
 
+-- 없어도 되는 인자(nil 이면 통과). 시세 확인 값처럼 옛 클라이언트가 안 보낼 수 있는 것
+local function optional(validator: Validate.Validator): Validate.Validator
+	return function(value)
+		if value == nil then
+			return true, nil
+		end
+		return validator(value)
+	end
+end
+
+-- 화면에서 본 1개 값(시세 확인, 동시 거래 경합 방지)
+local QUOTE = optional(Validate.number(1, 10 ^ 7, true))
+
 Remotes.Rules = table.freeze({
 	Board = { args = {}, capacity = 3, refill = 1 },
 	LaserStart = { args = { targetKey() }, capacity = 8, refill = 4 },
 	LaserStop = { args = {}, capacity = 8, refill = 4 },
 	SellItem = {
-		args = { Validate.oneOf(sellable), Validate.number(1, 999, true) },
+		args = { Validate.oneOf(sellable), Validate.number(1, 999, true), QUOTE },
 		capacity = 8,
 		refill = 3,
 	},
 	SellAll = { args = {}, capacity = 4, refill = 1 },
-	BuyGood = { args = { Validate.oneOf(goods), Validate.number(1, 200, true) }, capacity = 6, refill = 2 },
+	BuyGood = {
+		args = { Validate.oneOf(goods), Validate.number(1, 200, true), QUOTE },
+		capacity = 6,
+		refill = 2,
+	},
 	Refuel = { args = {}, capacity = 3, refill = 1 },
 	BuyUpgrade = { args = { Validate.oneOf(Upgrades.byId) }, capacity = 8, refill = 4 },
 	BuyShip = { args = { Validate.oneOf(Ships.byId) }, capacity = 3, refill = 1 },

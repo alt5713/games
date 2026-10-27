@@ -38,6 +38,10 @@ end
 
 local function fail(player: Player, reason: string)
 	NetService.notify(player, "err." .. reason)
+	if reason == "price_moved" then
+		-- 다른 플레이어 거래로 시세가 움직였다: 새 시세를 바로 보낸다(withProfile 이 dirty 를 올림)
+		Bus.dirty:fire(player)
+	end
 end
 
 local function completeWarp(player: Player, force: boolean)
@@ -75,8 +79,8 @@ function GameService.start()
 	---------------------------------------------------------------- 교역
 	NetService.on(
 		"SellItem",
-		withProfile(function(player, profile, ctx, itemId: string, count: number)
-			local reason, sale = Actions.sellItem(profile, ctx, itemId, count)
+		withProfile(function(player, profile, ctx, itemId: string, count: number, quoted: number?)
+			local reason, sale = Actions.sellItem(profile, ctx, itemId, count, quoted)
 			if reason == "ok" and sale then
 				NetService.notify(
 					player,
@@ -105,8 +109,8 @@ function GameService.start()
 
 	NetService.on(
 		"BuyGood",
-		withProfile(function(player, profile, ctx, itemId: string, count: number)
-			local reason, bought, cost = Actions.buyGood(profile, ctx, itemId, count)
+		withProfile(function(player, profile, ctx, itemId: string, count: number, quoted: number?)
+			local reason, bought, cost = Actions.buyGood(profile, ctx, itemId, count, quoted)
 			if reason == "ok" then
 				NetService.notify(player, "msg.bought", { itemId = itemId, count = bought, credits = cost })
 				NetService.effect(player, "buy", ShipService.position(player), {})
@@ -369,6 +373,10 @@ function GameService.start()
 					local ctx = PlayerContext.build(player)
 					local before = profile.playtime.seconds
 					Actions.tickPlaytime(profile, ctx, PLAYTIME_TICK)
+					if Actions.tickProtection(profile, PLAYTIME_TICK) then
+						NetService.notify(player, "msg.protection_over")
+						Bus.dirty:fire(player)
+					end
 					Actions.refreshDaily(profile, ctx)
 					if math.floor(before / 60) ~= math.floor(profile.playtime.seconds / 60) then
 						Bus.dirty:fire(player)

@@ -25,6 +25,24 @@ export type Stats = {
 	raidsWon: number,
 }
 
+export type Sessions = {
+	count: number,
+	firstAt: number,
+	lastAt: number,
+	lastDay: number,
+	daysPlayed: number,
+	totalSeconds: number,
+	longestSeconds: number,
+}
+
+export type RaidState = {
+	protectionLeft: number, -- 신규 유저 보호 남은 플레이 시간(초). 0 보다 크면 해적이 화물을 못 가져감
+	rewardDay: number, -- rewardsToday 를 센 날(Day.index)
+	rewardsToday: number, -- 오늘 보상을 받은 습격 수(하루 상한)
+	plundered: number, -- 지금까지 해적에게 빼앗긴 광석 수(통계)
+	recovered: number, -- 습격을 막아 되찾은 광석 수(통계)
+}
+
 export type Profile = {
 	version: number,
 	credits: number,
@@ -47,12 +65,33 @@ export type Profile = {
 	cosmetics: { trail: string },
 	receipts: { string },
 	stats: Stats,
+	-- v2: 접속 기록(재방문·분석) + 해적 습격 보호·보상 상한
+	sessions: Sessions,
+	raid: RaidState,
 }
 
 local ProfileTemplate = {}
 
-ProfileTemplate.VERSION = 1
+-- v1: 첫 MVP 모양 / v2: sessions, raid 추가(ProfileMigrations steps[1])
+ProfileTemplate.VERSION = 2
 ProfileTemplate.START_FUEL = 90
+ProfileTemplate.NEW_PLAYER_PROTECTION = 20 * 60 -- 신규 유저 해적 보호(플레이 시간 초, 예시 데이터)
+
+function ProfileTemplate.newSessions(): Sessions
+	return {
+		count = 0,
+		firstAt = 0,
+		lastAt = 0,
+		lastDay = -1,
+		daysPlayed = 0,
+		totalSeconds = 0,
+		longestSeconds = 0,
+	}
+end
+
+function ProfileTemplate.newRaid(protection: number): RaidState
+	return { protectionLeft = protection, rewardDay = -1, rewardsToday = 0, plundered = 0, recovered = 0 }
+end
 
 function ProfileTemplate.new(): Profile
 	return {
@@ -86,6 +125,8 @@ function ProfileTemplate.new(): Profile
 			raidHits = 0,
 			raidsWon = 0,
 		},
+		sessions = ProfileTemplate.newSessions(),
+		raid = ProfileTemplate.newRaid(ProfileTemplate.NEW_PLAYER_PROTECTION),
 	}
 end
 

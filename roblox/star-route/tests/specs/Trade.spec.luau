@@ -141,7 +141,7 @@ return function()
 			local reason, n, cost = Actions.buyGood(p, c, "supply_tea", 5)
 			expect(reason).to.equal("ok")
 			expect(n).to.equal(5)
-			expect(cost).to.equal(unit * 5)
+			expect(cost >= unit * 5).to.equal(true) -- 1개마다 시세가 오르며 산다
 			expect(p.credits).to.equal(1000 - cost)
 			expect(p.cargo.items.supply_tea).to.equal(5)
 			expect(p.cargoCost.supply_tea).to.equal(cost)

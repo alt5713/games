@@ -36,5 +36,6 @@ return table.freeze({
 		contract = { 255, 200, 120 },
 		raid_win = { 255, 120, 140 },
 		overheat = { 255, 90, 60 },
+		plundered = { 230, 70, 90 },
 	}),
 })

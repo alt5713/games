@@ -48,6 +48,8 @@ local Upgrades = require(Config.Upgrades)
 
 local GameTypes = require(script.Parent.GameTypes)
 local ProfileTemplate = require(script.Parent.Data.ProfileTemplate)
+local Raid = require(Config.Raid)
+local RaidRules = require(script.Parent.RaidRules)
 
 type Profile = ProfileTemplate.Profile
 
@@ -71,6 +73,8 @@ export type SaleSummary = { count: number, earned: number, unitPrice: number }
 local Actions = {}
 
 Actions.DISCOVERY_BONUS_MULTIPLIER = 5 -- 새 광석을 처음 캐면 기본가 × 5 보너스(예시 데이터)
+-- 시세 확인 허용 폭: 화면에서 본 값보다 이만큼 넘게 나빠졌으면 거래하지 않고 다시 보여 준다(동시 거래 경합)
+Actions.QUOTE_TOLERANCE = 0.05
 Actions.BREAKER = PressureBreaker.DEFAULT
 
 local SMALLEST_ORE_WEIGHT = (function(): number
@@ -330,12 +334,20 @@ export type TradeReason =
 	| "not_sold_here"
 	| "no_space"
 	| "no_credits"
+	| "price_moved"
 
+--[[
+	한 품목 팔기. 여러 개를 한 번에 팔아도 1개씩 판 것과 같은 값이 되도록 1개마다 시세를 움직인다
+	(한꺼번에 사서 시세를 올린 뒤 그 값으로 되파는 차익 방지, 쪼개 팔기 = 몰아 팔기).
+	quotedUnit(선택): 클라이언트가 화면에서 본 1개 값. 지금 값이 QUOTE_TOLERANCE 넘게 내려갔으면
+	(그 사이 다른 플레이어가 같은 정거장에 많이 팔았음) 팔지 않고 "price_moved" → 새 시세를 다시 보여 준다.
+]]
 function Actions.sellItem(
 	profile: Profile,
 	ctx: Context,
 	itemId: string,
-	count: number
+	count: number,
+	quotedUnit: number?
 ): (TradeReason, SaleSummary?)
 	local stationId = ctx.dockedAt
 	local market = ctx.market
@@ -356,27 +368,41 @@ function Actions.sellItem(
 	if have <= 0 then
 		return "empty", nil
 	end
+	local current = DynamicMarket.sellPrice(market, stationId, itemId)
+	if quotedUnit and current < quotedUnit * (1 - Actions.QUOTE_TOLERANCE) then
+		return "price_moved", nil
+	end
 	local n = math.clamp(math.floor(count), 1, have)
 	local cost = profile.cargoCost[itemId] or 0
 	local basis = math.floor(cost * n / have + 0.5)
-	local sale = Seller.sellItem(
-		profile,
-		DynamicMarket.priceModel(market),
-		{ marketId = stationId, multiplier = Actions.sellMultiplier(ctx) },
-		def,
-		n
-	)
-	if sale.itemCount <= 0 then
+	local model = DynamicMarket.priceModel(market)
+	local context = { marketId = stationId, multiplier = Actions.sellMultiplier(ctx) }
+	local sold, earned, firstUnit = 0, 0, 0
+	for _ = 1, n do
+		local sale = Seller.sellItem(profile, model, context, def, 1)
+		if sale.itemCount <= 0 then
+			break
+		end
+		if sold == 0 then
+			firstUnit = sale.lines[1].unitPrice
+		end
+		sold += sale.itemCount
+		earned += sale.earned
+	end
+	if sold <= 0 then
 		return "not_traded", nil
 	end
+	if sold < n then
+		basis = math.floor(cost * sold / have + 0.5)
+	end
 	setCost(profile, itemId, cost - basis)
-	profile.stats.sold += sale.itemCount
-	profile.stats.tradeVolume += math.max(0, sale.earned - basis)
+	profile.stats.sold += sold
+	profile.stats.tradeVolume += math.max(0, earned - basis)
 	recordQuest(profile, ctx, "sell", 1)
-	recordQuest(profile, ctx, "earn", sale.earned)
+	recordQuest(profile, ctx, "earn", earned)
 	tutorialEvent(profile, "sell")
 	Actions.recordPrices(profile, stationId, market, ctx.now)
-	return "ok", { count = sale.itemCount, earned = sale.earned, unitPrice = sale.lines[1].unitPrice }
+	return "ok", { count = sold, earned = earned, unitPrice = firstUnit }
 end
 
 -- 광석·교역품을 모두 판다(계약 화물은 남긴다). "판매" 퀘스트·튜토리얼은 한 번으로 센다
@@ -418,12 +444,17 @@ function Actions.sellAll(profile: Profile, ctx: Context): (TradeReason, SaleSumm
 	return if total.count > 0 then "ok" else "empty", total
 end
 
--- 교역품 사기. 반환: 사유, 산 개수, 쓴 크레딧
+--[[
+	교역품 사기. 반환: 사유, 산 개수, 쓴 크레딧.
+	1개마다 시세를 올리며 산다(몰아 사기 = 쪼개 사기). 크레딧이 모자라면 살 수 있는 만큼만.
+	quotedUnit(선택): 화면에서 본 1개 값. 지금 값이 QUOTE_TOLERANCE 넘게 올랐으면 사지 않는다("price_moved").
+]]
 function Actions.buyGood(
 	profile: Profile,
 	ctx: Context,
 	itemId: string,
-	count: number
+	count: number,
+	quotedUnit: number?
 ): (TradeReason, number, number)
 	local stationId = ctx.dockedAt
 	local market = ctx.market
@@ -437,28 +468,38 @@ function Actions.buyGood(
 	if not DynamicMarket.canBuy(market, stationId, itemId) then
 		return "not_sold_here", 0, 0
 	end
-	local unit = DynamicMarket.buyPrice(market, stationId, itemId)
+	local first = DynamicMarket.buyPrice(market, stationId, itemId)
+	if quotedUnit and first > quotedUnit * (1 + Actions.QUOTE_TOLERANCE) then
+		return "price_moved", 0, 0
+	end
 	local fit = math.floor(Actions.freeCapacity(profile, ctx) / def.weight)
 	local want = math.max(1, math.floor(count))
-	local n = math.min(want, fit)
-	if n <= 0 then
+	local limit = math.min(want, fit)
+	if limit <= 0 then
 		return "no_space", 0, 0
 	end
-	n = math.min(n, if unit > 0 then math.floor(profile.credits / unit) else 0)
-	if n <= 0 then
-		return "no_credits", 0, 0
-	end
-	local cost = unit * n
-	if not Wallet.spend(profile, cost) then
+	if first <= 0 or profile.credits < first then
 		return "no_credits", 0, 0
 	end
 	local capacity = Actions.stats(profile, ctx).capacity
-	if not Cargo.add(profile.cargo, def, capacity, n) then
-		Wallet.grant(profile, cost) -- 되돌리기(일어나지 않아야 함)
-		return "no_space", 0, 0
+	local n, cost = 0, 0
+	while n < limit do
+		local unit = DynamicMarket.buyPrice(market, stationId, itemId)
+		if unit <= 0 or not Wallet.spend(profile, unit) then
+			break
+		end
+		if not Cargo.add(profile.cargo, def, capacity, 1) then
+			Wallet.grant(profile, unit) -- 되돌리기(일어나지 않아야 함)
+			break
+		end
+		DynamicMarket.recordPurchase(market, stationId, itemId, 1)
+		n += 1
+		cost += unit
+	end
+	if n <= 0 then
+		return "no_credits", 0, 0
 	end
 	profile.cargoCost[itemId] = (profile.cargoCost[itemId] or 0) + cost
-	DynamicMarket.recordPurchase(market, stationId, itemId, n)
 	recordQuest(profile, ctx, "trade", 1)
 	Actions.recordPrices(profile, stationId, market, ctx.now)
 	return "ok", n, cost
@@ -690,11 +731,117 @@ function Actions.recordRaidHit(profile: Profile, amount: number, ctx: Context)
 	recordQuest(profile, ctx, "raidHit", whole)
 end
 
-function Actions.grantRaidReward(profile: Profile, credits: number, won: boolean): number
+--[[
+	습격 보상 지급. 하루 REWARDS_PER_DAY 번까지만 크레딧을 준다(다중 계정·잠수 반복 농사 방지).
+	반환: 준 크레딧, 상한에 걸렸는지
+]]
+function Actions.grantRaidReward(
+	profile: Profile,
+	credits: number,
+	won: boolean,
+	now: number
+): (number, boolean)
+	local raid = profile.raid
+	local today = Day.index(now)
+	if raid.rewardDay ~= today then
+		raid.rewardDay = today
+		raid.rewardsToday = 0
+	end
 	if won then
 		profile.stats.raidsWon += 1
 	end
-	return Wallet.earn(profile, math.floor(credits))
+	if raid.rewardsToday >= Raid.REWARDS_PER_DAY then
+		return 0, true
+	end
+	raid.rewardsToday += 1
+	return Wallet.earn(profile, math.floor(credits)), false
+end
+
+-- 해적이 광석 1개를 가져간다(규칙: RaidRules). 반환: 가져간 광석 id(못 가져가면 nil)
+function Actions.plunderOne(profile: Profile, ledger: RaidRules.PlunderLedger): string?
+	if RaidRules.isProtected(profile) then
+		return nil
+	end
+	if RaidRules.plunderAllowance(ledger, RaidRules.oreUnits(profile.cargo.items)) <= 0 then
+		return nil
+	end
+	local itemId = RaidRules.pickPlunder(ledger, profile.cargo.items)
+	local def = itemId and Items.byId[itemId]
+	if itemId == nil or def == nil or Cargo.remove(profile.cargo, def, 1) <= 0 then
+		return nil
+	end
+	ledger.units += 1
+	ledger.value += def.value
+	ledger.items[itemId] = (ledger.items[itemId] or 0) + 1
+	profile.raid.plundered += 1
+	return itemId
+end
+
+-- 습격을 막았을 때 빼앗긴 광석을 돌려준다. 화물칸에 안 들어가는 만큼은 기본가 크레딧으로. 반환: 돌려준 개수, 대신 준 크레딧
+function Actions.returnPlunder(
+	profile: Profile,
+	ledger: RaidRules.PlunderLedger,
+	ctx: Context
+): (number, number)
+	local capacity = Actions.stats(profile, ctx).capacity
+	local returned, credits = 0, 0
+	local ids = {}
+	for itemId in ledger.items do
+		table.insert(ids, itemId)
+	end
+	table.sort(ids)
+	for _, itemId in ids do
+		local def = Items.byId[itemId]
+		for _ = 1, ledger.items[itemId] do
+			if def and Cargo.add(profile.cargo, def, capacity, 1) then
+				returned += 1
+			elseif def then
+				credits += def.value
+			end
+		end
+	end
+	if credits > 0 then
+		Wallet.grant(profile, credits)
+	end
+	profile.raid.recovered += ledger.units
+	table.clear(ledger.items)
+	ledger.units, ledger.value = 0, 0
+	return returned, credits
+end
+
+-- 신규 유저 보호 시간을 플레이 시간만큼 줄인다. 반환: 이번에 보호가 끝났는지
+function Actions.tickProtection(profile: Profile, dt: number): boolean
+	local raid = profile.raid
+	if raid.protectionLeft <= 0 then
+		return false
+	end
+	raid.protectionLeft = math.max(0, raid.protectionLeft - math.max(0, dt))
+	return raid.protectionLeft <= 0
+end
+
+---------------------------------------------------------------- 접속 기록
+
+-- 접속 시작. 반환: 이번이 첫 세션(신규 유저)인지, 오늘이 새로 노는 날인지
+function Actions.beginSession(profile: Profile, now: number): (boolean, boolean)
+	local sessions = profile.sessions
+	sessions.count += 1
+	if sessions.firstAt == 0 then
+		sessions.firstAt = now
+	end
+	sessions.lastAt = now
+	local today = Day.index(now)
+	local newDay = sessions.lastDay ~= today
+	if newDay then
+		sessions.lastDay = today
+		sessions.daysPlayed += 1
+	end
+	return sessions.count == 1, newDay
+end
+
+function Actions.endSession(profile: Profile, seconds: number)
+	local whole = math.max(0, math.floor(seconds))
+	profile.sessions.totalSeconds += whole
+	profile.sessions.longestSeconds = math.max(profile.sessions.longestSeconds, whole)
 end
 
 ---------------------------------------------------------------- 튜토리얼(클라이언트 확인 버튼)

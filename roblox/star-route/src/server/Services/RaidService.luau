@@ -7,7 +7,12 @@
 	    방해 전파를 깎는다(MiningService 레이저 → setPirateHooks.damage).
 	  - 전체 체력은 엔진 GroupTarget(여럿이 함께 깎는 목표)로 관리하고 기여 비율로 보상한다.
 	  - 끝나면 MarketService 에 결과를 알려 그 정거장 시세를 잠시 올리거나 내린다.
-	플레이어는 아무것도 잃지 않는다. 드론은 폭발하지 않고 멀리 도망간다(연출 수위 최소~약함).
+	  - 약탈: 드론 가까이 있으면 광석을 조금 "슬쩍"한다(Actions.plunderOne / RaidRules 상한).
+	    신규 유저 보호·안전 구역(정거장 근처·초록 성계·워프 중)이면 가져가지 않는다. 막아 내면 모두 돌려준다.
+	  - 보상: 기여가 MIN_CONTRIBUTION 이상인 사람만, 하루 REWARDS_PER_DAY 번까지(RaidRules.payouts, Actions.grantRaidReward).
+	  - 판정 위치는 ShipService.trustedPosition(순간이동 위치 무시). 기여·약탈 장부는 UserId 로 기록해
+	    재접속해도 보상·되찾기를 잃지 않는다.
+	드론은 폭발하지 않고 멀리 도망간다(연출 수위 최소~약함).
 	Studio 테스트: require(game.ServerScriptService.Server.Services.RaidService).spawnNow("sunset")
 ]]
 
@@ -29,7 +34,9 @@ local Game = ReplicatedStorage.Shared.Game
 local Actions = require(Game.Actions)
 local Raid = require(Game.Config.Raid)
 local RaidRules = require(Game.RaidRules)
+local ShipService = require(script.Parent.ShipService)
 local Systems = require(Game.Config.Systems)
+local Tuning = require(Game.Config.Tuning)
 
 local RaidService = {}
 
@@ -39,7 +46,10 @@ local state = GroupTarget.newState()
 local systemId: string? = nil
 local siteId: string? = nil
 local pirates: { [string]: Pirate } = {}
-local pendingHits: { [Player]: number } = {}
+local pendingHits: { [number]: number } = {} -- UserId → 아직 의뢰에 안 센 기여
+local ledgers: { [number]: RaidRules.PlunderLedger } = {} -- UserId → 이번 습격에 빼앗긴 광석
+local lastPlunder: { [number]: number } = {}
+local protectedHinted: { [number]: boolean } = {}
 local rng = Random.new()
 
 local function center(): Vector3
@@ -136,22 +146,58 @@ end
 
 local function finish()
 	local defeated = state.phase == "defeated"
-	for player, amount in pendingHits do
-		local profile = DataService.get(player)
-		if profile then
+	local now = os.time()
+	for userId, amount in pendingHits do
+		local player = Players:GetPlayerByUserId(userId)
+		local profile = player and DataService.get(player)
+		if player and profile then
 			Actions.recordRaidHit(profile, amount, PlayerContext.build(player))
 		end
 	end
 	table.clear(pendingHits)
-	for _, payout in GroupTarget.payouts(state, Raid.POOL, Raid.PARTICIPATION) do
+	local paidUsers: { [number]: boolean } = {}
+	for _, payout in RaidRules.payouts(state) do
 		local player = Players:GetPlayerByUserId(payout.userId)
 		local profile = player and DataService.get(player)
 		if player and profile then
-			local paid = Actions.grantRaidReward(profile, payout.credits, defeated)
-			NetService.notify(player, "msg.raid_reward", { credits = paid })
+			paidUsers[payout.userId] = true
+			local paid, capped = Actions.grantRaidReward(profile, payout.credits, defeated, now)
+			if capped then
+				NetService.notify(player, "msg.raid_reward_capped")
+			else
+				NetService.notify(player, "msg.raid_reward", { credits = paid })
+			end
 			Bus.dirty:fire(player)
 		end
 	end
+	for userId in state.contributions do
+		local player = Players:GetPlayerByUserId(userId)
+		if player and not paidUsers[userId] then
+			NetService.notify(player, "msg.raid_no_reward")
+		end
+	end
+	-- 빼앗긴 광석: 막아 냈으면 돌려주고, 아니면 잃은 개수를 알린다(나간 사람의 장부는 저장 전에 이미 처리됨)
+	for userId, ledger in ledgers do
+		local player = Players:GetPlayerByUserId(userId)
+		local profile = player and DataService.get(player)
+		if player and profile and ledger.units > 0 then
+			if defeated then
+				local returned, credits = Actions.returnPlunder(profile, ledger, PlayerContext.build(player))
+				if returned > 0 then
+					NetService.notify(player, "msg.plunder_returned", { count = returned })
+				end
+				if credits > 0 then
+					NetService.notify(player, "msg.plunder_returned_credits", { credits = credits })
+				end
+			else
+				NetService.notify(player, "msg.plunder_lost", { count = ledger.units })
+			end
+			Bus.dirty:fire(player)
+		end
+	end
+	table.clear(ledgers)
+	table.clear(lastPlunder)
+	table.clear(protectedHinted)
 	local stationId = if systemId then Systems.info[systemId :: string].station else nil
 	if stationId then
 		MarketService.applyRaidOutcome(stationId, defeated)
@@ -168,6 +214,64 @@ local function finish()
 	GroupTarget.reset(state)
 	broadcast()
 	systemId, siteId = nil, nil
+end
+
+-- 정거장(성계 중심)에서 수평 거리
+local function stationDistance(position: Vector3, inSystem: string): number
+	local origin = WorldService.origin(inSystem)
+	return Vector3.new(position.X - origin.X, 0, position.Z - origin.Z).Magnitude
+end
+
+-- 약탈 틱: 드론 가까이 있는 사람에게서 광석 1개(규칙·상한은 Actions.plunderOne / RaidRules)
+local function plunderTick()
+	local target = systemId
+	if target == nil or state.phase ~= "active" then
+		return
+	end
+	local now = os.clock()
+	for _, player in Players:GetPlayers() do
+		local profile = DataService.get(player)
+		local position = ShipService.trustedPosition(player)
+		local userId = player.UserId
+		if
+			profile
+			and position
+			and profile.zones.current == target
+			and not ShipService.isWarping(player)
+			and not RaidRules.inSafeZone(target :: string, stationDistance(position, target :: string))
+			and now - (lastPlunder[userId] or 0) >= Raid.PLUNDER_TICK
+		then
+			local near = false
+			for _, pirate in pirates do
+				if (pirate.core.Position - position).Magnitude <= Raid.PLUNDER_RANGE then
+					near = true
+					break
+				end
+			end
+			if near then
+				lastPlunder[userId] = now
+				if RaidRules.isProtected(profile) then
+					if not protectedHinted[userId] then
+						protectedHinted[userId] = true
+						NetService.notify(
+							player,
+							"msg.raid_protected",
+							{ minutes = math.max(1, math.ceil(profile.raid.protectionLeft / 60)) }
+						)
+					end
+				else
+					local ledger = ledgers[userId] or RaidRules.newLedger()
+					ledgers[userId] = ledger
+					local itemId = Actions.plunderOne(profile, ledger)
+					if itemId then
+						NetService.notify(player, "msg.plundered", { itemId = itemId })
+						NetService.effect(player, "plundered", position, { itemId = itemId })
+						Bus.dirty:fire(player)
+					end
+				end
+			end
+		end
+	end
 end
 
 function RaidService.spawnNow(forceSystem: string?): boolean
@@ -207,11 +311,16 @@ local function damage(player: Player, key: string, dt: number): boolean
 	if pirate == nil or profile == nil or state.phase ~= "active" or profile.zones.current ~= systemId then
 		return false
 	end
+	-- 전투 검증: 검증된 위치에서 레이저 사거리 안이어야 한다(MiningService 도 확인하지만 한 번 더)
+	local position = ShipService.trustedPosition(player)
+	if position == nil or (position - pirate.core.Position).Magnitude > Tuning.LASER_RANGE + 10 then
+		return true
+	end
 	local power = Actions.stats(profile, PlayerContext.build(player)).power
 	local amount = math.min(pirate.hp, RaidRules.damage(power, dt))
 	local dealt = GroupTarget.hit(state, player.UserId, amount, os.time())
 	pirate.hp -= dealt
-	pendingHits[player] = (pendingHits[player] or 0) + dealt
+	pendingHits[player.UserId] = (pendingHits[player.UserId] or 0) + dealt
 	if pirate.hp <= 0 then
 		-- 이 드론은 도망간다
 		local away = pirate.core.Position + Vector3.new(0, 120, 0)
@@ -265,6 +374,10 @@ function RaidService.start()
 							+ Vector3.new(0, bob, 0)
 					)
 				end
+				local ok, err = pcall(plunderTick :: any)
+				if not ok then
+					warn("[RaidService] plunder " .. tostring(err))
+				end
 				GroupTarget.update(state, os.time())
 				if state.phase ~= "active" or next(pirates) == nil then
 					if next(pirates) == nil and state.phase == "active" then
@@ -283,8 +396,24 @@ function RaidService.start()
 			task.defer(broadcast)
 		end
 	end)
-	Players.PlayerRemoving:Connect(function(player)
-		pendingHits[player] = nil
+	-- 퇴장(저장 전): 쌓인 기여는 의뢰에 바로 세고, 습격 중 빼앗긴 광석은 그대로 돌려준다
+	-- (나갔다 들어오기로 손해·이득이 생기지 않게. 보상은 기여 기록(UserId)이 남아 재접속하면 받는다)
+	Bus.playerLeaving:connect(function(player: Player)
+		local userId = player.UserId
+		local profile = DataService.get(player)
+		if profile == nil then
+			return
+		end
+		local hits = pendingHits[userId]
+		if hits then
+			pendingHits[userId] = nil
+			Actions.recordRaidHit(profile, hits, PlayerContext.build(player))
+		end
+		local ledger = ledgers[userId]
+		if ledger and ledger.units > 0 then
+			Actions.returnPlunder(profile, ledger, PlayerContext.build(player))
+		end
+		ledgers[userId] = nil
 	end)
 end
 

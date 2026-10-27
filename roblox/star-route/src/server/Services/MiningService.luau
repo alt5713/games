@@ -6,7 +6,7 @@
 	  - 클라이언트는 "이 노드에 레이저 시작"(LaserStart key) / "뗌"(LaserStop) 만 보낸다.
 	  - 압력은 서버가 두 요청을 받은 서버 시각 차이로 계산한다(엔진 PressureBreaker).
 	    누르고만 있으면 overheatAt 을 넘는 순간 서버가 과열로 끝낸다.
-	  - 거리(LASER_RANGE)·탑승·워프 여부·지금 성계는 서버가 보는 배 위치로 확인한다.
+	  - 거리(LASER_RANGE)·탑승·워프 여부·지금 성계는 서버가 검증한 배 위치(ShipService.trustedPosition)로 확인한다.
 	  - 깨진 노드는 엔진 NodeField 가 respawnSeconds 뒤 희귀도 가중치(오늘의 광맥 포함)로 다시 만든다.
 	  - 조각은 서버 Part 이며, 깬 사람만 FRAGMENT_OWNER_SECONDS 동안 수거할 수 있다(가로채기 방지).
 	    수거는 엔진 Suction(A 의 흡입 판정)을 그대로 쓴다. 탑승 중이면 수거 범위 안 조각이 자동으로 실린다.
@@ -248,7 +248,7 @@ local function canFire(player: Player): (boolean, string?)
 end
 
 local function inRange(player: Player, target: Vector3, extra: number): boolean
-	local position = ShipService.position(player)
+	local position = ShipService.trustedPosition(player)
 	return position ~= nil and (position - target).Magnitude <= Tuning.LASER_RANGE + extra
 end
 
@@ -382,7 +382,7 @@ end
 
 local function scoopTick(player: Player, dt: number)
 	local profile = DataService.get(player)
-	local position = ShipService.position(player)
+	local position = ShipService.trustedPosition(player)
 	if
 		profile == nil
 		or position == nil

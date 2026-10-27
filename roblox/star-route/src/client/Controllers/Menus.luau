@@ -175,10 +175,10 @@ renderers.market = function(state)
 				rowText(r, ("%s ×%d"):format(Text.itemName(def.id), count), sub)
 				if def.kind ~= "contract" and price then
 					rowButton(r, Strings.get("ui.sell") .. " 1", Theme.ACCENT, function()
-						Net.send("SellItem", def.id, 1)
+						Net.send("SellItem", def.id, 1, price.sell)
 					end, 2)
 					rowButton(r, Strings.get("ui.sell_all"), Theme.ACCENT, function()
-						Net.send("SellItem", def.id, count)
+						Net.send("SellItem", def.id, count, price.sell)
 					end, 1)
 				end
 			end
@@ -206,10 +206,10 @@ renderers.market = function(state)
 					)
 				)
 				rowButton(r, Strings.format("ui.buy_n", { n = 1 }), Theme.GOOD, function()
-					Net.send("BuyGood", def.id, 1)
+					Net.send("BuyGood", def.id, 1, price.buy)
 				end, 2)
 				rowButton(r, Strings.format("ui.buy_n", { n = 5 }), Theme.GOOD, function()
-					Net.send("BuyGood", def.id, 5)
+					Net.send("BuyGood", def.id, 5, price.buy)
 				end, 1)
 			end
 		end

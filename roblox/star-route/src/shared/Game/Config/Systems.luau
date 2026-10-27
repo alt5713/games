@@ -1,7 +1,7 @@
 --!strict
 --[[
 	성계 3개 (예시 데이터). 엔진의 구역(ZoneDef)으로 쓴다 → 해금·이동은 엔진 ZoneRules.
-	safety: green = 해적 없음(완전 안전) / yellow = NPC 해적 습격 이벤트가 올 수 있음(PvE, 잃는 것 없음).
+	safety: green = 해적 없음(완전 안전) / yellow = NPC 해적 습격 이벤트가 올 수 있음(PvE. 광석을 조금 슬쩍할 수 있으나 상한·보호·안전 구역이 있고 막으면 돌려받음, Config/Raid).
 	모든 성계는 pvp = false. 플레이어끼리 싸우거나 빼앗는 기능은 없다(docs/consent-zone-pvp.md 는 설계만).
 	origin: 월드 배치 기준점(서로 멀리 떨어뜨려 워프로만 오간다). 각 성계 가운데에 정거장이 있다.
 ]]
