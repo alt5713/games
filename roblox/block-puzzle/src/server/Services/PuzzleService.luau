@@ -592,7 +592,7 @@ function PuzzleService.restore(player: Player, resume: any, level: Levels.Level)
 	session.board.moves = math.max(moves, session.board.placedCount)
 	session.hintsUsed = hintsUsed
 	session.startedAt = os.clock() - spent
-	NetService.notify(player, "msg.resumed", { name = level.name })
+	NetService.notify(player, "msg.resumed", { name = level.name, levelId = level.id })
 	afterChange(player, session)
 	return true
 end

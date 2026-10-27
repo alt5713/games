@@ -44,6 +44,7 @@ local function showcaseList(): { any }
 					userId = owner.UserId,
 					name = owner.DisplayName,
 					title = Sandbox.TITLES[build.name] or build.name,
+					titleKey = build.name,
 					pieces = #build.items,
 					likes = profile.likes.received,
 					plot = plot.index,

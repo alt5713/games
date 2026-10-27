@@ -149,6 +149,7 @@ local function scanKeys(dir: string)
 					or prefix == "shop"
 					or prefix == "ui"
 					or prefix == "tut"
+					or prefix == "kick"
 				-- "ui.stage_" .. x 처럼 이어 붙이는 접두사는 건너뛴다
 				if isMessage and not key:match("[_%.]$") and not known[key] then
 					missingKeys += 1

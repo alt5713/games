@@ -368,7 +368,47 @@ check("Client UI mounts and renders every screen", function()
 	})
 	Builder.showHint({ kind = "place", placement = { piece = "roof2", rot = 1, x = 0, y = 1, z = 0 } })
 	Builder.showHint({ kind = "remove", removeId = 1 })
+
+	-- 모바일 배치: 작은 휴대폰 가로 화면에서 큰 놓기 버튼·더보기 패널, PC 로 돌아가면 세로 목록
+	local Layout = virtualRequire(Shared.Game.Layout)
+	Builder.applyLayout(667, 375, true)
+	local builderRoot = screen:FindFirstChild("Builder")
+	local placeButton
+	for _, child in builderRoot:GetChildren() do
+		if child:IsA("TextButton") and child.Text == Strings.get("ui.place") then
+			placeButton = child
+		end
+	end
+	assert(placeButton, "place button moved onto the screen")
+	assert(placeButton.Size.X.Offset >= Layout.PRIMARY_MIN, "big place button")
+	assert(builderRoot:FindFirstChild("More").Visible, "more button on touch")
+	assert(
+		#builderRoot:FindFirstChild("MorePanel"):GetChildren() >= #Layout.MORE_KEYS,
+		"more panel holds buttons"
+	)
+	assert(Builder.touchLayout() ~= nil)
+	Builder.applyLayout(1280, 720, false)
+	assert(not builderRoot:FindFirstChild("More").Visible, "no more button on PC")
+	assert(placeButton.Parent.Name == "Controls", "back to the PC list")
 	Builder.setBoard(nil)
+
+	-- 영어 화면: 같은 화면을 영어로 다시 만들어도 오류 없이 그려지고, 영어 문구가 나온다
+	Strings.setLanguage("en")
+	local english = roblox.Instance.new("ScreenGui")
+	english.Parent = playerGui
+	Hud.mount(english)
+	Builder.mount(english)
+	Menus.mount(english)
+	Toast.mount(english)
+	Hud.render(state)
+	assert(
+		english:FindFirstChild("Tutorial").Text == Strings.getIn("en", "tut.step1"),
+		"english tutorial text"
+	)
+	for _, name in { "levels", "challenges", "versus", "showcase", "skins", "shop" } do
+		Menus.open(name)
+	end
+	Strings.setLanguage("ko")
 end)
 
 print(("SMOKE OK: %d checks"):format(checks))

@@ -15,6 +15,7 @@ local Theme = require(script.Parent.Parent.UI.Theme)
 local Shared = ReplicatedStorage.Shared
 local Levels = require(Shared.Levels)
 local Monetization = require(Shared.Game.Config.Monetization)
+local Sandbox = require(Shared.Game.Sandbox)
 local Skins = require(Shared.Game.Config.Skins)
 local Strings = require(Shared.Game.Locale.Strings)
 
@@ -36,6 +37,10 @@ end
 
 local function starText(count: number): string
 	return string.rep("★", count) .. string.rep("☆", 3 - count)
+end
+
+local function levelName(level: any): string
+	return if level then Strings.named("level", level.id, level.name) else "?"
 end
 
 local function row(height: number?, order: number?): Frame
@@ -84,7 +89,7 @@ local function renderLevels()
 				local text = if unlocked
 					then ("%d\n%s\n%s"):format(
 						level.number,
-						level.name,
+						levelName(level),
 						if info.skipped then "⏭" else starText(info.stars)
 					)
 					else ("%d\n🔒"):format(level.number)
@@ -113,7 +118,7 @@ local function renderChallenges()
 	Make.label(
 		("%s — %s   (%s)"):format(
 			Strings.get("ui.daily"),
-			if dailyLevel then dailyLevel.name else "?",
+			levelName(dailyLevel),
 			Strings.format("ui.streak", { streak = daily.streak })
 		),
 		{ Size = UDim2.new(0.68, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = r1 }
@@ -134,8 +139,10 @@ local function renderChallenges()
 	Make.label(
 		("%s — %s   %s"):format(
 			Strings.get("ui.weekly"),
-			if weeklyLevel then weeklyLevel.name else "?",
-			if weekly.bestTime > 0 then ("최고 %.1f초"):format(weekly.bestTime) else ""
+			levelName(weeklyLevel),
+			if weekly.bestTime > 0
+				then Strings.format("ui.best_time", { time = ("%.1f"):format(weekly.bestTime) })
+				else ""
 		),
 		{ Size = UDim2.new(0.68, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = r2 }
 	)
@@ -149,7 +156,11 @@ local function renderChallenges()
 	if board and board.rows then
 		for i, entry in board.rows do
 			local r = row(34, 3 + i)
-			Make.label(("%d. %s   %.1f초"):format(entry.rank, entry.name, entry.time), {
+			local text = Strings.format(
+				"ui.rank_row",
+				{ rank = entry.rank, name = entry.name, time = ("%.1f"):format(entry.time) }
+			)
+			Make.label(text, {
 				Size = UDim2.fromScale(1, 1),
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Parent = r,
@@ -200,7 +211,7 @@ local function renderVersus()
 		Menus.open("versus")
 	end, { Size = UDim2.new(0.15, 0, 1, 0), Parent = picker })
 	local level = levels[versusLevelIndex]
-	Make.label(("#%d %s"):format(level.number, level.name), {
+	Make.label(Strings.format("ui.level_label", { number = level.number, name = levelName(level) }), {
 		Size = UDim2.new(0.66, 0, 1, 0),
 		Position = UDim2.new(0.17, 0, 0, 0),
 		Parent = picker,
@@ -226,10 +237,7 @@ local function renderVersus()
 		end
 	end
 	if order == 2 then
-		Make.label(
-			"같은 서버에 친구가 없어요. 친구를 초대해 보세요!",
-			{ LayoutOrder = 3, Parent = body }
-		)
+		Make.label(Strings.get("ui.no_friends"), { LayoutOrder = 3, Parent = body })
 	end
 	local inviteRow = row(50, order + 1)
 	Make.button(Strings.get("ui.invite"), Theme.ACCENT, function()
@@ -242,7 +250,7 @@ end
 local function renderShowcase()
 	local list = Store.showcase or {}
 	local mine = row(50, 0)
-	Make.button("전시관으로 가기", Theme.BLUE, function()
+	Make.button(Strings.get("ui.go_showcase"), Theme.BLUE, function()
 		local character = player.Character
 		local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if rootPart then
@@ -255,7 +263,10 @@ local function renderShowcase()
 	end
 	for i, entry in list do
 		local r = row(50, i)
-		Make.label(("%s · %s · ♥ %d"):format(entry.name, entry.title, entry.likes), {
+		local title = if entry.titleKey and Sandbox.TITLES[entry.titleKey]
+			then Strings.named("title", entry.titleKey, Sandbox.TITLES[entry.titleKey])
+			else entry.title
+		Make.label(("%s · %s · ♥ %d"):format(entry.name, title, entry.likes), {
 			Size = UDim2.new(0.6, 0, 1, 0),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = r,
@@ -291,7 +302,7 @@ local function renderSkins()
 			then "  " .. Strings.get("ui.skin_invite_note")
 			elseif locked then "  " .. Strings.get("ui.skin_pack_note")
 			else ""
-		Make.label(skin.name .. lockNote, {
+		Make.label(Strings.named("skin", skin.key, skin.name) .. lockNote, {
 			Size = UDim2.new(0.5, 0, 1, 0),
 			Position = UDim2.fromOffset(48, 0),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -299,7 +310,7 @@ local function renderSkins()
 		})
 		local equipped = state.skin == skin.key
 		Make.button(
-			if equipped then "✔" else "선택",
+			if equipped then "✔" else Strings.get("ui.select"),
 			if locked then Theme.DISABLED else Theme.BLUE,
 			function()
 				if not locked then
@@ -428,10 +439,7 @@ function Menus.showInvite(data: { [string]: any })
 	Make.clear(inviteFrame)
 	local level = Levels.byId[data.levelId]
 	Make.label(
-		Strings.format(
-			"ui.versus_invite",
-			{ name = data.fromName, level = if level then level.name else "?" }
-		),
+		Strings.format("ui.versus_invite", { name = data.fromName, level = levelName(level) }),
 		{ Size = UDim2.new(1, 0, 0.5, 0), Parent = inviteFrame }
 	)
 	Make.button(Strings.get("ui.accept"), Theme.GOOD, function()
@@ -453,7 +461,7 @@ end
 function Menus.showResult(result: { [string]: any })
 	Make.clear(resultFrame)
 	local level = Levels.byId[result.levelId]
-	Make.label(Strings.get("ui.result_title") .. (if level then "  " .. level.name else ""), {
+	Make.label(Strings.get("ui.result_title") .. (if level then "  " .. levelName(level) else ""), {
 		Size = UDim2.new(1, 0, 0, 40),
 		TextColor3 = Theme.ACCENT,
 		LayoutOrder = 1,

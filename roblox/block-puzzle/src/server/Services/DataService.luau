@@ -21,6 +21,7 @@ local SessionStore = require(script.Parent.Parent.Engine.SessionStore)
 local Game = ReplicatedStorage.Shared.Game
 local ProfileMigrations = require(Game.Data.ProfileMigrations)
 local ProfileTemplate = require(Game.Data.ProfileTemplate)
+local Strings = require(Game.Locale.Strings)
 local Tuning = require(Game.Config.Tuning)
 
 local DataService = {}
@@ -103,11 +104,9 @@ local function onPlayerAdded(player: Player)
 	end
 	if session == nil then
 		warn(("[DataService] load failed for %d: %s"):format(player.UserId, tostring(reason)))
-		player:Kick(
-			"데이터를 불러오지 못했어요. 잠시 후 다시 들어와 주세요. ("
-				.. tostring(reason)
-				.. ")"
-		)
+		player:Kick(Strings.formatIn(Strings.languageFor(player.LocaleId), "kick.load_failed", {
+			reason = tostring(reason),
+		}))
 		return
 	end
 	if session.data.createdAt == 0 then
@@ -144,7 +143,7 @@ function DataService.start()
 						SessionStore.save(store, session, false)
 						if session.lost then
 							player:Kick(
-								"다른 서버에서 접속해서 이 서버의 연결을 끝냈어요."
+								Strings.getIn(Strings.languageFor(player.LocaleId), "kick.other_server")
 							)
 						end
 					end)

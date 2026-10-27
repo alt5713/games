@@ -3,7 +3,10 @@
 	작업대 조작(퍼즐·자유 모드 공용): 조각 고르기 → 고스트 미리보기 → 놓기/빼기.
 	  - PC: 마우스로 자리 고르기, 왼쪽 클릭 놓기, 오른쪽 클릭 빼기
 	        R 돌리기 · T 눕히기(카메라 기준) · Q/E 아래/위층 · Z/C 시점 · V 위에서 · Backspace 되돌리기 · H 힌트 · 1~9 조각
-	  - 모바일: 화면을 눌러 자리 고르기 → "놓기" 버튼, 조각을 누른 뒤 "빼기" 버튼
+	  - 모바일(터치): 판 위를 손가락으로 누른 채 끌면 고스트가 따라온다 → 큰 "놓기" 버튼.
+	        트레이의 조각을 눌러 판 위로 끌어다 놓으면 바로 놓기(놓을 수 없는 자리면 안 놓음).
+	        조각을 누르고 "빼기", 두 손가락 벌리기/모으기로 확대·축소.
+	        버튼 배치는 Game/Layout(엄지 영역 2×2 큰 버튼, 나머지 48px 이상, 더보기 패널)을 따른다.
 	고스트는 놓을 수 있으면 조각 색, 겹치거나 범위 밖이면 빨강. 실제 판정은 서버가 한다.
 ]]
 
@@ -24,6 +27,7 @@ local Pieces = require(Shared.Puzzle.Pieces)
 local Rotation = require(Shared.Puzzle.Rotation)
 local Shape = require(Shared.Puzzle.Shape)
 local Solver = require(Shared.Puzzle.Solver)
+local Layout = require(Shared.Game.Layout)
 local Sandbox = require(Shared.Game.Sandbox)
 local Skins = require(Shared.Game.Config.Skins)
 local Strings = require(Shared.Game.Locale.Strings)
@@ -42,6 +46,14 @@ local sandboxPanel: Frame
 local versusLabel: TextLabel
 local hintButton: TextButton
 local skipButton: TextButton
+local buttonsByKey: { [string]: TextButton } = {}
+local moreButton: TextButton
+local morePanel: Frame
+local touchLayout: Layout.TouchLayout? = nil
+local trayCellSize = Vector2.new(86, 96)
+local trayDrag = false
+local trayDragLeft = false -- 트레이 밖(판 쪽)으로 손가락이 나갔는지: 그냥 누르기만 하면 놓지 않는다
+local touchDragging = false
 
 local board: { [string]: any }? = nil
 local boardModel: Model? = nil
@@ -169,7 +181,7 @@ local function renderTray()
 				Name = def.key,
 				Text = "",
 				AutoButtonColor = true,
-				Size = UDim2.fromOffset(86, 96),
+				Size = UDim2.fromOffset(trayCellSize.X, trayCellSize.Y),
 				LayoutOrder = index,
 				BackgroundColor3 = if isSelected
 					then Theme.ACCENT
@@ -181,7 +193,10 @@ local function renderTray()
 				Make.stroke(if isSelected then Theme.TEXT else nil, if isSelected then 3 else 2),
 			})
 			thumbnail(button, def.key)
-			local countText = if board.unlimited then def.name else ("%s ×%d"):format(def.name, count)
+			local name = Strings.named("piece", def.key, def.name)
+			local countText = if board.unlimited
+				then name
+				else Strings.format("ui.piece_count", { name = name, count = count })
 			Make.label(("%d %s"):format(index, countText), {
 				Size = UDim2.new(1, -6, 0.28, 0),
 				Position = UDim2.new(0, 3, 0.7, 0),
@@ -192,6 +207,15 @@ local function renderTray()
 					selected = def.key
 					clearGhost()
 					renderTray()
+				end
+			end)
+			-- 터치: 트레이에서 판 위로 끌어다 놓기
+			button.InputBegan:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.Touch and count > 0 then
+					selected = def.key
+					trayDrag = true
+					trayDragLeft = false
+					clearGhost()
 				end
 			end)
 		end
@@ -205,7 +229,13 @@ local function refreshInfo()
 	local level = board.levelId and Levels.byId[board.levelId]
 	local parts = {}
 	if level then
-		table.insert(parts, ("#%d %s"):format(level.number, level.name))
+		table.insert(
+			parts,
+			Strings.format(
+				"ui.level_label",
+				{ number = level.number, name = Strings.named("level", level.id, level.name) }
+			)
+		)
 	elseif board.mode == "sandbox" then
 		table.insert(parts, Strings.get("ui.sandbox"))
 	end
@@ -242,7 +272,9 @@ local function renderVersus()
 		table.insert(lines, Strings.format("ui.versus_wait", { sec = math.ceil(v.startIn) }))
 	end
 	for _, p in v.players do
-		local mark = if p.finished then (" ✔ %.1f초"):format(p.time) else ""
+		local mark = if p.finished
+			then " " .. Strings.format("ui.finished_time", { time = ("%.1f"):format(p.time) })
+			else ""
 		table.insert(
 			lines,
 			Strings.format("ui.versus_opponent", { name = p.name, filled = p.filled, total = p.total })
@@ -295,7 +327,7 @@ function Builder.setBoard(payload: { [string]: any }?)
 			+ Vector3.new((b.minX + b.maxX + 1) * cell / 2, 2 * cell, (b.minZ + b.maxZ + 1) * cell / 2)
 		CameraRig.setFocus(center, math.max(b.maxX - b.minX, b.maxZ - b.minZ, b.maxY) * cell / 2)
 		local level = payload.levelId and Levels.byId[payload.levelId]
-		tipLabel.Text = if level and level.tip then level.tip else ""
+		tipLabel.Text = if level and level.tip then Strings.named("tip", level.id, level.tip) else ""
 		tipLabel.Visible = tipLabel.Text ~= ""
 	end
 	-- 다 쓴 조각은 선택 해제
@@ -448,7 +480,7 @@ local function updateGhost()
 	ghost = model
 end
 
-local function place()
+local function placeGhost()
 	if board == nil or selected == nil or not hover.valid or hover.offset == nil then
 		return
 	end
@@ -465,14 +497,89 @@ end
 -- ── 화면 ────────────────────────────────────────────────
 
 local function controlButton(textKey: string, color: Color3, onClick: () -> (), order: number): TextButton
-	return Make.button(Strings.get(textKey), color, onClick, {
+	local button = Make.button(Strings.get(textKey), color, onClick, {
 		Size = UDim2.new(1, 0, 0, 40),
 		LayoutOrder = order,
 		Parent = controls,
 	})
+	buttonsByKey[textKey:gsub("^ui%.", "")] = button
+	return button
+end
+
+-- 터치 화면이면 Game/Layout 의 배치를, 아니면 오른쪽 세로 목록(PC)을 쓴다. 화면이 돌면 다시 부른다.
+function Builder.applyLayout(width: number, height: number, touch: boolean)
+	if not touch then
+		touchLayout = nil
+		controls.Visible = true
+		moreButton.Visible = false
+		morePanel.Visible = false
+		for _, button in buttonsByKey do
+			button.Parent = controls
+			button.Size = UDim2.new(1, 0, 0, 40)
+			button.Position = UDim2.new()
+		end
+		tray.Position = UDim2.new(0.02, 0, 1, -122)
+		tray.Size = UDim2.new(0.72, 0, 0, 112)
+		trayCellSize = Vector2.new(86, 96)
+		infoLabel.Position = UDim2.new(0.15, 0, 0, 8)
+		infoLabel.Size = UDim2.new(0.7, 0, 0, 40)
+		return
+	end
+	local layout = Layout.touch(width, height)
+	touchLayout = layout
+	controls.Visible = false
+	for key, r in layout.buttons do
+		local button = if key == "more" then moreButton else buttonsByKey[key]
+		if button then
+			button.Parent = root
+			button.Position = UDim2.fromOffset(r.x, r.y)
+			button.Size = UDim2.fromOffset(r.w, r.h)
+		end
+	end
+	moreButton.Visible = true
+	local panel = layout.morePanel
+	morePanel.Position = UDim2.fromOffset(panel.x, panel.y)
+	morePanel.Size = UDim2.fromOffset(panel.w, panel.h)
+	for key, r in layout.more do
+		local button = buttonsByKey[key]
+		if button then
+			button.Parent = morePanel
+			button.Position = UDim2.fromOffset(r.x - panel.x, r.y - panel.y)
+			button.Size = UDim2.fromOffset(r.w, r.h)
+		end
+	end
+	tray.Position = UDim2.fromOffset(layout.tray.x, layout.tray.y)
+	tray.Size = UDim2.fromOffset(layout.tray.w, layout.tray.h)
+	trayCellSize = Vector2.new(layout.trayCell.w, layout.trayCell.h)
+	infoLabel.Position = UDim2.fromOffset(layout.info.x, layout.info.y)
+	infoLabel.Size = UDim2.fromOffset(layout.info.w, layout.info.h)
+	if board then
+		renderTray()
+	end
+end
+
+function Builder.relayout()
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local size = camera.ViewportSize
+	Builder.applyLayout(
+		size.X,
+		size.Y,
+		UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	)
+end
+
+function Builder.touchLayout(): Layout.TouchLayout?
+	return touchLayout
 end
 
 function Builder.mount(screen: ScreenGui)
+	if ghostFolder then
+		ghostFolder:Destroy() -- 언어를 바꿔 화면을 다시 만들 때
+	end
+	buttonsByKey = {}
 	ghostFolder = Instance.new("Folder")
 	ghostFolder.Name = "LocalGhost"
 	ghostFolder.Parent = workspace
@@ -533,7 +640,9 @@ function Builder.mount(screen: ScreenGui)
 		BackgroundTransparency = 1,
 		Parent = root,
 	}, { Make.list(5) })
-	controlButton("ui.place", Theme.GOOD, place, 1)
+	controlButton("ui.place", Theme.GOOD, function()
+		placeGhost()
+	end, 1)
 	controlButton("ui.remove", Theme.BAD, removeHovered, 2)
 	controlButton("ui.rotate", Theme.BLUE, rotateYaw, 3)
 	controlButton("ui.tilt", Theme.BLUE, rotateTilt, 4)
@@ -566,6 +675,18 @@ function Builder.mount(screen: ScreenGui)
 		Net.send("LeaveBoard")
 	end, 14)
 
+	-- 터치 화면 전용: 더보기(⋯) 버튼과 패널(시점·위에서·처음부터·건너뛰기·나가기)
+	morePanel = Make.new("Frame", {
+		Name = "MorePanel",
+		BackgroundColor3 = Theme.PANEL,
+		BackgroundTransparency = 0.1,
+		Visible = false,
+		ZIndex = 5,
+		Parent = root,
+	}, { Make.corner(14) })
+	moreButton = Make.button("⋯", Theme.ROW, function()
+		morePanel.Visible = not morePanel.Visible
+	end, { Name = "More", Visible = false, Parent = root })
 	sandboxPanel = Make.new("Frame", {
 		Name = "SandboxPanel",
 		Size = UDim2.new(0.24, 0, 0, 112),
@@ -583,8 +704,9 @@ function Builder.mount(screen: ScreenGui)
 	local slotButton: TextButton
 	local titleButton: TextButton
 	local function refreshSandboxLabels()
-		slotButton.Text = ("칸 %d"):format(sandboxSlot)
-		titleButton.Text = Sandbox.TITLES[titleKeys[sandboxTitle]]
+		slotButton.Text = Strings.format("ui.slot", { n = sandboxSlot })
+		local titleKey = titleKeys[sandboxTitle]
+		titleButton.Text = Strings.named("title", titleKey, Sandbox.TITLES[titleKey])
 	end
 	slotButton = Make.button("", Theme.ROW, function()
 		sandboxSlot = sandboxSlot % #Sandbox.SLOTS + 1
@@ -648,7 +770,7 @@ function Builder.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			pointerIsViewport = true
 			computeHover()
-			place()
+			placeGhost()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			pointerIsViewport = true
 			computeHover()
@@ -687,6 +809,55 @@ function Builder.start()
 		pointer = position
 		pointerIsViewport = false
 	end)
+	-- 터치 끌기: 판 위에서 누른 채 움직이면 고스트가 손가락을 따라온다(놓기는 버튼으로).
+	-- 트레이에서 시작한 끌기는 손을 뗀 자리에 놓을 수 있으면 바로 놓는다.
+	UserInputService.TouchStarted:Connect(function(input, processed)
+		if board == nil or processed then
+			return
+		end
+		touchDragging = true
+		pointer = Vector2.new(input.Position.X, input.Position.Y)
+		pointerIsViewport = false
+	end)
+	UserInputService.TouchMoved:Connect(function(input)
+		if board == nil or not (touchDragging or trayDrag) then
+			return
+		end
+		pointer = Vector2.new(input.Position.X, input.Position.Y)
+		pointerIsViewport = false
+		if trayDrag then
+			local p, size = tray.AbsolutePosition, tray.AbsoluteSize
+			local x, y = input.Position.X, input.Position.Y
+			if x < p.X or x > p.X + size.X or y < p.Y or y > p.Y + size.Y then
+				trayDragLeft = true
+			end
+		end
+	end)
+	UserInputService.TouchEnded:Connect(function()
+		if trayDrag and trayDragLeft and board then
+			computeHover()
+			placeGhost()
+			renderTray()
+		end
+		trayDrag = false
+		trayDragLeft = false
+		touchDragging = false
+	end)
+	UserInputService.TouchPinch:Connect(function(_positions, scale, _velocity, state)
+		if board == nil then
+			return
+		end
+		if state == Enum.UserInputState.Begin then
+			CameraRig.pinch(scale, true)
+		elseif state == Enum.UserInputState.Change then
+			CameraRig.pinch(scale, false)
+		end
+	end)
+
+	Builder.relayout()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(Builder.relayout)
+	end
 
 	RunService.RenderStepped:Connect(function()
 		if board == nil then

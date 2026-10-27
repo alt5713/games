@@ -22,16 +22,29 @@ local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 
 local player = Players.LocalPlayer
 
-local screen = Instance.new("ScreenGui")
-screen.Name = "WorkshopHud"
-screen.ResetOnSpawn = false
-screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-screen.Parent = player:WaitForChild("PlayerGui")
+-- 언어: 계정 언어(LocaleId)가 한국어면 한국어, 아니면 영어. 메뉴의 언어 버튼으로 바꿀 수 있다.
+Strings.setLanguage(Strings.languageFor(player.LocaleId))
 
-Hud.mount(screen)
-Builder.mount(screen)
-Menus.mount(screen)
-Toast.mount(screen)
+local screen: ScreenGui? = nil
+
+-- 화면 전체를 만든다(언어를 바꾸면 다시 만든다 — 각 컨트롤러의 mount 는 화면만 만든다).
+local function build()
+	if screen then
+		screen:Destroy()
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "WorkshopHud"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = player:WaitForChild("PlayerGui")
+	screen = gui
+	Hud.mount(gui)
+	Builder.mount(gui)
+	Menus.mount(gui)
+	Toast.mount(gui)
+end
+
+build()
 
 for _, name in { "levels", "challenges", "versus", "showcase", "skins", "shop" } do
 	Hud.onMenu(name, function()
@@ -39,6 +52,16 @@ for _, name in { "levels", "challenges", "versus", "showcase", "skins", "shop" }
 	end)
 end
 Hud.onMenu("invite", Menus.inviteFriends)
+Hud.onMenu("language", function()
+	Strings.setLanguage(if Strings.language() == "ko" then "en" else "ko")
+	build()
+	Builder.relayout()
+	if Store.state then
+		Hud.render(Store.state)
+	end
+	Builder.setBoard(Store.board)
+	Hud.setPlaying(Store.board ~= nil)
+end)
 
 Net.on("StateSync", function(state)
 	Store.set("state", state)
@@ -56,6 +79,10 @@ Net.on("Result", function(result)
 end)
 Net.on("Notify", function(key: string, args: { [string]: any }?)
 	local color = if key:sub(1, 4) == "err." then Theme.BAD else nil
+	-- 서버가 레벨 id 를 같이 보내면 지금 언어의 레벨 이름으로 바꾼다
+	if args and type(args.levelId) == "string" and type(args.name) == "string" then
+		args.name = Strings.named("level", args.levelId, args.name)
+	end
 	Toast.show(Strings.format(key, args), color)
 end)
 Net.on("VersusState", function(state)

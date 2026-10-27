@@ -17,7 +17,7 @@ local Hud = {}
 
 local statsLabel: TextLabel
 local tutorialLabel: TextLabel
-local menu: Frame
+local menu: ScrollingFrame
 local handlers: { [string]: () -> () } = {}
 
 function Hud.onMenu(name: string, fn: () -> ())
@@ -30,7 +30,7 @@ function Hud.render(state: { [string]: any })
 		then Strings.get("ui.unlimited_hints")
 		else Strings.format("ui.free_hints", { free = hints.free, tokens = hints.tokens })
 	statsLabel.Text = ("%s   ★ %d/%d   %s   %s"):format(
-		Strings.GAME_TITLE,
+		Strings.gameTitle(),
 		state.totalStars,
 		state.maxStars,
 		hintText,
@@ -50,7 +50,7 @@ function Hud.setPlaying(playing: boolean)
 end
 
 function Hud.mount(screen: ScreenGui)
-	statsLabel = Make.label(Strings.GAME_TITLE, {
+	statsLabel = Make.label(Strings.gameTitle(), {
 		Size = UDim2.new(0, 520, 0, 36),
 		Position = UDim2.new(0, 12, 1, -48),
 		BackgroundTransparency = 0.25,
@@ -76,14 +76,19 @@ function Hud.mount(screen: ScreenGui)
 	Make.corner(12).Parent = tutorialLabel
 	Make.padding(6).Parent = tutorialLabel
 
-	menu = Make.new("Frame", {
+	-- 작은 휴대폰 가로 화면(높이 360px 안팎)에서도 넘치지 않게 화면 높이에 맞춰 스크롤한다. 버튼 높이 50px(터치 48px 이상).
+	menu = Make.new("ScrollingFrame", {
 		Name = "Menu",
-		Size = UDim2.new(0, 190, 0, 470),
+		Size = UDim2.new(0, 200, 1, -150),
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 12, 0.5, 0),
 		BackgroundTransparency = 1,
+		ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Parent = screen,
-	}, { Make.list(8) })
+	}, { Make.list(8), Make.new("UISizeConstraint", { MaxSize = Vector2.new(200, 540) }) })
 	local entries = {
 		{ "levels", "ui.play", Theme.GOOD },
 		{ "challenges", "ui.daily", Theme.ACCENT },
@@ -93,6 +98,7 @@ function Hud.mount(screen: ScreenGui)
 		{ "skins", "ui.skins", Theme.ROW },
 		{ "shop", "ui.shop", Theme.PAY },
 		{ "invite", "ui.invite", Theme.ROW },
+		{ "language", "ui.language", Theme.ROW },
 	}
 	for index, entry in entries do
 		local name, key, color = entry[1], entry[2], entry[3]
@@ -105,7 +111,7 @@ function Hud.mount(screen: ScreenGui)
 			if fn then
 				fn()
 			end
-		end, { Size = UDim2.new(1, 0, 0, 50), LayoutOrder = index, Parent = menu })
+		end, { Size = UDim2.new(1, -8, 0, 50), LayoutOrder = index, Parent = menu })
 	end
 	Hud.onMenu("sandbox", function()
 		Net.send("OpenSandbox")

@@ -39,6 +39,21 @@ function CameraRig.turn(delta: number)
 	CameraRig.yawStep = (CameraRig.yawStep + delta) % 4
 end
 
+-- 두 손가락 벌리기(scale > 1)는 가까이, 모으기는 멀리. TouchPinch 의 scale 은 제스처 시작부터의 누적값이라
+-- 시작할 때 거리를 기억해 두고 그 거리 ÷ scale 로 맞춘다.
+local pinchBase = distance
+
+function CameraRig.pinch(scale: number, began: boolean)
+	if began then
+		pinchBase = distance
+		return
+	end
+	if scale ~= scale or scale <= 0 then
+		return
+	end
+	distance = math.clamp(pinchBase / scale, minDistance, maxDistance)
+end
+
 function CameraRig.toggleTop()
 	CameraRig.topView = not CameraRig.topView
 end

@@ -1,16 +1,23 @@
 --!strict
 --[[
-	화면 문구(한국어). 서버는 키만 보내고 클라이언트가 문구로 바꾼다.
+	화면 문구 표(한국어 + 영어). 서버는 키만 보내고 클라이언트가 문구로 바꾼다.
 	{name} 자리에 값을 넣는다. 레퍼런스 게임·브랜드 이름은 쓰지 않는다.
+
+	  - 언어: 클라이언트가 Players.LocalPlayer.LocaleId 로 고른다("ko-*" → 한국어, 그 밖 → 영어).
+	    메뉴의 언어 버튼으로 바꿀 수 있다. 없는 키는 한국어 → 키 이름 순서로 대신한다.
+	  - 조각·스킨·작품 이름·레벨 이름·레벨 팁의 한국어 원문은 각 데이터 파일(Pieces, Skins, Sandbox, Levels)에 있고,
+	    영어는 아래 en 표의 piece.* / skin.* / title.* / level.* / tip.* 키에 있다(Strings.named).
+	  - tests/strings.spec.luau 가 두 언어의 키·{자리표시} 가 같은지, 영어에 한글이 없는지 검사한다.
 ]]
 
 local Strings = {}
 
 Strings.GAME_TITLE = "쌓아쌓아 공방"
+Strings.GAME_TITLE_EN = "Stack Stack Workshop"
 Strings.STUDIO = "StarRoad 게임개발센터"
+Strings.LANGUAGES = table.freeze({ "ko", "en" })
 
-local texts: { [string]: string } = {
-	-- 공통 알림
+local ko: { [string]: string } = {
 	["err.rate_limited"] = "조금 천천히 눌러 주세요.",
 	["err.no_board"] = "먼저 레벨을 골라 주세요.",
 	["err.locked"] = "아직 잠긴 레벨이에요.",
@@ -35,12 +42,15 @@ local texts: { [string]: string } = {
 	["err.busy"] = "지금은 할 수 없어요. 진행 중인 판을 먼저 끝내 주세요.",
 	["err.versus_target"] = "그 친구는 지금 대결할 수 없어요.",
 	["err.versus_expired"] = "대결 초대가 끝났어요.",
+
 	["msg.saved"] = "작품을 저장했어요!",
 	["msg.published"] = "쇼케이스에 전시했어요!",
 	["msg.unpublished"] = "전시를 내렸어요.",
 	["msg.liked"] = "{name}님 작품에 좋아요를 보냈어요!",
 	["msg.reported"] = "신고했어요. 고마워요! 운영자가 확인할게요.",
+
 	["err.report_self"] = "내 작품은 신고할 수 없어요.",
+
 	["msg.got_like"] = "{name}님이 내 작품에 좋아요를 보냈어요!",
 	["msg.skip_used"] = "레벨을 건너뛰었어요. 다음 레벨이 열렸어요.",
 	["msg.purchase_thanks"] = "고마워요! 바로 적용했어요.",
@@ -56,11 +66,13 @@ local texts: { [string]: string } = {
 	["msg.invite_reward"] = "초대한 친구가 들어왔어요! [우정 무지개] 스킨이 열렸어요.",
 	["msg.invite_friend_joined"] = "초대한 친구가 또 들어왔어요! 고마워요.",
 	["msg.invite_joined_reward"] = "친구 초대로 오셨네요! [우정 무지개] 스킨을 선물로 드려요.",
+
 	["tut.step1"] = "튜토리얼 1/3 · 아래 조각을 하나 골라 반투명 자리에 놓아 보세요.",
 	["tut.step2"] = "튜토리얼 2/3 · 반투명 자리를 모두 채워 레벨을 완성해 보세요.",
 	["tut.step3"] = "튜토리얼 3/3 · R(또는 돌리기 버튼)로 조각을 돌린 뒤 놓아 보세요.",
 	["tut.advanced"] = "잘했어요! 튜토리얼 {step}/{total} 완료",
 	["tut.done"] = "튜토리얼 끝! 선물로 힌트 +{hints}",
+
 	["shop.hint_unlimited.name"] = "무제한 힌트",
 	["shop.hint_unlimited.desc"] = "캠페인·오늘의 퍼즐에서 힌트를 마음껏 써요. (힌트를 쓴 판은 별 최대 2개)",
 	["shop.skin_pack.name"] = "색상·재질 스킨 팩",
@@ -79,7 +91,6 @@ local texts: { [string]: string } = {
 	["shop.not_ready"] = "아직 준비 중인 상품이에요.",
 	["shop.owned"] = "이미 가지고 있어요.",
 
-	-- 화면
 	["ui.play"] = "레벨",
 	["ui.daily"] = "오늘의 퍼즐",
 	["ui.weekly"] = "주간 대결",
@@ -145,18 +156,295 @@ local texts: { [string]: string } = {
 	["ui.stage_master"] = "마스터 공방",
 	["ui.skin_pack_note"] = "(스킨 팩)",
 	["ui.skin_invite_note"] = "(친구 초대 보너스)",
+	["ui.best_time"] = "최고 {time}초",
+	["ui.rank_row"] = "{rank}. {name}   {time}초",
+	["ui.no_friends"] = "같은 서버에 친구가 없어요. 친구를 초대해 보세요!",
+	["ui.go_showcase"] = "전시관으로 가기",
+	["ui.select"] = "선택",
+	["ui.slot"] = "칸 {n}",
+	["ui.piece_count"] = "{name} ×{count}",
+	["ui.finished_time"] = "✔ {time}초",
+	["ui.level_label"] = "#{number} {name}",
+	["ui.language"] = "English",
+
+	["kick.load_failed"] = "데이터를 불러오지 못했어요. 잠시 후 다시 들어와 주세요. ({reason})",
+	["kick.other_server"] = "다른 서버에서 접속해서 이 서버의 연결을 끝냈어요.",
+	["kick.abuse"] = "비정상적인 요청이 너무 많아요.",
 }
 
+local en: { [string]: string } = {
+	["err.rate_limited"] = "Slow down a little, please.",
+	["err.no_board"] = "Pick a level first.",
+	["err.locked"] = "That level is still locked.",
+	["err.unknown_piece"] = "Unknown piece.",
+	["err.bad_rotation"] = "That rotation looks odd.",
+	["err.out_of_bounds"] = "That's outside the work table.",
+	["err.overlap"] = "It overlaps another piece.",
+	["err.no_piece"] = "You have used all of that piece.",
+	["err.locked_piece"] = "You haven't earned that piece in the puzzles yet.",
+	["err.too_many"] = "Too many pieces on the work table.",
+	["err.no_hint"] = "No free hints left today. You get 3 more tomorrow.",
+	["err.hint_disabled"] = "Hints are off in versus and weekly challenges.",
+	["err.no_skip"] = "You have no skip tokens.",
+	["err.skip_passed"] = "You already passed this level.",
+	["err.skip_disabled"] = "You can't skip in this mode.",
+	["err.like_already"] = "You already liked this today.",
+	["err.like_limit"] = "You've used all your likes for today.",
+	["err.like_self"] = "You can't like your own build.",
+	["err.empty_build"] = "You can't save an empty build.",
+	["err.need_pass"] = "You need the skin pack.",
+	["err.need_invite"] = "Invite a friend to unlock this skin.",
+	["err.busy"] = "Not right now. Finish the current board first.",
+	["err.versus_target"] = "That friend can't play versus right now.",
+	["err.versus_expired"] = "The versus invite has expired.",
+
+	["msg.saved"] = "Build saved!",
+	["msg.published"] = "Your build is on display in the showcase!",
+	["msg.unpublished"] = "Your build was taken down.",
+	["msg.liked"] = "You liked {name}'s build!",
+	["msg.reported"] = "Reported. Thank you! A moderator will check it.",
+
+	["err.report_self"] = "You can't report your own build.",
+
+	["msg.got_like"] = "{name} liked your build!",
+	["msg.skip_used"] = "Level skipped. The next level is open.",
+	["msg.purchase_thanks"] = "Thank you! It's ready to use.",
+	["msg.purchase_pending"] = "Your purchase is taking a while to confirm. It will apply when you rejoin.",
+	["msg.resumed"] = "Picking up where you left off: [{name}]",
+	["msg.daily_reward"] = "Daily puzzle done! {streak}-day streak, +{hints} hint",
+	["msg.weekly_best"] = "New best this week! {time}s",
+	["msg.versus_invite_sent"] = "You challenged {name}.",
+	["msg.versus_declined"] = "{name} declined the challenge.",
+	["msg.new_pieces"] = "New pieces are ready in Free Build!",
+	["msg.hint_remove"] = "Try taking out the glowing red piece.",
+	["msg.hint_place"] = "Try placing a piece on the glowing yellow spot.",
+	["msg.invite_reward"] = "Your invited friend joined! The [Friendship Rainbow] skin is unlocked.",
+	["msg.invite_friend_joined"] = "Another invited friend joined! Thank you.",
+	["msg.invite_joined_reward"] = "You came with a friend invite! Here's the [Friendship Rainbow] skin.",
+
+	["tut.step1"] = "Tutorial 1/3 · Pick a piece below and place it on the see-through spot.",
+	["tut.step2"] = "Tutorial 2/3 · Fill every see-through spot to finish the level.",
+	["tut.step3"] = "Tutorial 3/3 · Turn a piece with R (or the Rotate button), then place it.",
+	["tut.advanced"] = "Nice! Tutorial {step}/{total} done",
+	["tut.done"] = "Tutorial complete! Gift: +{hints} hint",
+
+	["shop.hint_unlimited.name"] = "Unlimited Hints",
+	["shop.hint_unlimited.desc"] = "Use as many hints as you like in levels and the daily puzzle. (Boards with hints give up to 2 stars)",
+	["shop.skin_pack.name"] = "Color & Material Skin Pack",
+	["shop.skin_pack.desc"] = "Glass, neon and wood-grain piece skins. Shapes and scores stay the same.",
+	["shop.big_plot.name"] = "Big Showcase Plot",
+	["shop.big_plot.desc"] = "A bigger Free Build table with room for more pieces.",
+	["shop.hint_pack_3.name"] = "3-Hint Pack",
+	["shop.hint_pack_3.desc"] = "Get 3 hints. (Boards with hints give up to 2 stars)",
+	["shop.skip_token.name"] = "Level Skip Token",
+	["shop.skip_token.desc"] = "Skip a level you're stuck on and open the next one. Skipped levels give 0 stars.",
+	["shop.example_price"] = "R$ {price} (example price)",
+	["shop.confirm"] = "Tap again to buy",
+	["shop.balance"] = "Hint tokens {hints} · Skip tokens {skips}",
+	["shop.kind_convenience"] = "Convenience",
+	["shop.kind_cosmetic"] = "Cosmetic",
+	["shop.not_ready"] = "This item isn't ready yet.",
+	["shop.owned"] = "You already own this.",
+
+	["ui.play"] = "Levels",
+	["ui.daily"] = "Daily Puzzle",
+	["ui.weekly"] = "Weekly Challenge",
+	["ui.versus"] = "Friend Versus",
+	["ui.sandbox"] = "Free Build",
+	["ui.showcase"] = "Showcase",
+	["ui.shop"] = "Shop",
+	["ui.skins"] = "Skins",
+	["ui.hint"] = "Hint",
+	["ui.undo"] = "Undo",
+	["ui.reset"] = "Start Over",
+	["ui.leave"] = "Leave",
+	["ui.skip"] = "Skip",
+	["ui.retry"] = "Play Again",
+	["ui.next"] = "Next Level",
+	["ui.close"] = "Close",
+	["ui.place"] = "Place",
+	["ui.remove"] = "Remove",
+	["ui.rotate"] = "Rotate (R)",
+	["ui.tilt"] = "Tip Over (T)",
+	["ui.up"] = "Up (E)",
+	["ui.down"] = "Down (Q)",
+	["ui.cam_left"] = "◀ View (Z)",
+	["ui.cam_right"] = "View ▶ (C)",
+	["ui.top_view"] = "Top (V)",
+	["ui.save"] = "Save",
+	["ui.load"] = "Load",
+	["ui.publish"] = "Display",
+	["ui.unpublish"] = "Take Down",
+	["ui.like"] = "Like",
+	["ui.report"] = "Report",
+	["ui.invite"] = "Invite Friends",
+	["ui.accept"] = "Accept",
+	["ui.decline"] = "Decline",
+	["ui.buy"] = "Buy",
+	["ui.confirm_buy"] = "Are you sure? Tap again to open the payment window",
+	["ui.owned"] = "Owned",
+	["ui.stars"] = "{stars} stars",
+	["ui.moves"] = "Moves {moves}",
+	["ui.time"] = "{time}s",
+	["ui.pieces_left"] = "Pieces left",
+	["ui.free_hints"] = "Free hints {free} · Hint tokens {tokens}",
+	["ui.unlimited_hints"] = "Unlimited hints",
+	["ui.skip_tokens"] = "Skip tokens {count}",
+	["ui.result_title"] = "Complete!",
+	["ui.result_pieces"] = "Pieces {used} / Goal {par}",
+	["ui.result_moves"] = "Moves {used} / Goal {par}",
+	["ui.result_time"] = "Time {used}s / Goal {par}s",
+	["ui.result_hint"] = "You used a hint, so this board gives up to 2 stars",
+	["ui.versus_win"] = "{name} wins!",
+	["ui.versus_draw"] = "Time's up!",
+	["ui.versus_invite"] = "{name} challenged you to [{level}]!",
+	["ui.versus_wait"] = "Starting soon… {sec}",
+	["ui.versus_opponent"] = "{name} {filled}/{total}",
+	["ui.weekly_rank"] = "Fastest times this week",
+	["ui.streak"] = "{streak}-day streak",
+	["ui.price_note"] = "Prices are example data.",
+	["ui.no_builds"] = "No builds on display yet.",
+	["ui.likes"] = "Likes {count}",
+	["ui.stage_tutorial"] = "Basics Workshop",
+	["ui.stage_rotation"] = "Twirl Workshop",
+	["ui.stage_trap"] = "Trickster Workshop",
+	["ui.stage_master"] = "Master Workshop",
+	["ui.skin_pack_note"] = "(Skin Pack)",
+	["ui.skin_invite_note"] = "(Friend invite bonus)",
+	["ui.best_time"] = "Best {time}s",
+	["ui.rank_row"] = "{rank}. {name}   {time}s",
+	["ui.no_friends"] = "No friends in this server. Try inviting some!",
+	["ui.go_showcase"] = "Go to the Showcase",
+	["ui.select"] = "Select",
+	["ui.slot"] = "Slot {n}",
+	["ui.piece_count"] = "{name} ×{count}",
+	["ui.finished_time"] = "✔ {time}s",
+	["ui.level_label"] = "#{number} {name}",
+	["ui.language"] = "한국어",
+
+	["kick.load_failed"] = "We couldn't load your data. Please rejoin in a moment. ({reason})",
+	["kick.other_server"] = "You joined from another server, so this one disconnected.",
+	["kick.abuse"] = "Too many invalid requests.",
+
+	["piece.cube"] = "Cube",
+	["piece.bar2"] = "Short Bar",
+	["piece.bar3"] = "Bar",
+	["piece.bar4"] = "Long Bar",
+	["piece.corner3"] = "Corner",
+	["piece.ell4"] = "L Piece",
+	["piece.tee4"] = "T Piece",
+	["piece.zig4"] = "Zigzag",
+	["piece.square4"] = "Square Plate",
+	["piece.tripod4"] = "Tripod",
+	["piece.arch5"] = "Arch",
+	["piece.wedge1"] = "Slope",
+	["piece.ramp2"] = "Ramp",
+	["piece.roof2"] = "Roof Ridge",
+
+	["skin.basic"] = "Basic",
+	["skin.pastel"] = "Pastel",
+	["skin.glass"] = "Glass",
+	["skin.neon"] = "Neon",
+	["skin.friend"] = "Friendship Rainbow",
+	["skin.wood"] = "Wood Grain",
+
+	["title.free"] = "Free Build",
+	["title.house"] = "Lovely House",
+	["title.animal"] = "Animal Friend",
+	["title.vehicle"] = "Ride",
+	["title.space"] = "Space Trip",
+	["title.nature"] = "Forest & Trees",
+	["title.robot"] = "Robot",
+	["title.castle"] = "Castle",
+
+	["level.t01_first_piece"] = "First Piece",
+	["level.t02_little_tower"] = "Little Tower",
+	["level.t03_stepping_stones"] = "Stepping Stones",
+	["level.t04_bench"] = "Park Bench",
+	["level.t05_tiny_house"] = "Tiny House",
+	["level.t06_slide"] = "Slide",
+	["level.t07_arch_bridge"] = "Arch Bridge",
+	["level.t08_duck"] = "Quack Duck",
+	["level.t09_puppy"] = "Woof Puppy",
+	["level.t10_round_tree"] = "Round Tree",
+	["level.r11_little_rocket"] = "Little Rocket",
+	["level.r12_stairs"] = "Stairs",
+	["level.r13_cat"] = "Sitting Cat",
+	["level.r14_fish"] = "Puffy Fish",
+	["level.r15_peak_house"] = "Pointy Roof House",
+	["level.r16_big_tree"] = "Big Tree",
+	["level.r17_starship"] = "Starlight Ship",
+	["level.r18_bunny"] = "Hoppy Bunny",
+	["level.r19_tower"] = "Watchtower",
+	["level.r20_car"] = "Chubby Car",
+	["level.x21_lighthouse"] = "Seaside Lighthouse",
+	["level.x22_windmill"] = "Pinwheel Windmill",
+	["level.x23_teddy"] = "Teddy Bear",
+	["level.x24_mushroom"] = "Spotted Mushroom",
+	["level.x25_train"] = "Choo-Choo Train",
+	["level.x26_dino"] = "Long-Tail Dino",
+	["level.x27_stone_bridge"] = "Stone Bridge",
+	["level.x28_robot"] = "Little Robot",
+	["level.x29_sailboat"] = "Sailboat",
+	["level.x30_castle"] = "Sand Castle",
+	["level.x31_giraffe"] = "Long-Neck Giraffe",
+	["level.x32_whale"] = "Blue Whale",
+	["level.x33_space_station"] = "Space Station",
+	["level.m34_launch_pad"] = "Rocket Launch Pad",
+	["level.m35_ferris_wheel"] = "Twirly Ferris Wheel",
+	["level.m36_balloon"] = "Hot Air Balloon",
+	["level.m37_tree_house"] = "Tree House",
+	["level.m38_submarine"] = "Little Submarine",
+	["level.m39_snail"] = "Slowpoke Snail",
+	["level.m40_clock_tower"] = "Clock Tower",
+	["level.m41_grand_bridge"] = "Grand Bridge",
+	["level.m42_turtle"] = "Crawly Turtle",
+	["level.x34_pyramid"] = "Step Pyramid",
+	["level.m44_volcano_isle"] = "Volcano Island",
+
+	["tip.t01_first_piece"] = "Pick a piece and place it on the see-through spot.",
+	["tip.t02_little_tower"] = "You can stack pieces on top of pieces.",
+	["tip.t05_tiny_house"] = "Slope pieces must match the direction of the silhouette's slope.",
+	["tip.r11_little_rocket"] = "Press T to stand the bar up.",
+	["tip.r12_stairs"] = "Press R to change the bar's direction.",
+	["tip.m34_launch_pad"] = "The fins (slopes) are high on the pillar side. Turn them to fit.",
+	["tip.m35_ferris_wheel"] = "Many pieces need to stand upright.",
+}
+
+local tables: { [string]: { [string]: string } } = { ko = ko, en = en }
+local current = "ko"
+
+function Strings.languageFor(localeId: string?): string
+	if type(localeId) == "string" and localeId:lower():sub(1, 2) == "ko" then
+		return "ko"
+	end
+	return "en"
+end
+
+function Strings.setLanguage(language: string)
+	if tables[language] then
+		current = language
+	end
+end
+
+function Strings.language(): string
+	return current
+end
+
+function Strings.getIn(language: string, key: string): string
+	local t = tables[language] or ko
+	return t[key] or ko[key] or key
+end
+
 function Strings.get(key: string): string
-	return texts[key] or key
+	return Strings.getIn(current, key)
 end
 
-function Strings.has(key: string): boolean
-	return texts[key] ~= nil
+function Strings.has(key: string, language: string?): boolean
+	return (tables[language or "ko"] or ko)[key] ~= nil
 end
 
-function Strings.format(key: string, args: { [string]: any }?): string
-	local text = Strings.get(key)
+local function fill(text: string, args: { [string]: any }?): string
 	if args then
 		text = text:gsub("{(%w+)}", function(name)
 			local value = args[name]
@@ -166,9 +454,29 @@ function Strings.format(key: string, args: { [string]: any }?): string
 	return text
 end
 
-function Strings.keys(): { string }
+function Strings.formatIn(language: string, key: string, args: { [string]: any }?): string
+	return fill(Strings.getIn(language, key), args)
+end
+
+function Strings.format(key: string, args: { [string]: any }?): string
+	return fill(Strings.get(key), args)
+end
+
+-- 데이터 파일에 한국어 원문이 있는 이름(조각·스킨·작품·레벨·팁). kind = "piece" | "skin" | "title" | "level" | "tip"
+function Strings.named(kind: string, id: string, koreanText: string): string
+	if current == "ko" then
+		return koreanText
+	end
+	return en[kind .. "." .. id] or koreanText
+end
+
+function Strings.gameTitle(): string
+	return if current == "ko" then Strings.GAME_TITLE else Strings.GAME_TITLE_EN
+end
+
+function Strings.keys(language: string?): { string }
 	local list = {}
-	for key in texts do
+	for key in tables[language or "ko"] or ko do
 		table.insert(list, key)
 	end
 	table.sort(list)
