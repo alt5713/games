@@ -5,12 +5,55 @@ local UnitDefs = require(script.Parent.Parent.Units.UnitDefs)
 
 local Inventory = {}
 
-Inventory.BASE_SLOTS = 4
-Inventory.PASS_EXTRA_SLOTS = 2
+Inventory.BASE_SLOTS = 4 -- 모든 플레이어 동일 (유료로 늘리지 않는다)
 Inventory.MAX_UNITS = 300 -- 인벤토리 상한 (데이터 크기 보호)
+Inventory.PRESET_COUNT = 3 -- 로드아웃 프리셋 (편의 게임 패스)
 
-function Inventory.slotCount(hasExtraSlotsPass: boolean): number
-	return Inventory.BASE_SLOTS + (if hasExtraSlotsPass then Inventory.PASS_EXTRA_SLOTS else 0)
+function Inventory.slotCount(): number
+	return Inventory.BASE_SLOTS
+end
+
+-- 현재 로드아웃을 프리셋 index 에 저장
+function Inventory.savePreset(data: any, index: any): (boolean, string?)
+	if
+		type(index) ~= "number"
+		or index ~= math.floor(index)
+		or index < 1
+		or index > Inventory.PRESET_COUNT
+	then
+		return false, "bad_preset"
+	end
+	data.presets[index] = table.clone(data.loadout)
+	return true, nil
+end
+
+-- 프리셋 불러오기: 지금도 가지고 있는 유닛만, 같은 종류 중복 없이, 슬롯 수 이내로
+function Inventory.loadPreset(data: any, index: any): (boolean, string?)
+	if
+		type(index) ~= "number"
+		or index ~= math.floor(index)
+		or index < 1
+		or index > Inventory.PRESET_COUNT
+	then
+		return false, "bad_preset"
+	end
+	local preset = data.presets[index]
+	if type(preset) ~= "table" then
+		return false, "empty_preset"
+	end
+	local loadout, seen = {}, {}
+	for _, uid in preset do
+		local u = data.units[uid]
+		if u and not seen[u.defId] and #loadout < Inventory.slotCount() then
+			seen[u.defId] = true
+			table.insert(loadout, uid)
+		end
+	end
+	if #loadout == 0 then
+		return false, "empty_preset"
+	end
+	data.loadout = loadout
+	return true, nil
 end
 
 function Inventory.count(data: any): number

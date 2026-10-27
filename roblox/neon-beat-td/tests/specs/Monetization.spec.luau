@@ -14,9 +14,9 @@ return function()
 		local granted = {}
 		-- 테스트용 상품 ID 매핑 (실제 Config 의 ID 는 0 플레이스홀더)
 		local products = {
-			[1001] = Config.productByKey("gems_small"),
-			[1002] = Config.productByKey("revive_token"),
-			[1003] = Config.productByKey("summon_ticket_10"),
+			[1001] = Config.productByKey("confetti_10"),
+			[1002] = Config.productByKey("glow_mint"),
+			[1003] = Config.productByKey("tip_small"),
 		}
 		local receiptStore = ds:GetDataStore(ReceiptProcessor.STORE_NAME)
 		local processor = ReceiptProcessor.new({
@@ -49,9 +49,9 @@ return function()
 	describe("ReceiptProcessor", function()
 		it("grants a product once and records the receipt", function()
 			local p, data, _, _, granted, store = setup()
-			local before = data:get(1).gems
+			local before = data:get(1).charges.confetti
 			expect(p:process(receipt("A1"))).to.equal(GRANTED)
-			expect(data:get(1).gems).to.equal(before + 100)
+			expect(data:get(1).charges.confetti).to.equal(before + 10)
 			expect(#granted).to.equal(1)
 			expect(store.data["A1"]).to.be.ok()
 			expect(table.find(data:get(1).purchaseHistory, "A1") ~= nil).to.equal(true)
@@ -60,26 +60,26 @@ return function()
 		it("never grants the same PurchaseId twice (same server)", function()
 			local p, data = setup()
 			p:process(receipt("A1"))
-			local after = data:get(1).gems
+			local after = data:get(1).charges.confetti
 			expect(p:process(receipt("A1"))).to.equal(GRANTED)
-			expect(data:get(1).gems).to.equal(after)
+			expect(data:get(1).charges.confetti).to.equal(after)
 		end)
 
 		it("never grants when another server already recorded it", function()
 			local p, data, _, _, _, store = setup()
 			store.data["B7"] = { userId = 1, productId = 1001, time = 1 }
-			local before = data:get(1).gems
+			local before = data:get(1).charges.confetti
 			expect(p:process(receipt("B7"))).to.equal(GRANTED)
-			expect(data:get(1).gems).to.equal(before)
+			expect(data:get(1).charges.confetti).to.equal(before)
 		end)
 
 		it("profile record prevents double grant when the global write failed", function()
 			local p, data, _, _, _, store = setup()
 			p:process(receipt("C3"))
 			store.data["C3"] = nil -- 전역 기록 유실 시뮬레이션
-			local after = data:get(1).gems
+			local after = data:get(1).charges.confetti
 			expect(p:process(receipt("C3"))).to.equal(GRANTED)
-			expect(data:get(1).gems).to.equal(after)
+			expect(data:get(1).charges.confetti).to.equal(after)
 			expect(store.data["C3"]).to.be.ok() -- 다시 기록됨
 		end)
 
@@ -97,36 +97,36 @@ return function()
 
 		it("rolls back and retries when the save fails, then grants exactly once", function()
 			local p, data = setup()
-			local before = data:get(1).gems
+			local before = data:get(1).charges.confetti
 			-- 저장 단계만 실패시키기 위해 save 를 교체
 			local origSave = data.save
 			data.save = function()
 				return false, "datastore_error"
 			end
 			expect(p:process(receipt("E5"))).to.equal(RETRY)
-			expect(data:get(1).gems).to.equal(before)
+			expect(data:get(1).charges.confetti).to.equal(before)
 			expect(table.find(data:get(1).purchaseHistory, "E5")).to.equal(nil)
 			data.save = origSave
 			expect(p:process(receipt("E5"))).to.equal(GRANTED)
-			expect(data:get(1).gems).to.equal(before + 100)
+			expect(data:get(1).charges.confetti).to.equal(before + 10)
 		end)
 
 		it("returns NotProcessedYet when the receipt store is unavailable", function()
 			local p, data, ds = setup()
-			local before = data:get(1).gems
+			local before = data:get(1).charges.confetti
 			ds.failNext = 1
 			expect(p:process(receipt("F1"))).to.equal(RETRY)
-			expect(data:get(1).gems).to.equal(before)
+			expect(data:get(1).charges.confetti).to.equal(before)
 		end)
 
 		it("does not grant unknown products or malformed receipts", function()
 			local p, data = setup()
-			local before = data:get(1).gems
+			local before = data:get(1).charges.confetti
 			expect(p:process(receipt("G1", 9999))).to.equal(RETRY)
 			expect(p:process({ PlayerId = "1", ProductId = 1001, PurchaseId = "G2" })).to.equal(RETRY)
 			expect(p:process({ PlayerId = 1, ProductId = 1001, PurchaseId = "" })).to.equal(RETRY)
 			expect(p:process(nil)).to.equal(RETRY)
-			expect(data:get(1).gems).to.equal(before)
+			expect(data:get(1).charges.confetti).to.equal(before)
 		end)
 
 		it("rejects concurrent processing of the same PurchaseId", function()
@@ -135,12 +135,114 @@ return function()
 			expect(p:process(receipt("H1"))).to.equal(RETRY)
 		end)
 
-		it("grants consumables: revive tokens and summon tickets", function()
+		it(
+			"grants cosmetics once; an already-owned cosmetic receipt is recorded without re-granting",
+			function()
+				local p, data, _, _, granted = setup()
+				expect(p:process(receipt("I1", 1002))).to.equal(GRANTED)
+				expect(data:get(1).cosmetics.owned.glow_mint).to.equal(true)
+				-- 다른 기기에서 동시에 산 경우: 이미 가진 외형 → 기록만 하고 Granted (재시도 루프 방지)
+				expect(p:process(receipt("I2", 1002))).to.equal(GRANTED)
+				expect(table.find(data:get(1).purchaseHistory, "I2") ~= nil).to.equal(true)
+				expect(#granted).to.equal(2)
+			end
+		)
+
+		it("tips grant nothing but are still recorded idempotently", function()
 			local p, data = setup()
-			p:process(receipt("I1", 1002))
-			p:process(receipt("I2", 1003))
-			expect(data:get(1).reviveTokens).to.equal(1)
-			expect(data:get(1).summonTickets).to.equal(10)
+			local snapshot = Mocks.DataStoreService.deepCopy(data:get(1))
+			expect(p:process(receipt("T1", 1003))).to.equal(GRANTED)
+			expect(p:process(receipt("T1", 1003))).to.equal(GRANTED)
+			local d = data:get(1)
+			expect(d.gems).to.equal(snapshot.gems)
+			expect(d.charges.confetti).to.equal(snapshot.charges.confetti)
+			expect(#d.purchaseHistory).to.equal(#snapshot.purchaseHistory + 1)
+		end)
+
+		it("rolls back cosmetics too when the save fails", function()
+			local p, data = setup()
+			local origSave = data.save
+			data.save = function()
+				return false, "datastore_error"
+			end
+			expect(p:process(receipt("R1", 1002))).to.equal(RETRY)
+			expect(data:get(1).cosmetics.owned.glow_mint).to.equal(nil)
+			data.save = origSave
+			expect(p:process(receipt("R1", 1002))).to.equal(GRANTED)
+			expect(data:get(1).cosmetics.owned.glow_mint).to.equal(true)
+		end)
+
+		it("idempotency under a random storm of retries, duplicates and failures", function()
+			local p, data, ds = setup()
+			local rng = 99
+			local function rand(n)
+				rng = (rng * 48271) % 2147483647
+				return rng % n
+			end
+			local ids = {}
+			for i = 1, 25 do
+				ids[i] = "S" .. i
+			end
+			local origSave = data.save
+			local granted = {}
+			for _ = 1, 400 do
+				local id = ids[rand(#ids) + 1]
+				local roll = rand(10)
+				data.save = if roll == 0
+					then function()
+						return false, "datastore_error"
+					end
+					else origSave
+				if roll == 1 then
+					ds.failNext = 1 -- 영수증 저장소 장애
+				end
+				if p:process(receipt(id, 1001)) == GRANTED then
+					granted[id] = true
+				end
+				ds.failNext = 0
+			end
+			data.save = origSave
+			-- Roblox 는 Granted 를 받을 때까지 재시도한다: 남은 것을 마저 처리
+			for _, id in ids do
+				if not granted[id] then
+					expect(p:process(receipt(id, 1001))).to.equal(GRANTED)
+					granted[id] = true
+				end
+			end
+			-- 25건 구매 = 정확히 25 × 10회
+			expect(data:get(1).charges.confetti).to.equal(25 * 10)
+		end)
+
+		it("same PurchaseId arriving on two coroutines at once is granted once", function()
+			local p, data, ds = setup()
+			local store = ds:GetDataStore("NBT_Receipts_v1")
+			local inner = store.GetAsync
+			store.GetAsync = function(s, k)
+				coroutine.yield() -- 네트워크 대기
+				return inner(s, k)
+			end
+			local results = {}
+			local a = coroutine.create(function()
+				results.a = p:process(receipt("CC1", 1001))
+			end)
+			local b = coroutine.create(function()
+				results.b = p:process(receipt("CC1", 1001))
+			end)
+			coroutine.resume(a)
+			coroutine.resume(b)
+			for _ = 1, 5 do
+				for _, co in { a, b } do
+					if coroutine.status(co) == "suspended" then
+						coroutine.resume(co)
+					end
+				end
+			end
+			store.GetAsync = inner
+			expect(data:get(1).charges.confetti).to.equal(10)
+			-- 한쪽은 in_flight 로 재시도 요청 → 나중 재시도도 중복 지급 없음
+			expect(results.a == GRANTED or results.b == GRANTED).to.equal(true)
+			expect(p:process(receipt("CC1", 1001))).to.equal(GRANTED)
+			expect(data:get(1).charges.confetti).to.equal(10)
 		end)
 	end)
 
@@ -151,7 +253,8 @@ return function()
 			local MonetizationService = ctx:server("Services/MonetizationService")
 			-- 테스트용으로 패스 ID 설정
 			Config.passByKey("speed2x").id = 501
-			Config.passByKey("gems2x").id = 503
+			Config.passByKey("neonPack").id = 503
+			Config.productByKey("glow_mint").id = 601
 			local market = Mocks.MarketplaceService.new()
 			local players = Mocks.Players.new()
 			local changes = {}
@@ -178,7 +281,7 @@ return function()
 			svc:start()
 			local p = players:add(Mocks.Players.newPlayer(1))
 			expect(svc:owns(p, "speed2x")).to.equal(true)
-			expect(svc:owns(p, "gems2x")).to.equal(false)
+			expect(svc:owns(p, "neonPack")).to.equal(false)
 			local calls = market.ownCalls
 			svc:owns(p, "speed2x")
 			expect(market.ownCalls).to.equal(calls) -- 캐시 사용
@@ -219,14 +322,17 @@ return function()
 			local p = players:add(Mocks.Players.newPlayer(1))
 			expect(svc:prompt(p, "pass", "speed2x")).to.equal(true)
 			expect(market.prompts[1].id).to.equal(501)
-			expect(select(2, svc:prompt(p, "pass", "extraSlots"))).to.equal("not_configured")
-			expect(select(2, svc:prompt(p, "product", "gems_small"))).to.equal("not_configured")
+			expect(select(2, svc:prompt(p, "pass", "loadoutPresets"))).to.equal("not_configured")
+			expect(select(2, svc:prompt(p, "product", "confetti_10"))).to.equal("not_configured")
+			-- 예전 페이투윈 상품 키는 더 이상 존재하지 않는다
+			expect(select(2, svc:prompt(p, "pass", "extraSlots"))).to.equal("bad_key")
+			expect(select(2, svc:prompt(p, "product", "gems_small"))).to.equal("bad_key")
 			expect(select(2, svc:prompt(p, "pass", "nope"))).to.equal("bad_key")
 			expect(select(2, svc:prompt(p, "hack", "x"))).to.equal("bad_kind")
 			expect(select(2, svc:prompt(p, "pass", 5))).to.equal("bad_key")
 		end)
 
-		it("detects Premium and applies the small gem bonus", function()
+		it("Premium gives a cosmetic name tag only", function()
 			local svc, market, players, changes = svcSetup()
 			svc:start()
 			local normal = players:add(Mocks.Players.newPlayer(1))
@@ -234,8 +340,9 @@ return function()
 				players:add(Mocks.Players.newPlayer(2, { MembershipType = Enum.MembershipType.Premium }))
 			expect(svc:isPremium(normal)).to.equal(false)
 			expect(svc:isPremium(premium)).to.equal(true)
-			expect(svc:applyGemBonuses(normal, 100)).to.equal(100)
-			expect(svc:applyGemBonuses(premium, 100)).to.equal(110)
+			expect(#svc:entitledCosmetics(normal)).to.equal(0)
+			expect(svc:entitledCosmetics(premium)[1]).to.equal("tag_premium")
+			expect(svc.applyGemBonuses).to.equal(nil) -- 보석 배율 혜택 폐지
 			expect(svc:prompt(normal, "premium")).to.equal(true)
 			expect(market.prompts[#market.prompts].kind).to.equal("premium")
 			expect(select(2, svc:prompt(premium, "premium"))).to.equal("already_premium")
@@ -243,18 +350,61 @@ return function()
 			expect(changes[#changes].reason).to.equal("membership")
 		end)
 
-		it("stacks 2x gems pass with Premium", function()
+		it("cosmetic pass unlocks its cosmetics; one-time cosmetics cannot be re-bought", function()
 			local svc, market, players = svcSetup()
-			market.owned["2:503"] = true
+			market.owned["3:503"] = true
+			svc.ownsCosmetic = function(_, id)
+				return id == "glow_mint"
+			end
 			svc:start()
-			local p =
-				players:add(Mocks.Players.newPlayer(2, { MembershipType = Enum.MembershipType.Premium }))
-			expect(svc:applyGemBonuses(p, 60)).to.equal(132)
+			local p = players:add(Mocks.Players.newPlayer(3))
+			local list = svc:entitledCosmetics(p)
+			expect(#list).to.equal(3)
+			expect(select(2, svc:prompt(p, "product", "glow_mint"))).to.equal("already_owned")
 		end)
 	end)
 
 	describe("Monetization Config", function()
 		local Config = Loader.new():shared("Monetization/Config")
+		local Cosmetics = Loader.new():shared("Meta/Cosmetics")
+		it(
+			"fair monetization: only convenience and cosmetics are sold (no pay-to-win, no paid gacha)",
+			function()
+				for _, pass in Config.passes do
+					expect(pass.category == "convenience" or pass.category == "cosmetic").to.equal(true)
+					for _, id in pass.cosmetics or {} do
+						expect(Cosmetics.byId[id] ~= nil).to.equal(true)
+					end
+				end
+				for _, product in Config.products do
+					expect(product.category == "cosmetic" or product.category == "support").to.equal(true)
+					for key in product.grant do
+						expect(key == "cosmetic" or key == "charges" or key == "tip").to.equal(true)
+					end
+					for _, banned in Config.FORBIDDEN_GRANTS do
+						expect((product.grant :: any)[banned]).to.equal(nil)
+					end
+					if product.grant.cosmetic then
+						expect(Cosmetics.byId[product.grant.cosmetic] ~= nil).to.equal(true)
+					end
+					if product.grant.charges then
+						for key in product.grant.charges do
+							expect(key).to.equal("confetti") -- 보기만 하는 이펙트
+						end
+					end
+				end
+			end
+		)
+		it("summoning is only possible with free gems (never sold)", function()
+			local sources = Loader.sources()
+			local summonSrc = sources["./src/shared/Meta/Summon.luau"]
+			expect(summonSrc ~= nil).to.equal(true)
+			for _, product in Config.products do
+				expect(string.find(product.key, "gem", 1, true)).to.equal(nil)
+				expect(string.find(product.key, "summon", 1, true)).to.equal(nil)
+				expect(string.find(product.key, "revive", 1, true)).to.equal(nil)
+			end
+		end)
 		it("ships with placeholder ids (0) to be filled in Creator Hub", function()
 			for _, p in Config.passes do
 				expect(p.id).to.equal(0)

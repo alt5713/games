@@ -123,12 +123,18 @@ local function loadTestEZ(): { [string]: any }
 	}
 end
 
-local function runWithTestEZ(): (number, number, number, { string })
+-- 파일 읽기(Lune fs 는 yield 함)는 모두 실행 전에 끝낸다 → 실행 단계는 yield 없이 돌아야 한다
+local sources: { [string]: string } = {}
+for _, file in specFiles do
+	sources[file] = fs.readFile(SPEC_DIR .. "/" .. file)
+end
+
+local function prepareTestEZ(): () -> (number, number, number, { string })
 	local TestEZ = loadTestEZ()
 	local modules = {}
 	for _, file in specFiles do
 		local path = SPEC_DIR .. "/" .. file
-		local chunk = luau.load(fs.readFile(path), { debugName = path, environment = baseEnv() })
+		local chunk = luau.load(sources[file], { debugName = path, environment = baseEnv() })
 		local name = string.gsub(file, "%.spec%.luau$", "")
 		table.insert(modules, {
 			method = chunk(),
@@ -137,26 +143,30 @@ local function runWithTestEZ(): (number, number, number, { string })
 		})
 	end
 	local plan = TestEZ.TestPlanner.createPlan(modules, nil, {})
-	local results = TestEZ.TestRunner.runPlan(plan)
+	return function()
+		local results = TestEZ.TestRunner.runPlan(plan)
 
-	local Status = TestEZ.TestEnum.TestStatus
-	local SYMBOL = { [Status.Success] = "✓", [Status.Failure] = "✗", [Status.Skipped] = "-" }
-	local function visit(node: any, depth: number)
-		for _, child in node.children do
-			print(string.rep("  ", depth) .. (SYMBOL[child.status] or "?") .. " " .. child.planNode.phrase)
-			visit(child, depth + 1)
+		local Status = TestEZ.TestEnum.TestStatus
+		local SYMBOL = { [Status.Success] = "✓", [Status.Failure] = "✗", [Status.Skipped] = "-" }
+		local function visit(node: any, depth: number)
+			for _, child in node.children do
+				print(
+					string.rep("  ", depth) .. (SYMBOL[child.status] or "?") .. " " .. child.planNode.phrase
+				)
+				visit(child, depth + 1)
+			end
 		end
-	end
-	visit(results, 0)
+		visit(results, 0)
 
-	local failures = {}
-	for _, err in results.errors do
-		table.insert(failures, tostring(err))
+		local failures = {}
+		for _, err in results.errors do
+			table.insert(failures, tostring(err))
+		end
+		return results.successCount, results.failureCount, results.skippedCount, failures
 	end
-	return results.successCount, results.failureCount, results.skippedCount, failures
 end
 
-local function runWithLite(): (number, number, number, { string })
+local function prepareLite(): () -> (number, number, number, { string })
 	local TestEZLite = require("./lib/TestEZLite")
 	local specs = {}
 	for _, file in specFiles do
@@ -186,21 +196,35 @@ local function runWithLite(): (number, number, number, { string })
 				for k, v in env do
 					current[k] = v
 				end
-				local chunk = luau.load(fs.readFile(path), { debugName = path, environment = specEnv })
+				local chunk = luau.load(sources[file], { debugName = path, environment = specEnv })
 				chunk()()
 			end,
 		})
 	end
-	local result = TestEZLite.run(specs)
-	return result.passed, result.failed, result.skipped, result.failures
+	return function()
+		local result = TestEZLite.run(specs)
+		return result.passed, result.failed, result.skipped, result.failures
+	end
 end
 
 local startTime = os.clock()
 local passed, failed, skipped, failures
-if useLite then
-	passed, failed, skipped, failures = runWithLite()
-else
-	passed, failed, skipped, failures = runWithTestEZ()
+-- 테스트가 실수로 메인 스레드를 yield 하면 Lune 은 남은 작업 없이 "성공(0)"으로 끝나 버린다.
+-- 코루틴 안에서 실행해, 끝나지 않고 멈추면 실패로 처리한다.
+local run = if useLite then prepareLite() else prepareTestEZ()
+local runner = coroutine.create(function()
+	passed, failed, skipped, failures = run()
+end)
+local okRun, runErr = coroutine.resume(runner)
+if not okRun then
+	print("test runner crashed: " .. tostring(runErr))
+	process.exit(1)
+end
+if coroutine.status(runner) ~= "dead" then
+	print(
+		"test runner FAILED: a spec yielded the main test thread and never resumed (did a mock yield outside a coroutine?)"
+	)
+	process.exit(1)
 end
 local elapsed = os.clock() - startTime
 

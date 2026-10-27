@@ -66,15 +66,37 @@ return function()
 			expect(select(2, Inventory.equip(d, "nope", 1, 4))).to.equal("bad_unit")
 			expect(select(2, Inventory.equip(d, s1, 0.5, 4))).to.equal("bad_slot")
 		end)
-		it("loadout entries honor slot count (extra slots pass)", function()
+		it("everyone has the same slot count; extra slots cannot be bought", function()
 			local d = Profile.default()
 			for _, id in { "synth_caster", "bass_golem", "echo_sniper", "chorus_angel" } do
 				local uid = Inventory.addUnit(d, id)
-				Inventory.equip(d, uid, 6, Inventory.slotCount(true))
+				expect(select(2, Inventory.equip(d, uid, Inventory.BASE_SLOTS + 1, Inventory.slotCount()))).to.equal(
+					"bad_slot"
+				)
+				Inventory.equip(
+					d,
+					uid,
+					math.min(#d.loadout + 1, Inventory.slotCount()),
+					Inventory.slotCount()
+				)
 			end
-			expect(#d.loadout).to.equal(6)
-			expect(#Inventory.loadoutEntries(d, Inventory.slotCount(false))).to.equal(4)
-			expect(#Inventory.loadoutEntries(d, Inventory.slotCount(true))).to.equal(6)
+			expect(#d.loadout <= Inventory.BASE_SLOTS).to.equal(true)
+			expect(#Inventory.loadoutEntries(d, Inventory.slotCount())).to.equal(Inventory.BASE_SLOTS)
+		end)
+		it("loadout presets save and restore only units still owned", function()
+			local d = Profile.default()
+			local s = Inventory.addUnit(d, "synth_caster")
+			Inventory.equip(d, s, 3, Inventory.slotCount())
+			expect(Inventory.savePreset(d, 1)).to.equal(true)
+			Inventory.unequip(d, s)
+			expect(Inventory.loadPreset(d, 1)).to.equal(true)
+			expect(table.find(d.loadout, s) ~= nil).to.equal(true)
+			Inventory.removeUnit(d, s)
+			Inventory.loadPreset(d, 1)
+			expect(table.find(d.loadout, s)).to.equal(nil)
+			expect(select(2, Inventory.loadPreset(d, 2))).to.equal("empty_preset")
+			expect(select(2, Inventory.savePreset(d, 9))).to.equal("bad_preset")
+			expect(select(2, Inventory.savePreset(d, 0.5))).to.equal("bad_preset")
 		end)
 		it("unequip keeps at least one unit", function()
 			local d = Profile.default()

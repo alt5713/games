@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Evolution = require(ReplicatedStorage.Shared.Meta.Evolution)
+local Config = require(ReplicatedStorage.Shared.Monetization.Config)
 local Inventory = require(ReplicatedStorage.Shared.Meta.Inventory)
 local Profile = require(ReplicatedStorage.Shared.Meta.Profile)
 local Quests = require(ReplicatedStorage.Shared.Meta.Quests)
@@ -17,7 +18,6 @@ local MetaService = {}
 
 export type Deps = {
 	data: any, -- DataService 인스턴스
-	hasExtraSlots: (Player) -> boolean,
 	isPremium: ((Player) -> boolean)?,
 	ownsPass: ((Player, string) -> boolean)?,
 	inMatch: ((Player) -> boolean)?,
@@ -35,8 +35,6 @@ local rng = {
 	end,
 }
 
-local PASS_KEYS = { "speed2x", "extraSlots", "gems2x" }
-
 local function publicFor(player: Player, data: Profile.Data)
 	local now = os.time()
 	Quests.refresh(data, now, player.UserId)
@@ -44,12 +42,12 @@ local function publicFor(player: Player, data: Profile.Data)
 	local canClaim, nextStreak = Quests.dailyStatus(data, now)
 	public.daily.canClaim = canClaim
 	public.daily.nextStreak = nextStreak
-	public.slotCount = Inventory.slotCount(deps.hasExtraSlots(player))
+	public.slotCount = Inventory.slotCount()
 	public.premium = if deps.isPremium then deps.isPremium(player) else false
 	local passes = {}
 	if deps.ownsPass then
-		for _, key in PASS_KEYS do
-			passes[key] = deps.ownsPass(player, key)
+		for _, pass in Config.passes do
+			passes[pass.key] = deps.ownsPass(player, pass.key)
 		end
 	end
 	public.passes = passes
@@ -68,7 +66,7 @@ function MetaService.getLoadout(player: Player)
 	if not data then
 		return Inventory.loadoutEntries(Profile.default(), Inventory.BASE_SLOTS)
 	end
-	return Inventory.loadoutEntries(data, Inventory.slotCount(deps.hasExtraSlots(player)))
+	return Inventory.loadoutEntries(data, Inventory.slotCount())
 end
 
 local function onPlayerAdded(player: Player)
@@ -128,9 +126,32 @@ function MetaService.init(d: Deps)
 			return -- 매치 중에는 로드아웃 고정
 		end
 		deps.data:update(player.UserId, function(data)
-			return (Inventory.equip(data, uid, slot, Inventory.slotCount(deps.hasExtraSlots(player))))
+			return (Inventory.equip(data, uid, slot, Inventory.slotCount()))
 		end)
 		MetaService.push(player)
+	end)
+
+	-- 로드아웃 프리셋 (편의 게임 패스). 저장·불러오기만 하며 슬롯 수는 모두 같다.
+	RemoteService.on("LoadoutPreset", function(player: Player, action: any, index: any)
+		if not (deps.ownsPass and deps.ownsPass(player, "loadoutPresets")) then
+			RemoteService.fire("Notify", player, "notify.passRequired")
+			return
+		end
+		if deps.inMatch and deps.inMatch(player) and action == "load" then
+			return -- 매치 중에는 로드아웃 고정
+		end
+		local ok = false
+		deps.data:update(player.UserId, function(data)
+			if action == "save" then
+				ok = Inventory.savePreset(data, index)
+			elseif action == "load" then
+				ok = Inventory.loadPreset(data, index)
+			end
+			return ok
+		end)
+		if ok then
+			MetaService.push(player)
+		end
 	end)
 
 	RemoteService.on("EvolveUnit", function(player: Player, uid: any)

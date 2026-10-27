@@ -8,7 +8,7 @@ local Referral = require(script.Parent.Referral)
 
 local Profile = {}
 
-Profile.VERSION = 3
+Profile.VERSION = 4
 Profile.STARTING_GEMS = 300
 Profile.PURCHASE_HISTORY_LIMIT = 100
 
@@ -41,6 +41,9 @@ export type Data = {
 	-- v3: 외형 / 친구 초대
 	cosmetics: { owned: { [string]: boolean }, equipped: { [string]: string } },
 	invites: { referredBy: number, count: number, credited: { number } },
+	-- v4: 외형 이펙트 횟수(개발자 상품) / 로드아웃 프리셋(편의 패스)
+	charges: { confetti: number },
+	presets: { { string } },
 }
 
 function Profile.default(now: number?): Data
@@ -48,7 +51,7 @@ function Profile.default(now: number?): Data
 		version = Profile.VERSION,
 		gems = Profile.STARTING_GEMS,
 		summonTickets = 0,
-		reviveTokens = 0,
+		reviveTokens = 1, -- 신규 유저 1개 (무료). 이후 출석 4일째마다 1개
 		units = {
 			u1 = { defId = "kick_drummer", evolved = false, obtainedAt = now or 0 },
 			u2 = { defId = "hihat_sprite", evolved = false, obtainedAt = now or 0 },
@@ -66,6 +69,8 @@ function Profile.default(now: number?): Data
 		sessions = { count = 0, lastDay = 0, totalSeconds = 0 },
 		cosmetics = Cosmetics.defaultState(),
 		invites = Referral.defaultState(),
+		charges = { confetti = 0 },
+		presets = {},
 	}
 end
 
@@ -87,6 +92,17 @@ Profile.MIGRATIONS = {
 		end
 		if type(data.tutorial) == "table" and data.tutorial.done then
 			data.cosmetics.owned.glow_magenta = true
+		end
+	end,
+	-- v3 → v4: 수익화 정리. 유닛 슬롯 +2 패스 폐지 → 로드아웃을 기본 슬롯 수로 자른다.
+	-- (이미 받은 보석·소환권·부활 토큰은 무료 재화로 그대로 둔다.)
+	[3] = function(data: any, _now: number)
+		data.charges = { confetti = 0 }
+		data.presets = {}
+		if type(data.loadout) == "table" then
+			while #data.loadout > 4 do
+				table.remove(data.loadout)
+			end
 		end
 	end,
 } :: { [number]: (any, number) -> () }
@@ -192,6 +208,8 @@ function Profile.public(data: Data): { [string]: any }
 			equipped = table.clone(data.cosmetics.equipped),
 		},
 		invites = { count = data.invites.count, referred = data.invites.referredBy ~= 0 },
+		charges = table.clone(data.charges),
+		presets = table.clone(data.presets),
 	}
 end
 

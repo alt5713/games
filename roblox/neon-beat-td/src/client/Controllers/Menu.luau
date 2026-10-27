@@ -128,23 +128,34 @@ local renderers = {}
 
 function renderers.shop(profile)
 	local t = Store.t
+	text(row(44), t("shop.fairNote"), 1, Theme.good)
 	text(row(30), t("shop.exampleData"), 1, Theme.textDim)
+	local function category(c: string): string
+		return t("shop.category" .. string.upper(string.sub(c, 1, 1)) .. string.sub(c, 2))
+	end
+	local function price(p: number): string
+		return t("shop.buy", { price = p }) .. " · " .. Config.EXAMPLE_DATA_LABEL
+	end
 	text(row(34), t("shop.passes"), 1, Theme.accent2)
 	for _, pass in Config.passes do
 		local r = row(64)
-		text(r, t(pass.nameKey) .. "\n" .. t(pass.descKey), 0.68)
+		text(r, "[" .. category(pass.category) .. "] " .. t(pass.nameKey) .. "\n" .. t(pass.descKey), 0.68)
 		local owned = profile.passes and profile.passes[pass.key]
-		action(r, if owned then t("shop.owned") else t("shop.buy", { price = pass.price }), function()
+		action(r, if owned then t("shop.owned") else price(pass.price), function()
 			Net.fire("PromptPurchase", "pass", pass.key)
 		end, not owned)
 	end
 	text(row(34), t("shop.products"), 1, Theme.accent2)
+	local cos = profile.cosmetics or { owned = {} }
 	for _, product in Config.products do
 		local r = row()
-		text(r, t(product.nameKey), 0.68)
-		action(r, t("shop.buy", { price = product.price }), function()
+		text(r, "[" .. category(product.category) .. "] " .. t(product.nameKey), 0.68)
+		local owned = product.oneTime
+			and product.grant.cosmetic ~= nil
+			and cos.owned[product.grant.cosmetic] == true
+		action(r, if owned then t("shop.owned") else price(product.price), function()
 			Net.fire("PromptPurchase", "product", product.key)
-		end)
+		end, not owned)
 	end
 	local r = row(64)
 	text(r, t("shop.premiumPerk"), 0.68, Theme.gold)
@@ -199,6 +210,22 @@ function renderers.units(profile)
 	local t = Store.t
 	local slotCount = profile.slotCount or Inventory.BASE_SLOTS
 	text(row(30), t("units.slots", { n = #profile.loadout, max = slotCount }), 1, Theme.accent2)
+	-- 로드아웃 프리셋 (편의 패스)
+	local hasPresets = profile.passes and profile.passes.loadoutPresets
+	if hasPresets then
+		for i = 1, Inventory.PRESET_COUNT do
+			local pr = row(44)
+			text(pr, t("preset.title") .. " " .. i, 0.38, Theme.textDim)
+			action(pr, t("preset.save", { n = i }), function()
+				Net.fire("LoadoutPreset", "save", i)
+			end)
+			action(pr, t("preset.load", { n = i }), function()
+				Net.fire("LoadoutPreset", "load", i)
+			end, profile.presets ~= nil and profile.presets[i] ~= nil)
+		end
+	else
+		text(row(30), t("preset.locked"), 1, Theme.textDim)
+	end
 	local uids = {}
 	for uid in profile.units do
 		table.insert(uids, uid)

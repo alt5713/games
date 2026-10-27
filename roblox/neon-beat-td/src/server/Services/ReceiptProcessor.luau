@@ -4,10 +4,13 @@
 --   1) 같은 PurchaseId 는 절대 두 번 지급하지 않는다 (프로필 영수증 기록 + 전역 영수증 DataStore).
 --   2) 지급이 저장까지 확정되지 않으면 NotProcessedYet 을 반환해 Roblox 가 나중에 다시 호출하게 한다.
 --   3) 저장 실패 시 메모리상의 지급을 되돌린다 (재시도 때 이중 지급 방지).
+-- 상품은 외형(1회성)·외형 이펙트 횟수·후원뿐이다 (Monetization/Config). 이미 가진 1회성 외형의
+-- 영수증이 와도(다른 기기에서 동시 구매 등) 중복 지급 없이 기록만 하고 PurchaseGranted.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Monetization.Config)
+local Cosmetics = require(ReplicatedStorage.Shared.Meta.Cosmetics)
 local Profile = require(ReplicatedStorage.Shared.Meta.Profile)
 
 local ReceiptProcessor = {}
@@ -37,15 +40,30 @@ function ReceiptProcessor.new(opts: Options)
 	return self
 end
 
-local GRANT_FIELDS = { "gems", "reviveTokens", "summonTickets" }
+-- 지급이 건드리는 필드 (롤백 스냅샷 대상)
+local TOUCHED = { "cosmetics", "charges" }
+
+local function deepCopy(v: any): any
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = deepCopy(x)
+	end
+	return out
+end
 
 local function applyGrant(data: any, grant: Config.Grant)
-	for _, field in GRANT_FIELDS do
-		local amount = (grant :: any)[field]
-		if amount then
-			data[field] += amount
+	if grant.cosmetic then
+		Cosmetics.grant(data, grant.cosmetic)
+	end
+	if grant.charges then
+		for key, amount in grant.charges do
+			data.charges[key] = (data.charges[key] or 0) + amount
 		end
 	end
+	-- tip: 지급할 것 없음 (감사 메시지만)
 end
 
 function ReceiptProcessor:_decide(purchaseId: string, granted: boolean, reason: string)
@@ -129,15 +147,15 @@ function ReceiptProcessor:_processLocked(
 
 	-- 4) 지급 + 영수증 기록을 같은 프로필 저장으로 원자적으로 확정
 	local before = {}
-	for _, field in GRANT_FIELDS do
-		before[field] = data[field]
+	for _, field in TOUCHED do
+		before[field] = deepCopy(data[field])
 	end
 	applyGrant(data, product.grant)
 	Profile.recordPurchase(data, purchaseId)
 	local saved = self.data:save(userId)
 	if not saved then
 		-- 롤백 후 재시도 요청
-		for _, field in GRANT_FIELDS do
+		for _, field in TOUCHED do
 			data[field] = before[field]
 		end
 		local i = table.find(data.purchaseHistory, purchaseId)

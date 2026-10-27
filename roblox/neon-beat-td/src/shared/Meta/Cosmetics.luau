@@ -81,6 +81,13 @@ Cosmetics.list = {
 		name = { ko = "네온 이름표", en = "Neon Name Tag" },
 	},
 	{
+		id = "tag_premium",
+		kind = "nameTag",
+		color = Color3.fromRGB(255, 215, 120),
+		source = "premium",
+		name = { ko = "프리미엄 이름표", en = "Premium Name Tag" },
+	},
+	{
 		id = "glow_mint",
 		kind = "unitGlow",
 		color = Color3.fromRGB(140, 255, 200),

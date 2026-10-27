@@ -1,5 +1,6 @@
 --!strict
 -- 게임 패스 소유 캐시, 개발자 상품 영수증(ProcessReceipt 단일 등록), Premium 처리.
+-- 판매 품목은 편의(2배속·로드아웃 프리셋)와 외형뿐이다 — shared/Monetization/Config 참고.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,6 +15,7 @@ export type Options = {
 	processor: any, -- ReceiptProcessor
 	onChanged: ((player: any, reason: string) -> ())?,
 	wait: ((number) -> ())?,
+	ownsCosmetic: ((player: any, cosmeticId: string) -> boolean)?, -- 1회성 외형 중복 구매 방지
 }
 
 local receiptRegistered = false
@@ -25,6 +27,7 @@ function MonetizationService.new(opts: Options)
 	self.processor = opts.processor
 	self.onChanged = opts.onChanged
 	self.wait = opts.wait or function(_s: number) end
+	self.ownsCosmetic = opts.ownsCosmetic
 	self.ownership = {} :: { [number]: { [string]: boolean } } -- userId → passKey → 소유
 	return self
 end
@@ -60,8 +63,20 @@ function MonetizationService:isPremium(player: any): boolean
 	return player.MembershipType == Enum.MembershipType.Premium
 end
 
-function MonetizationService:applyGemBonuses(player: any, base: number): number
-	return Config.applyGemBonuses(base, self:owns(player, "gems2x"), self:isPremium(player))
+-- 소유한 패스·Premium 으로 잠금 해제되는 외형 목록 (프로필에 지급해 장착 가능하게 한다)
+function MonetizationService:entitledCosmetics(player: any): { string }
+	local out = {}
+	for _, pass in Config.passes do
+		if pass.cosmetics and self:owns(player, pass.key) then
+			for _, id in pass.cosmetics do
+				table.insert(out, id)
+			end
+		end
+	end
+	if self:isPremium(player) then
+		table.insert(out, "tag_premium")
+	end
+	return out
 end
 
 -- 구매 프롬프트 (클라이언트 요청 검증). 반환: (ok, reason)
@@ -96,6 +111,11 @@ function MonetizationService:prompt(player: any, kind: any, key: any): (boolean,
 		end
 		if product.id == 0 then
 			return false, "not_configured"
+		end
+		if product.oneTime and product.grant.cosmetic and self.ownsCosmetic then
+			if self.ownsCosmetic(player, product.grant.cosmetic) then
+				return false, "already_owned"
+			end
 		end
 		self.marketplace:PromptProductPurchase(player, product.id)
 		return true, nil

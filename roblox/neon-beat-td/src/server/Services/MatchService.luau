@@ -27,9 +27,9 @@ export type Deps = {
 	grantGems: ((player: Player, gems: number, reason: string) -> number)?,
 	onStat: ((player: Player, stat: string, amount: number) -> ())?,
 	buildMap: ((mapId: string, origin: Vector3) -> Instance)?,
-	applyGemBonuses: ((player: Player, gems: number) -> number)?,
 	lobbySpawn: Vector3?,
 	unitGlow: ((userId: number) -> Color3?)?, -- 소유자가 장착한 외형 색 (표시 전용)
+	consumeConfetti: ((Player) -> boolean)?, -- 축하 이펙트 횟수 1 차감 (외형 소모품)
 }
 
 local deps: Deps
@@ -115,10 +115,7 @@ local function endMatch(match: any)
 		playerMatch[player] = nil
 		if player.Parent then
 			-- 실제 지급량(2배 보석·Premium 반영)을 결과 화면에 표시
-			local granted = if deps.grantGems
-				then deps.grantGems(player, gems, "match_end")
-				elseif deps.applyGemBonuses then deps.applyGemBonuses(player, gems)
-				else gems
+			local granted = if deps.grantGems then deps.grantGems(player, gems, "match_end") else gems
 			RemoteService.fire(
 				"MatchEvent",
 				player,
@@ -410,13 +407,23 @@ function MatchService.init(d: Deps)
 	RemoteService.on(
 		"ToggleSpeed",
 		withMatch(function(player, match)
-			-- 2배속은 게임 패스 소유자만 켤 수 있고, 매치 전체에 적용된다 (협동)
-			if not deps.hasSpeedPass(player) then
+			-- 2배속(편의 패스): 켜기는 패스 소유자만, 끄기는 누구나 (협동 상대에게 강요하지 않도록)
+			local turningOn = match.state.speed ~= 2
+			if turningOn and not deps.hasSpeedPass(player) then
 				RemoteService.fire("Notify", player, "notify.passRequired")
 				return
 			end
-			match.state:setSpeed(if match.state.speed == 2 then 1 else 2)
+			match.state:setSpeed(if turningOn then 2 else 1)
 			broadcast(match, "MatchEvent", { type = "speed", speed = match.state.speed })
+		end)
+	)
+	RemoteService.on(
+		"UseConfetti",
+		withMatch(function(player, match)
+			-- 보기만 하는 이펙트: 매치 전원 화면에 폭죽. 게임 상태에는 아무 영향 없음
+			if deps.consumeConfetti and deps.consumeConfetti(player) then
+				broadcast(match, "MatchEvent", { type = "confetti", userId = player.UserId })
+			end
 		end)
 	)
 	RemoteService.on(

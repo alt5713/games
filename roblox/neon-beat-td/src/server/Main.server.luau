@@ -92,6 +92,23 @@ EngagementService.init({
 })
 
 local monetization
+-- 패스·Premium 으로 잠금 해제된 외형을 프로필에 지급 (멱등). 프로필 로드·소유 변경 때 호출
+local function syncEntitlements(player: Player)
+	if not monetization or not data:get(player.UserId) then
+		return
+	end
+	local ids: { string } = monetization:entitledCosmetics(player)
+	if #ids == 0 then
+		return
+	end
+	data:update(player.UserId, function(profile)
+		local changed = false
+		for _, id in ids do
+			changed = Cosmetics.grant(profile, id) or changed
+		end
+		return changed
+	end)
+end
 local processor = ReceiptProcessor.new({
 	data = data,
 	receiptStore = dataStores:GetDataStore(ReceiptProcessor.STORE_NAME),
@@ -113,15 +130,17 @@ monetization = MonetizationService.new({
 	processor = processor,
 	wait = task.wait,
 	onChanged = function(player, _reason)
+		syncEntitlements(player)
 		MetaService.push(player)
+	end,
+	ownsCosmetic = function(player, id)
+		local profile = data:get(player.UserId)
+		return profile ~= nil and Cosmetics.owns(profile, id)
 	end,
 })
 
 MetaService.init({
 	data = data,
-	hasExtraSlots = function(player)
-		return monetization:owns(player, "extraSlots")
-	end,
 	isPremium = function(player)
 		return monetization:isPremium(player)
 	end,
@@ -132,6 +151,7 @@ MetaService.init({
 		return MatchService.getMatch(player) ~= nil
 	end,
 	onLoaded = function(player, profile)
+		syncEntitlements(player)
 		EngagementService.onLoaded(player, profile)
 		-- 같은 서버로 재접속했으면 진행 중이던 매치에 다시 합류
 		if MatchService.tryRejoin(player) then
@@ -189,19 +209,30 @@ MatchService.init({
 		local profile = data:get(userId)
 		return if profile then Cosmetics.equippedColor(profile, "unitGlow") else nil
 	end,
-	applyGemBonuses = function(player, gems)
-		return monetization:applyGemBonuses(player, gems)
-	end,
+	-- 보석은 무료 재화: 패스·Premium 배율 없음 (모든 플레이어 동일)
 	grantGems = function(player, gems, _reason)
-		local granted = monetization:applyGemBonuses(player, gems)
-		if granted <= 0 then
+		if gems <= 0 then
 			return 0
 		end
 		local ok = data:update(player.UserId, function(profile)
-			profile.gems += granted
+			profile.gems += gems
 			return true
 		end)
-		return if ok then granted else 0
+		return if ok then gems else 0
+	end,
+	consumeConfetti = function(player)
+		local used = false
+		data:update(player.UserId, function(profile)
+			if profile.charges.confetti > 0 then
+				profile.charges.confetti -= 1
+				used = true
+			end
+			return used
+		end)
+		if used then
+			MetaService.push(player)
+		end
+		return used
 	end,
 	onStat = function(player, stat, amount)
 		if stat == "endlessWave" then

@@ -95,6 +95,8 @@ Net.on("MatchEvent", function(e)
 		end
 	elseif e.type == "tap" then
 		BeatController.onTapResult(e)
+	elseif e.type == "confetti" then
+		Hud.confetti(e)
 	elseif e.type == "hype" then
 		Toast.show("beat.hype")
 	elseif e.type == "units" then

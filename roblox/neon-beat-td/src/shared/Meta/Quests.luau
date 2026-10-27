@@ -133,9 +133,11 @@ function Quests.claimDaily(data: any, now: number): (boolean, any)
 	data.gems += gems
 	local tickets = if index == #Quests.DAILY_REWARDS then 1 else 0
 	data.summonTickets += tickets
+	local revive = if index == 4 then 1 else 0 -- 부활 토큰은 판매하지 않고 출석으로만 지급
+	data.reviveTokens += revive
 	-- 7일 연속 출석: 외형 보상 (한 번만)
 	local cosmetic = if streak >= 7 and Cosmetics.grant(data, "glow_violet") then "glow_violet" else nil
-	return true, { gems = gems, tickets = tickets, streak = streak, cosmetic = cosmetic }
+	return true, { gems = gems, tickets = tickets, revive = revive, streak = streak, cosmetic = cosmetic }
 end
 
 return Quests
