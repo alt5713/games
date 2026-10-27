@@ -1,0 +1,34 @@
+{
+  "name": "starroad-beat-conveyor",
+  "private": true,
+  "version": "0.1.0",
+  "description": "StarRoad 게임개발센터 - 비트 컨베이어(가칭): 컨베이어 컬러 소트 퍼즐",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/check-bundle.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "playwright test",
+    "gen:levels": "tsx scripts/gen-levels.ts",
+    "gen:icons": "tsx scripts/make-icons.ts",
+    "check": "npm run lint && npm run test && npm run build && npm run e2e"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.15.0",
+    "eslint": "9.39.5",
+    "tsx": "4.20.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.46.0",
+    "vite": "7.3.7",
+    "vitest": "5.0.5"
+  }
+}
