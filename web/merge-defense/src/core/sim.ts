@@ -1,11 +1,15 @@
 import { ENEMIES, type EnemyId } from './enemies';
-import { positionAt, type Layout } from './grid';
+import { cellKey, positionAt, type Cell, type Layout } from './grid';
+import { defaultMods, type RunMods } from './mods';
 import { Rng } from './rng';
+import { baseStats, canMergeUnits, computeDamage, MAX_TIER, UNIT_TYPES, type UnitStats, type UnitType } from './units';
 import { spawnSchedule, type SpawnEvent, type WaveDef } from './waves';
 
 /** Fixed simulation step. Rendering never changes simulation results. */
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
+export const SUMMON_BASE = 10;
+export const SUMMON_STEP = 3;
 
 export type Phase = 'prep' | 'wave' | 'won' | 'lost';
 
@@ -25,11 +29,42 @@ export interface Enemy {
   alive: boolean;
 }
 
+export interface Unit {
+  id: number;
+  type: UnitType;
+  tier: number;
+  col: number;
+  row: number;
+  cooldown: number;
+  stats: UnitStats;
+}
+
+export interface Projectile {
+  id: number;
+  unitId: number;
+  type: UnitType;
+  x: number;
+  y: number;
+  targetId: number;
+  speed: number;
+  damage: number;
+  crit: boolean;
+  pierce: number;
+  alive: boolean;
+}
+
 export type SimEvent =
   | { type: 'spawn'; enemyId: number }
   | { type: 'leak'; enemyId: number; lives: number }
   | { type: 'waveStart'; wave: number }
   | { type: 'waveClear'; wave: number; bonus: number }
+  | { type: 'summon'; unitId: number }
+  | { type: 'merge'; unitId: number; tier: number }
+  | { type: 'shoot'; unitId: number; projId: number }
+  | { type: 'hit'; enemyId: number; x: number; y: number; damage: number; crit: boolean; unitType: UnitType }
+  | { type: 'chain'; fromX: number; fromY: number; toX: number; toY: number }
+  | { type: 'kill'; enemyId: number; x: number; y: number; gold: number; boss: boolean }
+  | { type: 'bossAbility'; enemyId: number; kind: string }
   | { type: 'won' }
   | { type: 'lost' };
 
@@ -39,21 +74,37 @@ export interface SimConfig {
   waves: WaveDef[];
   startLives?: number;
   startGold?: number;
+  mods?: RunMods;
+}
+
+export interface RunStats {
+  kills: number;
+  leaks: number;
+  summons: number;
+  merges: number;
+  maxTier: number;
+  damage: number;
+  goldEarned: number;
 }
 
 export class GameSim {
   readonly rng: Rng;
   readonly layout: Layout;
   readonly waves: WaveDef[];
+  mods: RunMods;
   tick = 0;
   phase: Phase = 'prep';
   /** Index of the current (or next) wave. */
   waveIndex = 0;
   waveTime = 0;
   lives: number;
+  maxLives: number;
   gold: number;
   enemies: Enemy[] = [];
+  units: Unit[] = [];
+  projectiles: Projectile[] = [];
   events: SimEvent[] = [];
+  stats: RunStats = { kills: 0, leaks: 0, summons: 0, merges: 0, maxTier: 0, damage: 0, goldEarned: 0 };
   private schedule: SpawnEvent[] = [];
   private nextSpawn = 0;
   private nextId = 1;
@@ -63,12 +114,20 @@ export class GameSim {
     this.layout = cfg.layout;
     this.waves = cfg.waves;
     this.lives = cfg.startLives ?? 20;
+    this.maxLives = this.lives;
     this.gold = cfg.startGold ?? 0;
+    this.mods = cfg.mods ?? defaultMods();
   }
 
   get time(): number {
     return this.tick * DT;
   }
+
+  get over(): boolean {
+    return this.phase === 'won' || this.phase === 'lost';
+  }
+
+  // ---------------------------------------------------------------- waves
 
   startWave(): boolean {
     if (this.phase !== 'prep' || this.waveIndex >= this.waves.length) return false;
@@ -92,15 +151,120 @@ export class GameSim {
     return e;
   }
 
+  // ---------------------------------------------------------------- units
+
+  summonCost(): number {
+    return Math.max(1, Math.round((SUMMON_BASE + SUMMON_STEP * this.stats.summons) * this.mods.summonCost));
+  }
+
+  emptySlots(): Cell[] {
+    const used = new Set(this.units.map((u) => cellKey(u)));
+    return this.layout.slots.filter((s) => !used.has(cellKey(s)));
+  }
+
+  unitAt(cell: Cell): Unit | undefined {
+    return this.units.find((u) => u.col === cell.col && u.row === cell.row);
+  }
+
+  /** Pay gold and place a random tier-1 unit (tier 2 on a lucky roll) on a random empty slot. */
+  summon(): Unit | null {
+    if (this.over) return null;
+    const cost = this.summonCost();
+    const empty = this.emptySlots();
+    if (this.gold < cost || empty.length === 0) return null;
+    this.gold -= cost;
+    this.stats.summons++;
+    const cell = this.rng.pick(empty);
+    const type = this.rng.pick(UNIT_TYPES);
+    const tier = this.rng.chance(this.mods.luckySummon) ? 2 : 1;
+    const u = this.placeUnit(type, tier, cell);
+    this.events.push({ type: 'summon', unitId: u.id });
+    return u;
+  }
+
+  /** Place a unit directly (starter units, tests). Throws if the cell is not a free slot. */
+  placeUnit(type: UnitType, tier: number, cell: Cell): Unit {
+    if (!this.layout.slots.some((s) => s.col === cell.col && s.row === cell.row)) throw new Error('not a slot');
+    if (this.unitAt(cell)) throw new Error('slot occupied');
+    const u: Unit = { id: this.nextId++, type, tier, col: cell.col, row: cell.row, cooldown: 0, stats: this.statsFor(type, tier) };
+    this.units.push(u);
+    this.stats.maxTier = Math.max(this.stats.maxTier, tier);
+    return u;
+  }
+
+  canMerge(fromId: number, toId: number): boolean {
+    if (fromId === toId) return false;
+    const a = this.units.find((u) => u.id === fromId);
+    const b = this.units.find((u) => u.id === toId);
+    return !!a && !!b && canMergeUnits(a, b);
+  }
+
+  /** Merge unit `fromId` into `toId`. The result keeps `toId`'s slot. */
+  merge(fromId: number, toId: number): Unit | null {
+    if (this.over || !this.canMerge(fromId, toId)) return null;
+    const b = this.units.find((u) => u.id === toId)!;
+    this.units = this.units.filter((u) => u.id !== fromId);
+    b.tier = Math.min(MAX_TIER, b.tier + 1);
+    b.stats = this.statsFor(b.type, b.tier);
+    b.cooldown = Math.min(b.cooldown, b.stats.interval);
+    this.stats.merges++;
+    this.stats.maxTier = Math.max(this.stats.maxTier, b.tier);
+    if (this.mods.mergeGold > 0) this.addGold(this.mods.mergeGold);
+    this.events.push({ type: 'merge', unitId: b.id, tier: b.tier });
+    return b;
+  }
+
+  /** Move a unit to an empty slot. */
+  moveUnit(id: number, cell: Cell): boolean {
+    const u = this.units.find((x) => x.id === id);
+    if (!u || this.over || this.unitAt(cell)) return false;
+    if (!this.layout.slots.some((s) => s.col === cell.col && s.row === cell.row)) return false;
+    u.col = cell.col;
+    u.row = cell.row;
+    return true;
+  }
+
+  /** Effective stats with run modifiers applied. */
+  statsFor(type: UnitType, tier: number): UnitStats {
+    const m = this.mods;
+    const s = baseStats(type, tier);
+    s.damage *= m.dmg * m.typeDmg[type];
+    s.interval /= m.atkSpeed;
+    s.range *= m.range;
+    s.crit = Math.min(1, s.crit + m.critChance);
+    s.critMult += m.critMult;
+    s.pierce += m.pierce;
+    if (s.splash) s.splash.radius *= m.splash;
+    if (s.slow) s.slow.factor = Math.max(0.25, s.slow.factor - m.slow);
+    if (s.chain) s.chain.count += m.chain;
+    return s;
+  }
+
+  /** Recompute cached unit stats after modifiers change. */
+  refreshStats(): void {
+    for (const u of this.units) u.stats = this.statsFor(u.type, u.tier);
+  }
+
+  addGold(n: number): void {
+    this.gold += n;
+    this.stats.goldEarned += n;
+  }
+
+  // ---------------------------------------------------------------- tick
+
   step(): void {
-    if (this.phase === 'won' || this.phase === 'lost') return;
+    if (this.over) return;
     this.tick++;
     if (this.phase === 'wave') {
       this.waveTime += DT;
       this.spawnDue();
     }
     this.moveEnemies();
+    if (this.over) return;
+    this.unitsAttack();
+    this.moveProjectiles();
     this.enemies = this.enemies.filter((e) => e.alive);
+    this.projectiles = this.projectiles.filter((p) => p.alive);
     if (this.phase === 'wave') this.checkWaveEnd();
   }
 
@@ -114,13 +278,17 @@ export class GameSim {
 
   private moveEnemies(): void {
     const now = this.time;
-    for (const e of this.enemies) {
+    const count = this.enemies.length;
+    for (let i = 0; i < count; i++) {
+      const e = this.enemies[i];
       if (!e.alive) continue;
       const def = ENEMIES[e.def];
-      const slow = now < e.slowUntil ? e.slowFactor : 1;
+      if (def.ability) this.bossAbility(e);
+      const slow = now < e.slowUntil ? 1 - (1 - e.slowFactor) * (1 - def.slowResist) : 1;
       e.dist += def.speed * slow * DT;
       if (e.dist >= this.layout.length) {
         e.alive = false;
+        this.stats.leaks++;
         this.lives = Math.max(0, this.lives - def.livesCost);
         this.events.push({ type: 'leak', enemyId: e.id, lives: this.lives });
         if (this.lives <= 0) {
@@ -136,11 +304,147 @@ export class GameSim {
     }
   }
 
+  private bossAbility(e: Enemy): void {
+    const ab = ENEMIES[e.def].ability!;
+    e.abilityTimer += DT;
+    if (e.abilityTimer < ab.every) return;
+    e.abilityTimer -= ab.every;
+    if (ab.kind === 'spawn') {
+      const hpMul = this.waves[Math.min(this.waveIndex, this.waves.length - 1)].hpMul;
+      for (let i = 0; i < ab.count; i++) this.spawnEnemy(ab.spawn, hpMul, Math.max(0, e.dist - 0.3 * (i + 1)));
+    } else {
+      e.shieldUntil = this.time + ab.duration;
+    }
+    this.events.push({ type: 'bossAbility', enemyId: e.id, kind: ab.kind });
+  }
+
+  private findTarget(u: Unit): Enemy | undefined {
+    const cx = u.col + 0.5;
+    const cy = u.row + 0.5;
+    const r2 = u.stats.range * u.stats.range;
+    let best: Enemy | undefined;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - cx;
+      const dy = e.y - cy;
+      if (dx * dx + dy * dy > r2) continue;
+      if (!best || e.dist > best.dist) best = e;
+    }
+    return best;
+  }
+
+  private unitsAttack(): void {
+    for (const u of this.units) {
+      u.cooldown -= DT;
+      if (u.cooldown > 0) continue;
+      const target = this.findTarget(u);
+      if (!target) {
+        u.cooldown = 0;
+        continue;
+      }
+      u.cooldown += u.stats.interval;
+      const crit = this.rng.chance(u.stats.crit);
+      const p: Projectile = {
+        id: this.nextId++, unitId: u.id, type: u.type, x: u.col + 0.5, y: u.row + 0.5, targetId: target.id,
+        speed: u.stats.projSpeed, damage: u.stats.damage, crit, pierce: u.stats.pierce, alive: true,
+      };
+      this.projectiles.push(p);
+      this.events.push({ type: 'shoot', unitId: u.id, projId: p.id });
+    }
+  }
+
+  private moveProjectiles(): void {
+    for (const p of this.projectiles) {
+      if (!p.alive) continue;
+      const t = this.enemies.find((e) => e.id === p.targetId);
+      if (!t || !t.alive) {
+        p.alive = false;
+        continue;
+      }
+      const dx = t.x - p.x;
+      const dy = t.y - p.y;
+      const d = Math.hypot(dx, dy);
+      const stepLen = p.speed * DT;
+      if (d <= stepLen + 0.1) {
+        p.alive = false;
+        this.resolveHit(p, t);
+      } else {
+        p.x += (dx / d) * stepLen;
+        p.y += (dy / d) * stepLen;
+      }
+    }
+  }
+
+  private resolveHit(p: Projectile, target: Enemy): void {
+    const unit = this.units.find((u) => u.id === p.unitId);
+    const stats = unit ? unit.stats : this.statsFor(p.type, 1);
+    this.damageEnemy(target, p.damage, p, stats.critMult);
+    if (stats.splash) {
+      const r2 = stats.splash.radius * stats.splash.radius;
+      for (const e of this.enemies) {
+        if (e === target || !e.alive) continue;
+        const dx = e.x - target.x;
+        const dy = e.y - target.y;
+        if (dx * dx + dy * dy <= r2) this.damageEnemy(e, p.damage * stats.splash.pct, p, stats.critMult);
+      }
+    }
+    if (stats.slow && target.alive) {
+      const active = this.time < target.slowUntil;
+      target.slowFactor = active ? Math.min(target.slowFactor, stats.slow.factor) : stats.slow.factor;
+      target.slowUntil = this.time + stats.slow.duration;
+    }
+    if (stats.chain) {
+      const hit = new Set<number>([target.id]);
+      let from = target;
+      let dmg = p.damage;
+      const r2 = stats.chain.range * stats.chain.range;
+      for (let i = 0; i < stats.chain.count; i++) {
+        dmg *= stats.chain.falloff;
+        let next: Enemy | undefined;
+        let bestD = Infinity;
+        for (const e of this.enemies) {
+          if (!e.alive || hit.has(e.id)) continue;
+          const dd = (e.x - from.x) ** 2 + (e.y - from.y) ** 2;
+          if (dd <= r2 && dd < bestD) {
+            bestD = dd;
+            next = e;
+          }
+        }
+        if (!next) break;
+        hit.add(next.id);
+        this.events.push({ type: 'chain', fromX: from.x, fromY: from.y, toX: next.x, toY: next.y });
+        this.damageEnemy(next, dmg, p, stats.critMult);
+        from = next;
+      }
+    }
+  }
+
+  private damageEnemy(e: Enemy, raw: number, p: Projectile, critMult: number): void {
+    if (!e.alive) return;
+    const def = ENEMIES[e.def];
+    const dmg = computeDamage({
+      raw, armor: e.armor, pierce: p.pierce, crit: p.crit, critMult,
+      shield: this.time < e.shieldUntil && def.ability?.kind === 'shield' ? def.ability.reduction : 0,
+      bossMul: def.boss ? this.mods.bossDmg : 1,
+    });
+    e.hp -= dmg;
+    this.stats.damage += dmg;
+    this.events.push({ type: 'hit', enemyId: e.id, x: e.x, y: e.y, damage: dmg, crit: p.crit, unitType: p.type });
+    if (e.hp <= 0) {
+      e.alive = false;
+      this.stats.kills++;
+      const gold = Math.round(def.gold * this.mods.killGold);
+      this.addGold(gold);
+      this.events.push({ type: 'kill', enemyId: e.id, x: e.x, y: e.y, gold, boss: !!def.boss });
+    }
+  }
+
   private checkWaveEnd(): void {
     if (this.nextSpawn < this.schedule.length || this.enemies.length > 0) return;
     const wave = this.waves[this.waveIndex];
-    this.gold += wave.bonus;
-    this.events.push({ type: 'waveClear', wave: this.waveIndex + 1, bonus: wave.bonus });
+    const bonus = wave.bonus + this.mods.waveGold;
+    this.addGold(bonus);
+    this.events.push({ type: 'waveClear', wave: this.waveIndex + 1, bonus });
     this.waveIndex++;
     if (this.waveIndex >= this.waves.length) {
       this.phase = 'won';
