@@ -27,10 +27,10 @@ describe('meta upgrade tree', () => {
     const s = defaultSave();
     s.meta = { startGold: 2, startLives: 1, dmg: 3, reroll: 1, fourthCard: 1, summonCost: 2 };
     const fx = metaEffects(s, 60, 20);
-    expect(fx.startGold).toBe(100);
+    expect(fx.startGold).toBe(80);
     expect(fx.startLives).toBe(22);
-    expect(fx.mods.dmg).toBeCloseTo(1.15);
-    expect(fx.mods.summonCost).toBeCloseTo(0.92);
+    expect(fx.mods.dmg).toBeCloseTo(1.09);
+    expect(fx.mods.summonCost).toBeCloseTo(0.94);
     expect(fx.rerolls).toBe(1);
     expect(fx.cardChoices).toBe(4);
   });

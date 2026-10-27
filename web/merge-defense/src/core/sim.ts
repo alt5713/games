@@ -10,7 +10,11 @@ import { spawnSchedule, type SpawnEvent, type WaveDef } from './waves';
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
 export const SUMMON_BASE = 10;
-export const SUMMON_STEP = 3;
+export const SUMMON_STEP = 1;
+/** Kill gold grows with the wave number so later merges stay affordable. */
+export const KILL_GOLD_WAVE_GROWTH = 0.15;
+export const REVIVE_LIVES = 5;
+export const REVIVE_PUSHBACK = 3;
 
 export type Phase = 'prep' | 'wave' | 'cardPick' | 'won' | 'lost';
 
@@ -446,7 +450,7 @@ export class GameSim {
     if (e.hp <= 0) {
       e.alive = false;
       this.stats.kills++;
-      const gold = Math.round(def.gold * this.mods.killGold);
+      const gold = Math.round(def.gold * this.mods.killGold * (1 + KILL_GOLD_WAVE_GROWTH * this.waveIndex));
       this.addGold(gold);
       this.events.push({ type: 'kill', enemyId: e.id, x: e.x, y: e.y, gold, boss: !!def.boss });
     }
@@ -512,8 +516,8 @@ export class GameSim {
   revive(): boolean {
     if (this.phase !== 'lost' || this.revives > 0) return false;
     this.revives++;
-    this.lives = Math.max(1, Math.min(this.maxLives, 10));
-    for (const e of this.enemies) e.dist = Math.max(0, e.dist - 6);
+    this.lives = Math.max(1, Math.min(this.maxLives, REVIVE_LIVES));
+    for (const e of this.enemies) e.dist = Math.max(0, e.dist - REVIVE_PUSHBACK);
     this.phase = 'wave';
     this.events.push({ type: 'revive' });
     return true;

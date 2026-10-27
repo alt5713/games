@@ -23,16 +23,16 @@ export interface MetaNode {
 }
 
 export const META_NODES: MetaNode[] = [
-  { id: 'startGold', maxLevel: 5, baseCost: 10, costStep: 10, x: 170, y: 230, apply: (l, f) => void (f.startGold += 20 * l) },
+  { id: 'startGold', maxLevel: 5, baseCost: 10, costStep: 10, x: 170, y: 230, apply: (l, f) => void (f.startGold += 10 * l) },
   { id: 'startLives', maxLevel: 3, baseCost: 10, costStep: 10, x: 370, y: 230, apply: (l, f) => void (f.startLives += 2 * l) },
-  { id: 'dmg', maxLevel: 5, baseCost: 20, costStep: 15, requires: 'startGold', x: 90, y: 360, apply: (l, f) => void (f.mods.dmg += 0.05 * l) },
-  { id: 'summonCost', maxLevel: 3, baseCost: 20, costStep: 15, requires: 'startGold', x: 250, y: 360, apply: (l, f) => void (f.mods.summonCost *= 1 - 0.04 * l) },
-  { id: 'killGold', maxLevel: 3, baseCost: 20, costStep: 15, requires: 'startLives', x: 420, y: 360, apply: (l, f) => void (f.mods.killGold += 0.06 * l) },
-  { id: 'atkSpeed', maxLevel: 5, baseCost: 30, costStep: 20, requires: 'dmg', x: 90, y: 490, apply: (l, f) => void (f.mods.atkSpeed += 0.04 * l) },
-  { id: 'crit', maxLevel: 3, baseCost: 30, costStep: 20, requires: 'dmg', x: 250, y: 490, apply: (l, f) => void (f.mods.critChance += 0.03 * l) },
+  { id: 'dmg', maxLevel: 5, baseCost: 20, costStep: 15, requires: 'startGold', x: 90, y: 360, apply: (l, f) => void (f.mods.dmg += 0.03 * l) },
+  { id: 'summonCost', maxLevel: 3, baseCost: 20, costStep: 15, requires: 'startGold', x: 250, y: 360, apply: (l, f) => void (f.mods.summonCost *= 1 - 0.03 * l) },
+  { id: 'killGold', maxLevel: 3, baseCost: 20, costStep: 15, requires: 'startLives', x: 420, y: 360, apply: (l, f) => void (f.mods.killGold += 0.04 * l) },
+  { id: 'atkSpeed', maxLevel: 5, baseCost: 30, costStep: 20, requires: 'dmg', x: 90, y: 490, apply: (l, f) => void (f.mods.atkSpeed += 0.02 * l) },
+  { id: 'crit', maxLevel: 3, baseCost: 30, costStep: 20, requires: 'dmg', x: 250, y: 490, apply: (l, f) => void (f.mods.critChance += 0.02 * l) },
   { id: 'reroll', maxLevel: 2, baseCost: 40, costStep: 40, requires: 'killGold', x: 420, y: 490, apply: (l, f) => void (f.rerolls += l) },
-  { id: 'bossDmg', maxLevel: 3, baseCost: 40, costStep: 25, requires: 'atkSpeed', x: 90, y: 620, apply: (l, f) => void (f.mods.bossDmg += 0.1 * l) },
-  { id: 'lucky', maxLevel: 3, baseCost: 40, costStep: 25, requires: 'crit', x: 250, y: 620, apply: (l, f) => void (f.mods.luckySummon += 0.04 * l) },
+  { id: 'bossDmg', maxLevel: 3, baseCost: 40, costStep: 25, requires: 'atkSpeed', x: 90, y: 620, apply: (l, f) => void (f.mods.bossDmg += 0.06 * l) },
+  { id: 'lucky', maxLevel: 3, baseCost: 40, costStep: 25, requires: 'crit', x: 250, y: 620, apply: (l, f) => void (f.mods.luckySummon += 0.03 * l) },
   { id: 'fourthCard', maxLevel: 1, baseCost: 120, costStep: 0, requires: 'reroll', x: 420, y: 620, apply: (l, f) => void (f.cardChoices += l) },
 ];
 
