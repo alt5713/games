@@ -312,8 +312,10 @@ export function stepProjectile(world: World, pr: Projectile, dt: number): boolea
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
       // 빠르니 중간 지점도 검사
-      hitCircle(world, pr, pr.x - pr.vx * dt * 0.5, pr.y - pr.vy * dt * 0.5, pr.radius);
-      return hitCircle(world, pr, pr.x, pr.y, pr.radius);
+      // 무한 관통이라 투사체별 기록 대신 무기별 재피격 대기로 한 빔이 같은 적을 두 번 때리지 않게 한다
+      hitCircleImmune(world, pr, pr.x - pr.vx * dt * 0.5, pr.y - pr.vy * dt * 0.5, pr.radius, pr.life);
+      hitCircleImmune(world, pr, pr.x, pr.y, pr.radius, pr.life);
+      return true;
     }
     case 'orbit': {
       const w = world.weapons.find((x) => x.slot === pr.weapon);
@@ -340,7 +342,9 @@ export function stepProjectile(world: World, pr: Projectile, dt: number): boolea
     }
     case 'comet':
       if (pr.age >= pr.a) {
-        hitCircleImmune(world, pr, pr.x, pr.y, pr.radius, 0.01);
+        // 같은 스텝에 떨어진 다른 혜성도 피해를 주도록 무기 공용 대기 대신 투사체별 기록 사용
+        pr.pierce = 9999;
+        hitCircle(world, pr, pr.x, pr.y, pr.radius);
         world.emit('boom', pr.x, pr.y, pr.radius);
         return false;
       }
@@ -365,7 +369,8 @@ export function stepProjectile(world: World, pr: Projectile, dt: number): boolea
         pr.y += (dy / d) * sp * dt;
         if (d < 20) return false;
       }
-      hitCircle(world, pr, pr.x, pr.y, pr.radius);
+      // 나갈 때 한 번, 돌아올 때 한 번 (재피격 대기 0.35초)
+      hitCircleImmune(world, pr, pr.x, pr.y, pr.radius, 0.35);
       return true;
     }
   }

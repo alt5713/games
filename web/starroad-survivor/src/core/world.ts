@@ -681,10 +681,15 @@ export class World {
           return;
         }
       }
-      // 아이템은 가장 오래된 보석 하나를 흡수시킨 뒤 자리를 빼앗는다
-      const victim = this.gems.items[0];
-      if (victim.kind === 'xp') this.addXp(victim.value);
-      this.gems.release(victim);
+      // 경험치 보석 하나를 즉시 흡수시키고 자리를 빼앗는다 (상자·회복 아이템은 지우지 않는다)
+      let victim = this.gems.items[0];
+      for (let i = 0; i < this.gems.count; i++) {
+        if (this.gems.items[i].kind === 'xp') {
+          victim = this.gems.items[i];
+          break;
+        }
+      }
+      this.collectGem(victim);
       g = this.gems.acquire();
       if (!g) return;
     }

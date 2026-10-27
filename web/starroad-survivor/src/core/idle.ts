@@ -77,11 +77,14 @@ export function accrueOffline(s: IdleState, now: number, bestTimeSec: number): A
 
 /** 앱이 켜져 있는 동안의 적립: 단조 시계 경과(ms)만 믿는다. */
 export function accrueOnline(s: IdleState, monoElapsedMs: number, wallNow: number, bestTimeSec: number): number {
-  const gained = addHours(s, Math.max(0, Math.min(monoElapsedMs, HOUR)) / HOUR, bestTimeSec);
+  const mono = Math.max(0, Math.min(monoElapsedMs, HOUR));
+  const gained = addHours(s, mono / HOUR, bestTimeSec);
   if (Number.isFinite(wallNow)) {
-    // 켜 둔 채 시계를 되돌렸다면 lastTickAt 이 과거가 되어도 lastSeenAt 은 남아 다음 오프라인 계산에서 걸린다.
-    if (wallNow >= s.lastSeenAt - CLOCK_TOLERANCE_MS) s.lastTickAt = wallNow;
-    s.lastSeenAt = Math.max(s.lastSeenAt, wallNow);
+    // '이미 지급한 시점'은 단조 경과만큼은 반드시 앞으로 간다. 켜 둔 채 시계를 되돌려도 뒤로 가지 않으므로,
+    // 나중에 시계를 바로잡았을 때 같은 시간이 오프라인으로 한 번 더 지급되지 않는다.
+    // 시계를 앞으로 돌리면 그 시각으로 건너뛰어(추가 지급 없이) 이후 오프라인 계산에서도 이득이 없다.
+    s.lastTickAt = Math.max(s.lastTickAt + mono, wallNow);
+    s.lastSeenAt = Math.max(s.lastSeenAt, wallNow, s.lastTickAt);
   }
   return gained;
 }

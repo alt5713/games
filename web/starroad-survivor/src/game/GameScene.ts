@@ -274,7 +274,7 @@ export class GameScene extends Phaser.Scene {
           const fall = Math.max(0, 1 - pr.age / pr.a);
           g.fillStyle(0xff7043, 0.25);
           g.fillCircle(pr.x, pr.y, pr.radius * (1 - fall * 0.5));
-          im.setTexture('p_comet').setVisible(fall > 0).setPosition(pr.x + fall * 120, pr.y - fall * 380).setRotation(0);
+          im.setTexture('p_comet').setVisible(fall > 0).setPosition(pr.x + fall * 120, pr.y - fall * 380).setRotation(0).setScale(1);
           continue;
         }
         case 'beam':

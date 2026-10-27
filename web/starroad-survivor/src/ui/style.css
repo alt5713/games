@@ -32,7 +32,10 @@ html, body {
   width: min(100vw, calc(100vh * 9 / 16));
   height: min(100vh, calc(100vw * 16 / 9));
   pointer-events: none;
-  container-type: size;
+}
+/* 모바일 브라우저 주소창 높이를 빼고 계산 (지원 브라우저만) */
+@supports (height: 100dvh) {
+  #ui-root { width: min(100vw, calc(100dvh * 9 / 16)); height: min(100dvh, calc(100vw * 16 / 9)); }
 }
 #ui-root > * { pointer-events: auto; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -143,3 +146,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ad-box { width: 240px; height: 140px; border-radius: 16px; border: 2px dashed var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; background: repeating-linear-gradient(45deg, #1d1840, #1d1840 12px, #241d52 12px, #241d52 24px); }
 .ad-box b { font-size: 26px; color: var(--gold); }
 #ui-root > .modal[data-testid=mock-iap] { z-index: 60; }
+
+.hint { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; font-weight: 700; color: #fff; text-shadow: 0 2px 4px #000; pointer-events: none; animation: hint 4.5s ease forwards; padding: 0 20px; }
+@keyframes hint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.build { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 360px; }
+.build span { display: inline-flex; align-items: center; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; font-size: 13px; }
+.build svg { width: 18px; height: 18px; }

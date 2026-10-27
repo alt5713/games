@@ -47,6 +47,9 @@ const KO = {
   'hud.pause': '일시정지',
   'hud.bossWarn': '경고! {name} 등장',
   'hud.swarm': '무리가 몰려옵니다!',
+  'hud.hint': '화면 아무 곳이나 누른 채 끌어서 이동! 공격은 자동이에요.',
+  'hud.hintDesktop': 'WASD·방향키 또는 마우스로 끌어서 이동! 공격은 자동이에요.',
+  'pause.build': '현재 빌드',
 
   'pause.title': '일시정지',
   'pause.resume': '계속하기',
@@ -232,6 +235,9 @@ const EN: Record<StringKey, string> = {
   'hud.pause': 'Pause',
   'hud.bossWarn': 'Warning! {name} appears',
   'hud.swarm': 'A swarm is coming!',
+  'hud.hint': 'Touch and drag anywhere to move! Attacks are automatic.',
+  'hud.hintDesktop': 'Move with WASD/arrow keys or drag with the mouse! Attacks are automatic.',
+  'pause.build': 'Current build',
 
   'pause.title': 'Paused',
   'pause.resume': 'Resume',

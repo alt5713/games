@@ -15,7 +15,7 @@ import type { GameScene } from './game/GameScene';
 import { charKey } from './game/textures';
 import { Audio, type Sfx } from './game/audio';
 import { h } from './ui/dom';
-import { Hud, banner } from './ui/hud';
+import { Hud, banner, buildList, hint } from './ui/hud';
 import { levelUpModal } from './ui/levelup';
 import { resultsModal } from './ui/results';
 import { Lobby, type IdleView } from './ui/lobby';
@@ -112,7 +112,10 @@ export class App {
   private onlineTick(): void {
     const mono = performance.now();
     const before = Math.floor(this.save.idle.stored);
-    accrueOnline(this.save.idle, mono - this.monoAt, this.now(), this.save.best.time);
+    const wall = this.now();
+    // 멈춰 있던 탭이 복귀 직후 이 타이머부터 실행되면 단조 경과가 짧게 잡히므로, 벽시계 공백이 훨씬 크면 오프라인 계산을 쓴다
+    if (wall - this.save.idle.lastTickAt > mono - this.monoAt + 60_000) accrueOffline(this.save.idle, wall, this.save.best.time);
+    else accrueOnline(this.save.idle, mono - this.monoAt, wall, this.save.best.time);
     this.monoAt = mono;
     if (this.lobby && !this.world && Math.floor(this.save.idle.stored) !== before && (this.lobby.tab === 'practice' || before === 0)) this.lobby.render();
     if (mono - this.lastSave > AUTOSAVE_MS) this.persist();
@@ -242,10 +245,11 @@ export class App {
       },
       reset: () => {
         if (!window.confirm(this.L('settings.resetConfirm'))) return;
-        const purchases = this.save.purchases; // 구매 내역은 지우지 않는다 (복원 가능)
+        const purchases = this.save.purchases; // 구매 내역·광고 제거 권리는 지우지 않는다
+        const removed = this.save.ads.removed;
         this.save = defaultSave(this.now(), this.lang);
         this.save.purchases = purchases;
-        this.save.ads.removed = purchases.some((p) => p.endsWith('remove_ads'));
+        this.save.ads.removed = removed || purchases.some((p) => p.endsWith('remove_ads'));
         this.persist();
         this.showLobby('home');
       },
@@ -279,11 +283,16 @@ export class App {
     const ch = getCharacter(this.save.selected);
     const w = new World({ seed: (this.now() & 0x7fffffff) | 1, stats: buildStats(ch.id, this.save.meta), startWeapon: ch.startWeapon });
     this.world = w;
+    this.runFinished = false;
     this.hud = new Hud(this.lang, () => this.pause());
     this.root.append(this.hud.el);
     this.lastState = '';
     this.scene.startRun(w, ch.id, this.save.costume[ch.id]);
     this.sfx('click');
+    if (this.save.stats.runs < 3) {
+      const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+      hint(this.root, this.L(touch ? 'hud.hint' : 'hud.hintDesktop'));
+    }
   }
 
   private showModal(el: HTMLElement | null): void {
@@ -298,6 +307,8 @@ export class App {
     this.showModal(
       h('div', { class: 'modal', 'data-testid': 'pause-modal' },
         h('h2', {}, this.L('pause.title')),
+        h('p', {}, this.L('pause.build')),
+        buildList(this.lang, this.world),
         h('button', { class: 'btn primary wide', 'data-testid': 'resume', onclick: () => { this.scene.paused = false; this.showModal(null); } }, this.L('pause.resume')),
         h('button', { class: 'btn wide', 'data-testid': 'quit', onclick: () => { this.scene.paused = false; this.showModal(null); this.world?.giveUp(); this.gaveUp = true; } }, this.L('pause.quit')),
       ),
@@ -305,6 +316,8 @@ export class App {
   }
 
   private gaveUp = false;
+  /** 이번 런의 결과(보상)를 이미 반영했는지 — 이중 지급 방지 */
+  private runFinished = false;
 
   private onFrame(w: World): void {
     this.hud?.update(w);
@@ -331,26 +344,32 @@ export class App {
       class: 'btn pink wide', 'data-testid': 'revive',
       onclick: async () => {
         reviveBtn.disabled = true;
+        giveUpBtn.disabled = true;
         const ok = await this.watchRewarded('rewarded_revive');
+        if (this.runFinished || this.world !== w) return;
         if (ok && w.revive()) {
           this.showModal(null);
           this.lastState = w.state;
           this.sfx('levelup');
         } else {
           reviveBtn.disabled = false;
+          giveUpBtn.disabled = false;
         }
       },
     }, this.L(this.save.ads.removed ? 'dead.reviveNoAds' : 'dead.revive'));
+    const giveUpBtn = h('button', { class: 'btn wide', 'data-testid': 'giveup', onclick: () => this.finishRun(w) }, this.L('dead.giveup'));
     this.showModal(
       h('div', { class: 'modal', 'data-testid': 'dead' },
         h('h2', {}, this.L('dead.title')),
         reviveBtn,
-        h('button', { class: 'btn wide', 'data-testid': 'giveup', onclick: () => this.finishRun(w) }, this.L('dead.giveup')),
+        giveUpBtn,
       ),
     );
   }
 
   private finishRun(w: World): void {
+    if (this.runFinished || this.world !== w) return;
+    this.runFinished = true;
     const s = summarize(w);
     const r = computeReward(s, w.stats.goldMult);
     const { newBest } = applyRunResult(this.save, s, r);
@@ -414,6 +433,7 @@ export class App {
           break;
         case 'hurt':
           this.sfx('hurt');
+          if (this.save.settings.shake && typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate?.(30);
           break;
         case 'boom':
           this.sfx('boom');
