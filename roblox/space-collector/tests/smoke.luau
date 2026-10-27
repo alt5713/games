@@ -243,6 +243,53 @@ check("Client UI mounts and renders a snapshot", function()
 	end
 end)
 
+-- Phase 6: 모든 버튼이 가장 작은 화면 배율에서도 44pt 이상, 언어 바꾸기가 고정 글자·메뉴에 반영된다
+check("touch targets are large enough and the language toggle works", function()
+	local Client = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client
+	local Layout = virtualRequire(Client.UI.Layout)
+	local Locale = virtualRequire(Client.UI.Locale)
+	local Menus = virtualRequire(Client.Controllers.Menus)
+	local Store = virtualRequire(Client.Store)
+	local Strings = virtualRequire(Shared.Game.Locale.Strings)
+	assert(Layout.scaleFor(roblox.Vector2.new(800, 360)) == Layout.MIN_SCALE, "small phone scale")
+	assert(Layout.compact(roblox.Vector2.new(800, 360)), "phone landscape must be compact")
+	assert(not Layout.compact(roblox.Vector2.new(1920, 1080)), "desktop must not be compact")
+	Layout.update(roblox.Vector2.new(800, 360))
+	local problems = {}
+	local scanned = 0
+	local function scan()
+		for _, gui in playerGui:GetDescendants() do
+			if gui:IsA("TextButton") or gui:IsA("ImageButton") then
+				scanned += 1
+				if not Layout.touchOk(gui.Size) then
+					table.insert(problems, gui:GetFullName() .. " " .. tostring(gui.Size))
+				end
+			end
+		end
+	end
+	for _, name in { "upgrades", "shipyard", "starmap", "daily", "book", "shop" } do
+		Menus.open(name)
+		scan()
+	end
+	assert(scanned > 60, "button scan found too few buttons: " .. scanned)
+	assert(#problems == 0, "too small to tap: " .. table.concat(problems, ", "))
+	Strings.setLanguage("ko")
+	Locale.toggle()
+	assert(Strings.language() == "en", "toggle did not switch to English")
+	local englishSell = false
+	for _, gui in playerGui:GetDescendants() do
+		if gui:IsA("TextButton") and gui.Text == "Sell" then
+			englishSell = true
+		end
+	end
+	assert(englishSell, "bound Sell button was not translated")
+	Menus.open("shop")
+	Menus.open("daily")
+	Store.state = Store.state
+	Locale.toggle()
+	assert(Strings.language() == "ko", "toggle did not switch back")
+end)
+
 -- 회귀: "순간이동 → 가만히" 를 반복하면 의심 판정이 0 으로 돌아가 이동 검사를 피하던 약점
 check("movement guard catches teleport-then-rest", function()
 	local ShipService = virtualRequire(Server.Services.ShipService)
@@ -265,6 +312,97 @@ check("movement guard catches teleport-then-rest", function()
 	assert((record.hull.CFrame.Position - jumped.Position).Magnitude < 1, "not reset too early")
 	ShipService._checkMovement(localPlayer, record, 40) -- 3: 되돌림
 	assert((record.hull.CFrame.Position - start.Position).Magnitude < 1, "teleport was not reverted")
+end)
+
+-- 회귀(Phase 2): 검사 사이에 순간이동한 위치는 판매·흡입 판정에 쓰지 않는다
+check("trusted position ignores a teleport between movement checks", function()
+	local ShipService = virtualRequire(Server.Services.ShipService)
+	local Ships = virtualRequire(Shared.Game.Config.Ships)
+	local record = ShipService._buildModel(localPlayer, Ships.STARTER, "default", false)
+	record.model.Parent = realWorkspace
+	local start = virtualRequire(Server.Services.WorldService).spawnCFrame("meadow")
+	record.hull.CFrame = start
+	record.hull.Position = start.Position
+	record.hull.Anchored = false
+	record.lastPos = start.Position
+	record.lastCheck = os.clock()
+	ShipService._records[localPlayer] = record
+	local near = start.Position + roblox.Vector3.new(5, 0, 0)
+	record.hull.Position = near
+	assert((ShipService.trustedPosition(localPlayer) - near).Magnitude < 0.01, "normal move must be trusted")
+	record.hull.Position = start.Position + roblox.Vector3.new(400, 0, 0)
+	local trusted = ShipService.trustedPosition(localPlayer)
+	assert((trusted - start.Position).Magnitude < 0.01, "teleported position must not be trusted")
+	ShipService._records[localPlayer] = nil
+	record.model:Destroy()
+end)
+
+-- 회귀(Phase 2): 이미 조종 중일 때 Board 를 반복해도 유예가 늘지 않는다(유예 이어 붙이기 순간이동)
+check("re-boarding does not extend the movement grace", function()
+	local ShipService = virtualRequire(Server.Services.ShipService)
+	local Ships = virtualRequire(Shared.Game.Config.Ships)
+	roblox.implementMethod("VehicleSeat", "Sit", function() end)
+	local character = roblox.Instance.new("Model")
+	local humanoid = roblox.Instance.new("Humanoid")
+	humanoid.Health = 100
+	humanoid.Parent = character
+	localPlayer.Character = character
+	local record = ShipService._buildModel(localPlayer, Ships.STARTER, "default", false)
+	record.model.Parent = realWorkspace
+	ShipService._records[localPlayer] = record
+	record.hull.Position = record.hull.CFrame.Position
+	record.hull.Anchored = true
+	record.pendingGrace = true -- 서버가 막 옮긴 상태(placeAt)
+	assert(ShipService.board(localPlayer), "board failed")
+	assert(record.tracker.graceUntil > os.clock(), "first boarding after a server move grants grace")
+	record.tracker.graceUntil = 0
+	assert(ShipService.board(localPlayer), "second board failed")
+	assert(record.tracker.graceUntil == 0, "re-boarding must not grant grace again")
+	-- 리뷰 반영: 내렸다(묶임) 다시 타도 유예가 생기지 않는다(내리기 → 타기 반복 속도 핵)
+	record.hull.Anchored = true
+	assert(ShipService.board(localPlayer), "re-board after leaving the seat failed")
+	assert(record.tracker.graceUntil == 0, "leaving and re-boarding must not grant grace")
+	ShipService._records[localPlayer] = nil
+	localPlayer.Character = nil
+	record.model:Destroy()
+end)
+
+-- 회귀(Phase 2): 배가 월드에서 사라지면 대장에서 빼고 다시 만든다(예전에는 영영 배 없이 남음)
+check("a lost ship is dropped and respawned", function()
+	local ShipService = virtualRequire(Server.Services.ShipService)
+	local Ships = virtualRequire(Shared.Game.Config.Ships)
+	local record = ShipService._buildModel(localPlayer, Ships.STARTER, "default", false)
+	record.model.Parent = realWorkspace
+	ShipService._records[localPlayer] = record
+	localPlayer.Parent = realWorkspace
+	assert(ShipService._ensureAlive(localPlayer, record) == false, "alive ship must be kept")
+	record.model.Parent = nil
+	assert(ShipService._ensureAlive(localPlayer, record) == true, "lost ship not detected")
+	assert(ShipService._records[localPlayer] == nil, "lost ship record not cleared")
+	localPlayer.Parent = nil
+end)
+
+-- Phase 4: 분석·초대 서비스가 AnalyticsService 없이도(헤드리스) 오류 없이 돈다
+check("metrics and invite services run without AnalyticsService", function()
+	local MetricsService = virtualRequire(Server.Services.MetricsService)
+	local InviteService = virtualRequire(Server.Services.InviteService)
+	local ProfileTemplate = virtualRequire(Shared.Game.Data.ProfileTemplate)
+	MetricsService.init()
+	local profile = ProfileTemplate.new()
+	MetricsService.syncOnboarding(localPlayer, profile)
+	MetricsService.custom(localPlayer, "smoke", 1, { "a" })
+	assert(profile.onboarding.funnel.joined == true, "onboarding funnel not recorded")
+	local fake = {
+		UserId = 5,
+		GetJoinData = function()
+			return { ReferredByPlayerId = 7 }
+		end,
+	}
+	assert(InviteService.referrerOf(fake) == 7, "referrer not read")
+	fake.GetJoinData = function()
+		return { ReferredByPlayerId = 5 }
+	end
+	assert(InviteService.referrerOf(fake) == nil, "self-referral must be ignored")
 end)
 
 -- 회귀: Net.luau 에서 assert 다음 줄이 "(" 로 시작해 호출로 이어 붙던 버그(모든 원격 전송 실패)

@@ -3,6 +3,7 @@
 	우주선 5종 (가격·능력치는 예시 데이터). 이름은 동물에서 따온 자체 명칭.
 	트리: 참새호 → 토끼호 → 곰돌이호(서리 행성 필요) → 고래호(노을 행성 필요) → 혜성호.
 	upgradeCap: 이 배에서 효과가 나는 업그레이드 최대 레벨(큰 배일수록 높음).
+	토끼호 900: 보통 아이가 10분 비행 상자를 받은 직후 살 수 있게 맞춘 값(시뮬레이션, README 밸런스 절).
 ]]
 
 local Types = require(script.Parent.Parent.Parent.Engine.Types)
@@ -26,7 +27,7 @@ local list: { Types.ShipDef } = {
 		id = "bunny",
 		nameKey = "ship.bunny",
 		tier = 2,
-		price = 1500,
+		price = 900,
 		speed = 48,
 		baseRadius = 13,
 		baseCapacity = 40,

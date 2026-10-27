@@ -94,6 +94,11 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 
 	local found, total = Discovery.progress(profile.discovery, Items.byId)
 	local step = StepFlow.current(profile.tutorial, Tutorial.steps)
+	local stageInfo = StepFlow.stageInfo(profile.tutorial, Tutorial.steps)
+	local trails = {}
+	for trailId: string in Monetization.trails :: any do
+		trails[trailId] = Actions.canUseTrail(profile, trailId, ctx)
+	end
 	local passes = {}
 	for _, pass in Monetization.passes do
 		passes[pass.key] = ctx.passes[pass.key] == true
@@ -124,6 +129,13 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 			nextStreak = DailyReward.nextStreak(profile.daily, today),
 			reward = DailyReward.rewardFor(DailyReward.nextStreak(profile.daily, today), Daily.loginRewards),
 			secondsUntilReset = Day.secondsUntilNext(now),
+			-- 오늘 받았으면 내일 받을 보상(받기 전에는 nil)
+			tomorrow = if DailyReward.canClaim(profile.daily, today)
+				then nil
+				else DailyReward.rewardFor(
+					DailyReward.nextStreak(profile.daily, today + 1),
+					Daily.loginRewards
+				),
 		},
 		quests = quests,
 		playtime = {
@@ -141,12 +153,19 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 			count = if step then step.count else 0,
 			index = profile.tutorial.step,
 			total = #Tutorial.steps,
+			stage = stageInfo.stage,
+			stages = stageInfo.stages,
+			stepInStage = stageInfo.stepInStage,
+			stepsInStage = stageInfo.stepsInStage,
+			stageNameKey = Tutorial.stageNameKeys[stageInfo.stage],
 		},
 		boostSeconds = Boosts.remaining(profile.boosts, "suction", now),
 		passes = passes,
 		vip = mods.vip,
 		autoSell = mods.autoSell,
 		trail = profile.cosmetics.trail,
+		trails = trails, -- 꼬리 빛 id → 지금 쓸 수 있는지
+		newPlayer = profile.sessions.count <= 1,
 		friendBonus = ctx.friendInServer == true,
 	}
 end

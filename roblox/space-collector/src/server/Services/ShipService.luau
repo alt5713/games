@@ -7,7 +7,10 @@
 	서버 권한: 서버는 MOVEMENT_CHECK 마다 위치를 보고
 	  - 최대 속도보다 너무 빨리 움직이면(순간이동 해킹) 마지막 정상 위치로 되돌리고
 	  - 행성 밖·지면 아래로 나가면 정거장 패드로 돌려보낸다.
-	흡입·판매 판정은 모두 이 서버 위치로만 한다.
+	흡입·판매 판정은 모두 이 서버 위치로만 한다(trustedPosition: 검사 사이에 순간이동한 위치는 믿지 않음).
+	  - 유예(grace)는 서버가 배를 옮긴 직후(placeAt)와 탑승 직후(묶임 → 조종 전환)에만 준다.
+	    탑승 요청을 반복해 유예를 이어 붙일 수 없고, 유예 중에도 큰 이동은 되돌린다(observeStrict).
+	  - 배가 사라졌으면(월드 아래로 떨어져 엔진이 지움 등) 다음 검사에서 다시 만든다.
 ]]
 
 local PhysicsService = game:GetService("PhysicsService")
@@ -39,6 +42,7 @@ type Record = {
 	lastGood: CFrame,
 	lastCheck: number,
 	sucking: boolean,
+	pendingGrace: boolean, -- 서버가 옮긴 뒤(placeAt) 첫 탑승에만 유예를 준다
 }
 
 local records: { [Player]: Record } = {}
@@ -211,6 +215,7 @@ local function buildModel(player: Player, shipId: string, trailId: string, vip: 
 		lastGood = hull.CFrame,
 		lastCheck = os.clock(),
 		sucking = false,
+		pendingGrace = false,
 	}
 end
 
@@ -265,6 +270,33 @@ function ShipService.position(player: Player): Vector3?
 	return if record then record.hull.Position else nil
 end
 
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+--[[
+	판매·흡입 판정에 쓰는 위치. 마지막 검사 이후 최고 속도로 갈 수 없는 곳에 있거나 의심 상태면
+	마지막으로 확인된 위치를 돌려준다(순간이동해서 판매 패드에 닿은 뒤 바로 Sell 을 보내는 수법 차단).
+]]
+function ShipService.trustedPosition(player: Player): Vector3?
+	local record = records[player]
+	if record == nil or record.hull.Parent == nil then
+		return nil
+	end
+	local pos = record.hull.Position
+	if record.hull.Anchored then
+		return pos
+	end
+	local def = Ships.byId[record.shipId]
+	local speed = if def then def.speed else 60
+	local plausible =
+		MovementGuard.isPlausible(flatDistance(pos, record.lastPos), os.clock() - record.lastCheck, speed)
+	if record.tracker.strikes > 0 or not plausible then
+		return record.lastPos
+	end
+	return pos
+end
+
 function ShipService.isSeated(player: Player): boolean
 	local record = records[player]
 	if record == nil then
@@ -281,6 +313,9 @@ function ShipService.board(player: Player): boolean
 	if record == nil or humanoid == nil or humanoid.Health <= 0 then
 		return false
 	end
+	local wasAnchored = record.hull.Anchored
+	local grant = wasAnchored and record.pendingGrace
+	record.pendingGrace = false
 	setAnchored(record, false)
 	if record.seat.Occupant ~= humanoid then
 		-- 캐릭터를 좌석 위로 옮긴 뒤 앉힌다
@@ -297,7 +332,15 @@ function ShipService.board(player: Player): boolean
 			end)
 		end
 	end)
-	MovementGuard.grant(record.tracker, os.clock(), Tuning.WARP_GRACE_SECONDS)
+	if wasAnchored then
+		-- 묶임 → 조종 전환: 기준 위치를 지금으로. 유예는 서버가 옮긴 직후(placeAt)의 첫 탑승에만 준다.
+		-- 이미 타고 있을 때 Board 를 또 보내거나, 내렸다 다시 타도 유예가 생기지 않는다(유예 이어 붙이기 방지).
+		record.lastPos = record.hull.Position
+		record.lastCheck = os.clock()
+		if grant then
+			MovementGuard.grant(record.tracker, os.clock(), Tuning.WARP_GRACE_SECONDS)
+		end
+	end
 	return true
 end
 
@@ -306,6 +349,7 @@ local function placeAt(record: Record, cf: CFrame)
 	record.model:PivotTo(cf)
 	record.lastPos = cf.Position
 	record.lastGood = cf
+	record.pendingGrace = true
 	MovementGuard.grant(record.tracker, os.clock(), Tuning.WARP_GRACE_SECONDS)
 end
 
@@ -316,7 +360,9 @@ function ShipService.spawn(player: Player)
 	end
 	local old = records[player]
 	local wasSeated = old ~= nil and ShipService.isSeated(player)
-	local oldCFrame = if old then old.hull.CFrame else nil
+	-- 다시 만들 때는 마지막으로 검증된 위치를 쓴다(지금 위치는 클라이언트가 옮겼을 수 있음:
+	-- 순간이동 → SetTrail 로 다시 만들기 → 그 자리를 정상 위치로 인정받는 수법 방지)
+	local oldCFrame = if old then old.lastGood else nil
 	if old then
 		old.model:Destroy()
 		records[player] = nil
@@ -389,13 +435,14 @@ local function checkMovement(player: Player, record: Record, maxSpeed: number)
 	local pos = record.hull.Position
 	local dt = now - record.lastCheck
 	record.lastCheck = now
-	local flat = Vector3.new(pos.X - record.lastPos.X, 0, pos.Z - record.lastPos.Z)
-	local verdict = MovementGuard.observe(record.tracker, flat.Magnitude, dt, maxSpeed, now)
+	local verdict: string =
+		MovementGuard.observeStrict(record.tracker, flatDistance(pos, record.lastPos), dt, maxSpeed, now)
 	local profile = DataService.get(player)
 	local zoneId = if profile then profile.zones.current else "meadow"
 	local origin = WorldService.origin(zoneId)
 	local outside = WorldService.zoneAt(pos) ~= zoneId or pos.Y < origin.Y - 30 or pos.Y > origin.Y + 120
-	if outside and verdict ~= "grace" then
+	-- 행성 밖은 유예 중이어도 돌려보낸다(서버가 옮긴 직후 위치는 항상 행성 안이다)
+	if outside then
 		placeAt(record, WorldService.spawnCFrame(zoneId))
 		if ShipService.isSeated(player) then
 			ShipService.board(player)
@@ -420,9 +467,28 @@ local function checkMovement(player: Player, record: Record, maxSpeed: number)
 	end
 end
 
+-- 배가 월드에서 사라졌으면(낙하 삭제·예기치 않은 Destroy) 다시 만든다. 반환: 다시 만들었는지
+local function ensureAlive(player: Player, record: Record): boolean
+	if record.hull.Parent ~= nil and record.model.Parent ~= nil then
+		return false
+	end
+	if records[player] ~= record or player.Parent == nil then
+		return false
+	end
+	warn(("[ShipService] ship of %d was lost, respawning"):format(player.UserId))
+	records[player] = nil
+	pcall(function()
+		record.model:Destroy()
+	end)
+	ShipService.spawn(player)
+	return true
+end
+
 -- 헤드리스 스모크 테스트용(tests/smoke.luau)
 ShipService._buildModel = buildModel
 ShipService._checkMovement = checkMovement
+ShipService._ensureAlive = ensureAlive
+ShipService._records = records
 
 function ShipService.init()
 	pcall(function()
@@ -463,7 +529,10 @@ function ShipService.start()
 		while true do
 			task.wait(Tuning.MOVEMENT_CHECK)
 			for player, record in records do
-				if record.hull.Parent and not record.hull.Anchored then
+				if ensureAlive(player, record) then
+					continue
+				end
+				if not record.hull.Anchored then
 					local def = Ships.byId[record.shipId]
 					checkMovement(player, record, if def then def.speed else 60)
 				end

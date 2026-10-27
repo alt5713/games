@@ -142,7 +142,11 @@ local function buildZone(zoneId: string)
 		CanCollide = false,
 	})
 	beacon.Parent = folder
-	label(beacon, Strings.get(zone.nameKey) .. "\n" .. Strings.get("ui.sell"), Vector3.new(0, 20, 0))
+	label(
+		beacon,
+		Strings.bilingual(zone.nameKey) .. "\n" .. Strings.bilingual("ui.sell"),
+		Vector3.new(0, 20, 0)
+	)
 
 	-- 워프 게이트(세운 고리). 클라이언트가 가까이 오면 성계 지도를 연다.
 	local gateCenter = origin + WorldService.GATE_OFFSET
@@ -175,7 +179,7 @@ local function buildZone(zoneId: string)
 	gate.PrimaryPart = core
 	gate:SetAttribute("ZoneId", zoneId)
 	gate.Parent = folder
-	label(core, Strings.get("ui.starmap"), Vector3.new(0, 12, 0), UDim2.fromOffset(160, 40))
+	label(core, Strings.bilingual("ui.starmap"), Vector3.new(0, 12, 0), UDim2.fromOffset(220, 40))
 
 	local items = Instance.new("Folder")
 	items.Name = zoneId
@@ -204,7 +208,7 @@ local function buildBoard()
 	text.Font = Enum.Font.FredokaOne
 	text.TextScaled = true
 	text.TextYAlignment = Enum.TextYAlignment.Top
-	text.Text = Strings.get("ui.leaderboard")
+	text.Text = Strings.bilingual("ui.leaderboard")
 	text.Parent = gui
 	boardPart.Parent = worldFolder
 	board = boardPart

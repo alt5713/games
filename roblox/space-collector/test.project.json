@@ -22,6 +22,9 @@
 				},
 				"Mocks": {
 					"$path": "tests/mocks"
+				},
+				"Balance": {
+					"$path": "tests/balance"
 				}
 			}
 		}

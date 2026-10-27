@@ -5,6 +5,8 @@
 	  - 자동 저장: AUTOSAVE_SECONDS 마다
 	  - 퇴장·서버 종료(BindToClose): 저장 후 잠금 해제
 	  - 다른 서버가 잠금을 가져가면(lost) 이 서버는 더 이상 저장하지 않는다
+	  - 이전 서버의 잠금이 안 풀리면 약 30초 기다린 뒤 넘겨받는다(서버 크래시로 30분 못 들어오는 일 방지)
+	  - 퇴장 처리는 Engine/SessionRegistry 가 한 번만 한다. Bus.playerLeaving 은 프로필을 아직 읽을 수 있을 때 온다
 	Studio 에서 DataStore 를 못 쓰면 메모리 저장소로 대체하고 경고를 출력한다.
 	게임 공용: ReplicatedStorage.Shared.Game 의 Data.ProfileTemplate / Data.ProfileMigrations /
 	Config.Tuning 만 맞추면 다른 게임(C 별광맥 항로)도 이 파일을 그대로 쓴다.
@@ -18,6 +20,7 @@ local RunService = game:GetService("RunService")
 
 local Bus = require(script.Parent.Parent.Bus)
 local MemoryDataStore = require(script.Parent.Parent.Engine.MemoryDataStore)
+local SessionRegistry = require(script.Parent.Parent.Engine.SessionRegistry)
 local SessionStore = require(script.Parent.Parent.Engine.SessionStore)
 
 local Game = ReplicatedStorage.Shared.Game
@@ -32,7 +35,7 @@ DataService.STORE_NAME = (Tuning :: any).PROFILE_STORE or "StardustProfiles_v1"
 DataService.usingMemoryStore = false
 
 local store: SessionStore.SessionStore
-local sessions: { [Player]: SessionStore.Session } = {}
+local registry: SessionRegistry.Registry
 
 local function keyFor(player: Player): string
 	return "player_" .. player.UserId
@@ -60,9 +63,14 @@ local function pickBackingStore(): any
 	return MemoryDataStore.new()
 end
 
+local function requestBudget(): number
+	return DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.UpdateAsync)
+end
+
 function DataService.init()
+	local backing = pickBackingStore()
 	store = SessionStore.new({
-		store = pickBackingStore(),
+		store = backing,
 		jobId = if game.JobId ~= "" then game.JobId else "studio",
 		now = os.time,
 		wait = task.wait,
@@ -73,23 +81,37 @@ function DataService.init()
 		loadAttempts = 6,
 		retryDelay = 2,
 		saveAttempts = 3,
+		releaseAttempts = 5,
+		-- 5번(약 30초) 기다려도 이전 서버가 잠금을 안 풀면 6번째에 넘겨받는다
+		forceLoadAfter = 5,
+		budget = if DataService.usingMemoryStore then nil else requestBudget,
+	})
+	registry = SessionRegistry.new({
+		store = store,
+		onLeaving = function(player: Player)
+			Bus.playerLeaving:fire(player)
+		end,
+		spawn = function(fn)
+			task.spawn(fn)
+		end,
+		log = function(message)
+			warn("[DataService] " .. message)
+		end,
 	})
 end
 
 function DataService.get(player: Player): ProfileTemplate.Profile?
-	local session = sessions[player]
-	if session and session.active then
-		return session.data
+	if registry == nil then
+		return nil -- init 전(헤드리스 스모크 등)
 	end
-	return nil
+	return SessionRegistry.get(registry, player)
 end
 
 function DataService.save(player: Player): boolean
-	local session = sessions[player]
-	if session == nil then
+	if registry == nil then
 		return false
 	end
-	return SessionStore.save(store, session, false)
+	return SessionRegistry.save(registry, player)
 end
 
 local function onPlayerAdded(player: Player)
@@ -111,19 +133,16 @@ local function onPlayerAdded(player: Player)
 		)
 		return
 	end
-	sessions[player] = session
+	if session.tookOverLock then
+		warn(("[DataService] took over a stale lock for %d"):format(player.UserId))
+	end
+	SessionRegistry.add(registry, player, session)
 	Bus.profileLoaded:fire(player)
 end
 
 local function release(player: Player)
-	local session = sessions[player]
-	if session == nil then
-		return
-	end
-	-- 퇴장과 서버 종료가 겹쳐도 한 번만 저장·해제한다
-	sessions[player] = nil
-	Bus.playerLeaving:fire(player)
-	SessionStore.save(store, session, true)
+	-- 퇴장과 서버 종료가 겹쳐도 한 번만 저장·해제한다(SessionRegistry)
+	SessionRegistry.release(registry, player)
 end
 
 function DataService.start()
@@ -137,30 +156,20 @@ function DataService.start()
 	task.spawn(function()
 		while true do
 			task.wait(Tuning.AUTOSAVE_SECONDS)
-			for player, session in sessions do
-				if session.active then
-					task.spawn(function()
-						SessionStore.save(store, session, false)
-						if session.lost then
-							player:Kick(
-								"다른 서버에서 접속해서 이 서버의 연결을 끝냈어요."
-							)
-						end
-					end)
+			SessionRegistry.autosave(registry, function(player: Player)
+				if player.Parent then
+					player:Kick("다른 서버에서 접속해서 이 서버의 연결을 끝냈어요.")
 				end
-			end
+			end)
 		end
 	end)
 
 	game:BindToClose(function()
-		local pending = 0
-		for player in sessions do
-			pending += 1
-			task.spawn(function()
-				release(player)
-				pending -= 1
-			end)
-		end
+		-- 먼저 센다: 메모리 저장소처럼 곧바로 끝나는 해제도 놓치지 않게
+		local pending = SessionRegistry.count(registry)
+		SessionRegistry.releaseAll(registry, function()
+			pending -= 1
+		end)
 		local deadline = os.clock() + 25
 		while pending > 0 and os.clock() < deadline do
 			task.wait(0.1)

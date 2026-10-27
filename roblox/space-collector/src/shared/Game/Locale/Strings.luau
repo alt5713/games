@@ -1,6 +1,8 @@
 --!strict
 --[[
-	게임 안 문구(한국어). {name} 자리표시는 Strings.format 으로 채운다.
+	게임 안 문구 표: 한국어(ko, 기준) + 영어(en). {name} 자리표시는 Strings.format 으로 채운다.
+	클라이언트가 접속할 때 LocalizationService 로캘을 보고 Strings.setLanguage 를 부른다(설정 버튼으로 바꿀 수 있음).
+	서버 알림은 키만 보내고 글은 각 클라이언트가 자기 언어로 만든다. 월드 표지판은 Strings.bilingual.
 	규칙: 다른 회사의 게임·브랜드 이름을 쓰지 않는다. 회사 표기는 StarRoad.
 ]]
 
@@ -68,6 +70,10 @@ local ko: { [string]: string } = {
 	["tut.big_item"] = "이제 깡통 잔해처럼 큰 물체도 빨아들일 수 있어요!",
 	["tut.starmap"] = "성계 지도를 열어 다음 행성을 확인해요!",
 	["tut.done"] = "청소단 견습 수료! 오늘의 의뢰도 확인해 봐요.",
+	["tut.stage1"] = "빨아들이기",
+	["tut.stage2"] = "팔고 강화하기",
+	["tut.stage3"] = "탐험하기",
+	["tut.stage_label"] = "{stage}/{stages}단계 · {name}",
 
 	-- 의뢰
 	["quest.collect"] = "아무거나 {target}개 빨아들이기",
@@ -89,6 +95,10 @@ local ko: { [string]: string } = {
 	["msg.zone_unlocked"] = "{zone} 항로가 열렸어요!",
 	["msg.warped"] = "{zone} 도착!",
 	["msg.daily"] = "{streak}일째 출석 보상: {credits} 크레딧",
+	["msg.stage_reward"] = "튜토리얼 {stage}단계 완료! +{credits} 크레딧",
+	["msg.trail_unlocked"] = "새 꼬리 빛 '{trail}'을(를) 얻었어요! 상점에서 바꿀 수 있어요.",
+	["msg.invite_joined"] = "친구 초대로 왔어요! 꼬리 빛 '{trail}'을(를) 얻었어요.",
+	["msg.invite_thanks"] = "초대한 친구가 왔어요! 꼬리 빛 '{trail}'을(를) 얻었어요.",
 	["msg.quest_done"] = "의뢰 완료! 보상을 받으세요.",
 	["msg.quest_claimed"] = "의뢰 보상 {credits} 크레딧",
 	["msg.playtime"] = "오늘의 비행 상자: {credits} 크레딧",
@@ -163,18 +173,237 @@ local ko: { [string]: string } = {
 	["trail.gold"] = "황금빛",
 	["trail.aurora"] = "오로라빛",
 	["trail.rose"] = "장밋빛",
+	["trail.explorer"] = "탐험가 푸른빛",
+	["trail.friend"] = "우정 노을빛",
 	["ui.stats"] = "속도 {speed} · 반경 {radius} · 탱크 {capacity} · 힘 {power}",
 	["ui.discovered"] = "발견 {found} / {total}",
 	["ui.streak"] = "{streak}일째 보상: {credits} 크레딧",
 	["ui.playtime_progress"] = "{minutes} / {goal}분",
 	["ui.example_note"] = "가격은 예시 데이터예요. 결제는 Roblox 결제 창에서 한 번 더 확인해요.",
 	["ui.vip_only"] = "VIP 꾸미기 패스가 있으면 고를 수 있어요.",
+	["ui.trail_locked.explorer"] = "튜토리얼을 끝까지 하면 열려요",
+	["ui.trail_locked.friend"] = "친구를 초대해서 같이 놀면 열려요",
+	["ui.trail_locked.vip"] = "VIP 꾸미기 패스",
+	["ui.daily_tomorrow"] = "내일 또 오면: {credits} 크레딧",
+	["ui.language"] = "English",
+	["ui.notice"] = "이 게임은 특정 기획사·아티스트와 무관한 팬메이드 오리지널 작품입니다.",
 }
+
+-- English. Every key in ko must exist here with the same {placeholders} (Text.spec checks it).
+local en: { [string]: string } = {
+	["game.title"] = "Stardust Cleanup Crew",
+	["game.studio"] = "StarRoad Game Dev Center",
+
+	["item.stardust"] = "Stardust",
+	["item.shiny_dust"] = "Shiny Stardust",
+	["item.scrap_can"] = "Scrap Can",
+	["item.bolt_bundle"] = "Bolt Bundle",
+	["item.lost_robot"] = "Lost Little Robot",
+	["item.frost_shard"] = "Frost Shard",
+	["item.snow_pebble"] = "Snow Pebble",
+	["item.antenna"] = "Broken Antenna",
+	["item.comet_seed"] = "Comet Seed",
+	["item.ember_crystal"] = "Sunset Crystal",
+	["item.lava_marble"] = "Lava Marble",
+	["item.solar_panel"] = "Broken Solar Panel",
+	["item.star_whale_scale"] = "Star Whale Scale",
+	["item.giant_fragment"] = "Giant Debris Chunk",
+
+	["ship.sparrow"] = "Sparrow",
+	["ship.bunny"] = "Bunny",
+	["ship.bear"] = "Teddy",
+	["ship.whale"] = "Whale",
+	["ship.comet"] = "Comet",
+
+	["upgrade.radius"] = "Suction Radius",
+	["upgrade.capacity"] = "Tank Size",
+	["upgrade.power"] = "Suction Power",
+
+	["zone.meadow"] = "Meadow Planet",
+	["zone.frost"] = "Frost Planet",
+	["zone.ember"] = "Sunset Planet",
+
+	["pass.auto_sell"] = "Auto Sell",
+	["pass.auto_sell.desc"] = "Sells automatically anywhere when your tank is full.",
+	["pass.double_tank"] = "Double Tank",
+	["pass.double_tank.desc"] = "Every ship's tank holds twice as much.",
+	["pass.vip"] = "VIP Style",
+	["pass.vip.desc"] = "3 trail colors and a VIP name tag. Stats stay the same.",
+	["product.boost"] = "Suction Boost 30 min",
+	["product.boost.desc"] = "Suck things up twice as fast for 30 minutes.",
+	["product.credits_small"] = "Credit Pack (S)",
+	["product.credits_small.desc"] = "1,000 credits. Not counted on the leaderboard.",
+	["product.credits_large"] = "Credit Pack (L)",
+	["product.credits_large.desc"] = "5,000 credits. Not counted on the leaderboard.",
+	["shop.example_price"] = "R$ {price} (example price)",
+	["shop.not_ready"] = "Coming soon",
+	["shop.confirm"] = "Are you sure? Tap again to open the Roblox purchase window.",
+	["shop.owned"] = "Owned",
+
+	["tut.launch"] = "Tap 'Launch' to hop into your ship!",
+	["tut.first_suck"] = "Fly close to the sparkly stardust and hold the Suck button! ({progress}/{count})",
+	["tut.fill_tank"] = "Fill your tank all the way!",
+	["tut.sell"] = "Go back to the station pad in the middle and tap 'Sell'!",
+	["tut.upgrade"] = "Open Upgrades and raise 'Suction Power'. The first one is free!",
+	["tut.big_item"] = "Now you can suck up bigger things like scrap cans!",
+	["tut.starmap"] = "Open the Star Map to see the next planet!",
+	["tut.done"] = "Cleanup trainee graduated! Check today's jobs too.",
+	["tut.stage1"] = "Suck it up",
+	["tut.stage2"] = "Sell and upgrade",
+	["tut.stage3"] = "Explore",
+	["tut.stage_label"] = "Stage {stage}/{stages} · {name}",
+
+	["quest.collect"] = "Suck up {target} things",
+	["quest.collectItem"] = "Collect {target} {item}",
+	["quest.sell"] = "Sell {target} times at a station",
+	["quest.earn"] = "Earn {target} credits",
+	["quest.bossHit"] = "Chip {target} off the giant debris",
+	["quest.travel"] = "Warp between planets {target} times",
+
+	["msg.sold"] = "Sold {count} for {credits} credits!",
+	["msg.autosold"] = "Auto sell: {count} items, {credits} credits",
+	["msg.discovery"] = "New find! {item} (+{credits} credits)",
+	["msg.tank_full"] = "Your tank is full! Sell it at the station pad.",
+	["msg.too_big"] = "Too big! Raise your Suction Power.",
+	["msg.upgraded"] = "{axis} level {level}!",
+	["msg.ship_bought"] = "{ship} is ready!",
+	["msg.ship_equipped"] = "Switched to {ship}.",
+	["msg.zone_unlocked"] = "Route to {zone} is open!",
+	["msg.warped"] = "Arrived at {zone}!",
+	["msg.daily"] = "Day {streak} login reward: {credits} credits",
+	["msg.stage_reward"] = "Tutorial stage {stage} done! +{credits} credits",
+	["msg.trail_unlocked"] = "New trail '{trail}' unlocked! Change it in the Shop.",
+	["msg.invite_joined"] = "You came with a friend's invite! Trail '{trail}' unlocked.",
+	["msg.invite_thanks"] = "Your invited friend is here! Trail '{trail}' unlocked.",
+	["msg.quest_done"] = "Job done! Claim your reward.",
+	["msg.quest_claimed"] = "Job reward: {credits} credits",
+	["msg.playtime"] = "Today's flight box: {credits} credits",
+	["msg.boss_appear"] = "A drifting giant debris appeared on {zone}! Let's suck it up together!",
+	["msg.boss_defeated"] = "Giant debris cleaned up! Chunks are pouring out!",
+	["msg.boss_expired"] = "The giant debris drifted away. You got a thank-you reward.",
+	["msg.boss_reward"] = "Giant debris reward: {credits} credits",
+	["msg.purchase_thanks"] = "Thank you for your purchase!",
+	["msg.boost_on"] = "Suction boost on!",
+	["msg.trail"] = "Trail changed.",
+	["msg.data_error"] = "We couldn't load your data. Please come back in a moment.",
+
+	["err.no_credits"] = "Not enough credits.",
+	["err.max_level"] = "Already at the top level.",
+	["err.ship_cap"] = "You need a bigger ship to go higher.",
+	["err.owned"] = "You already have it.",
+	["err.not_owned"] = "You don't have that ship yet.",
+	["err.requires_ship"] = "You need the previous ship first.",
+	["err.requires_zone"] = "Open the previous planet first.",
+	["err.locked"] = "That planet is still locked.",
+	["err.unlocked"] = "That planet is already open.",
+	["err.same_zone"] = "You're already here.",
+	["err.not_at_pad"] = "You can sell near a station pad.",
+	["err.empty"] = "Your tank is empty.",
+	["err.rate_limited"] = "Slow down a little, please.",
+	["err.not_vip"] = "You need the VIP Style pass.",
+	["err.generic"] = "You can't do that right now.",
+	["err.unknown_axis"] = "Unknown upgrade.",
+	["err.unknown_ship"] = "Unknown ship.",
+	["err.unknown_zone"] = "Unknown planet.",
+
+	["ui.launch"] = "Launch",
+	["ui.board"] = "Board",
+	["ui.suck"] = "Suck",
+	["ui.sell"] = "Sell",
+	["ui.upgrades"] = "Upgrades",
+	["ui.shipyard"] = "Shipyard",
+	["ui.starmap"] = "Star Map",
+	["ui.daily"] = "Today",
+	["ui.book"] = "Collection",
+	["ui.shop"] = "Shop",
+	["ui.invite"] = "Invite",
+	["ui.close"] = "Close",
+	["ui.buy"] = "Buy",
+	["ui.equip"] = "Use",
+	["ui.equipped"] = "In use",
+	["ui.unlock"] = "Open route",
+	["ui.warp"] = "Warp",
+	["ui.here"] = "Here",
+	["ui.claim"] = "Claim",
+	["ui.claimed"] = "Claimed",
+	["ui.skip_tutorial"] = "Skip tutorial",
+	["ui.credits"] = "Credits",
+	["ui.tank"] = "Tank",
+	["ui.pve_zone"] = "Safe zone",
+	["ui.featured"] = "Today's shooting-star planet +25%",
+	["ui.friend_bonus"] = "Friend bonus +10%",
+	["ui.boost"] = "Boost",
+	["ui.daily_login"] = "Login reward",
+	["ui.daily_quests"] = "Today's jobs",
+	["ui.playtime"] = "Fly 10 minutes today",
+	["ui.leaderboard"] = "Total credits ranking",
+	["ui.level"] = "Level",
+	["ui.requires_tier"] = "Needs ship tier {tier}",
+	["ui.undiscovered"] = "???",
+	["ui.trail"] = "Trail",
+	["ui.boss"] = "Drifting Giant Debris",
+	["ui.free"] = "Free!",
+	["trail.default"] = "Plain White",
+	["trail.gold"] = "Golden",
+	["trail.aurora"] = "Aurora",
+	["trail.rose"] = "Rose",
+	["trail.explorer"] = "Explorer Blue",
+	["trail.friend"] = "Friendship Sunset",
+	["ui.stats"] = "Speed {speed} · Radius {radius} · Tank {capacity} · Power {power}",
+	["ui.discovered"] = "Found {found} / {total}",
+	["ui.streak"] = "Day {streak} reward: {credits} credits",
+	["ui.playtime_progress"] = "{minutes} / {goal} min",
+	["ui.example_note"] = "Prices are example data. You confirm again in the Roblox purchase window.",
+	["ui.vip_only"] = "Available with the VIP Style pass.",
+	["ui.trail_locked.explorer"] = "Unlocks when you finish the tutorial",
+	["ui.trail_locked.friend"] = "Unlocks when you play with an invited friend",
+	["ui.trail_locked.vip"] = "VIP Style pass",
+	["ui.daily_tomorrow"] = "Come back tomorrow: {credits} credits",
+	["ui.language"] = "한국어",
+	["ui.notice"] = "This game is an original fan-made work and is not affiliated with any agency or artist.",
+}
+
+local tables: { [string]: { [string]: string } } = { ko = ko, en = en }
 
 local Strings = {}
 
+Strings.LANGUAGES = table.freeze({ "ko", "en" })
+Strings.DEFAULT = "ko"
+
+local current = Strings.DEFAULT
+
+-- Roblox 로캘 id(예: "ko-kr", "en-us")를 지원 언어로. 한국어가 아니면 영어
+function Strings.languageFor(localeId: string?): string
+	if type(localeId) == "string" and string.lower(localeId):sub(1, 2) == "ko" then
+		return "ko"
+	end
+	return "en"
+end
+
+function Strings.setLanguage(language: string)
+	if tables[language] then
+		current = language
+	end
+end
+
+function Strings.language(): string
+	return current
+end
+
+-- 지금 언어 → 한국어 → 키 순서로 찾는다(번역이 빠져도 빈칸이 되지 않게)
 function Strings.get(key: string): string
-	return ko[key] or key
+	return tables[current][key] or ko[key] or key
+end
+
+function Strings.getIn(language: string, key: string): string
+	local t = tables[language] or ko
+	return t[key] or ko[key] or key
+end
+
+-- 서버가 만드는 월드 표지판처럼 모두가 같이 보는 글: "한국어 / English"
+function Strings.bilingual(key: string): string
+	local a, b = Strings.getIn("ko", key), Strings.getIn("en", key)
+	return if a == b then a else a .. " / " .. b
 end
 
 function Strings.has(key: string): boolean
@@ -197,8 +426,9 @@ function Strings.format(key: string, args: { [string]: any }?): string
 	)
 end
 
-function Strings.all(): { [string]: string }
-	return table.clone(ko)
+-- 한 언어의 전체 표(기본 한국어)
+function Strings.all(language: string?): { [string]: string }
+	return table.clone(tables[language or "ko"] or ko)
 end
 
 return Strings

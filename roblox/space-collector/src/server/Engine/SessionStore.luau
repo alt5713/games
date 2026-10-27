@@ -10,6 +10,11 @@
 	        그보다 오래된 락(서버 크래시)은 가져온다.
 	- save: 락이 여전히 우리 것일 때만 기록한다. 아니면 세션을 lost 로 표시하고 기록하지 않는다.
 	- release=true 로 저장하면 락을 푼다(플레이어 퇴장·서버 종료).
+	- forceLoadAfter(선택): 그 횟수만큼 기다려도 락이 안 풀리면(이전 서버의 해제 저장이 실패·지연)
+	        락을 넘겨받는다. 이전 서버는 다음 저장에서 lost 를 보고 더 쓰지 않는다(덮어쓰기 없음).
+	- 저장할 데이터는 UpdateAsync 의 변환 함수가 실제로 실행되는 순간에 복사한다.
+	        저장 요청이 겹쳐 순서가 바뀌어도 오래된 사본이 새 데이터를 덮어쓰지 않는다.
+	- budget(선택): 남은 DataStore 요청 예산을 돌려주는 함수. 0 이면 잠깐 기다렸다가 보낸다.
 
 	Roblox API 는 생성자에 주입하므로 tests/mocks 로 헤드리스 테스트한다.
 ]]
@@ -28,6 +33,10 @@ export type Options = {
 	loadAttempts: number?,
 	retryDelay: number?,
 	saveAttempts: number?,
+	releaseAttempts: number?,
+	forceLoadAfter: number?,
+	budget: (() -> number)?,
+	budgetWaits: number?,
 }
 
 export type Session = {
@@ -37,6 +46,7 @@ export type Session = {
 	active: boolean,
 	lost: boolean,
 	loadedAt: number,
+	tookOverLock: boolean?, -- 오래 안 풀린 락을 넘겨받아 로드했는지(로그·분석용)
 }
 
 export type SessionStore = {
@@ -49,6 +59,10 @@ export type SessionStore = {
 	loadAttempts: number,
 	retryDelay: number,
 	saveAttempts: number,
+	releaseAttempts: number,
+	forceLoadAfter: number?,
+	budget: (() -> number)?,
+	budgetWaits: number,
 }
 
 local SessionStore = {}
@@ -81,7 +95,26 @@ function SessionStore.new(options: Options): SessionStore
 		loadAttempts = options.loadAttempts or 6,
 		retryDelay = options.retryDelay or 3,
 		saveAttempts = options.saveAttempts or 3,
+		releaseAttempts = options.releaseAttempts or options.saveAttempts or 3,
+		forceLoadAfter = options.forceLoadAfter,
+		budget = options.budget,
+		budgetWaits = options.budgetWaits or 5,
 	}
+end
+
+-- 요청 예산이 바닥났으면 조금씩 기다린다(최대 budgetWaits 초). 그래도 없으면 그냥 보낸다(Roblox 가 대기열에 넣음).
+local function awaitBudget(self: SessionStore)
+	local budget = self.budget
+	if budget == nil then
+		return
+	end
+	for _ = 1, self.budgetWaits do
+		local ok, left = pcall(budget)
+		if not ok or type(left) ~= "number" or left >= 1 then
+			return
+		end
+		self.wait(1)
+	end
 end
 
 --[[
@@ -97,17 +130,24 @@ function SessionStore.load(
 ): (Session?, string?)
 	local lastReason = "error"
 	local sessionId = self.newSessionId()
+	local tookOver = false
 	for attempt = 1, self.loadAttempts do
 		local outcome = "error"
 		local now = self.now()
+		local force = self.forceLoadAfter ~= nil and attempt > (self.forceLoadAfter :: number)
+		awaitBudget(self)
 		local ok, result = pcall(function()
 			return self.store:UpdateAsync(key, function(record)
 				record = record or { data = nil, meta = { createdAt = now, saveCount = 0 } }
 				record.meta = record.meta or { createdAt = now, saveCount = 0 }
 				local lock = record.meta.lock
+				tookOver = false
 				if lock and lock.sessionId ~= sessionId and now - (lock.time or 0) < self.lockTimeout then
-					outcome = "locked"
-					return nil
+					if not force then
+						outcome = "locked"
+						return nil
+					end
+					tookOver = true
 				end
 				record.meta.lock = { jobId = self.jobId, sessionId = sessionId, time = now }
 				outcome = "ok"
@@ -145,6 +185,7 @@ function SessionStore.load(
 				active = true,
 				lost = false,
 				loadedAt = now,
+				tookOverLock = tookOver,
 			},
 				nil
 		end
@@ -165,10 +206,10 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 	if not session.active then
 		return false
 	end
-	for attempt = 1, self.saveAttempts do
-		local now = self.now()
+	local attempts = if release then self.releaseAttempts else self.saveAttempts
+	for attempt = 1, attempts do
 		local stillOurs = false
-		local payload = deepCopy(session.data)
+		awaitBudget(self)
 		local ok = pcall(function()
 			self.store:UpdateAsync(session.key, function(record)
 				local lock = record and record.meta and record.meta.lock
@@ -177,7 +218,9 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 					return nil
 				end
 				stillOurs = true
-				record.data = payload
+				-- 지금 이 순간의 데이터를 복사한다(먼저 보낸 저장이 늦게 실행돼도 최신 상태를 쓴다)
+				local now = self.now()
+				record.data = deepCopy(session.data)
 				record.meta.updatedAt = now
 				record.meta.saveCount = (record.meta.saveCount or 0) + 1
 				record.meta.lock = if release
@@ -198,7 +241,7 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 			end
 			return true
 		end
-		if attempt < self.saveAttempts then
+		if attempt < attempts then
 			self.wait(attempt)
 		end
 	end

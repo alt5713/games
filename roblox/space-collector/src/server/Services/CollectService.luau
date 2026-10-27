@@ -13,8 +13,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bus = require(script.Parent.Parent.Bus)
 local DataService = require(script.Parent.DataService)
+local MetricsService = require(script.Parent.MetricsService)
 local NetService = require(script.Parent.NetService)
 local PlayerContext = require(script.Parent.PlayerContext)
+local Progress = require(script.Parent.Progress)
 local ShipService = require(script.Parent.ShipService)
 local WorldService = require(script.Parent.WorldService)
 
@@ -126,13 +128,14 @@ local function autoSell(player: Player, profile: any, ctx: Actions.Context)
 	local reason, sale = Actions.sell(profile, ctx, true)
 	if reason == "ok" and sale then
 		NetService.notify(player, "msg.autosold", { count = sale.itemCount, credits = sale.earned })
+		MetricsService.economy(player, true, sale.earned, "Gameplay", "autosell")
 		NetService.effect(player, "sell", ShipService.position(player), { credits = sale.earned })
 	end
 end
 
 local function suctionTick(player: Player, dt: number)
 	local profile = DataService.get(player)
-	local position = ShipService.position(player)
+	local position = ShipService.trustedPosition(player)
 	if profile == nil or position == nil or not ShipService.isSucking(player) then
 		suctionStates[player] = nil
 		return
@@ -140,7 +143,7 @@ local function suctionTick(player: Player, dt: number)
 	local ctx = PlayerContext.build(player)
 	local stats = Actions.stats(profile, ctx)
 	local zoneId = profile.zones.current
-	local folder = WorldService.itemsFolder(zoneId)
+	local folder: Folder? = WorldService.itemsFolder(zoneId)
 	if folder == nil then
 		return
 	end
@@ -175,12 +178,14 @@ local function suctionTick(player: Player, dt: number)
 	)
 
 	local changed = false
+	local advanced = false
 	for _, done in result.completed do
 		local part = parts[done.key]
 		if part and part.Parent then
 			local outcome = Actions.collect(profile, done.itemId, ctx)
 			if outcome then
 				changed = true
+				advanced = advanced or outcome.tutorialAdvanced
 				local at = part.Position
 				part:Destroy()
 				NetService.effect(player, "pop", at, { itemId = done.itemId })
@@ -209,6 +214,7 @@ local function suctionTick(player: Player, dt: number)
 	if result.full then
 		if Actions.notifyTankFull(profile) then
 			changed = true
+			advanced = true
 		end
 		if Actions.modifiers(profile, ctx).autoSell then
 			autoSell(player, profile, ctx)
@@ -222,6 +228,9 @@ local function suctionTick(player: Player, dt: number)
 	end
 	if bossHook then
 		(bossHook :: any)(player, position, stats, dt)
+	end
+	if advanced then
+		Progress.after(player, profile)
 	end
 	if changed then
 		Bus.dirty:fire(player)
@@ -252,7 +261,7 @@ function CollectService.start()
 			local dt = now - last
 			last = now
 			for _, player in Players:GetPlayers() do
-				local ok, err = pcall(suctionTick, player, dt)
+				local ok, err = pcall(suctionTick :: any, player, dt)
 				if not ok then
 					warn("[CollectService] " .. tostring(err))
 				end

@@ -45,7 +45,8 @@ end
 
 function Text.format(key: string, args: { [string]: any }?): string
 	local resolved: { [string]: any } = {}
-	for k, v in args or {} do
+	local given: { [string]: any } = args or {}
+	for k, v in given do
 		resolved[k] = if type(v) == "number" and k ~= "level" and k ~= "streak" then Text.number(v) else v
 	end
 	if type(resolved.itemId) == "string" then
@@ -53,6 +54,9 @@ function Text.format(key: string, args: { [string]: any }?): string
 	end
 	if type(resolved.zoneId) == "string" then
 		resolved.zone = Text.zoneName(resolved.zoneId)
+	end
+	if type(resolved.trailId) == "string" then
+		resolved.trail = Strings.get("trail." .. resolved.trailId)
 	end
 	if type(resolved.shipId) == "string" then
 		resolved.ship = Text.shipName(resolved.shipId)

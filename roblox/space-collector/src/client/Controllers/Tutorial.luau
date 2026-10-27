@@ -1,6 +1,6 @@
 --!strict
 --[[
-	첫 5분 튜토리얼 안내(화면 쪽). 진행 판정은 서버(StepFlow)가 하고, 여기서는
+	첫 5분 튜토리얼 3단계 안내(화면 쪽). 진행 판정은 서버(StepFlow)가 하고, 여기서는
 	  - 시작 화면의 큰 "출발" 버튼
 	  - 지금 단계의 목표를 가리키는 표시(가까운 별가루 / 정거장 패드 / 메뉴 버튼 깜빡임)
 	  - 건너뛰기 버튼
@@ -12,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Flight = require(script.Parent.Flight)
 local Hud = require(script.Parent.Hud)
+local Layout = require(script.Parent.Parent.UI.Layout)
+local Locale = require(script.Parent.Parent.UI.Locale)
 local Make = require(script.Parent.Parent.UI.Make)
 local Menus = require(script.Parent.Menus)
 local Net = require(script.Parent.Parent.Net)
@@ -27,31 +29,51 @@ local Tutorial = {}
 local player = Players.LocalPlayer
 local launch: TextButton
 local skip: TextButton
+local notice: TextLabel
 local marker: BillboardGui
 local highlight: Highlight
 local wasDone: boolean? = nil
+local dailyShown = false
 local lastGateOpen = 0
 
 function Tutorial.mount(screen: ScreenGui)
-	launch = Make.button(Strings.get("ui.launch"), Theme.ACCENT, function()
-		Net.send("TutorialEvent", "launch")
-	end, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.62),
-		Size = UDim2.fromOffset(260, 90),
-		TextColor3 = Color3.fromRGB(60, 40, 0),
-		Visible = false,
-		Parent = screen,
-	})
-	skip = Make.button(Strings.get("ui.skip_tutorial"), Theme.ROW, function()
-		Net.send("SkipTutorial")
-	end, {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -100),
-		Size = UDim2.fromOffset(200, 36),
-		Visible = false,
-		Parent = screen,
-	})
+	launch = Locale.bind(
+		Layout.scaled(Make.button(Strings.get("ui.launch"), Theme.ACCENT, function()
+			Net.send("TutorialEvent", "launch")
+		end, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.62),
+			Size = UDim2.fromOffset(260, 90),
+			TextColor3 = Color3.fromRGB(60, 40, 0),
+			Visible = false,
+			Parent = screen,
+		})),
+		"ui.launch"
+	)
+	-- 첫 화면 아래 고지(팬메이드 오리지널). 출발 버튼과 함께만 보인다
+	notice = Locale.bind(
+		Layout.scaled(Make.label("", {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -8),
+			Size = UDim2.new(0.8, 0, 0, 22),
+			TextColor3 = Theme.SUB,
+			Visible = false,
+			Parent = screen,
+		})),
+		"ui.notice"
+	)
+	skip = Locale.bind(
+		Layout.scaled(Make.button(Strings.get("ui.skip_tutorial"), Theme.ROW, function()
+			Net.send("SkipTutorial")
+		end, {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -100),
+			Size = UDim2.fromOffset(220, Layout.BUTTON),
+			Visible = false,
+			Parent = screen,
+		})),
+		"ui.skip_tutorial"
+	)
 	marker = Make.new("BillboardGui", {
 		Name = "TutorialMarker",
 		Size = UDim2.fromOffset(90, 50),
@@ -106,8 +128,20 @@ local function update()
 	if wasDone == false and tut.done then
 		Toast.show(Strings.get("tut.done"), Theme.GOOD)
 	end
+	-- 출석 보상 창: 튜토리얼을 마친 아이에게만, 접속(또는 수료) 직후 한 번 자동으로 연다
+	local justFinished = wasDone == false and tut.done
+	local justJoined = wasDone == nil and tut.done
+	if (justFinished or justJoined) and state.daily.canClaim and not dailyShown then
+		dailyShown = true
+		task.delay(if justFinished then 2.5 else 1, function()
+			if not Menus.isOpen("daily") then
+				Menus.open("daily")
+			end
+		end)
+	end
 	wasDone = tut.done
 	launch.Visible = not tut.done and tut.stepId == "launch"
+	notice.Visible = launch.Visible
 	skip.Visible = not tut.done
 
 	local target: Instance? = nil
@@ -118,9 +152,9 @@ local function update()
 			target = pad(state)
 		end
 	end
-	marker.Adornee = target
+	marker.Adornee = target :: any
 	marker.Enabled = target ~= nil
-	highlight.Adornee = target
+	highlight.Adornee = target :: any
 	highlight.Enabled = target ~= nil
 
 	-- 메뉴 버튼 깜빡임
