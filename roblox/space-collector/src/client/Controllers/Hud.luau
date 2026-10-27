@@ -199,7 +199,13 @@ end
 local function objectiveText(state: any): string
 	local tut = state.tutorial
 	if not tut.done and tut.textKey then
-		return Text.format(tut.textKey, { progress = tut.progress, count = tut.count })
+		local stage = if tut.stageNameKey
+			then Strings.format(
+				"tut.stage_label",
+				{ stage = tut.stage, stages = tut.stages, name = Strings.get(tut.stageNameKey) }
+			) .. "  "
+			else ""
+		return stage .. Text.format(tut.textKey, { progress = tut.progress, count = tut.count })
 	end
 	if state.cargo.used >= state.cargo.capacity then
 		return Strings.get("msg.tank_full")

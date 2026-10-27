@@ -68,6 +68,10 @@ local ko: { [string]: string } = {
 	["tut.big_item"] = "이제 깡통 잔해처럼 큰 물체도 빨아들일 수 있어요!",
 	["tut.starmap"] = "성계 지도를 열어 다음 행성을 확인해요!",
 	["tut.done"] = "청소단 견습 수료! 오늘의 의뢰도 확인해 봐요.",
+	["tut.stage1"] = "빨아들이기",
+	["tut.stage2"] = "팔고 강화하기",
+	["tut.stage3"] = "탐험하기",
+	["tut.stage_label"] = "{stage}/{stages}단계 · {name}",
 
 	-- 의뢰
 	["quest.collect"] = "아무거나 {target}개 빨아들이기",
@@ -89,6 +93,10 @@ local ko: { [string]: string } = {
 	["msg.zone_unlocked"] = "{zone} 항로가 열렸어요!",
 	["msg.warped"] = "{zone} 도착!",
 	["msg.daily"] = "{streak}일째 출석 보상: {credits} 크레딧",
+	["msg.stage_reward"] = "튜토리얼 {stage}단계 완료! +{credits} 크레딧",
+	["msg.trail_unlocked"] = "새 꼬리 빛 '{trail}'을(를) 얻었어요! 상점에서 바꿀 수 있어요.",
+	["msg.invite_joined"] = "친구 초대로 왔어요! 꼬리 빛 '{trail}'을(를) 얻었어요.",
+	["msg.invite_thanks"] = "초대한 친구가 왔어요! 꼬리 빛 '{trail}'을(를) 얻었어요.",
 	["msg.quest_done"] = "의뢰 완료! 보상을 받으세요.",
 	["msg.quest_claimed"] = "의뢰 보상 {credits} 크레딧",
 	["msg.playtime"] = "오늘의 비행 상자: {credits} 크레딧",
@@ -163,12 +171,18 @@ local ko: { [string]: string } = {
 	["trail.gold"] = "황금빛",
 	["trail.aurora"] = "오로라빛",
 	["trail.rose"] = "장밋빛",
+	["trail.explorer"] = "탐험가 푸른빛",
+	["trail.friend"] = "우정 노을빛",
 	["ui.stats"] = "속도 {speed} · 반경 {radius} · 탱크 {capacity} · 힘 {power}",
 	["ui.discovered"] = "발견 {found} / {total}",
 	["ui.streak"] = "{streak}일째 보상: {credits} 크레딧",
 	["ui.playtime_progress"] = "{minutes} / {goal}분",
 	["ui.example_note"] = "가격은 예시 데이터예요. 결제는 Roblox 결제 창에서 한 번 더 확인해요.",
 	["ui.vip_only"] = "VIP 꾸미기 패스가 있으면 고를 수 있어요.",
+	["ui.trail_locked.explorer"] = "튜토리얼을 끝까지 하면 열려요",
+	["ui.trail_locked.friend"] = "친구를 초대해서 같이 놀면 열려요",
+	["ui.trail_locked.vip"] = "VIP 꾸미기 패스",
+	["ui.daily_tomorrow"] = "내일 또 오면: {credits} 크레딧",
 }
 
 local Strings = {}

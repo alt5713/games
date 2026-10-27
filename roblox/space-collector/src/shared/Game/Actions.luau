@@ -353,15 +353,93 @@ end
 
 ---------------------------------------------------------------- 꾸미기·결제
 
-function Actions.setTrail(profile: Profile, trailId: string, ctx: Context): boolean
+-- 이 꼬리 빛을 쓸 수 있는지: 기본 / 플레이로 연 것 / VIP 패스 전용
+function Actions.canUseTrail(profile: Profile, trailId: string, ctx: Context): boolean
 	if Monetization.trails[trailId] == nil then
 		return false
 	end
-	if trailId ~= "default" and not Actions.modifiers(profile, ctx).vip then
+	if trailId == "default" or profile.cosmetics.unlocked[trailId] == true then
+		return true
+	end
+	return table.find(Monetization.VIP_TRAILS, trailId) ~= nil and Actions.modifiers(profile, ctx).vip
+end
+
+function Actions.setTrail(profile: Profile, trailId: string, ctx: Context): boolean
+	if not Actions.canUseTrail(profile, trailId, ctx) then
 		return false
 	end
 	profile.cosmetics.trail = trailId
 	return true
+end
+
+---------------------------------------------------------------- 첫 세션 리텐션(튜토리얼 묶음 보상·초대·세션)
+
+export type StageGrant = { stage: number, credits: number, trail: string? }
+
+--[[
+	다 마친 튜토리얼 묶음의 보상을 아직 안 받았으면 준다(한 번만, 건너뛴 묶음은 없음).
+	서비스가 진행이 바뀔 때마다 부른다. 반환: 이번에 준 보상 목록
+]]
+function Actions.claimStageRewards(profile: Profile): { StageGrant }
+	local granted: { StageGrant } = {}
+	for _, stage in StepFlow.completedStages(profile.tutorial, Tutorial.steps) do
+		local key = "s" .. stage
+		local reward = Tutorial.stageRewards[stage]
+		if reward and not profile.onboarding.stagesRewarded[key] then
+			profile.onboarding.stagesRewarded[key] = true
+			local credits = Wallet.earn(profile, reward.credits)
+			if reward.trail then
+				profile.cosmetics.unlocked[reward.trail] = true
+			end
+			table.insert(granted, { stage = stage, credits = credits, trail = reward.trail })
+		end
+	end
+	return granted
+end
+
+--[[
+	친구 초대(ReferredByPlayerId)로 함께 들어왔을 때: "친구" 꼬리 빛을 연다. 꾸미기만 주고 크레딧은 없다.
+	같은 상대에게서는 한 번만 센다. 반환: 꼬리 빛을 이번에 처음 열었는지
+]]
+Actions.INVITE_TRAIL = "friend"
+
+function Actions.recordInvite(profile: Profile, otherUserId: number): boolean
+	if type(otherUserId) ~= "number" or otherUserId <= 0 or otherUserId % 1 ~= 0 then
+		return false
+	end
+	local key = tostring(otherUserId)
+	if not profile.invites.rewardedFrom[key] then
+		profile.invites.rewardedFrom[key] = true
+		profile.invites.count += 1
+	end
+	if profile.cosmetics.unlocked[Actions.INVITE_TRAIL] then
+		return false
+	end
+	profile.cosmetics.unlocked[Actions.INVITE_TRAIL] = true
+	return true
+end
+
+-- 접속 시작 기록. 반환: 이번이 첫 세션(신규 유저)인지, 오늘이 새로 노는 날인지
+function Actions.beginSession(profile: Profile, now: number): (boolean, boolean)
+	local sessions = profile.sessions
+	sessions.count += 1
+	if sessions.firstAt == 0 then
+		sessions.firstAt = now
+	end
+	sessions.lastAt = now
+	local today = Day.index(now)
+	local newDay = sessions.lastDay ~= today
+	if newDay then
+		sessions.lastDay = today
+		sessions.daysPlayed += 1
+	end
+	return sessions.count == 1, newDay
+end
+
+function Actions.endSession(profile: Profile, seconds: number)
+	local whole = math.max(0, math.floor(seconds))
+	profile.sessions.totalSeconds += whole
+	profile.sessions.longestSeconds = math.max(profile.sessions.longestSeconds, whole)
 end
 
 -- 개발자 상품 지급(ReceiptProcessor 의 핸들러가 프로필 사본에 대해 부른다)

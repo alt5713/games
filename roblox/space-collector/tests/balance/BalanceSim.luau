@@ -9,6 +9,7 @@
 	  - 조종 효율 efficiency(기본 0.7): 최고 속도의 70%로, 가장 가까운 "빨 수 있는" 물체로 곧장 간다
 	  - 탱크가 차거나 더 실을 수 있는 물체가 없으면 정거장 패드로 돌아가 판다(판매 후 sellPause 초 쉼)
 	  - 판매 직후 패드에서 업그레이드를 산다: 튜토리얼 무료 힘 → 가장 싼 것부터. 모든 축이 배 상한이면 다음 배를 모은다
+	  - 튜토리얼 3단계 묶음 보상(30·60·100)은 진행이 바뀐 직후 받는다
 	  - 첫 접속: 출석 1일차 보상을 받고, 끝난 오늘의 의뢰는 패드에서 받는다. 10분 비행 보상은 10:00 에 받는다
 	  - 거대 잔해 이벤트: 혼자서는 못 깨므로 참가 보상만(bossParticipation=true 일 때 5:00)
 	  - 오늘의 별똥별 보너스가 없는 날(보수적), 친구 보너스 없음, 게임 패스·부스트 없음
@@ -147,6 +148,7 @@ function BalanceSim.run(options: Options?)
 		playtimeReward = 0,
 		discoveryBonus = 0,
 		saleIncome = 0,
+		stageRewards = 0,
 	}
 	local function mark(name: string)
 		if report.milestones[name] == nil then
@@ -225,6 +227,14 @@ function BalanceSim.run(options: Options?)
 		end
 	end
 
+	-- 튜토리얼 묶음 보상(서버 Progress.after 와 같은 시점: 진행이 바뀐 직후)
+	local function claimStages()
+		for _, grant in Actions.claimStageRewards(profile) do
+			report.stageRewards += grant.credits
+			mark("stage" .. grant.stage)
+		end
+	end
+
 	local function claimQuests()
 		for index = 1, Daily.QUESTS_PER_DAY do
 			local reward = Actions.claimQuest(profile, index, ctx(true))
@@ -275,6 +285,7 @@ function BalanceSim.run(options: Options?)
 		if mode == "launch" then
 			if t >= launchDelay then
 				Actions.tutorialClientEvent(profile, "launch")
+				claimStages()
 				local reward = Actions.claimDaily(profile, ctx(false))
 				report.dailyReward = if reward then reward.credits else 0
 				mark("launch")
@@ -297,6 +308,7 @@ function BalanceSim.run(options: Options?)
 			if free < smallest or target == nil then
 				mark("firstTankFull")
 				Actions.notifyTankFull(profile)
+				claimStages()
 				mode = "return"
 			else
 				if targetDist > stats.radius * 0.5 then
@@ -329,6 +341,7 @@ function BalanceSim.run(options: Options?)
 							-- 큰 물체 단계가 끝나면 성계 지도를 연다(튜토리얼 마지막 단계)
 							Actions.tutorialClientEvent(profile, "open_starmap")
 						end
+						claimStages()
 						if profile.tutorial.done then
 							mark("tutorialDone")
 						end
@@ -349,8 +362,10 @@ function BalanceSim.run(options: Options?)
 					report.saleIncome += sale.earned
 					mark("firstSale")
 				end
+				claimStages()
 				claimQuests()
 				shopAtPad()
+				claimStages()
 				pauseUntil = t + sellPause
 				mode = "collect"
 			end

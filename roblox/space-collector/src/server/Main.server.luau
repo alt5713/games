@@ -12,6 +12,8 @@ local order: { any } = {
 	require(Services.DataService),
 	require(Services.MonetizationService),
 	require(Services.FriendService),
+	require(Services.MetricsService),
+	require(Services.InviteService),
 	require(Services.ShipService),
 	require(Services.StateService),
 	require(Services.CollectService),

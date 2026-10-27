@@ -1,6 +1,6 @@
 --!strict
 --[[
-	첫 5분 튜토리얼 안내(화면 쪽). 진행 판정은 서버(StepFlow)가 하고, 여기서는
+	첫 5분 튜토리얼 3단계 안내(화면 쪽). 진행 판정은 서버(StepFlow)가 하고, 여기서는
 	  - 시작 화면의 큰 "출발" 버튼
 	  - 지금 단계의 목표를 가리키는 표시(가까운 별가루 / 정거장 패드 / 메뉴 버튼 깜빡임)
 	  - 건너뛰기 버튼
@@ -30,6 +30,7 @@ local skip: TextButton
 local marker: BillboardGui
 local highlight: Highlight
 local wasDone: boolean? = nil
+local dailyShown = false
 local lastGateOpen = 0
 
 function Tutorial.mount(screen: ScreenGui)
@@ -105,6 +106,17 @@ local function update()
 	local tut = state.tutorial
 	if wasDone == false and tut.done then
 		Toast.show(Strings.get("tut.done"), Theme.GOOD)
+	end
+	-- 출석 보상 창: 튜토리얼을 마친 아이에게만, 접속(또는 수료) 직후 한 번 자동으로 연다
+	local justFinished = wasDone == false and tut.done
+	local justJoined = wasDone == nil and tut.done
+	if (justFinished or justJoined) and state.daily.canClaim and not dailyShown then
+		dailyShown = true
+		task.delay(if justFinished then 2.5 else 1, function()
+			if not Menus.isOpen("daily") then
+				Menus.open("daily")
+			end
+		end)
 	end
 	wasDone = tut.done
 	launch.Visible = not tut.done and tut.stepId == "launch"

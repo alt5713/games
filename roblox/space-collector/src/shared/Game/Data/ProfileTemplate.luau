@@ -25,14 +25,30 @@ export type Profile = {
 	playtime: Playtime.State,
 	tutorial: StepFlow.State,
 	boosts: { [string]: number },
-	cosmetics: { trail: string },
+	cosmetics: { trail: string, unlocked: { [string]: boolean } },
 	receipts: { string },
 	stats: { collected: number, sold: number, bossHits: number, bossesCleared: number },
+	-- v2: 첫 세션 리텐션·분석
+	onboarding: {
+		funnel: { [string]: boolean }, -- 이미 보낸 온보딩 퍼널 단계(재접속해도 한 번만)
+		stagesRewarded: { [string]: boolean }, -- "s1".."s3": 튜토리얼 묶음 보상 받음
+	},
+	sessions: {
+		count: number,
+		firstAt: number,
+		lastAt: number,
+		lastDay: number,
+		daysPlayed: number,
+		totalSeconds: number,
+		longestSeconds: number,
+	},
+	invites: { count: number, rewardedFrom: { [string]: boolean } }, -- 친구 초대(꾸미기 보상만)
 }
 
 local ProfileTemplate = {}
 
-ProfileTemplate.VERSION = 1
+-- v1: 첫 출시 모양 / v2: cosmetics.unlocked, onboarding, sessions, invites 추가(ProfileMigrations steps[1])
+ProfileTemplate.VERSION = 2
 
 function ProfileTemplate.new(): Profile
 	return {
@@ -49,9 +65,20 @@ function ProfileTemplate.new(): Profile
 		playtime = Playtime.newState(),
 		tutorial = StepFlow.newState(),
 		boosts = {},
-		cosmetics = { trail = "default" },
+		cosmetics = { trail = "default", unlocked = { default = true } },
 		receipts = {},
 		stats = { collected = 0, sold = 0, bossHits = 0, bossesCleared = 0 },
+		onboarding = { funnel = {}, stagesRewarded = {} },
+		sessions = {
+			count = 0,
+			firstAt = 0,
+			lastAt = 0,
+			lastDay = -1,
+			daysPlayed = 0,
+			totalSeconds = 0,
+			longestSeconds = 0,
+		},
+		invites = { count = 0, rewardedFrom = {} },
 	}
 end
 

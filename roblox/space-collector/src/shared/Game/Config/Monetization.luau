@@ -105,12 +105,14 @@ local boostEffects: { [string]: Benefits.BoostEffect } = {
 	suction = { pullSpeedMultiplier = 2 },
 }
 
--- VIP 꾸미기: 배 꼬리 빛 색(외형만, 능력치 없음)
+-- 배 꼬리 빛 색(외형만, 능력치 없음). VIP_TRAILS 는 VIP 패스, UNLOCK_TRAILS 는 플레이로 여는 것
 local trails = {
 	default = { 255, 255, 255 },
 	gold = { 255, 210, 90 },
 	aurora = { 120, 255, 200 },
 	rose = { 255, 140, 200 },
+	explorer = { 120, 200, 255 }, -- 튜토리얼 3단계 수료
+	friend = { 255, 190, 120 }, -- 친구 초대로 함께 입장(초대한 쪽·받은 쪽 모두)
 }
 
 return table.freeze({
@@ -122,4 +124,5 @@ return table.freeze({
 	boostEffects = table.freeze(boostEffects),
 	trails = table.freeze(trails),
 	VIP_TRAILS = table.freeze({ "gold", "aurora", "rose" }),
+	UNLOCK_TRAILS = table.freeze({ "explorer", "friend" }),
 })

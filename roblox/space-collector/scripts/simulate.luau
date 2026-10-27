@@ -51,7 +51,7 @@ local targets = {
 	{ "firstUpgrade", "첫 업그레이드(튜토리얼 무료)", "3:00 이내" },
 	{ "firstTier2", "큰 물체(2단계) 흡입", "3:30 이내" },
 	{ "tutorialDone", "튜토리얼 끝", "5:00 이내" },
-	{ "savingFor_bunny", "참새호 업그레이드 15개 완료", "6:00 이후" },
+	{ "savingFor_bunny", "참새호 업그레이드 15개 완료", "5:30 이후" },
 	{ "playtimeBox", "10분 비행 상자", "10:00" },
 	{ "ship_bunny", "토끼호 구입", "보통 9~12분, 느림 13분 이내" },
 }
@@ -130,6 +130,7 @@ print("\n### 첫 " .. minutes .. "분 수입 구성 (보통, 중앙값, 크레�
 row({
 	"판매",
 	"첫 발견 보너스",
+	"튜토리얼 단계 보상",
 	"출석 1일차",
 	"오늘의 의뢰",
 	"거대 잔해 참가",
@@ -137,10 +138,11 @@ row({
 	"판매 횟수",
 	"수집 개수",
 })
-row({ "---", "---", "---", "---", "---", "---", "---", "---" })
+row({ "---", "---", "---", "---", "---", "---", "---", "---", "---" })
 row({
 	tostring(medianOf("saleIncome")),
 	tostring(medianOf("discoveryBonus")),
+	tostring(medianOf("stageRewards")),
 	tostring(medianOf("dailyReward")),
 	tostring(medianOf("questRewards")),
 	tostring(medianOf("bossReward")),

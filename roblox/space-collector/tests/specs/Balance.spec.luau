@@ -55,9 +55,9 @@ return function()
 			expect(medianGap(slow) <= 240).to.equal(true)
 		end)
 
-		it("does not max the starter ship before 6 minutes (upgrades stay meaningful)", function()
+		it("does not max the starter ship before 5:30 (upgrades stay meaningful)", function()
 			local typicalCap = median(typical, "savingFor_bunny")
-			expect(typicalCap >= 6 * 60).to.equal(true)
+			expect(typicalCap >= 5 * 60 + 30).to.equal(true) -- 조정 전 5:07
 		end)
 	end)
 

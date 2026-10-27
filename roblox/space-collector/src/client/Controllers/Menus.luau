@@ -186,6 +186,13 @@ renderers.daily = function(state)
 		end)
 	else
 		rowButton(login, Strings.get("ui.claimed"), Theme.DISABLED, nil)
+		-- 받은 뒤에는 내일 보상을 미리 보여 준다(다음 날 다시 오게)
+		if state.daily.tomorrow then
+			Make.label(
+				Strings.format("ui.daily_tomorrow", { credits = Text.number(state.daily.tomorrow.credits) }),
+				{ Size = UDim2.new(1, -8, 0, 26), TextColor3 = Theme.SUB, Parent = body }
+			)
+		end
 	end
 
 	header(Strings.get("ui.daily_quests"))
@@ -300,24 +307,29 @@ renderers.shop = function(state)
 		purchaseButton(r, product.key, product.examplePriceRobux, false, product.id > 0)
 	end
 	header(Strings.get("ui.trail"))
-	if not state.vip then
-		Make.label(
-			Strings.get("ui.vip_only"),
-			{ Size = UDim2.new(1, -8, 0, 26), TextColor3 = Theme.SUB, Parent = body }
-		)
+	local order = { "default" }
+	for _, id in Monetization.UNLOCK_TRAILS do
+		table.insert(order, id)
 	end
-	for _, trailId in { "default", table.unpack(Monetization.VIP_TRAILS) } do
+	for _, id in Monetization.VIP_TRAILS do
+		table.insert(order, id)
+	end
+	for _, trailId in order do
 		local c = Monetization.trails[trailId]
 		local r = row(48)
-		rowText(r, Strings.get("trail." .. trailId))
-		local usable = trailId == "default" or state.vip
+		local usable = state.trails and state.trails[trailId] == true
+		local hint = if usable
+			then nil
+			elseif table.find(Monetization.VIP_TRAILS, trailId) then Strings.get("ui.trail_locked.vip")
+			else Strings.get("ui.trail_locked." .. trailId)
+		rowText(r, Strings.get("trail." .. trailId), hint)
 		if state.trail == trailId then
 			rowButton(r, Strings.get("ui.equipped"), Theme.DISABLED, nil)
 		else
 			rowButton(
 				r,
 				Strings.get("ui.equip"),
-				Color3.fromRGB(c[1], c[2], c[3]),
+				if usable then Color3.fromRGB(c[1], c[2], c[3]) else Theme.DISABLED,
 				if usable
 					then function()
 						Net.send("SetTrail", trailId)

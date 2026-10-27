@@ -55,6 +55,9 @@ function Text.format(key: string, args: { [string]: any }?): string
 	if type(resolved.zoneId) == "string" then
 		resolved.zone = Text.zoneName(resolved.zoneId)
 	end
+	if type(resolved.trailId) == "string" then
+		resolved.trail = Strings.get("trail." .. resolved.trailId)
+	end
 	if type(resolved.shipId) == "string" then
 		resolved.ship = Text.shipName(resolved.shipId)
 	end

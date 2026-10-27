@@ -10,12 +10,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bus = require(script.Parent.Parent.Bus)
 local DataService = require(script.Parent.DataService)
+local MetricsService = require(script.Parent.MetricsService)
 local NetService = require(script.Parent.NetService)
 local PlayerContext = require(script.Parent.PlayerContext)
+local Progress = require(script.Parent.Progress)
 local ShipService = require(script.Parent.ShipService)
 
 local Game = ReplicatedStorage.Shared.Game
 local Actions = require(Game.Actions)
+local Ships = require(Game.Config.Ships)
+local Zones = require(Game.Config.Zones)
 
 local GameService = {}
 
@@ -28,6 +32,8 @@ local function withProfile(fn: (Player, any, Actions.Context, ...any) -> ()): (P
 			return
 		end
 		fn(player, profile, PlayerContext.build(player), ...)
+		-- 튜토리얼 묶음 보상·온보딩 퍼널(진행이 바뀌었을 때만 실제로 무언가 한다)
+		Progress.after(player, profile)
 		Bus.dirty:fire(player)
 	end
 end
@@ -57,6 +63,13 @@ function GameService.start()
 			local reason, sale = Actions.sell(profile, ctx, false)
 			if reason == "ok" and sale then
 				NetService.notify(player, "msg.sold", { count = sale.itemCount, credits = sale.earned })
+				MetricsService.economy(
+					player,
+					true,
+					sale.earned,
+					"Gameplay",
+					"sell_" .. (ctx.atSellPad or "?")
+				)
 				NetService.effect(player, "sell", ShipService.position(player), { credits = sale.earned })
 			else
 				fail(player, reason)
@@ -67,8 +80,9 @@ function GameService.start()
 	NetService.on(
 		"BuyUpgrade",
 		withProfile(function(player, profile, _ctx, axisId: string)
-			local reason, _cost, level = Actions.buyUpgrade(profile, axisId)
+			local reason, cost, level = Actions.buyUpgrade(profile, axisId)
 			if reason == "ok" then
+				MetricsService.economy(player, false, cost, "Shop", "upgrade_" .. axisId)
 				NetService.notify(player, "msg.upgraded", { axisId = axisId, level = level })
 				NetService.effect(player, "upgrade", ShipService.position(player), {})
 			else
@@ -82,6 +96,7 @@ function GameService.start()
 		withProfile(function(player, profile, _ctx, shipId: string)
 			local reason = Actions.buyShip(profile, shipId)
 			if reason == "ok" then
+				MetricsService.economy(player, false, Ships.byId[shipId].price, "Shop", "ship_" .. shipId)
 				NetService.notify(player, "msg.ship_bought", { shipId = shipId })
 				ShipService.spawn(player)
 			else
@@ -111,6 +126,13 @@ function GameService.start()
 		withProfile(function(player, profile, _ctx, zoneId: string)
 			local reason = Actions.unlockZone(profile, zoneId)
 			if reason == "ok" then
+				MetricsService.economy(
+					player,
+					false,
+					Zones.byId[zoneId].unlockCost,
+					"Shop",
+					"zone_" .. zoneId
+				)
 				NetService.notify(player, "msg.zone_unlocked", { zoneId = zoneId })
 				NetService.effect(player, "upgrade", ShipService.position(player), {})
 			else
@@ -139,6 +161,8 @@ function GameService.start()
 			local reward, streak = Actions.claimDaily(profile, ctx)
 			if reward then
 				NetService.notify(player, "msg.daily", { streak = streak, credits = reward.credits })
+				MetricsService.economy(player, true, reward.credits, "TimedReward", "daily_login")
+				MetricsService.custom(player, "daily_claim", streak)
 				NetService.effect(player, "daily", nil, {})
 			else
 				fail(player, "generic")
@@ -152,6 +176,7 @@ function GameService.start()
 			local reward = Actions.claimQuest(profile, index, ctx)
 			if reward then
 				NetService.notify(player, "msg.quest_claimed", { credits = reward })
+				MetricsService.economy(player, true, reward, "TimedReward", "daily_quest")
 				NetService.effect(player, "sell", nil, {})
 			else
 				fail(player, "generic")
@@ -165,6 +190,7 @@ function GameService.start()
 			local reward = Actions.claimPlaytime(profile, ctx)
 			if reward then
 				NetService.notify(player, "msg.playtime", { credits = reward })
+				MetricsService.economy(player, true, reward, "TimedReward", "playtime_box")
 				NetService.effect(player, "daily", nil, {})
 			else
 				fail(player, "generic")
