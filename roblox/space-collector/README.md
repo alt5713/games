@@ -15,7 +15,7 @@
 |---|---|
 | `rojo build` | ✅ 성공 (`build/space-collector.rbxl`) |
 | Lune + TestEZ 헤드리스 테스트 | ✅ **184개 통과** (A 게임 152 + C 를 위해 추가한 엔진 확장 32: 시세·압력 채굴·워프·계약·연타 킥 완화) |
-| Lune 스모크(실제 Roblox API 덤프로 월드·배 5종·수집물 14종·거대 잔해·UI 조립) | ✅ 5개 검사 통과 |
+| Lune 스모크(실제 Roblox API 덤프로 월드·배 5종·수집물 14종·거대 잔해·UI 조립) | ✅ 7개 검사 통과 (원격 전송 Net 회귀, 순간이동 반복 이동 검사 회귀 포함) |
 | Selene / StyLua / 컴파일 검사 | ✅ 오류·경고 0 |
 | **Roblox Studio 실제 플레이** | ⚠️ **아직 못 해 봄.** 이 작업 환경에 Studio가 없습니다. 물리 조종감, 네트워크, DataStore, 결제 창은 아래 4절 체크리스트로 직접 확인해야 합니다. |
 | 게임 패스·개발자 상품 id | ⚠️ 전부 `0`(아직 없음). Creator Hub에서 만든 뒤 `src/shared/Game/Config/Monetization.luau`에 넣어야 구매 버튼이 열립니다. |

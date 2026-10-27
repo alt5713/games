@@ -493,6 +493,7 @@ end
 
 -- 헤드리스 스모크 테스트용(tests/smoke.luau)
 ShipService._buildModel = buildModel
+ShipService._checkMovement = checkMovement
 
 function ShipService.init()
 	pcall(function()
