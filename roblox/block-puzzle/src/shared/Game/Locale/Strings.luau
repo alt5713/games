@@ -118,6 +118,7 @@ local texts: { [string]: string } = {
 	["ui.stage_tutorial"] = "기초 공방",
 	["ui.stage_rotation"] = "빙글빙글 공방",
 	["ui.stage_trap"] = "꾀돌이 공방",
+	["ui.stage_master"] = "마스터 공방",
 }
 
 function Strings.get(key: string): string

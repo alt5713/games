@@ -13,10 +13,12 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Levels = virtualRequire(Shared.Levels)
 local Solver = virtualRequire(Shared.Puzzle.Solver)
 local Pieces = virtualRequire(Shared.Puzzle.Pieces)
+local Difficulty = virtualRequire(Shared.Levels.Difficulty)
 
 local only = tonumber(process.args[1])
 local bad = 0
-print("no  id                     cells inv  min star ident  nodes  ms")
+print("no  id                     cells inv  min star ident  nodes  ms  diff moves time  sumTime")
+local sumTime = 0
 for _, level in Levels.list do
 	if only == nil or only == level.number then
 		local target = Levels.target(level)
@@ -40,8 +42,9 @@ for _, level in Levels.list do
 		if flag ~= "" then
 			bad += 1
 		end
+		sumTime += level.stars.time
 		print(
-			("%2d  %-22s %5d %4d %4d %4d %5s %7d %4.0f%s"):format(
+			("%2d  %-22s %5d %4d %4d %4d %5s %7d %4.0f %5.1f %5d %4d %8d%s"):format(
 				level.number,
 				level.id,
 				target.count,
@@ -51,6 +54,10 @@ for _, level in Levels.list do
 				tostring(ident.solved),
 				res.nodes,
 				ms,
+				Difficulty.score(level, target),
+				level.stars.moves,
+				level.stars.time,
+				sumTime,
 				flag
 			)
 		)

@@ -12,6 +12,9 @@ return function()
 	local Hint = require(Shared.Puzzle.Hint)
 	local Pieces = require(Shared.Puzzle.Pieces)
 	local Strings = require(Shared.Game.Locale.Strings)
+	local Difficulty = require(Shared.Levels.Difficulty)
+	local Progress = require(Shared.Game.Progress)
+	local Tuning = require(Shared.Game.Config.Tuning)
 
 	local solved = {}
 	local function solve(level)
@@ -30,8 +33,8 @@ return function()
 	end
 
 	describe("level data", function()
-		it("has at least 30 levels with unique ids", function()
-			expect(Levels.count >= 30).to.equal(true)
+		it("has at least 44 levels with unique ids", function()
+			expect(Levels.count >= 44).to.equal(true)
 			local seen = {}
 			for _, level in Levels.list do
 				expect(seen[level.id]).to.equal(nil)
@@ -139,12 +142,104 @@ return function()
 			end
 		end)
 
-		it("levels 21+ contain trap pieces (more piece cells than silhouette cells)", function()
-			expect(Levels.count >= 30).to.equal(true)
-			for n = 21, Levels.count do
+		it("levels 21-33 contain trap pieces (more piece cells than silhouette cells)", function()
+			for n = 21, 33 do
 				local level = Levels.list[n]
 				expect(stageOf(level)).to.equal("trap")
 				expect(inventoryCells(level) > Levels.target(level).count).to.equal(true)
+			end
+		end)
+
+		it("levels 34+ (master) need rotation and contain trap pieces", function()
+			expect(Levels.count >= 44).to.equal(true)
+			for n = 34, Levels.count do
+				local level = Levels.list[n]
+				expect(stageOf(level)).to.equal("master")
+				expect(inventoryCells(level) > Levels.target(level).count).to.equal(true)
+				local result = Solver.solve(
+					Levels.target(level),
+					level.pieces,
+					{ minimize = false, identityOnly = true }
+				)
+				expect(result.solved).to.equal(false)
+				expect(result.exhausted).to.equal(false)
+			end
+		end)
+
+		local function score(level)
+			return Difficulty.score(level, Levels.target(level))
+		end
+
+		it("the first ten minutes are easy (levels 1-10)", function()
+			local total = 0
+			for n = 1, 10 do
+				local level = Levels.list[n]
+				total += level.stars.time
+				expect(score(level) <= Difficulty.TUTORIAL_MAX).to.equal(true)
+			end
+			expect(total <= Difficulty.FIRST_TEN_MINUTES).to.equal(true)
+			-- 처음 세 판은 특히 쉽다(조각 2개 이하)
+			for n = 1, 3 do
+				expect(Levels.list[n].stars.pieces <= 2).to.equal(true)
+			end
+		end)
+
+		it("stage averages rise: tutorial < rotation < trap < master", function()
+			local sums, counts = {}, {}
+			for _, level in Levels.list do
+				sums[level.stage] = (sums[level.stage] or 0) + score(level)
+				counts[level.stage] = (counts[level.stage] or 0) + 1
+			end
+			local previous = -1
+			for _, stage in { "tutorial", "rotation", "trap", "master" } do
+				local average = sums[stage] / counts[stage]
+				expect(average > previous).to.equal(true)
+				previous = average
+			end
+		end)
+
+		it("no level jumps too far above the one before it", function()
+			for n = 2, Levels.count do
+				local level, before = Levels.list[n], Levels.list[n - 1]
+				local limit = if level.stage ~= before.stage
+					then Difficulty.STAGE_JUMP
+					else Difficulty.MAX_JUMP
+				local jump = score(level) - score(before)
+				if jump > limit then
+					error(("#%d %s jumps %.1f (limit %d)"):format(n, level.id, jump, limit))
+				end
+			end
+		end)
+
+		it("master levels get harder from first to last", function()
+			local stage = Levels.STAGES.master
+			expect(score(Levels.list[stage.last]) > score(Levels.list[stage.first])).to.equal(true)
+			for n = stage.first + 1, stage.last do
+				expect(score(Levels.list[n]) >= score(Levels.list[n - 1])).to.equal(true)
+			end
+		end)
+
+		it("star criteria follow the balance table (moves, time)", function()
+			for _, level in Levels.list do
+				local stars = level.stars
+				-- 이동 수 기준: 최소 조각 수 + 여유(최대 2배+2)
+				expect(stars.moves > stars.pieces or stars.pieces == 1).to.equal(true)
+				expect(stars.moves <= 2 * stars.pieces + 2).to.equal(true)
+				-- 시간 기준: 조각당 10초 이상, 사람 속도 하한보다 넉넉히 큼
+				expect(stars.time >= 10 * stars.pieces).to.equal(true)
+				expect(Progress.plausibleTime(level, stars.time)).to.equal(true)
+				expect(stars.time >= stars.pieces * Tuning.MIN_SECONDS_PER_PIECE * 5).to.equal(true)
+			end
+		end)
+
+		it("daily pool skips master levels; weekly comes from the trap stage", function()
+			for day = 0, 400 do
+				local level = Progress.dailyLevel(day)
+				expect(level.number >= Progress.DAILY_POOL_FIRST).to.equal(true)
+				expect(level.stage ~= "master").to.equal(true)
+			end
+			for week = 0, 100 do
+				expect(Progress.weeklyLevel(week).stage).to.equal("trap")
 			end
 		end)
 

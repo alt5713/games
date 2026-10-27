@@ -251,10 +251,12 @@ end
 
 -- ── 오늘의 퍼즐 / 주간 대결 (Creator Rewards: 매일 일찍 켤 이유) ──
 
+-- 오늘의 퍼즐은 진행도와 상관없이 누구나 연다. 그래서 마스터 단계(34~)는 넣지 않는다(신규 유저가 막히지 않게).
 Progress.DAILY_POOL_FIRST = 4
+Progress.DAILY_POOL_LAST = Levels.STAGES.trap.last
 
 function Progress.dailyLevel(day: number): Level
-	local pool = Levels.count - Progress.DAILY_POOL_FIRST + 1
+	local pool = Progress.DAILY_POOL_LAST - Progress.DAILY_POOL_FIRST + 1
 	local rng = Hash.rng(Hash.string("daily:" .. tostring(day)))
 	return Levels.list[Progress.DAILY_POOL_FIRST - 1 + Hash.int(rng, pool)]
 end

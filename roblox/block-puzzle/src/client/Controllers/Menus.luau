@@ -55,7 +55,7 @@ local function renderLevels()
 		return
 	end
 	local order = 0
-	for _, stageKey in { "tutorial", "rotation", "trap" } do
+	for _, stageKey in { "tutorial", "rotation", "trap", "master" } do
 		order += 1
 		Make.label(Strings.get("ui.stage_" .. stageKey), {
 			Size = UDim2.new(1, -8, 0, 30),

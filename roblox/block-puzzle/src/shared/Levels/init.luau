@@ -13,7 +13,8 @@
 	난이도 곡선(테스트로 검사)
 	  1~10  튜토리얼: 회전 없이 풀린다
 	  11~20 회전 필수: 회전 없이는 풀 수 없다
-	  21~   함정 조각: 필요 없는 조각이 섞여 있다(지급 칸 수 > 실루엣 칸 수)
+	  21~33 함정 조각: 필요 없는 조각이 섞여 있다(지급 칸 수 > 실루엣 칸 수)
+	  34~   마스터: 회전 필수 + 함정 조각, 난이도 점수(Levels/Difficulty)가 가장 높다
 ]]
 
 local Shape = require(script.Parent.Puzzle.Shape)
@@ -36,7 +37,9 @@ local Levels = {}
 local list: { Level } = {}
 local byId: { [string]: Level } = {}
 
-for _, part in { require(script.Tutorial), require(script.Rotation), require(script.Trap) } do
+for _, part in
+	{ require(script.Tutorial), require(script.Rotation), require(script.Trap), require(script.Master) }
+do
 	for _, raw in part.levels do
 		local level = table.clone(raw) :: any
 		level.stage = part.stage
@@ -54,8 +57,14 @@ Levels.count = #list
 Levels.STAGES = table.freeze({
 	tutorial = { first = 1, last = 10, name = "기초 공방" },
 	rotation = { first = 11, last = 20, name = "빙글빙글 공방" },
-	trap = { first = 21, last = #list, name = "꾀돌이 공방" },
+	trap = { first = 21, last = 33, name = "꾀돌이 공방" },
+	master = { first = 34, last = #list, name = "마스터 공방" },
 })
+
+for _, level in list do
+	local stage = Levels.STAGES[level.stage]
+	assert(stage and level.number >= stage.first and level.number <= stage.last, "stage range " .. level.id)
+end
 
 local targetCache: { [string]: Shape.Target } = {}
 
