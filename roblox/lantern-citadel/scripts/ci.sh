@@ -6,7 +6,7 @@ set -euo pipefail
 export LC_ALL=C.UTF-8
 cd "$(dirname "$0")/.."
 
-LINT_PATHS=(src tests/mocks tests/*.spec.luau)
+LINT_PATHS=(src tests/mocks tests/sim tests/*.spec.luau)
 FORMAT_PATHS=(src tests scripts)
 
 if [[ "${1:-}" == "--fix" ]]; then

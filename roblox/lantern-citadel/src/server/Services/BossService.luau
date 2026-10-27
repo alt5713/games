@@ -43,10 +43,11 @@ local Moves = require(Shared.Combat.Moves)
 local Party = require(Shared.Game.Party)
 local Rewards = require(Shared.Game.Rewards)
 local TimeAttack = require(Shared.Game.TimeAttack)
+local Tuning = require(Shared.Game.Config.Tuning)
 
 local BossService = {}
 
-BossService.REWARD_EMBERS = 600
+BossService.REWARD_EMBERS = Tuning.BOSS_REWARD_EMBERS
 BossService.RESET_AFTER_WIN = 12
 
 type Fight = {
@@ -333,6 +334,9 @@ local function handleEvents(events: { BossBrain.Event }, now: number)
 			local pattern = event.pattern :: BossDefs.Pattern
 			drawTelegraph(event)
 			cue("telegraph", { pattern = pattern.key, color = pattern.color, duration = event.duration })
+		elseif kind == "imminent" then
+			local pattern = event.pattern :: BossDefs.Pattern
+			cue("imminent", { pattern = pattern.key, color = pattern.color, duration = event.duration })
 		elseif kind == "hit" then
 			local pattern = event.pattern :: BossDefs.Pattern
 			resolveHit(event.hit :: BossDefs.Hit, event, now, pattern.key)

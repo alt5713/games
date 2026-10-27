@@ -114,6 +114,12 @@ Net.on("BossCue", function(cue: { [string]: any })
 	elseif cue.fightId ~= nil and cue.fightId ~= currentFightId then
 		return
 	end
+	if kind == "imminent" then
+		-- 판정 직전 "지금!" — 빨강은 구르기, 노랑은 막기·쳐내기
+		local color = if cue.color == "red" then Theme.RED else Theme.YELLOW
+		Hud.fx(Strings.get(if cue.color == "red" then "cue.now_roll" else "cue.now_block"), color)
+		return
+	end
 	if kind == "telegraph" then
 		local color = if cue.color == "red" then Theme.RED else Theme.YELLOW
 		Hud.banner(

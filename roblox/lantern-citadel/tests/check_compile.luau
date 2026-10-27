@@ -41,6 +41,7 @@ for _, entry in fs.readDir("tests") do
 end
 walk("tests/mocks")
 walk("tests/lib")
+walk("tests/sim")
 walk("scripts")
 print(("compiled %d files, %d failure(s)"):format(count, failures))
 process.exit(if failures > 0 then 1 else 0)

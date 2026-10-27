@@ -327,7 +327,7 @@ local transitionPulse: Hit = {
 
 return table.freeze({
 	KEY = "clockwork_warden",
-	MAX_HP = 1100,
+	MAX_HP = 1000,
 	MAX_POISE = 90,
 	POISE_REGEN_DELAY = 4,
 	MOVE_SPEED = { 10, 13 },
@@ -342,6 +342,10 @@ return table.freeze({
 	IDLE_GAP = { 0.55, 0.3 }, -- 공격 사이 숨 고르기
 	PHASE2_WINDUP_SCALE = 0.85,
 	PHASE2_RECOVER_SCALE = 0.85,
+	-- 폴리싱 Phase 3: 2페이즈·일일 변형을 다 곱해도 예고는 이보다 짧아지지 않는다(아이 반응 시간 + 구르기 준비).
+	MIN_WINDUP = 0.6,
+	-- 판정 이 시간 전에 "지금!" 신호(imminent)를 한 번 더 보낸다(바닥 표시가 번쩍 + 화면 글자).
+	IMMINENT_CUE = 0.3,
 	ARENA_RADIUS = 34,
 	patterns = patterns,
 	byKey = byKey,

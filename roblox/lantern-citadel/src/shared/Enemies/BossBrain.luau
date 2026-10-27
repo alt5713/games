@@ -81,6 +81,7 @@ export type Brain = {
 	options: Options,
 	phase2At: number,
 	patternCount: number,
+	imminentSent: boolean,
 }
 
 local BossBrain = {}
@@ -121,6 +122,7 @@ function BossBrain.new(options: Options): Brain
 		options = options,
 		phase2At = options.phase2At or BossDefs.PHASE2_AT,
 		patternCount = 0,
+		imminentSent = false,
 	}
 end
 
@@ -156,10 +158,13 @@ function BossBrain.reset(self: Brain, hpScale: number?)
 	self.patternCount = 0
 end
 
+function BossBrain.windupFor(pattern: BossDefs.Pattern, phase: number, windupScale: number?): number
+	local scale = (windupScale or 1) * (if phase >= 2 then BossDefs.PHASE2_WINDUP_SCALE else 1)
+	return math.max(BossDefs.MIN_WINDUP, pattern.windup * scale)
+end
+
 local function windupOf(self: Brain, pattern: BossDefs.Pattern): number
-	local scale = (self.options.windupScale or 1)
-		* (if self.phase >= 2 then BossDefs.PHASE2_WINDUP_SCALE else 1)
-	return pattern.windup * scale
+	return BossBrain.windupFor(pattern, self.phase, self.options.windupScale)
 end
 
 local function recoverOf(self: Brain, pattern: BossDefs.Pattern): number
@@ -258,6 +263,7 @@ local function startPattern(self: Brain, pattern: BossDefs.Pattern, targets: { T
 		end
 	end
 	self.marks = marks
+	self.imminentSent = false
 	local duration = windupOf(self, pattern)
 	enter(self, "windup", now, duration)
 	push(self, {
@@ -335,6 +341,10 @@ function BossBrain.step(self: Brain, now: number, dt: number, targets: { Target 
 		local duration = self.stateEnd - self.stateStart
 		if target and pattern.trackUntil > 0 and elapsed <= duration * pattern.trackUntil then
 			turnToward(self, target.x, target.z, dt)
+		end
+		if not self.imminentSent and now >= self.stateEnd - BossDefs.IMMINENT_CUE then
+			self.imminentSent = true
+			push(self, { kind = "imminent", pattern = pattern, duration = math.max(0, self.stateEnd - now) })
 		end
 		if now >= self.stateEnd then
 			enter(self, "active", now, pattern.active)

@@ -447,7 +447,9 @@ check("killing a mob bursts into embers and rewards the attacker", function()
 end)
 
 check("mob telegraphs then hits; a well-timed roll dodges (i-frames)", function()
+	-- 앞 검사에서 같이 맞아 쓰러졌을 수 있으니 m2 만 되살린다(m1 은 쓰러진 채로)
 	local m2 = mob("m2").mob
+	virtualRequire(Shared.Enemies.MobBrain).reset(m2, T, true)
 	fighter(A).hp = fighter(A).maxHp
 	place(A, m2.x, m2.z - 5, m2.x, m2.z)
 	-- 몹이 휘두르기를 시작할 때까지
@@ -458,7 +460,7 @@ check("mob telegraphs then hits; a well-timed roll dodges (i-frames)", function(
 		guard += 1
 	end
 	stepFor(0.05)
-	assert(m2.state == "windup", "mob windup")
+	assert(m2.state == "windup", "mob windup, got " .. m2.state .. " guard " .. guard .. " hp " .. m2.body.hp)
 	local hpBefore = fighter(A).hp
 	stepFor(m2.def.attack.windup + 0.5)
 	assert(fighter(A).hp < hpBefore, "mob hit the player")
@@ -485,13 +487,16 @@ check("mob telegraphs then hits; a well-timed roll dodges (i-frames)", function(
 end)
 
 check("parrying a mob staggers it and opens a critical hit", function()
+	-- 앞 검사에서 쫓아오던 m2 는 제자리로(감지 거리 밖에서 m3 와만 싸운다)
+	virtualRequire(Shared.Enemies.MobBrain).reset(mob("m2").mob, T, true)
 	local m3 = mob("m3").mob
 	fighter(A).hp = fighter(A).maxHp
 	-- 휘두르기가 "시작되는" 순간을 기다린다(이미 windup 중이면 다음 것)
 	local guard = 0
 	local wasWindup = m3.state == "windup"
+	-- m3 의 북쪽에서 싸운다(m2 의 감지 거리 밖)
 	while guard < 400 do
-		place(A, m3.x, m3.z - 7, m3.x, m3.z)
+		place(A, m3.x, m3.z + 7, m3.x, m3.z)
 		stepFor(DT)
 		guard += 1
 		if m3.state == "windup" and not wasWindup then
@@ -501,11 +506,25 @@ check("parrying a mob staggers it and opens a critical hit", function()
 	end
 	assert(m3.state == "windup", "pikeman windup")
 	stepFor(m3.def.attack.windup - 0.05)
+	local parryMark = Net.mark()
+	local before = fighter(A).state
+		.. "/"
+		.. math.floor(fighter(A).stamina.value)
+		.. "/"
+		.. math.floor(fighter(A).hp)
 	Net.call(A, "Action", "parry")
+	before ..= " -> " .. fighter(A).state
 	stepFor(0.3)
-	assert(m3.state == "stagger", "pikeman staggered, got " .. m3.state)
+	local seen = {}
+	for _, args in Net.since(parryMark, A, "CombatFx") do
+		table.insert(seen, tostring(args[1]))
+	end
+	assert(
+		m3.state == "stagger",
+		"pikeman staggered, got " .. m3.state .. " fx " .. table.concat(seen, ",") .. " A " .. before
+	)
 	assert(m3.body.critReady, "critical ready")
-	place(A, m3.x, m3.z - 4, m3.x, m3.z)
+	place(A, m3.x, m3.z + 4, m3.x, m3.z)
 	local mark = Net.mark()
 	Net.call(A, "Action", "light")
 	stepFor(0.4)

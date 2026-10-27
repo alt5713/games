@@ -105,6 +105,8 @@ local texts: { [string]: string } = {
 
 	["cue.start"] = "태엽 홀에 들어왔어요",
 	["cue.opening"] = "지금이 기회!",
+	["cue.now_roll"] = "지금 굴러요!",
+	["cue.now_block"] = "지금 막거나 쳐내요!",
 	["cue.stagger"] = "휘청! 강하게 때려 보세요",
 	["cue.parried"] = "쳐내기 성공! 치명타 기회",
 	["cue.transition"] = "태엽이 끝까지 감긴다!",
@@ -116,6 +118,12 @@ local texts: { [string]: string } = {
 	["mod.quick_gears"] = "빠른 톱니 (공격이 조금 빨라요)",
 	["mod.iron_spring"] = "단단한 태엽 (잘 안 휘청여요)",
 	["mod.early_overwind"] = "일찍 감기는 태엽 (2페이즈가 빨리 와요)",
+
+	["zone.courtyard"] = "성문 안뜰",
+	["zone.corridor"] = "무너진 회랑",
+	["zone.stairs"] = "종탑 계단",
+	["zone.landing"] = "층계참",
+	["zone.arena"] = "태엽 홀",
 
 	["mob.straw_soldier"] = "허수아비 병사",
 	["mob.rust_pikeman"] = "녹슨 창병",

@@ -270,9 +270,9 @@ return function()
 			local phase2Only = false
 			for _, e in events do
 				if e.kind == "telegraph" then
-					expect(e.duration <= e.pattern.windup * BossDefs.PHASE2_WINDUP_SCALE + 1e-6).to.equal(
-						true
-					)
+					local expected =
+						math.max(BossDefs.MIN_WINDUP, e.pattern.windup * BossDefs.PHASE2_WINDUP_SCALE)
+					expect(e.duration <= expected + 1e-6).to.equal(true)
 					if #e.pattern.phases == 1 and e.pattern.phases[1] == 2 then
 						phase2Only = true
 					end

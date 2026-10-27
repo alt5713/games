@@ -14,8 +14,8 @@ return table.freeze({
 	BASE_STAMINA = 100,
 	STAMINA_PER_LEVEL = 3,
 	MAX_LEVEL = 10,
-	LEVEL_COST_BASE = 60,
-	LEVEL_COST_STEP = 30,
+	LEVEL_COST_BASE = 50,
+	LEVEL_COST_STEP = 25,
 
 	-- 스태미나
 	STAMINA_REGEN = 38, -- 초당
@@ -71,6 +71,9 @@ return table.freeze({
 	SHADOW_PICKUP_RADIUS = 6,
 	SHADOW_RETURN_SECONDS = 24 * 3600, -- 불씨 그림자가 자동으로 맡긴 불씨로 돌아가는 시간
 	EMBER_CAP = 999999,
+
+	-- 보스 보상
+	BOSS_REWARD_EMBERS = 600,
 
 	-- 협동
 	MAX_HELPERS = 2,

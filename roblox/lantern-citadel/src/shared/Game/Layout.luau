@@ -99,6 +99,20 @@ Layout.mobs = {
 	{ id = "m6", kind = "rust_pikeman", x = 6, z = 164, yaw = 0, bounds = landingRoom },
 } :: { Spawn }
 
+-- 처음 플레이할 때 지나가는 순서(구역 이름·분석 이벤트·진행 시뮬레이션이 같이 쓴다)
+export type RouteStep = { kind: string, id: string, zone: string?, x: number?, z: number? }
+Layout.route = {
+	{ kind = "lantern", id = "gate_lantern" },
+	{ kind = "mob", id = "m1", zone = "zone.corridor" },
+	{ kind = "mob", id = "m2", zone = "zone.corridor" },
+	{ kind = "mob", id = "m3", zone = "zone.corridor" },
+	{ kind = "mob", id = "m4", zone = "zone.stairs" },
+	{ kind = "mob", id = "m5", zone = "zone.stairs" },
+	{ kind = "mob", id = "m6", zone = "zone.landing" },
+	{ kind = "door", id = "clock_door", zone = "zone.landing", x = 0, z = 172 },
+	{ kind = "boss", id = "boss", zone = "zone.arena" },
+} :: { RouteStep }
+
 function Layout.inBox(box: Box, x: number, z: number): boolean
 	return x >= box.minX and x <= box.maxX and z >= box.minZ and z <= box.maxZ
 end
