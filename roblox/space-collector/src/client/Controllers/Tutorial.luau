@@ -12,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Flight = require(script.Parent.Flight)
 local Hud = require(script.Parent.Hud)
+local Layout = require(script.Parent.Parent.UI.Layout)
+local Locale = require(script.Parent.Parent.UI.Locale)
 local Make = require(script.Parent.Parent.UI.Make)
 local Menus = require(script.Parent.Menus)
 local Net = require(script.Parent.Parent.Net)
@@ -27,6 +29,7 @@ local Tutorial = {}
 local player = Players.LocalPlayer
 local launch: TextButton
 local skip: TextButton
+local notice: TextLabel
 local marker: BillboardGui
 local highlight: Highlight
 local wasDone: boolean? = nil
@@ -34,25 +37,43 @@ local dailyShown = false
 local lastGateOpen = 0
 
 function Tutorial.mount(screen: ScreenGui)
-	launch = Make.button(Strings.get("ui.launch"), Theme.ACCENT, function()
-		Net.send("TutorialEvent", "launch")
-	end, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.62),
-		Size = UDim2.fromOffset(260, 90),
-		TextColor3 = Color3.fromRGB(60, 40, 0),
-		Visible = false,
-		Parent = screen,
-	})
-	skip = Make.button(Strings.get("ui.skip_tutorial"), Theme.ROW, function()
-		Net.send("SkipTutorial")
-	end, {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -100),
-		Size = UDim2.fromOffset(200, 36),
-		Visible = false,
-		Parent = screen,
-	})
+	launch = Locale.bind(
+		Layout.scaled(Make.button(Strings.get("ui.launch"), Theme.ACCENT, function()
+			Net.send("TutorialEvent", "launch")
+		end, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.62),
+			Size = UDim2.fromOffset(260, 90),
+			TextColor3 = Color3.fromRGB(60, 40, 0),
+			Visible = false,
+			Parent = screen,
+		})),
+		"ui.launch"
+	)
+	-- 첫 화면 아래 고지(팬메이드 오리지널). 출발 버튼과 함께만 보인다
+	notice = Locale.bind(
+		Layout.scaled(Make.label("", {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -8),
+			Size = UDim2.new(0.8, 0, 0, 22),
+			TextColor3 = Theme.SUB,
+			Visible = false,
+			Parent = screen,
+		})),
+		"ui.notice"
+	)
+	skip = Locale.bind(
+		Layout.scaled(Make.button(Strings.get("ui.skip_tutorial"), Theme.ROW, function()
+			Net.send("SkipTutorial")
+		end, {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -100),
+			Size = UDim2.fromOffset(220, Layout.BUTTON),
+			Visible = false,
+			Parent = screen,
+		})),
+		"ui.skip_tutorial"
+	)
 	marker = Make.new("BillboardGui", {
 		Name = "TutorialMarker",
 		Size = UDim2.fromOffset(90, 50),
@@ -120,6 +141,7 @@ local function update()
 	end
 	wasDone = tut.done
 	launch.Visible = not tut.done and tut.stepId == "launch"
+	notice.Visible = launch.Visible
 	skip.Visible = not tut.done
 
 	local target: Instance? = nil
