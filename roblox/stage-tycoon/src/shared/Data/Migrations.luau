@@ -8,8 +8,35 @@ local ProfileTemplate = require(script.Parent.ProfileTemplate)
 
 local Migrations = {}
 
+local Buildings = require(script.Parent.Parent.Config.Buildings)
+
+-- 이 서버보다 새 버전으로 저장된 데이터(롤백 배포 등)를 만났을 때 내는 오류 접두어
+Migrations.FUTURE_VERSION_ERROR = "future_version"
+
+local function hasProgress(data: any): boolean
+	if (tonumber(data.lifetimeFans) or 0) > 0 or (tonumber(data.rebirths) or 0) > 0 then
+		return true
+	end
+	if type(data.owned) == "table" then
+		for id in data.owned do
+			if not table.find(Buildings.STARTER, id) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- steps[n] 은 버전 n 데이터를 n+1 로 바꾼다.
-Migrations.steps = {} :: { [number]: (any) -> any }
+Migrations.steps = {
+	-- v1 → v2: 이미 진행한 유저에게 튜토리얼을 다시 보여 주지 않는다.
+	[1] = function(data: any): any
+		if hasProgress(data) then
+			data.tutorial = { step = 3, done = true }
+		end
+		return data
+	end,
+} :: { [number]: (any) -> any }
 
 local function reconcile(target: any, template: any)
 	for key, value in template do
@@ -34,6 +61,16 @@ function Migrations.run(data: any): any
 		return ProfileTemplate.new()
 	end
 	local version = tonumber(data.version) or 1
+	if version > ProfileTemplate.VERSION then
+		-- 낮은 버전 서버가 새 스키마를 덮어쓰지 않도록 로드를 거부한다(SessionStore 가 락을 풀고 실패 처리).
+		error(
+			("%s: data v%d > server v%d"):format(
+				Migrations.FUTURE_VERSION_ERROR,
+				version,
+				ProfileTemplate.VERSION
+			)
+		)
+	end
 	while version < ProfileTemplate.VERSION do
 		local step = Migrations.steps[version]
 		if step then

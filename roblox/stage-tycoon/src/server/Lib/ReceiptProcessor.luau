@@ -86,6 +86,23 @@ local function commit(target: any, source: any)
 	end
 end
 
+--[[
+	지급 함수는 양보(yield)하면 안 된다. 사본을 만든 뒤 양보하는 사이에 다른 구매·수집이 원본을 바꾸면
+	commit 이 그 변경을 덮어써 버리기 때문이다(동시 구매 경합). 양보하면 실패로 보고 아무것도 반영하지 않는다.
+]]
+local function runWithoutYield(handler: Handler, working: any, receipt: ReceiptInfo): (boolean, any, any)
+	local thread = coroutine.create(handler)
+	local resumed, granted, afterCommit = coroutine.resume(thread, working, receipt)
+	if not resumed then
+		return false, granted, nil
+	end
+	if coroutine.status(thread) ~= "dead" then
+		coroutine.close(thread)
+		return false, "handler yielded", nil
+	end
+	return true, granted, afterCommit
+end
+
 function ReceiptProcessor.process(self: ReceiptProcessor, receipt: ReceiptInfo): Decision
 	local purchaseId = tostring(receipt.PurchaseId)
 	if self.inFlight[purchaseId] then
@@ -111,7 +128,7 @@ function ReceiptProcessor.process(self: ReceiptProcessor, receipt: ReceiptInfo):
 		end
 
 		local working = deepCopy(profile)
-		local handled, granted, afterCommit = pcall(handler, working, receipt)
+		local handled, granted, afterCommit = runWithoutYield(handler, working, receipt)
 		if not handled or granted ~= true then
 			self.log(("grant failed for %s: %s"):format(purchaseId, tostring(granted)))
 			return "NotProcessedYet"

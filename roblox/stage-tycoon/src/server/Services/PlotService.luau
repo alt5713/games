@@ -123,11 +123,21 @@ function PlotService.onPlotReleased(callback: (Player, Model) -> ())
 	table.insert(releasedListeners, callback)
 end
 
+-- 캐릭터가 완전히 생성된 뒤(HumanoidRootPart 존재) 자기 플롯 스폰 패드 위로 옮긴다.
+-- 리스폰·재접속 모두 이 경로를 탄다. 이미 패드 근처면 옮기지 않는다(불필요한 순간이동 방지).
 local function teleportToPlot(player: Player, plot: Model)
 	local character = player.Character
 	local spawnPad = plot:FindFirstChild("Spawn") :: BasePart?
-	if character and spawnPad then
-		character:PivotTo(spawnPad.CFrame + Vector3.new(0, 4, 0))
+	if character == nil or spawnPad == nil then
+		return
+	end
+	local root = character:FindFirstChild("HumanoidRootPart") or character:WaitForChild("HumanoidRootPart", 5)
+	if root == nil or player.Character ~= character or plot:GetAttribute("OwnerUserId") ~= player.UserId then
+		return
+	end
+	local target = spawnPad.CFrame + Vector3.new(0, 4, 0)
+	if ((root :: BasePart).Position - target.Position).Magnitude > 8 then
+		character:PivotTo(target)
 	end
 end
 
@@ -147,11 +157,15 @@ local function onPlayerAdded(player: Player)
 	end
 	player:SetAttribute("PlotSlot", slot)
 
+	-- 리스폰은 Roblox 기본 경로(RespawnLocation)로 자기 플롯에서 하고, 순간이동은 보정용으로 한 번 더 한다.
+	if spawnPad and spawnPad:IsA("SpawnLocation") then
+		player.RespawnLocation = spawnPad
+	end
 	player.CharacterAdded:Connect(function()
 		task.defer(teleportToPlot, player, plot)
 	end)
 	if player.Character then
-		teleportToPlot(player, plot)
+		task.spawn(teleportToPlot, player, plot)
 	end
 	for _, callback in claimedListeners do
 		task.spawn(callback, player, plot)

@@ -22,13 +22,19 @@ export type Profile = {
 	receipts: { string },
 	lastSeen: number,
 	stats: { shows: number, draws: number, collects: number },
+	-- v2
+	firstJoinAt: number,
+	tutorial: { step: number, done: boolean },
+	playtime: { sessions: number, seconds: number, lastSessionDay: number, activeDays: number },
 }
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
 
 local ProfileTemplate = {}
 
-ProfileTemplate.VERSION = 1
+-- v1: 최초 스키마
+-- v2: 튜토리얼·첫 접속 시각·플레이 시간 지표 (기존 진행 유저는 튜토리얼 완료로 이관)
+ProfileTemplate.VERSION = 2
 
 function ProfileTemplate.new(): Profile
 	local owned = {}
@@ -51,6 +57,9 @@ function ProfileTemplate.new(): Profile
 		receipts = {},
 		lastSeen = 0,
 		stats = { shows = 0, draws = 0, collects = 0 },
+		firstJoinAt = 0,
+		tutorial = { step = 0, done = false },
+		playtime = { sessions = 0, seconds = 0, lastSessionDay = -1, activeDays = 0 },
 	}
 end
 

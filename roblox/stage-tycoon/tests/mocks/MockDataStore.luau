@@ -48,8 +48,14 @@ function MockDataStore:SetAsync(key, value)
 	self.data[key] = deepCopy(value)
 end
 
+-- beforeTransform(key) 를 지정하면 transform 직전에 호출된다(동시 요청 끼워 넣기용).
 function MockDataStore:UpdateAsync(key, transform)
 	self:_maybeFail()
+	local hook = self.beforeTransform
+	if hook then
+		self.beforeTransform = nil
+		hook(key)
+	end
 	local result = transform(deepCopy(self.data[key]))
 	if result == nil then
 		return nil
