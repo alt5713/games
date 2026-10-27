@@ -45,6 +45,8 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 		table.insert(shop, {
 			key = pass.key,
 			kind = "pass",
+			category = pass.kind,
+			priceStatus = pass.priceStatus,
 			name = pass.name,
 			desc = pass.desc,
 			price = pass.examplePriceRobux,
@@ -56,6 +58,8 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 		table.insert(shop, {
 			key = product.key,
 			kind = "product",
+			category = "cosmetic",
+			priceStatus = product.priceStatus,
 			name = product.name,
 			desc = product.desc,
 			price = product.examplePriceRobux,

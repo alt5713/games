@@ -191,7 +191,10 @@ end
 local function renderShop(state: { [string]: any })
 	note(Strings.get("ui.shop_note"), 0)
 	for i, item in state.shop do
-		local r = row(("%s · R$ %d"):format(item.name, item.price), i)
+		local priceLabel = if item.priceStatus == "final"
+			then ("R$ %d"):format(item.price)
+			else Strings.format("ui.price_example", { price = item.price })
+		local r = row(("%s · %s"):format(item.name, priceLabel), i)
 		if item.owned then
 			rowButton(r, Strings.get("ui.owned"), Theme.DISABLED, function() end)
 		elseif not item.ready then

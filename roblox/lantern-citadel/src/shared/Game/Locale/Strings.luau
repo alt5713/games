@@ -210,6 +210,8 @@ local texts: { [string]: string } = {
 	["ui.no_signs"] = "지금 도움 표식을 놓은 사람이 없어요.",
 	["ui.today_mod"] = "오늘의 태엽: {mod}",
 	["ui.best"] = "내 최고 {best}초 · 오늘 {today}초",
+	["ui.price_example"] = "R$ {price} (예시 가격)",
+	["ui.price_final"] = "R$ {price}",
 	["ui.shop_note"] = "외형만 바뀌어요. 능력치는 팔지 않아요. (가격은 예시 데이터)",
 	["ui.controls_text"] = "약공격 왼쪽 클릭 · 강공격 F · 구르기 Space · 가드 Shift(누르기) · 쳐내기 Q\n물약 R · 대상 고정 Tab/가운데 클릭 · 상호작용 E",
 }
