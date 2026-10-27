@@ -12,6 +12,7 @@ local order = {
 	require(Services.DataService),
 	require(Services.MonetizationService),
 	require(Services.PuzzleService),
+	require(Services.RetentionService),
 	require(Services.SandboxService),
 	require(Services.VersusService),
 	require(Services.LeaderboardService),

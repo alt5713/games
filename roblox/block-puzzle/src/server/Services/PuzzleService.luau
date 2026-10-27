@@ -173,6 +173,14 @@ local function teardown(player: Player)
 end
 
 function PuzzleService.leave(player: Player)
+	local session = sessions[player]
+	if session and session.level and not session.finished then
+		Bus.gameEvent:fire(
+			player,
+			"quit",
+			{ mode = session.mode, levelNumber = session.level.number, levelName = session.level.id }
+		)
+	end
 	forgetResume(player)
 	teardown(player)
 	PuzzleService.sync(player)
@@ -231,6 +239,7 @@ function PuzzleService.startLevel(
 		session.matchId = matchId
 		session.locked = true
 	end
+	Bus.gameEvent:fire(player, "opened", { mode = mode, levelNumber = level.number, levelName = level.id })
 	PuzzleService.sync(player)
 	return true
 end
@@ -286,6 +295,11 @@ local function complete(player: Player, session: Session)
 	if Progress.RESUME_MODES[session.mode] then
 		forgetResume(player)
 	end
+	Bus.gameEvent:fire(
+		player,
+		"cleared",
+		{ mode = session.mode, levelNumber = level.number, levelName = level.id, stars = score.stars }
+	)
 
 	local result: { [string]: any } = {
 		mode = session.mode,
@@ -432,6 +446,7 @@ function PuzzleService.start()
 				NetService.notify(player, "err." .. tostring(reason))
 				return
 			end
+			Bus.gameEvent:fire(player, "placed", { mode = session.mode, rotated = rot ~= 1 })
 			afterChange(player, session)
 		end
 	)

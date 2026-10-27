@@ -31,6 +31,7 @@ local texts: { [string]: string } = {
 	["err.like_self"] = "내 작품에는 좋아요를 누를 수 없어요.",
 	["err.empty_build"] = "빈 작품은 저장할 수 없어요.",
 	["err.need_pass"] = "스킨 팩이 필요해요.",
+	["err.need_invite"] = "친구를 초대하면 열리는 스킨이에요.",
 	["err.busy"] = "지금은 할 수 없어요. 진행 중인 판을 먼저 끝내 주세요.",
 	["err.versus_target"] = "그 친구는 지금 대결할 수 없어요.",
 	["err.versus_expired"] = "대결 초대가 끝났어요.",
@@ -52,6 +53,14 @@ local texts: { [string]: string } = {
 	["msg.new_pieces"] = "자유 모드에 새 조각이 생겼어요!",
 	["msg.hint_remove"] = "빨갛게 빛나는 조각을 빼 보세요.",
 	["msg.hint_place"] = "노랗게 빛나는 자리에 조각을 놓아 보세요.",
+	["msg.invite_reward"] = "초대한 친구가 들어왔어요! [우정 무지개] 스킨이 열렸어요.",
+	["msg.invite_friend_joined"] = "초대한 친구가 또 들어왔어요! 고마워요.",
+	["msg.invite_joined_reward"] = "친구 초대로 오셨네요! [우정 무지개] 스킨을 선물로 드려요.",
+	["tut.step1"] = "튜토리얼 1/3 · 아래 조각을 하나 골라 반투명 자리에 놓아 보세요.",
+	["tut.step2"] = "튜토리얼 2/3 · 반투명 자리를 모두 채워 레벨을 완성해 보세요.",
+	["tut.step3"] = "튜토리얼 3/3 · R(또는 돌리기 버튼)로 조각을 돌린 뒤 놓아 보세요.",
+	["tut.advanced"] = "잘했어요! 튜토리얼 {step}/{total} 완료",
+	["tut.done"] = "튜토리얼 끝! 선물로 힌트 +{hints}",
 	["shop.not_ready"] = "아직 준비 중인 상품이에요.",
 	["shop.owned"] = "이미 가지고 있어요.",
 
@@ -119,6 +128,8 @@ local texts: { [string]: string } = {
 	["ui.stage_rotation"] = "빙글빙글 공방",
 	["ui.stage_trap"] = "꾀돌이 공방",
 	["ui.stage_master"] = "마스터 공방",
+	["ui.skin_pack_note"] = "(스킨 팩)",
+	["ui.skin_invite_note"] = "(친구 초대 보너스)",
 }
 
 function Strings.get(key: string): string

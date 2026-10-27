@@ -3,7 +3,7 @@
 	조각 색상·재질 스킨(순수 데이터 — Roblox 타입 없이 RGB 숫자와 재질 이름만 둔다).
 	모든 스킨은 외형만 바꾼다. 색 14개는 조각 종류별(Pieces.colorIndex).
 	색약 사용자를 위해 조각 이름표·모양 차이도 함께 쓴다.
-	"basic"·"pastel" 은 무료, 나머지는 스킨 팩 패스.
+	"basic"·"pastel" 은 무료, "friend"(우정 무지개)는 친구 초대 보너스, 나머지는 스킨 팩 패스.
 ]]
 
 export type RGB = { number }
@@ -15,6 +15,7 @@ export type Skin = {
 	transparency: number,
 	palette: { RGB },
 	pass: string?,
+	unlock: string?, -- "invite": 친구 초대 보너스로 열림(외형만, 돈으로 살 수 없음)
 }
 
 local basicPalette: { RGB } = {
@@ -70,6 +71,25 @@ local skins: { Skin } = {
 		transparency = 0,
 		palette = basicPalette,
 		pass = "skin_pack",
+	},
+	{
+		key = "friend",
+		name = "우정 무지개",
+		material = "SmoothPlastic",
+		transparency = 0,
+		-- 조각 순서대로 무지개 색을 도는 프로시저럴 팔레트
+		palette = (function()
+			local out = {}
+			for i = 1, #basicPalette do
+				local h = (i - 1) / #basicPalette
+				local r = math.floor(255 * (0.5 + 0.5 * math.cos(2 * math.pi * h)))
+				local g = math.floor(255 * (0.5 + 0.5 * math.cos(2 * math.pi * (h - 1 / 3))))
+				local b = math.floor(255 * (0.5 + 0.5 * math.cos(2 * math.pi * (h - 2 / 3))))
+				out[i] = { math.max(60, r), math.max(60, g), math.max(60, b) }
+			end
+			return out
+		end)(),
+		unlock = "invite",
 	},
 	{
 		key = "wood",

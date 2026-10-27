@@ -122,9 +122,18 @@ function ProfileMigrations.prepare(data: any): ProfileTemplate.Profile
 		resume.elapsed = math.min(count(resume.elapsed), 24 * 3600)
 		resume.hintsUsed = count(resume.hintsUsed)
 	end
-	for _, key in { "sessions", "playSeconds", "daysPlayed" } do
+	for _, key in { "sessions", "playSeconds", "daysPlayed", "todaySeconds", "tenMinuteDays", "onboarding" } do
 		data.stats[key] = count(data.stats[key])
 	end
+	data.invite.referrals = count(data.invite.referrals)
+	data.invite.referredBy = count(data.invite.referredBy)
+	local friends = {}
+	for _, id in data.invite.friends do
+		if type(id) == "number" and #friends < 50 then
+			table.insert(friends, id)
+		end
+	end
+	data.invite.friends = friends
 	local receipts = {}
 	for _, id in data.receipts do
 		if type(id) == "string" then

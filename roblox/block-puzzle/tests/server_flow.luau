@@ -47,13 +47,16 @@ roblox.implementMethod("Model", "PivotTo", function() end)
 
 local playerAdded, playerRemoving = signal(), signal()
 local players = {}
-local function makePlayer(userId, name, character)
+local function makePlayer(userId, name, character, joinData)
 	return {
 		UserId = userId,
 		Name = name,
 		DisplayName = name,
 		Parent = {},
 		Character = character,
+		GetJoinData = function()
+			return joinData or {}
+		end,
 		kicked = nil,
 		Kick = function(self, reason)
 			self.kicked = reason
@@ -81,8 +84,46 @@ local marketplace = {
 	end,
 }
 
+-- AnalyticsService 기록기(진짜 API 와 같은 이름·인자)
+local analyticsLog = {}
+local function recorder(method)
+	return function(_self, player, ...)
+		table.insert(
+			analyticsLog,
+			{ method = method, userId = player and player.UserId, args = table.pack(...) }
+		)
+	end
+end
+local analyticsStub = {}
+for _, method in
+	{
+		"LogOnboardingFunnelStepEvent",
+		"LogFunnelStepEvent",
+		"LogCustomEvent",
+		"LogProgressionStartEvent",
+		"LogProgressionCompleteEvent",
+		"LogProgressionFailEvent",
+	}
+do
+	analyticsStub[method] = recorder(method)
+end
+local function analyticsCount(method, userId, first)
+	local n = 0
+	for _, e in analyticsLog do
+		if
+			e.method == method
+			and (userId == nil or e.userId == userId)
+			and (first == nil or e.args[1] == first)
+		then
+			n += 1
+		end
+	end
+	return n
+end
+
 local guidCounter = 0
 local stubs = {
+	AnalyticsService = analyticsStub,
 	Players = {
 		PlayerAdded = playerAdded,
 		PlayerRemoving = playerRemoving,
@@ -196,6 +237,7 @@ for _, name in
 		"DataService",
 		"MonetizationService",
 		"PuzzleService",
+		"RetentionService",
 		"SandboxService",
 		"VersusService",
 		"LeaderboardService",
@@ -548,6 +590,153 @@ check("pressing leave forgets the board in progress", function()
 	assert(DataService.get(C2).resume.levelId == "t03_stepping_stones")
 	Net.call(C2, "LeaveBoard")
 	assert(DataService.get(C2).resume.levelId == "", "cleared")
+end)
+
+check("tutorial: place -> clear -> rotated place, reward once, funnel steps once", function()
+	local D = makePlayer(104, "Dami")
+	table.insert(players, D)
+	playerAdded.fire(D)
+	task.wait()
+	local profile = DataService.get(D)
+	assert(profile.tutorial.step == 0 and not profile.tutorial.done, "fresh tutorial")
+	assert(profile.stats.sessions == 1, "session counted")
+	assert(analyticsCount("LogOnboardingFunnelStepEvent", 104, 1) == 1, "joined step")
+	assert(analyticsCount("LogCustomEvent", 104, "NewUserSession") == 1, "new user session event")
+	local tokens = profile.hints.tokens
+	Net.call(D, "StartLevel", "t01_first_piece")
+	Net.call(D, "Place", "bar2", 1, 0, 0, 0) -- 1 놓기 + 2 완성
+	task.wait()
+	assert(profile.tutorial.step == 2, "two steps, got " .. profile.tutorial.step)
+	Net.call(D, "StartLevel", "t02_little_tower")
+	Net.call(D, "Place", "cube", 1, 0, 0, 0) -- 회전 안 함 → 3단계 아님
+	assert(profile.tutorial.step == 2, "unrotated place does not finish step 3")
+	Net.call(D, "Place", "cube", 5, 0, 1, 0) -- 돌린 조각
+	task.wait()
+	assert(profile.tutorial.done and profile.tutorial.step == 3, "tutorial done")
+	assert(profile.hints.tokens == tokens + Tuning.TUTORIAL_REWARD_HINTS, "reward")
+	assert(Net.count(D, "Notify", "tut.done") == 1, "done notice once")
+	-- 다시 해도 보상·퍼널이 늘지 않는다
+	Net.call(D, "StartLevel", "t01_first_piece")
+	Net.call(D, "Place", "bar2", 1, 0, 0, 0)
+	task.wait()
+	assert(profile.hints.tokens == tokens + Tuning.TUTORIAL_REWARD_HINTS, "no second reward")
+	for step = 1, 4 do
+		assert(
+			analyticsCount("LogOnboardingFunnelStepEvent", 104, step) == 1,
+			"onboarding step " .. step .. " once"
+		)
+	end
+	assert(analyticsCount("LogProgressionStartEvent", 104, "Campaign") >= 2, "progression start")
+	assert(analyticsCount("LogProgressionCompleteEvent", 104, "Campaign") >= 2, "progression complete")
+	local state = (function()
+		local StateService = virtualRequire(Server.Services.StateService)
+		StateService.syncNow(D)
+		return Net.last(D, "StateSync")
+	end)()
+	assert(state.tutorial.done == true and state.tutorial.text == nil, "snapshot tutorial")
+end)
+
+check("session metrics: 10 minutes today logged once, session length on leave", function()
+	local D = players[#players]
+	local RetentionService = virtualRequire(Server.Services.RetentionService)
+	local profile = DataService.get(D)
+	profile.stats.todaySeconds = 595 -- 오늘 9분 55초 플레이한 것으로
+	task.wait(0.01)
+	RetentionService.tick(D)
+	-- 실제 시간 몇 ms 로는 10분을 넘지 않는다 → 직접 5초 더한다
+	local Retention = virtualRequire(Shared.Game.Retention)
+	local before = profile.stats.tenMinuteDays
+	local result = Retention.addPlayTime(profile, os.time(), 6)
+	assert(result.reachedTenMinutesToday and profile.stats.tenMinuteDays == before + 1, "10 min reached")
+	assert(not Retention.addPlayTime(profile, os.time(), 60).reachedTenMinutesToday, "only once a day")
+	D.Parent = nil
+	table.remove(players, table.find(players, D))
+	playerRemoving.fire(D)
+	task.wait()
+	assert(analyticsCount("LogCustomEvent", 104, "SessionLengthSeconds") == 1, "session length")
+	local saved = datastores[DataService.STORE_NAME].data.player_104.data
+	assert(saved.stats.sessions == 1 and saved.stats.tenMinuteDays >= 1, "stats saved")
+end)
+
+check("daily puzzle funnel: opened -> first piece -> cleared", function()
+	local E = makePlayer(105, "Eun")
+	table.insert(players, E)
+	playerAdded.fire(E)
+	task.wait()
+	Net.call(E, "StartDaily")
+	solveCurrent(E)
+	assert(analyticsCount("LogFunnelStepEvent", 105, "DailyPuzzle") == 3, "three daily steps")
+	Net.call(E, "LeaveBoard")
+	Net.call(E, "StartDaily")
+	assert(analyticsCount("LogFunnelStepEvent", 105, "DailyPuzzle") == 3, "same day not logged again")
+	Net.call(E, "LeaveBoard")
+end)
+
+check("invite bonus is cosmetic only: new friend and inviter get the friend skin", function()
+	local E = players[#players]
+	local inviterProfile = DataService.get(E)
+	local tokens, stars, skips = inviterProfile.hints.tokens, inviterProfile.levels, inviterProfile.skipTokens
+	assert(not inviterProfile.invite.rewarded)
+	Net.call(E, "SetSkin", "friend")
+	assert(Net.last(E, "Notify") == "err.need_invite", "locked before invite")
+	local F = makePlayer(106, "Fern", nil, { ReferredByPlayerId = 105 })
+	table.insert(players, F)
+	playerAdded.fire(F)
+	task.wait()
+	local friendProfile = DataService.get(F)
+	assert(friendProfile.invite.rewarded and friendProfile.invite.referredBy == 105, "joiner rewarded")
+	assert(inviterProfile.invite.rewarded and inviterProfile.invite.referrals == 1, "inviter credited")
+	assert(Net.count(E, "Notify", "msg.invite_reward") == 1, "inviter notified")
+	-- 외형만: 힌트·별·스킵은 그대로
+	assert(
+		inviterProfile.hints.tokens == tokens
+			and inviterProfile.levels == stars
+			and inviterProfile.skipTokens == skips
+	)
+	Net.call(E, "SetSkin", "friend")
+	assert(inviterProfile.skin == "friend", "friend skin usable")
+	-- 같은 친구가 다시 들어와도 한 번만 센다, 기존 유저는 초대 보상 없음
+	local RetentionService = virtualRequire(Server.Services.RetentionService)
+	RetentionService.credit(E, 106)
+	assert(inviterProfile.invite.referrals == 1, "same friend counted once")
+	local G = makePlayer(101, "Alice", nil, { ReferredByPlayerId = 105 }) -- 이미 플레이한 적 있는 유저
+	table.insert(players, G)
+	playerAdded.fire(G)
+	task.wait()
+	assert(DataService.get(G).invite.referredBy == 0, "returning user gets no referral")
+end)
+
+check("invite credit waits in a queue when the inviter is offline", function()
+	local H = makePlayer(107, "Hana", nil, { ReferredByPlayerId = 108 })
+	table.insert(players, H)
+	playerAdded.fire(H)
+	task.wait()
+	assert(DataService.get(H).invite.rewarded, "joiner rewarded right away")
+	local queue = datastores["StackWorkshopInvites_v1"]
+	assert(
+		queue and queue.data.inviter_108 and queue.data.inviter_108[1] == 107,
+		"queued for the offline inviter"
+	)
+	local I = makePlayer(108, "Ivy")
+	table.insert(players, I)
+	playerAdded.fire(I)
+	task.wait()
+	local profile = DataService.get(I)
+	assert(profile.invite.rewarded and profile.invite.referrals == 1, "credit claimed on next join")
+	assert(#queue.data.inviter_108 == 0, "queue emptied")
+end)
+
+check("analytics failures never break the game", function()
+	local RetentionService = virtualRequire(Server.Services.RetentionService)
+	local a = RetentionService.analytics()
+	local saved = analyticsStub.LogCustomEvent
+	analyticsStub.LogCustomEvent = function()
+		error("analytics down")
+	end
+	local Analytics = virtualRequire(Server.Engine.Analytics)
+	assert(Analytics.custom(a, players[1], "Test", 1) == false, "returns false")
+	assert(a.failed >= 1, "failure counted")
+	analyticsStub.LogCustomEvent = saved
 end)
 
 print(("FLOW OK: %d checks"):format(checks))

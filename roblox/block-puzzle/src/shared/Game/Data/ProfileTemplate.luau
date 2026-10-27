@@ -2,7 +2,7 @@
 --[[
 	플레이어 프로필(DataStore 에 저장되는 값). 버전이 바뀌면 ProfileMigrations 에 단계를 추가한다.
 	  v1: 첫 버전
-	  v2: tutorialDone(불리언) → tutorial{ step, done }, 진행 중인 판 resume, 세션 지표 stats
+	  v2: tutorialDone(불리언) → tutorial{ step, done }, 진행 중인 판 resume, 세션 지표 stats, 친구 초대 invite
 ]]
 
 export type LevelRecord = {
@@ -35,7 +35,14 @@ export type Stats = {
 	firstDay: number,
 	lastDay: number,
 	daysPlayed: number,
+	todayDay: number,
+	todaySeconds: number,
+	tenMinuteDays: number,
+	onboarding: number, -- 기록한 온보딩 퍼널 최고 단계
 }
+
+-- 친구 초대 보너스(외형만): rewarded = 우정 스킨 열림
+export type Invite = { rewarded: boolean, referrals: number, referredBy: number, friends: { number } }
 
 export type Profile = {
 	version: number,
@@ -52,6 +59,7 @@ export type Profile = {
 	tutorial: { step: number, done: boolean },
 	resume: Resume,
 	stats: Stats,
+	invite: Invite,
 	receipts: { string },
 }
 
@@ -87,7 +95,18 @@ function ProfileTemplate.new(): Profile
 		skin = "basic",
 		tutorial = { step = 0, done = false },
 		resume = ProfileTemplate.emptyResume(),
-		stats = { sessions = 0, playSeconds = 0, firstDay = -1, lastDay = -1, daysPlayed = 0 },
+		stats = {
+			sessions = 0,
+			playSeconds = 0,
+			firstDay = -1,
+			lastDay = -1,
+			daysPlayed = 0,
+			todayDay = -1,
+			todaySeconds = 0,
+			tenMinuteDays = 0,
+			onboarding = 0,
+		},
+		invite = { rewarded = false, referrals = 0, referredBy = 0, friends = {} },
 		receipts = {},
 	}
 end

@@ -10,6 +10,7 @@
 	  boardLeft(player, mode)            : 판에서 나감
 	  publishedChanged(player)           : 전시 작품이 바뀜
 	  weeklyRecord(player, tenths)       : 주간 대결 개인 최고 기록 갱신
+	  gameEvent(player, name, data)      : 퍼즐 행동 지표(opened · placed · cleared · quit) → RetentionService
 ]]
 
 export type Signal = {
@@ -47,5 +48,6 @@ return {
 	boardLeft = newSignal(),
 	publishedChanged = newSignal(),
 	weeklyRecord = newSignal(),
+	gameEvent = newSignal(),
 	newSignal = newSignal,
 }

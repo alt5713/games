@@ -310,6 +310,14 @@ check("Client UI mounts and renders every screen", function()
 	Store.leaderboard =
 		{ week = 1, levelId = Levels.list[21].id, rows = { { rank = 1, name = "Tester", time = 42.5 } } }
 	Hud.render(state)
+	local Strings = virtualRequire(Shared.Game.Locale.Strings)
+	local banner = screen:FindFirstChild("Tutorial")
+	assert(banner and banner.Visible and banner.Text == Strings.get("tut.step1"), "tutorial banner step 1")
+	local done = ProfileTemplate.new()
+	done.tutorial = { step = 3, done = true }
+	Hud.render(Snapshot.build(done, { now = 1800000000, passes = {} }))
+	assert(not banner.Visible, "banner hidden after tutorial")
+	Hud.render(state)
 	for _, name in { "levels", "challenges", "versus", "showcase", "skins", "shop" } do
 		Menus.open(name)
 	end

@@ -280,13 +280,18 @@ local function renderSkins()
 	end
 	for i, skin in Skins.list do
 		local r = row(50, i)
-		local locked = skin.pass ~= nil and not state.passes[skin.pass]
+		local inviteLocked = skin.unlock == "invite" and not (state.invite and state.invite.rewarded)
+		local locked = (skin.pass ~= nil and not state.passes[skin.pass]) or inviteLocked
 		Make.new("Frame", {
 			Size = UDim2.fromOffset(38, 38),
 			BackgroundColor3 = Color3.fromRGB(skin.palette[3][1], skin.palette[3][2], skin.palette[3][3]),
 			Parent = r,
 		}, { Make.corner(8) })
-		Make.label(skin.name .. (if locked then "  (스킨 팩)" else ""), {
+		local lockNote = if inviteLocked
+			then "  " .. Strings.get("ui.skin_invite_note")
+			elseif locked then "  " .. Strings.get("ui.skin_pack_note")
+			else ""
+		Make.label(skin.name .. lockNote, {
 			Size = UDim2.new(0.5, 0, 1, 0),
 			Position = UDim2.fromOffset(48, 0),
 			TextXAlignment = Enum.TextXAlignment.Left,

@@ -9,6 +9,7 @@ return table.freeze({
 	PANEL = Color3.fromRGB(52, 58, 98),
 	ROW = Color3.fromRGB(68, 76, 124),
 	TEXT = Color3.fromRGB(255, 255, 255),
+	TEXT_DARK = Color3.fromRGB(40, 36, 20),
 	SUB = Color3.fromRGB(200, 208, 240),
 	ACCENT = Color3.fromRGB(255, 205, 80),
 	GOOD = Color3.fromRGB(90, 200, 130),

@@ -5,6 +5,7 @@
 
 local Levels = require(script.Parent.Parent.Levels)
 local Progress = require(script.Parent.Progress)
+local Retention = require(script.Parent.Retention)
 local ProfileTemplate = require(script.Parent.Data.ProfileTemplate)
 local Sandbox = require(script.Parent.Sandbox)
 local Tuning = require(script.Parent.Config.Tuning)
@@ -58,8 +59,14 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 		skin = Progress.skinFor(profile, ctx.passes),
 		passes = table.clone(ctx.passes),
 		unlockedPieces = Progress.unlockedPieces(profile),
-		tutorial = { step = profile.tutorial.step, done = profile.tutorial.done },
+		tutorial = {
+			step = profile.tutorial.step,
+			total = Retention.TUTORIAL_STEPS,
+			done = profile.tutorial.done,
+			text = Retention.tutorialText(profile),
+		},
 		tutorialDone = profile.tutorial.done,
+		invite = { rewarded = profile.invite.rewarded, referrals = profile.invite.referrals },
 	}
 end
 

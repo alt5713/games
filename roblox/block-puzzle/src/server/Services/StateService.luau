@@ -58,9 +58,9 @@ function StateService.start()
 		if profile == nil then
 			return
 		end
-		local ok = Progress.setSkin(profile, key, MonetizationService.passesFor(player))
+		local ok, reason = Progress.setSkin(profile, key, MonetizationService.passesFor(player))
 		if not ok then
-			NetService.notify(player, "err.need_pass")
+			NetService.notify(player, if reason == "need_invite" then "err.need_invite" else "err.need_pass")
 			return
 		end
 		Bus.dirty:fire(player)

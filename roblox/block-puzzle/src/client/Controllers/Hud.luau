@@ -16,6 +16,7 @@ local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 local Hud = {}
 
 local statsLabel: TextLabel
+local tutorialLabel: TextLabel
 local menu: Frame
 local handlers: { [string]: () -> () } = {}
 
@@ -35,6 +36,13 @@ function Hud.render(state: { [string]: any })
 		hintText,
 		Strings.format("ui.streak", { streak = state.daily.streak })
 	)
+	-- 튜토리얼 3단계 안내(끝나면 숨김). 서버가 실제 행동으로 단계를 판정한다.
+	local tutorial = state.tutorial
+	local text = tutorial and not tutorial.done and tutorial.text
+	tutorialLabel.Visible = text ~= nil and text ~= false
+	if tutorialLabel.Visible then
+		tutorialLabel.Text = Strings.get(text :: string)
+	end
 end
 
 function Hud.setPlaying(playing: boolean)
@@ -52,6 +60,21 @@ function Hud.mount(screen: ScreenGui)
 	})
 	Make.corner(10).Parent = statsLabel
 	Make.padding(6).Parent = statsLabel
+
+	tutorialLabel = Make.label("", {
+		Name = "Tutorial",
+		Size = UDim2.new(0.6, 0, 0, 44),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 64),
+		BackgroundTransparency = 0.15,
+		BackgroundColor3 = Theme.ACCENT,
+		TextColor3 = Theme.TEXT_DARK,
+		TextWrapped = true,
+		Visible = false,
+		Parent = screen,
+	})
+	Make.corner(12).Parent = tutorialLabel
+	Make.padding(6).Parent = tutorialLabel
 
 	menu = Make.new("Frame", {
 		Name = "Menu",

@@ -85,10 +85,6 @@ function Progress.recordClear(
 	if r.bestPieces == 0 or run.pieces < r.bestPieces then
 		r.bestPieces = run.pieces
 	end
-	if level.number >= 3 then
-		profile.tutorial.step = math.max(profile.tutorial.step, 3)
-		profile.tutorial.done = true
-	end
 	return { firstClear = firstClear, improved = r.stars > before, gained = r.stars - before, stars = r.stars }
 end
 
@@ -347,13 +343,29 @@ end
 
 -- ── 스킨 ────────────────────────────────────────────────
 
+-- 반환: 쓸 수 있는지, 못 쓰면 이유("need_pass" | "need_invite")
+function Progress.skinAvailable(
+	profile: Profile,
+	skin: Skins.Skin,
+	passes: { [string]: boolean }
+): (boolean, string?)
+	if skin.pass and not passes[skin.pass] then
+		return false, "need_pass"
+	end
+	if skin.unlock == "invite" and not profile.invite.rewarded then
+		return false, "need_invite"
+	end
+	return true, nil
+end
+
 function Progress.setSkin(profile: Profile, key: string, passes: { [string]: boolean }): (boolean, string?)
 	local skin = Skins.byKey[key]
 	if skin == nil then
 		return false, "unknown"
 	end
-	if skin.pass and not passes[skin.pass] then
-		return false, "need_pass"
+	local ok, reason = Progress.skinAvailable(profile, skin, passes)
+	if not ok then
+		return false, reason
 	end
 	profile.skin = key
 	return true, nil
@@ -361,7 +373,7 @@ end
 
 function Progress.skinFor(profile: Profile, passes: { [string]: boolean }): string
 	local skin = Skins.byKey[profile.skin]
-	if skin == nil or (skin.pass and not passes[skin.pass]) then
+	if skin == nil or not Progress.skinAvailable(profile, skin, passes) then
 		return Skins.DEFAULT
 	end
 	return skin.key

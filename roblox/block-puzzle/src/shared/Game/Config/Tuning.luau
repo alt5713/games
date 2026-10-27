@@ -7,6 +7,8 @@ return table.freeze({
 	CELL = 3, -- 칸 하나의 크기(Roblox 길이 단위)
 	FREE_HINTS_PER_DAY = 3,
 	DAILY_REWARD_HINTS = 1, -- 오늘의 퍼즐 첫 완성 보상(무료 지급)
+	TUTORIAL_REWARD_HINTS = 1, -- 튜토리얼 3단계를 마치면 무료 지급
+	PLAYTIME_TICK = 30, -- 플레이 시간 집계 간격(초)
 	AUTOSAVE_SECONDS = 90,
 	SYNC_THROTTLE = 0.2,
 
