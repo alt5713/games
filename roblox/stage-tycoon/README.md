@@ -51,6 +51,7 @@ tests/vendor/testez                         TestEZ 0.4.1 사본 (Roblox/testez@2
 
 - [x] Phase 1 — 툴체인·CI 스크립트·빈 플롯 배정 (`PlotAllocator`, `PlotService`)
 - [x] Phase 2 — 플롯 시스템(서버 권위), 건설 버튼·드로퍼·컨베이어 경제 모델
+- [x] Phase 3 — 세션 락 저장(`SessionStore`), 마이그레이션, 리버스·오프라인 계산식
 
 ## 게임 구조
 
@@ -70,3 +71,21 @@ tests/vendor/testez                         TestEZ 0.4.1 사본 (Roblox/testez@2
 - 플레이어는 플롯의 수집기 패드(ProximityPrompt) 또는 HUD 버튼으로 수집한다. 자동 수집 패스는 바로 입금.
 - 건설 버튼은 플롯 앞쪽에 다음 3개까지 ProximityPrompt 패드로 표시된다(모바일·콘솔 동일 조작).
 - 모든 판정은 `BuildRules`(서버). 클라이언트는 `StateSync` 스냅샷만 받는다.
+
+### 데이터 저장 (Phase 3)
+
+ProfileStore 의존성 대신 같은 원리의 최소 구현 `src/server/Lib/SessionStore.luau` 를 쓴다(주입식, 목으로 테스트).
+
+- 레코드: `{ data, meta = { lock = { jobId, time }, createdAt, updatedAt, saveCount } }` — DataStore `PlayerData_v1`, 키 `player_<UserId>`
+- 로드: `UpdateAsync` 로 락 획득. 다른 서버의 락이 30분 이내면 재시도(최대 6회, 점증 대기), 30분이 지난 락(크래시)은 가져온다. 실패 시 킥.
+- 저장: 락이 우리 것일 때만 기록. 다른 서버가 가져갔다면 `lost` 처리 후 킥(덮어쓰기 방지). 60초 자동 저장, 퇴장·`BindToClose` 시 저장+해제.
+- `Migrations.run`: 버전 단계 변환 + 템플릿 기본값 보정 + 숫자 필드 방어(NaN·음수).
+
+### 리버스·오프라인 (예시 데이터)
+
+| 항목 | 계산식 |
+| --- | --- |
+| 리버스 필요 팬 | 1,000,000 × 5^리버스횟수 |
+| 리버스 배수 | 1 + 0.5 × 리버스횟수 |
+| 리버스 시 초기화 | 팬, 수집기, 건물, 건설 (연습생·누적 팬·출석·영수증 유지) |
+| 오프라인 보상 | min(비운 시간, 8시간) × 초당 팬 × 0.25 (1분 미만 제외) |

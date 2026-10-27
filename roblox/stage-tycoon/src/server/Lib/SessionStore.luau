@@ -1,0 +1,179 @@
+--!strict
+--[[
+	세션 락 DataStore 래퍼 (ProfileStore 와 같은 원리를 최소 구현).
+
+	레코드 형태: { data = <프로필>, meta = { lock = { jobId, time }?, createdAt, updatedAt, saveCount } }
+
+	- load: UpdateAsync 로 락을 잡는다. 다른 서버가 lockTimeout 안에 잡고 있으면 재시도하고,
+	        그보다 오래된 락(서버 크래시)은 가져온다.
+	- save: 락이 여전히 우리 것일 때만 기록한다. 아니면 세션을 lost 로 표시하고 기록하지 않는다.
+	- release=true 로 저장하면 락을 푼다(플레이어 퇴장·서버 종료).
+
+	Roblox API 는 생성자에 주입하므로 tests/mocks 로 헤드리스 테스트한다.
+]]
+
+export type DataStoreLike = {
+	UpdateAsync: (self: any, key: string, transform: (any) -> any) -> any,
+}
+
+export type Options = {
+	store: DataStoreLike,
+	jobId: string,
+	now: () -> number,
+	wait: ((number) -> ())?,
+	lockTimeout: number?,
+	loadAttempts: number?,
+	retryDelay: number?,
+	saveAttempts: number?,
+}
+
+export type Session = {
+	key: string,
+	data: any,
+	active: boolean,
+	lost: boolean,
+	loadedAt: number,
+}
+
+export type SessionStore = {
+	store: DataStoreLike,
+	jobId: string,
+	now: () -> number,
+	wait: (number) -> (),
+	lockTimeout: number,
+	loadAttempts: number,
+	retryDelay: number,
+	saveAttempts: number,
+}
+
+local SessionStore = {}
+
+local function deepCopy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for k, v in value do
+		copy[k] = deepCopy(v)
+	end
+	return copy
+end
+
+SessionStore.deepCopy = deepCopy
+
+function SessionStore.new(options: Options): SessionStore
+	return {
+		store = options.store,
+		jobId = options.jobId,
+		now = options.now,
+		wait = options.wait or function() end,
+		lockTimeout = options.lockTimeout or 30 * 60,
+		loadAttempts = options.loadAttempts or 6,
+		retryDelay = options.retryDelay or 3,
+		saveAttempts = options.saveAttempts or 3,
+	}
+end
+
+--[[
+	락을 잡고 데이터를 읽는다. 새 유저면 makeDefault() 를 쓴다.
+	prepare(data) 는 마이그레이션·기본값 보정 훅이다.
+	반환: Session 또는 nil, 실패 사유("locked" | "error")
+]]
+function SessionStore.load(
+	self: SessionStore,
+	key: string,
+	makeDefault: () -> any,
+	prepare: ((any) -> any)?
+): (Session?, string?)
+	local lastReason = "error"
+	for attempt = 1, self.loadAttempts do
+		local outcome = "error"
+		local now = self.now()
+		local ok, result = pcall(function()
+			return self.store:UpdateAsync(key, function(record)
+				record = record or { data = nil, meta = { createdAt = now, saveCount = 0 } }
+				record.meta = record.meta or { createdAt = now, saveCount = 0 }
+				local lock = record.meta.lock
+				if lock and lock.jobId ~= self.jobId and now - (lock.time or 0) < self.lockTimeout then
+					outcome = "locked"
+					return nil
+				end
+				record.meta.lock = { jobId = self.jobId, time = now }
+				outcome = "ok"
+				return record
+			end)
+		end)
+
+		if ok and outcome == "ok" and type(result) == "table" then
+			local data = result.data
+			if data == nil then
+				data = makeDefault()
+			end
+			if prepare then
+				data = prepare(data)
+			end
+			return {
+				key = key,
+				data = data,
+				active = true,
+				lost = false,
+				loadedAt = now,
+			},
+				nil
+		end
+
+		lastReason = if outcome == "locked" then "locked" else "error"
+		if attempt < self.loadAttempts then
+			self.wait(self.retryDelay * attempt)
+		end
+	end
+	return nil, lastReason
+end
+
+--[[
+	저장한다. release=true 면 락을 풀고 세션을 비활성화한다.
+	반환: 성공 여부
+]]
+function SessionStore.save(self: SessionStore, session: Session, release: boolean?): boolean
+	if not session.active then
+		return false
+	end
+	for attempt = 1, self.saveAttempts do
+		local now = self.now()
+		local stillOurs = false
+		local payload = deepCopy(session.data)
+		local ok = pcall(function()
+			self.store:UpdateAsync(session.key, function(record)
+				local lock = record and record.meta and record.meta.lock
+				if lock == nil or lock.jobId ~= self.jobId then
+					stillOurs = false
+					return nil
+				end
+				stillOurs = true
+				record.data = payload
+				record.meta.updatedAt = now
+				record.meta.saveCount = (record.meta.saveCount or 0) + 1
+				record.meta.lock = if release then nil else { jobId = self.jobId, time = now }
+				return record
+			end)
+		end)
+		if ok then
+			if not stillOurs then
+				-- 다른 서버가 락을 가져갔다. 더 이상 이 세션으로 덮어쓰지 않는다.
+				session.lost = true
+				session.active = false
+				return false
+			end
+			if release then
+				session.active = false
+			end
+			return true
+		end
+		if attempt < self.saveAttempts then
+			self.wait(attempt)
+		end
+	end
+	return false
+end
+
+return SessionStore

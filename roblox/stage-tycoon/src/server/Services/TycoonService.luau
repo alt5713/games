@@ -14,7 +14,9 @@ local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
 local BuildRules = require(ReplicatedStorage.Shared.Tycoon.BuildRules)
 local Format = require(ReplicatedStorage.Shared.Economy.Format)
 local Income = require(ReplicatedStorage.Shared.Economy.Income)
+local Offline = require(ReplicatedStorage.Shared.Economy.Offline)
 local ProfileTemplate = require(ReplicatedStorage.Shared.Data.ProfileTemplate)
+local Rebirth = require(ReplicatedStorage.Shared.Economy.Rebirth)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Locale.Strings)
 
@@ -321,6 +323,9 @@ function TycoonService.snapshot(player: Player, profile: Profile): { [string]: a
 			remaining = math.max(0, profile.construction.finishAt - os.time()),
 		},
 		rebirths = profile.rebirths,
+		rebirthCost = Rebirth.cost(profile.rebirths),
+		rebirthNextMultiplier = Rebirth.multiplier(profile.rebirths + 1),
+		lifetimeFans = profile.lifetimeFans,
 		autoCollect = TycoonService.isAutoCollect(player, profile),
 		drops = lastDrops[player] or {},
 		serverTime = os.time(),
@@ -368,6 +373,33 @@ function TycoonService.collect(player: Player): number
 	return amount
 end
 
+function TycoonService.rebirth(player: Player): boolean
+	local profile = PlayerDataService.get(player)
+	if profile == nil then
+		return false
+	end
+	if not Rebirth.apply(profile) then
+		NetService.notify(player, "err.rebirth_funds")
+		return false
+	end
+	NetService.notify(player, "msg.rebirth_done", { value = Rebirth.multiplier(profile.rebirths) })
+	TycoonService.render(player)
+	TycoonService.sync(player)
+	task.spawn(PlayerDataService.saveNow, player)
+	return true
+end
+
+-- 입장 시 1회: 자리를 비운 동안의 팬 지급
+local function grantOffline(player: Player, profile: Profile)
+	local perSecond = Income.perSecond(profile.owned, TycoonService.multiplierFor(player, profile))
+	local reward = Offline.reward(perSecond, profile.lastSeen, os.time())
+	profile.lastSeen = os.time()
+	if reward > 0 then
+		TycoonService.bank(profile, reward)
+		NetService.notify(player, "ui.offline", { amount = Format.short(reward) })
+	end
+end
+
 local function tickPlayer(player: Player, profile: Profile, dt: number)
 	if BuildRules.updateConstruction(profile, os.time()) then
 		TycoonService.render(player)
@@ -398,12 +430,32 @@ function TycoonService.start()
 	NetService.on(Remotes.ToServer.RequestSync, function(player)
 		TycoonService.sync(player)
 	end)
+	NetService.on(Remotes.ToServer.Rebirth, function(player)
+		TycoonService.rebirth(player)
+	end)
+
+	TycoonService.addMultiplierProvider(function(_, profile)
+		return Rebirth.multiplier(profile.rebirths)
+	end)
+	PlayerDataService.onBeforeSave(function(_, profile)
+		profile.lastSeen = os.time()
+	end)
 
 	PlotService.onPlotClaimed(function(player)
 		-- 프로필 로드를 기다린 뒤 렌더 (로드 실패 시 PlayerDataService 가 킥)
 		while player.Parent and PlayerDataService.get(player) == nil do
 			task.wait(0.2)
 		end
+		local profile = PlayerDataService.get(player)
+		if profile == nil then
+			return
+		end
+		-- 다른 서비스(게임 패스 캐시 등)가 배수를 준비할 시간을 잠깐 준다.
+		task.wait(1)
+		if player.Parent == nil then
+			return
+		end
+		grantOffline(player, profile)
 		TycoonService.render(player)
 		TycoonService.sync(player)
 	end)
