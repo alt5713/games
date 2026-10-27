@@ -1,0 +1,20 @@
+# 테스트 전용 글로벌 (TestEZ 호환 러너 + 로더/모킹)
+---
+base: luau
+name: testez
+globals:
+  describe: { args: [{ type: string }, { type: function }] }
+  it: { args: [{ type: string }, { type: function }] }
+  itSKIP: { args: [{ type: string }, { type: function }] }
+  itFOCUS: { args: [{ type: string }, { type: function }] }
+  beforeEach: { args: [{ type: function }] }
+  afterEach: { args: [{ type: function }] }
+  beforeAll: { args: [{ type: function }] }
+  afterAll: { args: [{ type: function }] }
+  expect: { args: [{ type: any }] }
+  Loader: { any: true }
+  Mocks: { any: true }
+  Vector3: { any: true }
+  Vector2: { any: true }
+  CFrame: { any: true }
+  Color3: { any: true }

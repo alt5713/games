@@ -1,0 +1,11 @@
+[package]
+name = "starroad/neon-beat-td"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+private = true
+
+# 런타임 의존성 없음: DataStore 래퍼는 src/server/Services/DataService.luau 에 직접 구현.
+
+[dev-dependencies]
+TestEZ = "roblox/testez@0.4.1"

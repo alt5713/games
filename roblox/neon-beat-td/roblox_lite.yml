@@ -1,0 +1,37 @@
+# selene 표준 라이브러리 정의 (오프라인 환경용 최소 Roblox 글로벌).
+# 네트워크가 되는 환경에서는 `selene generate-roblox-std` 후 selene.toml 의 std 를 "roblox" 로 바꿔도 된다.
+---
+base: luau
+name: roblox_lite
+globals:
+  game: { any: true }
+  workspace: { any: true }
+  script: { any: true }
+  plugin: { any: true }
+  shared: { any: true }
+  Enum: { any: true }
+  Instance: { any: true }
+  Vector3: { any: true }
+  Vector2: { any: true }
+  CFrame: { any: true }
+  Color3: { any: true }
+  ColorSequence: { any: true }
+  ColorSequenceKeypoint: { any: true }
+  NumberSequence: { any: true }
+  NumberSequenceKeypoint: { any: true }
+  NumberRange: { any: true }
+  UDim: { any: true }
+  UDim2: { any: true }
+  Rect: { any: true }
+  TweenInfo: { any: true }
+  RaycastParams: { any: true }
+  OverlapParams: { any: true }
+  Random: { any: true }
+  DateTime: { any: true }
+  Font: { any: true }
+  task: { any: true }
+  tick: { any: true }
+  time: { any: true }
+  warn: { any: true }
+  typeof: { any: true }
+  utf8: { any: true }
