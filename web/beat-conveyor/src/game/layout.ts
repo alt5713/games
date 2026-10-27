@@ -84,8 +84,8 @@ export function pathToScreen(l: Layout, gx: number, gy: number, width: number, h
 
 /** 레인 안에서 depth 번째 로봇의 중심과 반지름. 0번(맨 앞)이 가장 크다. */
 export function laneSlot(lane: Rect, depth: number): { x: number; y: number; r: number; visible: boolean } {
-  const sizes = [44, 30, 26, 22];
-  const offs = [56, 142, 202, 252];
+  const sizes = [44, 32, 27];
+  const offs = [56, 146, 210];
   const d = Math.min(depth, sizes.length - 1);
   return { x: lane.x + lane.w / 2, y: lane.y + offs[d], r: Math.min(sizes[d], lane.w * 0.4), visible: depth < sizes.length };
 }

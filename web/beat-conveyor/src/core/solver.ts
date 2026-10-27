@@ -1,4 +1,4 @@
-import type { Side } from './board';
+import type { Board, Side } from './board';
 import { GameEngine, type LaunchSource } from './engine';
 import type { LevelData } from './level';
 import { PALETTE } from './palette';
@@ -7,8 +7,11 @@ const SIDES: Side[] = ['bottom', 'right', 'top', 'left'];
 
 /** 색별 '사격 기회' 수: 어느 면의 어느 줄에서 처음 보이는 블록이 그 색인 경우의 수. */
 export function shotOpportunities(engine: GameEngine): number[] {
+  return shotOpportunitiesOnBoard(engine.board);
+}
+
+export function shotOpportunitiesOnBoard(b: Board): number[] {
   const out = new Array(PALETTE.length).fill(0);
-  const b = engine.board;
   for (const side of SIDES) {
     const n = side === 'bottom' || side === 'top' ? b.width : b.height;
     for (let i = 0; i < n; i++) {

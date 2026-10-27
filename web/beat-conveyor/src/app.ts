@@ -6,7 +6,7 @@ import { sound } from './game/audio';
 import { GameScene } from './game/GameScene';
 import { VIEW_H, VIEW_W } from './game/layout';
 import { clear, h } from './ui/dom';
-import samples from './data/sample-levels.json';
+import levelsJson from './data/levels.json';
 
 declare global {
   interface Window {
@@ -28,7 +28,7 @@ export class App {
   private ui: HTMLDivElement;
   private game!: Phaser.Game;
   private scene!: GameScene;
-  private levels: LevelData[] = samples as LevelData[];
+  private levels: LevelData[] = levelsJson as LevelData[];
   private levelIndex = 0;
   private screen = 'boot';
   private hud: HTMLDivElement | null = null;
@@ -75,6 +75,8 @@ export class App {
       });
     });
     this.installDebugHook();
+    const q = new URLSearchParams(location.search).get('level');
+    if (q && Number(q) >= 1 && Number(q) <= this.levels.length) this.levelIndex = Number(q) - 1;
     this.showTitle();
   }
 

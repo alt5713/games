@@ -308,7 +308,7 @@ export class GameScene extends Phaser.Scene {
         const s = laneSlot(L.lanes[li], depth);
         place(r, 'lane', s.x, s.y, s.r, s.visible);
       });
-      const hidden = lane.length - 4;
+      const hidden = lane.length - 3;
       this.laneMore[li]?.setText(hidden > 0 ? `+${hidden}` : '');
     });
     e.slots.forEach((r, i) => {
