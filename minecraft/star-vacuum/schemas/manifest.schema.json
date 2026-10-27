@@ -1,0 +1,83 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Bedrock pack manifest (format_version 2) — subset used by this add-on",
+  "type": "object",
+  "required": ["format_version", "header", "modules"],
+  "properties": {
+    "format_version": { "const": 2 },
+    "header": {
+      "type": "object",
+      "required": ["name", "description", "uuid", "version", "min_engine_version"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "uuid": { "$ref": "#/definitions/uuid" },
+        "version": { "$ref": "#/definitions/semver3" },
+        "min_engine_version": { "$ref": "#/definitions/semver3" }
+      }
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["type", "uuid", "version"],
+        "properties": {
+          "type": { "enum": ["data", "resources", "script"] },
+          "uuid": { "$ref": "#/definitions/uuid" },
+          "version": { "$ref": "#/definitions/semver3" },
+          "language": { "const": "javascript" },
+          "entry": { "type": "string", "pattern": "^scripts/.+\\.js$" }
+        },
+        "if": { "properties": { "type": { "const": "script" } } },
+        "then": { "required": ["language", "entry"] }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["module_name", "version"],
+            "additionalProperties": false,
+            "properties": {
+              "module_name": { "enum": ["@minecraft/server", "@minecraft/server-ui"] },
+              "version": {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d+\\.\\d+$",
+                "$comment": "Stable versions only: no -beta / -rc / -preview suffix."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["uuid", "version"],
+            "additionalProperties": false,
+            "properties": {
+              "uuid": { "$ref": "#/definitions/uuid" },
+              "version": { "$ref": "#/definitions/semver3" }
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "maxItems": 0,
+      "$comment": "No experimental capabilities: the add-on must run with all experiments off."
+    }
+  },
+  "definitions": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "semver3": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 0 },
+      "minItems": 3,
+      "maxItems": 3
+    }
+  }
+}

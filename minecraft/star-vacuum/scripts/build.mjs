@@ -1,0 +1,55 @@
+// Bundles the TypeScript entry with esbuild, assembles both packs and zips them
+// into dist/star-vacuum.mcaddon (a plain zip with one folder per pack).
+import { build } from "esbuild";
+import { zipSync } from "fflate";
+import {
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const out = join(root, "build");
+const dist = join(root, "dist");
+const PACKS = { BP: "star_vacuum_BP", RP: "star_vacuum_RP" };
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(dist, { recursive: true });
+for (const [src, name] of Object.entries(PACKS))
+  cpSync(join(root, "packs", src), join(out, name), { recursive: true });
+
+await build({
+  entryPoints: [join(root, "src/main.ts")],
+  outfile: join(out, PACKS.BP, "scripts/main.js"),
+  bundle: true,
+  format: "esm",
+  target: "es2020",
+  platform: "neutral",
+  external: ["@minecraft/server", "@minecraft/server-ui"],
+  legalComments: "none",
+  logLevel: "warning",
+});
+
+function collect(dir) {
+  return readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    return statSync(p).isDirectory() ? collect(p) : [p];
+  });
+}
+// Fixed timestamp keeps the archive byte-identical between builds of the same sources.
+const mtime = new Date("2026-01-01T00:00:00Z");
+const files = Object.fromEntries(
+  collect(out).map((p) => [relative(out, p).split("\\").join("/"), [readFileSync(p), { mtime }]]),
+);
+const zip = zipSync(files, { level: 9 });
+const target = join(dist, "star-vacuum.mcaddon");
+writeFileSync(target, zip);
+console.log(
+  `built ${relative(root, target)} (${Object.keys(files).length} files, ${zip.length} bytes)`,
+);

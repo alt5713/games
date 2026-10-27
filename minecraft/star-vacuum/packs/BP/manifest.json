@@ -1,0 +1,33 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "pack.name",
+    "description": "pack.description",
+    "uuid": "7eb10c4f-3910-4f2e-a88a-5869c44418b0",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 90]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "7e7a179d-0628-4be2-ba26-7f055f6dac94",
+      "version": [1, 0, 0]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "f5553070-e9b1-4938-9e1b-bf76cdc65209",
+      "entry": "scripts/main.js",
+      "version": [1, 0, 0]
+    }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.0.0" },
+    { "module_name": "@minecraft/server-ui", "version": "2.0.0" },
+    { "uuid": "83c26785-512e-4fa4-b5c9-13248cc90bf4", "version": [1, 0, 0] }
+  ],
+  "metadata": {
+    "authors": ["StarRoad"],
+    "product_type": "addon"
+  }
+}

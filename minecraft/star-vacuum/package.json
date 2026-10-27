@@ -1,0 +1,34 @@
+{
+  "name": "star-vacuum",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StarRoad 별빛 진공청소기 (가칭) — Minecraft Bedrock 무료 애드온. Minecraft 비공식 애드온, Mojang·Microsoft와 무관.",
+  "author": "StarRoad",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "textures": "node scripts/gen-textures.mjs",
+    "validate": "node scripts/validate.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm run validate && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@minecraft/server": "2.0.0",
+    "@minecraft/server-ui": "2.0.0",
+    "@types/node": "26.6.5",
+    "ajv": "8.20.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.13.0",
+    "eslint-config-prettier": "10.1.8",
+    "fflate": "0.8.3",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vitest": "5.0.5"
+  }
+}
