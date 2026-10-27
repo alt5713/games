@@ -1,0 +1,46 @@
+[
+  {
+    "schemaVersion": 1, "id": "S01", "index": 0,
+    "name": { "ko": "첫 음표", "en": "First Note" }, "art": "sample-note",
+    "width": 8, "height": 8,
+    "grid": ["....77..", "....7777", "....7..7", "....7...", "..777...", ".7777...", ".777....", "........"],
+    "lanes": [[{ "c": 7, "a": 10 }], [{ "c": 7, "a": 9 }]],
+    "slots": 5, "beltCapacity": 4, "stepMs": 90, "difficulty": 1
+  },
+  {
+    "schemaVersion": 1, "id": "S02", "index": 1,
+    "name": { "ko": "작은 하트", "en": "Little Heart" }, "art": "sample-heart",
+    "width": 8, "height": 8,
+    "grid": ["........", "..0..0..", ".000000.", ".000900.", ".000000.", "..0000..", "...00...", "........"],
+    "lanes": [[{ "c": 0, "a": 15 }, { "c": 9, "a": 1 }], [{ "c": 0, "a": 10 }]],
+    "slots": 5, "beltCapacity": 4, "stepMs": 90, "difficulty": 1
+  },
+  {
+    "schemaVersion": 1, "id": "S03", "index": 2,
+    "name": { "ko": "반짝 별", "en": "Twinkle Star" }, "art": "sample-star",
+    "width": 9, "height": 9,
+    "grid": [".........", "....2....", "...222...", "222222222", ".2222222.", "..22222..", "..22.22..", ".22...22.", "........."],
+    "lanes": [[{ "c": 2, "a": 12 }, { "c": 2, "a": 6 }], [{ "c": 2, "a": 10 }, { "c": 2, "a": 5 }]],
+    "slots": 5, "beltCapacity": 4, "stepMs": 90, "difficulty": 2
+  },
+  {
+    "schemaVersion": 1, "id": "S04", "index": 3,
+    "name": { "ko": "마이크", "en": "Microphone" }, "art": "sample-mic",
+    "width": 9, "height": 9,
+    "grid": ["...999...", "..99999..", "..9b9b9..", "..99999..", "...999...", "....b....", "....b....", "...bbb...", "........."],
+    "lanes": [[{ "c": 11, "a": 4 }, { "c": 9, "a": 10 }], [{ "c": 9, "a": 9 }, { "c": 11, "a": 3 }]],
+    "slots": 5, "beltCapacity": 4, "stepMs": 90, "difficulty": 2
+  },
+  {
+    "schemaVersion": 1, "id": "S05", "index": 4,
+    "name": { "ko": "이퀄라이저", "en": "Equalizer" }, "art": "sample-eq",
+    "width": 8, "height": 8,
+    "grid": ["5.......", "5..4....", "5..4..6.", "5.34..6.", "5134.26.", "51342260", "51342260", "00000000"],
+    "lanes": [
+      [{ "c": 0, "a": 10 }, { "c": 3, "a": 4 }, { "c": 6, "a": 5 }],
+      [{ "c": 5, "a": 7 }, { "c": 2, "a": 5 }],
+      [{ "c": 1, "a": 3 }, { "c": 4, "a": 6 }]
+    ],
+    "slots": 5, "beltCapacity": 4, "stepMs": 90, "difficulty": 3
+  }
+]
