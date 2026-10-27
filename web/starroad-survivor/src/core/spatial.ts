@@ -10,6 +10,7 @@ export interface Positioned {
 export class SpatialGrid<T extends Positioned> {
   private heads: Int32Array;
   private next: Int32Array;
+  /** rebuild 시점의 객체 참조 복사본 (풀의 swap-remove 로 인덱스가 바뀌어도 안전) */
   private items: T[] = [];
   private mask: number;
 
@@ -33,7 +34,8 @@ export class SpatialGrid<T extends Positioned> {
   rebuild(list: readonly T[], count: number): void {
     this.heads.fill(-1);
     if (this.next.length < count) this.next = new Int32Array(count * 2);
-    this.items = list as T[];
+    for (let i = 0; i < count; i++) this.items[i] = list[i];
+    this.items.length = count;
     const cs = this.cellSize;
     for (let i = 0; i < count; i++) {
       const it = list[i];

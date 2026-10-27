@@ -9,6 +9,10 @@ import { SpatialGrid } from './spatial';
 import { baseStats, xpToNext, type PlayerStats } from './stats';
 import { ENEMIES, ENEMY_KINDS, type EnemyKind } from '../data/enemies';
 import { BOSS_EVENTS, RUN_DURATION, SWARMS, hpScale, segmentAt } from '../data/waves';
+import { WEAPONS, type WeaponId } from '../data/weapons';
+import { PASSIVES, PASSIVE_IDS, type PassiveId } from '../data/passives';
+import { newWeaponState, refreshPersistent, stepProjectile, updateWeapons, type WeaponState } from './weapons';
+import { rollChoices, type Choice, type Loadout } from './levelup';
 
 export const MAX_ENEMIES = 400;
 export const MAX_PROJECTILES = 300;
@@ -134,7 +138,14 @@ export interface Player {
 export interface WorldOptions {
   seed?: number;
   stats?: PlayerStats;
+  startWeapon?: WeaponId;
 }
+
+export type LevelSource = 'level' | 'chest';
+
+/** 별조각 주머니 선택지 보상 */
+export const SHARD_POUCH = 15;
+export const HEAL_CHOICE = 30;
 
 const MAX_EVENTS_PER_FRAME = 96;
 
@@ -156,7 +167,6 @@ export class World {
   level = 1;
   xp = 0;
   xpNext = xpToNext(1);
-  pendingLevels = 0;
   kills = 0;
   bossesSpawned = 0;
   bossesDefeated = 0;
@@ -167,6 +177,15 @@ export class World {
   private spawnAcc = 0;
   private swarmIdx = 0;
   private bossIdx = 0;
+  readonly weapons: WeaponState[] = [];
+  passives: Partial<Record<PassiveId, number>> = {};
+  /** 레벨업/상자 대기열 */
+  levelQueue: LevelSource[] = [];
+  choices: Choice[] | null = null;
+  choiceSource: LevelSource = 'level';
+  rerollsLeft: number;
+  /** 별조각 주머니 등 런 중 추가 보상 */
+  bonusShards = 0;
   /** 디버그/성능 테스트용: 웨이브 스폰 끄기 */
   spawningEnabled = true;
   /** 디버그용 무적 */
@@ -188,6 +207,86 @@ export class World {
     this.gems = new Pool<Gem>(MAX_GEMS, () => ({ poolIndex: -1, kind: 'xp', x: 0, y: 0, value: 0, flying: false, speed: 0 }));
     this.shots = new Pool<EnemyShot>(MAX_ENEMY_SHOTS, () => ({ poolIndex: -1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, damage: 0, life: 0 }));
     this.grid = new SpatialGrid<Enemy>(64, MAX_ENEMIES);
+    this.rerollsLeft = this.stats.rerolls;
+    if (opts.startWeapon) this.addWeapon(opts.startWeapon);
+  }
+
+  // ---------------------------------------------------------------- 무기/패시브/레벨업
+
+  get loadout(): Loadout {
+    const weapons: Loadout['weapons'] = {};
+    for (const w of this.weapons) weapons[w.id] = w.level;
+    return { weapons, passives: { ...this.passives } };
+  }
+
+  addWeapon(id: WeaponId): void {
+    const have = this.weapons.find((w) => w.id === id);
+    if (have) {
+      have.level = Math.min(WEAPONS[id].levels.length, have.level + 1);
+      refreshPersistent(this, have);
+    } else {
+      const w = newWeaponState(id);
+      this.weapons.push(w);
+      refreshPersistent(this, w);
+    }
+  }
+
+  addPassive(id: PassiveId): void {
+    this.passives[id] = Math.min(5, (this.passives[id] ?? 0) + 1);
+    this.recomputeStats();
+  }
+
+  /** 기본 능력치 + 패시브로 다시 계산. 최대 체력이 늘면 그만큼 현재 체력도 는다. */
+  recomputeStats(): void {
+    const s: PlayerStats = { ...this.baseStats };
+    for (const id of PASSIVE_IDS) {
+      const lv = this.passives[id];
+      if (lv) PASSIVES[id].apply(s, lv);
+    }
+    const gained = s.maxHp - this.stats.maxHp;
+    this.stats = s;
+    if (gained > 0) this.player.hp += gained;
+    this.player.hp = Math.min(this.player.hp, s.maxHp);
+    for (const w of this.weapons) refreshPersistent(this, w);
+  }
+
+  private processLevelUps(): void {
+    if (this.state !== 'playing' || this.levelQueue.length === 0) return;
+    this.choiceSource = this.levelQueue[0];
+    this.choices = rollChoices(this.rng, this.loadout, this.stats.choices);
+    this.state = 'levelup';
+  }
+
+  choose(index: number): boolean {
+    if (this.state !== 'levelup' || !this.choices) return false;
+    const c = this.choices[index];
+    if (!c) return false;
+    switch (c.type) {
+      case 'weapon':
+        this.addWeapon(c.id);
+        break;
+      case 'passive':
+        this.addPassive(c.id);
+        break;
+      case 'heal':
+        this.player.hp = Math.min(this.stats.maxHp, this.player.hp + HEAL_CHOICE);
+        break;
+      case 'shards':
+        this.bonusShards += SHARD_POUCH;
+        break;
+    }
+    this.levelQueue.shift();
+    this.choices = null;
+    this.state = 'playing';
+    this.processLevelUps();
+    return true;
+  }
+
+  reroll(): boolean {
+    if (this.state !== 'levelup' || this.rerollsLeft <= 0) return false;
+    this.rerollsLeft--;
+    this.choices = rollChoices(this.rng, this.loadout, this.stats.choices);
+    return true;
   }
 
   get remaining(): number {
@@ -215,7 +314,7 @@ export class World {
     this.updateDirector(dt);
     this.grid.rebuild(this.enemies.items, this.enemies.count);
     this.updateEnemies(dt);
-    this.onWeapons(dt);
+    updateWeapons(this, dt);
     this.updateProjectiles(dt);
     this.updateShots(dt);
     this.updateGems(dt);
@@ -228,9 +327,6 @@ export class World {
       this.state = 'won';
     }
   }
-
-  /** 무기 시스템이 끼어드는 자리 (Phase 3 에서 연결) */
-  protected onWeapons(_dt: number): void {}
 
   private updatePlayer(dt: number): void {
     const p = this.player;
@@ -460,18 +556,12 @@ export class World {
     for (let i = this.projectiles.count - 1; i >= 0; i--) {
       const pr = items[i];
       pr.age += dt;
-      if (this.moveProjectile(pr, dt) === false || pr.age >= pr.life) {
+      if (stepProjectile(this, pr, dt) === false || pr.age >= pr.life) {
         this.projectiles.release(pr);
       }
     }
   }
 
-  /** 무기별 투사체 이동·충돌 (Phase 3 에서 확장). false 를 반환하면 제거. */
-  protected moveProjectile(pr: Projectile, dt: number): boolean {
-    pr.x += pr.vx * dt;
-    pr.y += pr.vy * dt;
-    return true;
-  }
 
   // ---------------------------------------------------------------- 적 탄
 
@@ -575,7 +665,7 @@ export class World {
         break;
       case 'chest':
         this.chestsOpened++;
-        this.pendingLevels++;
+        this.levelQueue.push('chest');
         this.emit('chest', g.x, g.y);
         break;
     }
@@ -588,14 +678,9 @@ export class World {
       this.xp -= this.xpNext;
       this.level++;
       this.xpNext = xpToNext(this.level);
-      this.pendingLevels++;
+      this.levelQueue.push('level');
       this.emit('levelup', this.player.x, this.player.y, this.level);
     }
-  }
-
-  /** 대기 중인 레벨업이 있으면 선택 상태로 (Phase 3 에서 선택지 연결) */
-  protected processLevelUps(): void {
-    this.pendingLevels = 0;
   }
 
   // ---------------------------------------------------------------- 질의

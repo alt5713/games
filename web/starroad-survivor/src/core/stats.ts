@@ -35,7 +35,7 @@ export function baseStats(): PlayerStats {
     haste: 1,
     area: 1,
     amount: 0,
-    magnet: 70,
+    magnet: 85,
     regen: 0,
     armor: 0,
     xpMult: 1,
@@ -48,5 +48,5 @@ export function baseStats(): PlayerStats {
 /** 레벨 L → L+1 에 필요한 경험치 */
 export function xpToNext(level: number): number {
   const l = level - 1;
-  return Math.round(5 + 6 * l + 0.55 * l * l);
+  return Math.round(4 + 4 * l + 0.4 * l * l);
 }

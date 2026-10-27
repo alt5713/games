@@ -56,5 +56,5 @@ export function segmentAt(t: number): WaveSegment {
 
 /** 시간에 따른 적 체력 배율 (보스 제외) */
 export function hpScale(t: number): number {
-  return 1 + t / 110 + (t / 300) ** 2;
+  return 1 + t / 150 + 0.8 * (t / 300) ** 2;
 }

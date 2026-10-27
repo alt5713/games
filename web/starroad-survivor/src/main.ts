@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
 import './ui/style.css';
 import { GameScene, VIEW_W, VIEW_H } from './game/GameScene';
-import { World } from './core/world';
-import { fmtTime } from './core/i18n';
+import { App } from './app';
 
 const scene = new GameScene();
 new Phaser.Game({
@@ -15,22 +14,12 @@ new Phaser.Game({
   scene: [scene],
 });
 
-const ui = document.getElementById('ui-root')!;
-ui.innerHTML = `<div class="hud"><div class="row"><div class="hp"><i></i></div></div><div class="timer">5:00</div></div>`;
-const hp = ui.querySelector<HTMLElement>('.hp > i')!;
-const timer = ui.querySelector<HTMLElement>('.timer')!;
+const app = new App(scene, document.getElementById('ui-root')!);
+scene.onReady = () => app.startRun();
 
-scene.onReady = () => {
-  const w = new World({ seed: Date.now() & 0xffff });
-  scene.startRun(w, 'lumi', 0);
-  scene.hooks.onFrame = (w) => {
-    hp.style.width = `${(100 * w.player.hp) / w.stats.maxHp}%`;
-    timer.textContent = fmtTime(w.remaining);
-  };
-};
 declare global {
   interface Window {
-    __scene?: GameScene;
+    __app?: App;
   }
 }
-window.__scene = scene;
+window.__app = app;

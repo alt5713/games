@@ -1,0 +1,61 @@
+/** 런 중 HUD: 체력·경험치·레벨·타이머·처치 수·일시정지 */
+import type { World } from '../core/world';
+import { fmtTime, t, type Lang } from '../core/i18n';
+import { h, setText, setWidth } from './dom';
+import { WEAPON_ICONS } from './icons';
+
+export class Hud {
+  readonly el: HTMLElement;
+  private hp: HTMLElement;
+  private xp: HTMLElement;
+  private lv: HTMLElement;
+  private kills: HTMLElement;
+  private timer: HTMLElement;
+  private slots: HTMLElement;
+  private slotSig = '';
+
+  constructor(
+    private lang: Lang,
+    onPause: () => void,
+  ) {
+    this.hp = h('i');
+    this.xp = h('i');
+    this.lv = h('span', { class: 'small' });
+    this.kills = h('span', { class: 'small', style: 'text-align:right' });
+    this.timer = h('div', { class: 'timer', 'data-testid': 'timer' }, '5:00');
+    this.slots = h('div', { class: 'slots' });
+    this.el = h(
+      'div',
+      { class: 'hud' },
+      h('div', { class: 'xp' }, this.xp),
+      h('div', { class: 'row', style: 'margin-top:6px' }, this.lv, h('div', { class: 'hp' }, this.hp), this.kills,
+        h('button', { class: 'pause', 'aria-label': t(lang, 'hud.pause'), onclick: onPause, 'data-testid': 'pause' }, 'II')),
+      this.timer,
+      this.slots,
+    );
+  }
+
+  update(w: World): void {
+    setWidth(this.hp, (100 * w.player.hp) / w.stats.maxHp);
+    setWidth(this.xp, (100 * w.xp) / w.xpNext);
+    setText(this.lv, t(this.lang, 'hud.level', { n: w.level }));
+    setText(this.kills, t(this.lang, 'hud.kills', { n: w.kills }));
+    setText(this.timer, fmtTime(w.remaining));
+    const sig = w.weapons.map((x) => x.id + x.level).join();
+    if (sig !== this.slotSig) {
+      this.slotSig = sig;
+      this.slots.innerHTML = '';
+      for (const x of w.weapons) {
+        const s = h('span', { html: WEAPON_ICONS[x.id].replace(/width="32" height="32"/, 'width="14" height="14"') });
+        s.append(` ${x.level}`);
+        this.slots.append(s);
+      }
+    }
+  }
+}
+
+export function banner(root: HTMLElement, text: string): void {
+  const b = h('div', { class: 'banner' }, text);
+  root.append(b);
+  setTimeout(() => b.remove(), 2500);
+}
