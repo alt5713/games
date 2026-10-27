@@ -1,0 +1,17 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:item": {
+    "description": {
+      "identifier": "starroad:star_vacuum",
+      "menu_category": { "category": "equipment" }
+    },
+    "components": {
+      "minecraft:icon": "starroad_star_vacuum",
+      "minecraft:display_name": { "value": "item.starroad.star_vacuum.name" },
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": true,
+      "minecraft:rarity": "uncommon",
+      "minecraft:cooldown": { "category": "starroad_vacuum", "duration": 0.5 }
+    }
+  }
+}

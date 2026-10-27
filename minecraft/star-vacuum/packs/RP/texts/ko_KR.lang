@@ -1,2 +1,4 @@
 pack.name=별빛 진공청소기 RP (가칭) - StarRoad
 pack.description=StarRoad 무료 애드온. Minecraft 비공식 애드온, Mojang·Microsoft와 무관.
+item.starroad.star_vacuum.name=별빛 진공청소기
+starroad.vacuum.collected=아이템 %s개, 블록 %s개를 빨아들였어요

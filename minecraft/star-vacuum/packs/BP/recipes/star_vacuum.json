@@ -1,0 +1,15 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": { "identifier": "starroad:star_vacuum" },
+    "tags": ["crafting_table"],
+    "pattern": ["  G", " A ", "I  "],
+    "key": {
+      "G": { "item": "minecraft:glass" },
+      "A": { "item": "minecraft:amethyst_shard" },
+      "I": { "item": "minecraft:iron_ingot" }
+    },
+    "unlock": { "context": "AlwaysUnlocked" },
+    "result": { "item": "starroad:star_vacuum" }
+  }
+}

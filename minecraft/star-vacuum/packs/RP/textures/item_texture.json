@@ -1,1 +1,9 @@
-{ "resource_pack_name": "starroad_star_vacuum", "texture_name": "atlas.items", "texture_data": {} }
+{
+  "resource_pack_name": "starroad_star_vacuum",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "starroad_star_vacuum": {
+      "textures": "textures/items/star_vacuum"
+    }
+  }
+}
