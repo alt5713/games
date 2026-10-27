@@ -54,6 +54,7 @@ export type Mob = {
 	events: { Event },
 	deadAt: number,
 	lastHitBy: { [any]: number },
+	damageBy: { [any]: number }, -- 이번 생애에 공격자별로 준 피해(중간 보스 보상 조건)
 	attack: MobDefs.Attack?, -- 지금 쓰는 공격
 	lastAttack: string?,
 	cooldowns: { [string]: number },
@@ -103,6 +104,7 @@ function MobBrain.new(
 		events = {},
 		deadAt = -math.huge,
 		lastHitBy = {},
+		damageBy = {},
 		attack = nil,
 		lastAttack = nil,
 		cooldowns = {},
@@ -230,7 +232,10 @@ function MobBrain.step(self: Mob, now: number, dt: number, targets: { Target }):
 				for _, hit in attack.hits do
 					if hit.origin == "marks" then
 						for _, other in targets do
-							if other.alive then
+							-- 공격 거리 안의 대상만(멀리 있는 다른 플레이어 발밑에 떨어지지 않게)
+							local near = Geometry.distance(self.x, self.z, other.x, other.z)
+								<= attack.maxRange
+							if other.alive and near then
 								table.insert(marks, { x = other.x, z = other.z })
 							end
 						end
@@ -327,6 +332,7 @@ function MobBrain.damage(
 	local result = Damage.hitBody(self.body, amount, poise, now)
 	if result.dealt > 0 then
 		self.lastHitBy[attackerId] = now
+		self.damageBy[attackerId] = (self.damageBy[attackerId] or 0) + result.dealt
 		self.targetId = attackerId
 		if self.state == "idle" then
 			enter(self, "chase", now, 0)
@@ -365,6 +371,7 @@ function MobBrain.reset(self: Mob, now: number, force: boolean?): boolean
 	self.x, self.z, self.yaw = self.homeX, self.homeZ, self.homeYaw
 	self.targetId = nil
 	self.lastHitBy = {}
+	self.damageBy = {}
 	self.events = {}
 	self.attack = nil
 	self.cooldowns = {}

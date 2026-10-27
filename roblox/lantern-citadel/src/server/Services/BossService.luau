@@ -69,6 +69,9 @@ local windupMark: Model? = nil
 local lastPose = 0
 local spin = 0
 local fightCounter = 0
+local inDuel: (Player) -> boolean = function(_player: Player)
+	return false
+end
 local ledger = Rewards.newLedger()
 
 local GLOW = {
@@ -85,6 +88,11 @@ end
 
 local function isMember(player: Player): boolean
 	return fight ~= nil and table.find((fight :: Fight).members, player) ~= nil
+end
+
+-- 결투 중인지 알려 주는 함수(DuelService 가 넣는다 — 순환 require 방지)
+function BossService.setDuelCheck(fn: (Player) -> boolean)
+	inDuel = fn
 end
 
 function BossService.inFight(player: Player): boolean
@@ -249,6 +257,7 @@ local function finishFight(won: boolean, now: number)
 	end
 	local f = current :: Fight
 	clearWindupMark()
+	local paid: { [number]: boolean } = {}
 	if won then
 		local finishedAt = now
 		local ok, tenths, reason = TimeAttack.finish(f.run, finishedAt, true, brain.body.maxHp)
@@ -265,6 +274,7 @@ local function finishFight(won: boolean, now: number)
 		local payouts, skipped =
 			Rewards.bossPayouts(ledger, f.id, list, BossService.REWARD_EMBERS, brain.body.maxHp)
 		for _, payout in payouts do
+			paid[payout.userId] = true
 			local player = byUserId[payout.userId]
 			local profile = player and DataService.get(player)
 			if player and profile then
@@ -319,9 +329,9 @@ local function finishFight(won: boolean, now: number)
 	syncAttributes()
 	-- 들어왔던 모든 사람에게 끝 신호 + 상태 다시 보내기(먼저 쓰러져 빠진 사람 포함)
 	for _, player in f.participants do
-		local completed = won and table.find(f.members, player) ~= nil
-		Bus.bossFight:fire(player, if completed then "complete" else "fail")
 		if player.Parent ~= nil then
+			-- 분석: 보상을 받은(실제로 함께 이긴) 사람만 성공, 나간 사람은 기록하지 않음
+			Bus.bossFight:fire(player, if won and paid[player.UserId] then "complete" else "fail")
 			NetService.fire(player, "BossCue", { kind = "end", fightId = f.id, won = won })
 			Bus.dirty:fire(player)
 		end
@@ -394,11 +404,14 @@ function BossService.tryEnter(player: Player): (boolean, string?)
 	if not CombatService.isAlive(player) then
 		return false, "dead"
 	end
+	if inDuel(player) then
+		return false, "duel"
+	end
 	local hostId = Party.hostOf(PartyService.registry(), player)
 	local host = if typeof(hostId) == "Instance" then hostId :: Player else player
 	local list: { Player } = {}
 	for _, member in PartyService.members(host) do
-		if CombatService.isAlive(member) then
+		if CombatService.isAlive(member) and not inDuel(member) then
 			table.insert(list, member)
 		end
 	end
@@ -568,7 +581,6 @@ function BossService.start()
 		end
 	end)
 	Bus.profileLoaded:connect(BossService.syncFor)
-	NetService.on("RequestSync", BossService.syncFor)
 	Players.PlayerRemoving:Connect(leaveFight)
 end
 

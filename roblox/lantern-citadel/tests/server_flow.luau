@@ -588,6 +588,8 @@ check("death drops embers as a shadow, respawn at the lantern, then recover", fu
 	assert(slot(A).embers == 0, "carried embers dropped")
 	assert(slot(A).shadow and slot(A).shadow.amount == 77, "shadow holds embers")
 	assert(slot(A).deaths == 1, "death counted")
+	Combat.restore(A) -- 잠든 동안 다른 곳(결투 끝 등)에서 되살리려 해도 안 된다
+	assert(not Combat.isAlive(A), "no revive while waiting to respawn")
 	local loads = A.loads
 	stepFor(Tuning.RESPAWN_DELAY + 0.2)
 	assert(A.loads == loads + 1, "respawned")
@@ -1013,6 +1015,24 @@ check("duel: off by default, new players protected, consent + ring only, nobody 
 	Net.call(A, "Action", "light")
 	stepFor(0.6)
 	assert(fighter(C).hp == hp1, "no damage after the duel")
+	-- 결투 중에는 보스전에 끌려가지 않는다(카운트다운 중 신청 → 장막)
+	stand()
+	Net.call(C, "DuelRequest", A.UserId)
+	Net.call(A, "DuelRespond", C.UserId, true)
+	assert(S.DuelService.inDuel(A), "second duel started")
+	local fog = Layout.fogGate
+	place(A, fog.x, fog.z - 4, fog.x, fog.z)
+	prompt("fog").fire(A)
+	assert(
+		not S.BossService.inFight(A) and Net.last(A, "Notify") == "err.boss_duel",
+		"no boss fight while dueling"
+	)
+	stepFor(Tuning.PVP_OUTSIDE_FORFEIT + 0.2) -- 결투장 밖 → 기권
+	assert(not S.DuelService.inDuel(A), "forfeited by leaving the ring")
+	assert(Data.get(A).pvp.losses == 1 and Data.get(C).pvp.wins == 1, "forfeit recorded")
+	stand()
+	stepFor(0.3)
+	hp1 = fighter(C).hp
 	-- 결투가 끝나기 직전에 예약된 결투 피해가 늦게 도착해도 버린다(쓰러져 불씨를 잃지 않음)
 	slot(C).embers = 40
 	Combat.queueHit(

@@ -42,7 +42,15 @@ local steps: { [number]: (any) -> () } = {
 			for _, slot in data.slots do
 				if type(slot) == "table" then
 					local lit = type(slot.litLanterns) == "table" and next(slot.litLanterns) ~= nil
-					if lit or (type(slot.level) == "number" and slot.level > 1) then
+					local function positive(v: any): boolean
+						return type(v) == "number" and v > 0
+					end
+					local progressed = (type(slot.level) == "number" and slot.level > 1)
+						or positive(slot.deaths)
+						or positive(slot.embers)
+						or positive(slot.banked)
+						or positive(slot.bossKills)
+					if lit or progressed then
 						played = true
 					end
 				end

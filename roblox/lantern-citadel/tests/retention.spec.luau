@@ -102,6 +102,19 @@ return function()
 			expect(#Funnel.reach(f, "nonsense")).to.equal(0)
 		end)
 
+		it("a step that failed to send is offered again, in order", function()
+			local f = Funnel.new()
+			local first = Funnel.pending(f, "joined")
+			expect(#first).to.equal(1) -- 보내기 실패라고 치고 표시 안 함
+			local again = Funnel.pending(f, "first_lantern")
+			expect(#again).to.equal(2)
+			expect(again[1].index).to.equal(1)
+			Funnel.markLogged(f, again[1])
+			Funnel.markLogged(f, again[2])
+			expect(#Funnel.pending(f, "first_lantern")).to.equal(0)
+			expect(Funnel.progress(f)).to.equal(2)
+		end)
+
 		it("step numbers are 1..n without gaps", function()
 			for i, step in Funnel.ONBOARDING do
 				expect(step.index).to.equal(i)
@@ -186,6 +199,12 @@ return function()
 				expect(Funnel.progress(fresh.funnel)).to.equal(0)
 			end
 		)
+
+		it("a v3 player who fought but never rested still counts as returning", function()
+			local data =
+				ProfileMigrations.prepare({ version = 3, slots = { { level = 1, deaths = 2, embers = 40 } } })
+			expect(data.tutorial.done).to.equal(true)
+		end)
 
 		it("repairs broken retention fields", function()
 			local data = ProfileMigrations.prepare({

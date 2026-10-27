@@ -51,8 +51,11 @@ function TelemetryService.reach(player: Player, key: string)
 	if profile == nil then
 		return
 	end
-	for _, step in Funnel.reach(profile.funnel, key) do
-		Analytics.onboarding(analytics, player, step.index, step.name)
+	for _, step in Funnel.pending(profile.funnel, key) do
+		if not Analytics.onboarding(analytics, player, step.index, step.name) then
+			break -- 못 보낸 단계부터 다음 기회에 다시(순서 유지)
+		end
+		Funnel.markLogged(profile.funnel, step)
 	end
 end
 

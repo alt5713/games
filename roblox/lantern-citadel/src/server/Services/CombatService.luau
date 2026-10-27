@@ -282,8 +282,8 @@ end
 -- 등불 휴식·슬롯 변경·결투 시작/끝 뒤 능력치 다시 적용(stats 를 주면 그 값으로: 결투 전용 능력치)
 function CombatService.restore(player: Player, stats: Fighter.Stats?)
 	local state = states[player]
-	if state == nil then
-		return
+	if state == nil or state.respawnAt ~= nil then
+		return -- 잠든(부활 대기) 동안은 되살리지 않는다
 	end
 	Fighter.restore(state.fighter, stats or statsFor(player), Clock.now())
 	syncAttributes(player, state, true)

@@ -12,7 +12,7 @@
 ]]
 
 export type Button = { name: string, x: number, y: number, size: number }
-export type Layout = { buttons: { Button }, byName: { [string]: Button }, scale: number }
+export type Layout = { buttons: { Button }, byName: { [string]: Button }, scale: number, ok: boolean? } -- ok: 규칙을 다 지켰는지(아주 작은 화면이면 false)
 
 local TouchLayout = {}
 
@@ -65,7 +65,12 @@ end
 
 local function build(width: number, height: number, scale: number): Layout
 	local short = math.min(width, height)
-	local attack = math.max(TouchLayout.ATTACK_MIN * scale, short * TouchLayout.ATTACK_RATIO * scale)
+	-- 줄여도 공격 버튼은 최소 크기보다 크게(작은 버튼들은 MIN_SIZE 아래로 안 내려감)
+	local attack = math.max(
+		TouchLayout.MIN_SIZE * 1.2,
+		TouchLayout.ATTACK_MIN * scale,
+		short * TouchLayout.ATTACK_RATIO * scale
+	)
 	local margin = TouchLayout.MARGIN
 	local cx = width - margin - attack / 2 - 6
 	local cy = height - margin - attack / 2 - 6
@@ -130,6 +135,7 @@ function TouchLayout.compute(width: number, height: number): Layout
 		scale -= 0.05
 		layout = build(width, height, scale)
 	end
+	layout.ok = #TouchLayout.problems(layout, width, height) == 0
 	return layout
 end
 

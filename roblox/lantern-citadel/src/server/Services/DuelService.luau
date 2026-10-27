@@ -243,10 +243,19 @@ function DuelService.start()
 		handle({ event })
 		return true
 	end)
+	BossService.setDuelCheck(DuelService.inDuel)
+	PartyService.setDuelCheck(DuelService.inDuel)
 	NetService.on("SetPvp", onSetPvp)
 	NetService.on("DuelRequest", onRequest)
 	NetService.on("DuelRespond", onRespond)
 	Bus.playerDied:connect(function(player: Player)
+		local event = Duel.leave(registry, player)
+		if event then
+			handle({ event })
+		end
+	end)
+	-- 퇴장 저장보다 먼저 승패를 기록한다(Bus.playerLeaving 은 저장 직전에 바로 불림)
+	Bus.playerLeaving:connect(function(player: Player)
 		local event = Duel.leave(registry, player)
 		if event then
 			handle({ event })

@@ -14,6 +14,7 @@ return function()
 	local Strings = require(Shared.Game.Locale.Strings)
 	local CombatSim = require(script.Parent.sim.CombatSim)
 	local Fighter = require(Shared.Combat.Fighter)
+	local Tuning = require(Shared.Game.Config.Tuning)
 
 	local knight = MobDefs.byKey.weathervane_knight
 	local DT = 1 / 30
@@ -139,6 +140,33 @@ return function()
 			end
 			expect(mark).to.be.ok()
 			expect(math.abs(mark.z - 15) < 0.01).to.equal(true)
+		end)
+
+		it("feather volley never marks players far away (other zones, through walls)", function()
+			local mob = MobBrain.new("mb", knight, 0, 0, 0)
+			for _, attack in knight.attacks do
+				mob.cooldowns[attack.key] = if attack.key == "feather_volley" then 0 else math.huge
+			end
+			local events = runKnight(mob, 3, {
+				{ id = 1, x = 0, z = 15, alive = true },
+				{ id = 2, x = 100, z = 20, alive = true },
+			})
+			for _, e in events do
+				if e.kind == "telegraph" then
+					expect(#e.marks).to.equal(1)
+					expect(math.abs(e.marks[1].z - 15) < 0.01).to.equal(true)
+				end
+			end
+		end)
+
+		it("tracks damage per attacker so a single chip hit can't claim the reward", function()
+			local mob = MobBrain.new("mb", knight, 0, 0, 0)
+			MobBrain.damage(mob, 5, 0, 1, "leech")
+			MobBrain.damage(mob, 200, 0, 2, "fighter")
+			expect(mob.damageBy.leech < knight.hp * Tuning.HELPER_MIN_DAMAGE_RATIO).to.equal(true)
+			expect(mob.damageBy.fighter >= knight.hp * Tuning.HELPER_MIN_DAMAGE_RATIO).to.equal(true)
+			MobBrain.reset(mob, 3, true)
+			expect(next(mob.damageBy)).to.equal(nil)
 		end)
 
 		it("comes back after a rest (repeating), first-clear bonus only once per slot", function()

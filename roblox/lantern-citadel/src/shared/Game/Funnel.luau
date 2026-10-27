@@ -40,8 +40,33 @@ function Funnel.new(): State
 end
 
 --[[
-	단계에 도달했다. 반환: 지금 기록할 단계 목록(순서대로, 없으면 빈 표)
+	단계에 도달했다고 표시하고, 지금 순서대로 보낼 수 있는 단계 목록을 돌려준다(아직 "보냄" 표시는 안 함).
+	보내기에 성공한 단계만 markLogged 로 표시한다 — 실패·한도 초과로 못 보낸 단계는 다음 기회에 다시 나온다.
 ]]
+function Funnel.pending(state: State, key: string): { Step }
+	local step = byKey[key]
+	local out: { Step } = {}
+	if step ~= nil then
+		state.reached[tostring(step.index)] = true
+	end
+	for _, s in Funnel.ONBOARDING do
+		local id = tostring(s.index)
+		if state.logged[id] then
+			continue
+		end
+		if not state.reached[id] then
+			break
+		end
+		table.insert(out, s)
+	end
+	return out
+end
+
+function Funnel.markLogged(state: State, step: Step)
+	state.logged[tostring(step.index)] = true
+end
+
+-- 도달 + 전부 보냈다고 표시(보내기가 늘 성공하는 곳·테스트용)
 function Funnel.reach(state: State, key: string): { Step }
 	local step = byKey[key]
 	local out: { Step } = {}

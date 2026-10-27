@@ -31,6 +31,7 @@ local MobBrain = require(Shared.Enemies.MobBrain)
 local MobDefs = require(Shared.Enemies.MobDefs)
 local Moves = require(Shared.Combat.Moves)
 local NetService = require(script.Parent.NetService)
+local Tuning = require(Shared.Game.Config.Tuning)
 
 local EnemyService = {}
 
@@ -88,9 +89,12 @@ end
 
 local function playersNear(entry: Entry): { any }
 	local list = {}
-	local mobY = Layout.floorY(entry.mob.x, entry.mob.z)
+	local mob = entry.mob
+	local mobY = Layout.floorY(mob.x, mob.z)
+	local reach = mob.def.leashRange + 10
 	for _, target in CombatService.targets() do
-		if math.abs(target.y - mobY) < 14 then
+		local dx, dz = target.x - mob.x, target.z - mob.z
+		if math.abs(target.y - mobY) < 14 and dx * dx + dz * dz <= reach * reach then
 			table.insert(list, target)
 		end
 	end
@@ -100,7 +104,10 @@ end
 local function reward(entry: Entry, now: number)
 	local def = entry.mob.def
 	for attacker, at in entry.mob.lastHitBy do
-		if typeof(attacker) == "Instance" and now - at <= REWARD_WINDOW then
+		-- 중간 보스는 한 대만 치고 보상을 챙기지 못하게 최소 피해(보스 협동 규칙과 같은 비율)를 요구한다
+		local fought = not def.miniBoss
+			or (entry.mob.damageBy[attacker] or 0) >= def.hp * Tuning.HELPER_MIN_DAMAGE_RATIO
+		if typeof(attacker) == "Instance" and now - at <= REWARD_WINDOW and fought then
 			local player = attacker :: Player
 			local profile = DataService.get(player)
 			if profile then

@@ -60,7 +60,11 @@ function StateService.start()
 	Bus.dirty:connect(queue)
 	Bus.profileLoaded:connect(queue)
 	Bus.passesChanged:connect(queue)
-	NetService.on("RequestSync", queue)
+	-- RequestSync 는 여기 한 곳에서만 받는다(보스 상태도 같이 다시 보냄)
+	NetService.on("RequestSync", function(player: Player)
+		queue(player)
+		BossService.syncFor(player)
+	end)
 end
 
 return StateService

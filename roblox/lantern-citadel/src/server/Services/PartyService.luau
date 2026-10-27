@@ -22,6 +22,13 @@ local Party = require(Shared.Game.Party)
 local PartyService = {}
 
 local registry = Party.new()
+local inDuel: (Player) -> boolean = function(_player: Player)
+	return false
+end
+
+function PartyService.setDuelCheck(fn: (Player) -> boolean)
+	inDuel = fn
+end
 local inFight: (Player) -> boolean = function(_player: Player)
 	return false
 end
@@ -107,8 +114,12 @@ local function onSummon(host: Player, userId: number)
 		NetService.notify(host, "err.in_fight")
 		return
 	end
+	if inDuel(host) then
+		NetService.notify(host, "err.in_duel")
+		return
+	end
 	local helper = Players:GetPlayerByUserId(userId)
-	if helper == nil or not CombatService.isAlive(helper) or inFight(helper) then
+	if helper == nil or not CombatService.isAlive(helper) or inFight(helper) or inDuel(helper) then
 		NetService.notify(host, "err.party_no_sign")
 		return
 	end
