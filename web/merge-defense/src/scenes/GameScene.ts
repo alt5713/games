@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
-import { app } from '../app';
+import { app, persist } from '../app';
 import { sfx } from '../audio/sfx';
 import { CARD_BY_ID } from '../core/cards';
 import { CHAPTERS, type ChapterDef } from '../core/chapters';
 import { ENEMIES } from '../core/enemies';
 import { COLS, positionAt, ROWS, type Cell } from '../core/grid';
 import { t, tk } from '../core/i18n';
+import { metaEffects, recordRun } from '../core/meta';
 import { DT, GameSim, type SimEvent, type Unit } from '../core/sim';
 import { UNITS } from '../core/units';
 import { Button } from '../ui/button';
@@ -98,10 +99,14 @@ export class GameScene extends Phaser.Scene {
     this.infoUnit = null;
   }
 
-  /** Builds the run simulation. Later phases layer meta upgrades on top. */
+  /** Builds the run simulation with permanent (meta) upgrades applied. */
   protected createSim(seed: number): GameSim {
     const ch = this.chapter;
-    return new GameSim({ seed, layout: ch.layout, waves: ch.waves, startGold: ch.startGold, startLives: ch.startLives });
+    const fx = metaEffects(app.save, ch.startGold, ch.startLives);
+    const sim = new GameSim({ seed, layout: ch.layout, waves: ch.waves, startGold: fx.startGold, startLives: fx.startLives, mods: fx.mods });
+    sim.rerolls = fx.rerolls;
+    sim.cardChoices = fx.cardChoices;
+    return sim;
   }
 
   create(): void {
@@ -340,10 +345,14 @@ export class GameScene extends Phaser.Scene {
     this.overlay = null;
     if (win) sfx.win();
     else sfx.lose();
+    const shards = recordRun(app.save, {
+      chapter: this.chapter.index, wavesCleared: this.sim.waveIndex, win, kills: this.sim.stats.kills, clearShards: this.chapter.clearShards,
+    });
+    persist();
     this.time.delayedCall(win ? 1200 : 600, () => {
       this.scene.start('Result', {
         win, chapter: this.chapter.index, wave: Math.min(this.sim.waveIndex + (win ? 0 : 1), this.sim.waves.length),
-        kills: this.sim.stats.kills, maxTier: this.sim.stats.maxTier,
+        kills: this.sim.stats.kills, maxTier: this.sim.stats.maxTier, shards,
       });
     });
   }

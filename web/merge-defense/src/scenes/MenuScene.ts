@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import { app, applySettings } from '../app';
+import { app, applySettings, persist } from '../app';
 import { sfx } from '../audio/sfx';
 import { CHAPTERS } from '../core/chapters';
+import { isChapterUnlocked } from '../core/save';
 import { t, tk } from '../core/i18n';
 import { Button } from '../ui/button';
 import { COLORS, H, textStyle, W } from '../ui/theme';
@@ -20,7 +21,7 @@ export class MenuScene extends Phaser.Scene {
     if (title.width > W - 40) title.setScale((W - 40) / title.width);
     this.tweens.add({ targets: title, y: 160, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.add.text(W / 2, 222, t('app.subtitle'), textStyle(20, COLORS.textDim)).setOrigin(0.5);
-    this.buildChapters(300);
+    this.buildChapters(330);
     this.buildFooterButtons();
     this.add.text(W / 2, H - 58, t('app.disclaimer'), { ...textStyle(14, COLORS.textDim), wordWrap: { width: W - 60 }, align: 'center' }).setOrigin(0.5);
     this.add.text(W / 2, H - 24, t('app.company'), textStyle(13, '#6f69a8')).setOrigin(0.5);
@@ -43,20 +44,21 @@ export class MenuScene extends Phaser.Scene {
     curve.draw(road, 64);
   }
 
-  /** Whether a chapter can be started. Phase 6 replaces this with saved progress. */
-  protected isUnlocked(_index: number): boolean {
-    return true;
+  protected isUnlocked(index: number): boolean {
+    return app.debug || isChapterUnlocked(app.save, index);
   }
 
-  protected chapterSubtitle(_index: number): string {
-    return '';
+  protected chapterSubtitle(index: number): string {
+    const c = app.save.chapters[index];
+    if (c.cleared) return `★ ${t('menu.cleared')} · ${t('menu.best', { n: c.bestWave })}`;
+    return c.bestWave > 0 ? t('menu.best', { n: c.bestWave }) : '';
   }
 
   private buildChapters(y0: number): void {
     CHAPTERS.forEach((ch, i) => {
       const unlocked = this.isUnlocked(i);
       const label = `${t('menu.chapter', { n: i + 1 })} · ${tk(`chapter.${ch.id}`)}`;
-      const b = new Button(this, W / 2, y0 + i * 108, 420, 88, unlocked ? label : `${label}  🔒`, () => this.startChapter(i), {
+      const b = new Button(this, W / 2, y0 + i * 108, 420, 88, label, () => this.startChapter(i), {
         color: [0x6b4dff, 0xd94f8c, 0x2bb59a][i], fontSize: 24, name: `chapter-${i}`,
       });
       b.setEnabled(unlocked);
@@ -67,7 +69,9 @@ export class MenuScene extends Phaser.Scene {
   }
 
   protected buildFooterButtons(): void {
-    this.settingsRow(660);
+    this.add.text(W / 2, 268, `✦ ${t('menu.shards', { n: app.save.shards })}`, textStyle(20, '#ffd166', true)).setOrigin(0.5);
+    new Button(this, W / 2, 646, 420, 70, `✦ ${t('menu.meta')}`, () => this.scene.start('Meta'), { color: 0x3d3590, fontSize: 22, name: 'meta' });
+    this.settingsRow(740);
   }
 
   protected settingsRow(y: number): void {
@@ -94,8 +98,9 @@ export class MenuScene extends Phaser.Scene {
     void lang;
   }
 
-  /** Persist settings (no-op until the save system exists). */
-  protected persist(): void {}
+  protected persist(): void {
+    persist();
+  }
 
   protected startChapter(i: number): void {
     sfx.unlock();
