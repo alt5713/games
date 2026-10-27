@@ -46,6 +46,15 @@ for _, className in { "TextButton", "ImageButton" } do
 	end
 end
 
+-- Model:PivotTo 대체(Lune 에 없음): 주 부품만 옮긴다(스모크 전용)
+roblox.implementMethod("Model", "PivotTo", function(model, cf)
+	local primary = model.PrimaryPart
+	if primary then
+		primary.CFrame = cf
+		primary.Position = cf.Position
+	end
+end)
+
 local playerGui = roblox.Instance.new("Folder")
 playerGui.Name = "PlayerGui"
 local localPlayer = {
@@ -130,7 +139,26 @@ virtualGame, virtualRequire = VirtualGame.create(process.cwd, "default.project.j
 })
 
 -- Remotes 폴더 자리(클라이언트 Net 모듈이 기다리는 것)
-VirtualGame._newNode("Remotes", "Folder", virtualGame:GetService("ReplicatedStorage"))
+-- Remotes 폴더와 원격(클라이언트 Net 모듈이 기다리는 것). 보낸 것·연결한 것을 기록한다
+local remotesFolder = VirtualGame._newNode("Remotes", "Folder", virtualGame:GetService("ReplicatedStorage"))
+local remoteLog = { sent = {}, connected = {} }
+do
+	local Remotes = virtualRequire(virtualGame:GetService("ReplicatedStorage").Shared.Game.Net.Remotes)
+	for _, group in { Remotes.ToServer, Remotes.ToClient } do
+		for name in group do
+			local node = VirtualGame._newNode(name, "RemoteEvent", remotesFolder)
+			rawset(node, "FireServer", function(_self, ...)
+				table.insert(remoteLog.sent, { name = name, args = table.pack(...) })
+			end)
+			rawset(node, "OnClientEvent", {
+				Connect = function(_self, _fn)
+					remoteLog.connected[name] = true
+					return { Disconnect = function() end }
+				end,
+			})
+		end
+	end
+end
 
 local checks = 0
 local function check(name, fn)
@@ -213,6 +241,45 @@ check("Client UI mounts and renders a snapshot", function()
 	for _, name in { "upgrades", "shipyard", "starmap", "daily", "book", "shop" } do
 		Menus.open(name)
 	end
+end)
+
+-- 회귀: "순간이동 → 가만히" 를 반복하면 의심 판정이 0 으로 돌아가 이동 검사를 피하던 약점
+check("movement guard catches teleport-then-rest", function()
+	local ShipService = virtualRequire(Server.Services.ShipService)
+	local Ships = virtualRequire(Shared.Game.Config.Ships)
+	local record = ShipService._buildModel(localPlayer, Ships.STARTER, "default", false)
+	record.model.Parent = realWorkspace
+	local start = virtualRequire(Server.Services.WorldService).spawnCFrame("meadow")
+	-- Lune 인스턴스는 CFrame 과 Position 을 따로 저장하므로 둘 다 넣는다
+	local function moveHull(cf)
+		record.hull.CFrame = cf
+		record.hull.Position = cf.Position
+	end
+	moveHull(start)
+	record.lastPos = start.Position
+	record.lastGood = start
+	local jumped = start + roblox.Vector3.new(120, 0, 0)
+	moveHull(jumped)
+	ShipService._checkMovement(localPlayer, record, 40) -- 1: 의심
+	ShipService._checkMovement(localPlayer, record, 40) -- 2: 가만히 있어도 기준이 그대로라 다시 의심
+	assert((record.hull.CFrame.Position - jumped.Position).Magnitude < 1, "not reset too early")
+	ShipService._checkMovement(localPlayer, record, 40) -- 3: 되돌림
+	assert((record.hull.CFrame.Position - start.Position).Magnitude < 1, "teleport was not reverted")
+end)
+
+-- 회귀: Net.luau 에서 assert 다음 줄이 "(" 로 시작해 호출로 이어 붙던 버그(모든 원격 전송 실패)
+check("client Net sends to the server and listens to it", function()
+	local Client = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client
+	local Net = virtualRequire(Client.Net)
+	Net.send("RequestSync")
+	local last = remoteLog.sent[#remoteLog.sent]
+	assert(last and last.name == "RequestSync" and last.args.n == 0, "RequestSync was not fired")
+	Net.send("ClaimQuest", 2)
+	last = remoteLog.sent[#remoteLog.sent]
+	assert(last.name == "ClaimQuest" and last.args[1] == 2, "arguments were not passed through")
+	Net.on("StateSync", function() end)
+	assert(remoteLog.connected.StateSync, "StateSync listener not connected")
+	assert(not pcall(Net.send, "NoSuchRemote"), "unknown remote must be rejected")
 end)
 
 print(("SMOKE OK: %d checks"):format(checks))

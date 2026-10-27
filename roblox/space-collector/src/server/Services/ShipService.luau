@@ -410,6 +410,10 @@ local function checkMovement(player: Player, record: Record, maxSpeed: number)
 		end
 		return
 	end
+	if verdict == "suspicious" then
+		-- 기준 위치를 옮기지 않는다: "순간이동 → 잠깐 쉬기"를 반복해도 거리가 쌓여 3번째에 되돌린다
+		return
+	end
 	record.lastPos = pos
 	if verdict == "ok" then
 		record.lastGood = record.hull.CFrame
@@ -418,6 +422,7 @@ end
 
 -- 헤드리스 스모크 테스트용(tests/smoke.luau)
 ShipService._buildModel = buildModel
+ShipService._checkMovement = checkMovement
 
 function ShipService.init()
 	pcall(function()
