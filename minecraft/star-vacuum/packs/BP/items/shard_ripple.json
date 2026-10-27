@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:item": {
+    "description": {
+      "identifier": "starroad:shard_ripple",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "starroad_shard_ripple",
+      "minecraft:display_name": {
+        "value": "item.starroad.shard_ripple.name"
+      },
+      "minecraft:max_stack_size": 64,
+      "minecraft:rarity": "uncommon",
+      "minecraft:tags": {
+        "tags": ["starroad:star_shard"]
+      }
+    }
+  }
+}

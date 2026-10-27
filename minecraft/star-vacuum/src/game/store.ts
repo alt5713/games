@@ -8,6 +8,7 @@ import {
   serializeUpgrades,
   type Upgrades,
 } from "../core/upgrades";
+import { deserializeCodex, serializeCodex, type Codex } from "../core/shards";
 import { rulesFor } from "../core/vacuum";
 import { gameModeKind, type VacuumSink } from "./vacuum";
 
@@ -18,6 +19,7 @@ import { gameModeKind, type VacuumSink } from "./vacuum";
 interface PlayerState {
   backpack: Backpack;
   upgrades: Upgrades;
+  codex: Codex;
 }
 
 const cache = new Map<string, PlayerState>();
@@ -28,6 +30,7 @@ export function load(player: Player): PlayerState {
     state = {
       backpack: deserialize(player.getDynamicProperty(PROP.backpack)),
       upgrades: deserializeUpgrades(player.getDynamicProperty(PROP.upgrades)),
+      codex: deserializeCodex(player.getDynamicProperty(PROP.codex)),
     };
     cache.set(player.id, state);
   }
@@ -46,6 +49,11 @@ export function saveBackpack(player: Player, backpack: Backpack): void {
 export function saveUpgrades(player: Player, upgrades: Upgrades): void {
   player.setDynamicProperty(PROP.upgrades, serializeUpgrades(upgrades));
   load(player).upgrades = upgrades;
+}
+
+export function saveCodex(player: Player, codex: Codex): void {
+  player.setDynamicProperty(PROP.codex, serializeCodex(codex));
+  load(player).codex = codex;
 }
 
 /** Capacity after game-mode rules (creative uses the top tier). */

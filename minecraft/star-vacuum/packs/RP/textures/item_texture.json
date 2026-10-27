@@ -7,6 +7,21 @@
     },
     "starroad_star_backpack": {
       "textures": "textures/items/star_backpack"
+    },
+    "starroad_shard_twinkle": {
+      "textures": "textures/items/shard_twinkle"
+    },
+    "starroad_shard_sunset": {
+      "textures": "textures/items/shard_sunset"
+    },
+    "starroad_shard_ripple": {
+      "textures": "textures/items/shard_ripple"
+    },
+    "starroad_shard_sprout": {
+      "textures": "textures/items/shard_sprout"
+    },
+    "starroad_shard_aurora": {
+      "textures": "textures/items/shard_aurora"
     }
   }
 }
