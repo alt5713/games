@@ -14,8 +14,20 @@ new Phaser.Game({
   scene: [scene],
 });
 
-const app = new App(scene, document.getElementById('ui-root')!);
-scene.onReady = () => app.startRun();
+function storage(): Storage | null {
+  try {
+    const k = '__probe';
+    localStorage.setItem(k, '1');
+    localStorage.removeItem(k);
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const app = new App(scene, document.getElementById('ui-root')!, storage());
+if (scene.ready) app.boot();
+else scene.onReady = () => app.boot();
 
 declare global {
   interface Window {
