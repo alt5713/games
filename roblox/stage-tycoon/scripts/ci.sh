@@ -23,6 +23,9 @@ if grep -rniIE "$BANNED_PATTERN" --exclude-dir=vendor --exclude-dir=build --excl
 	exit 1
 fi
 
+echo "== 문자열 키 검사 (ko/en)"
+lune run scripts/check_strings.luau
+
 echo "== Selene (lint)"
 # roblox_lite.yml 은 저장소에 포함된 대체 std 다(README Open questions 참고).
 selene "${LINT_PATHS[@]}"

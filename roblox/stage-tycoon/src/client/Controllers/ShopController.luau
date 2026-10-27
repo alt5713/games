@@ -162,7 +162,7 @@ function ShopController.build(screen: ScreenGui)
 		end
 
 		-- Premium (구독은 Roblox 의 Premium 이며 이 게임이 판매하는 구독 상품은 없다)
-		local premiumRow = Components.row(panel.content, 72, nextOrder())
+		local premiumRow = Components.row(panel.content, Theme.TouchSize + 16, nextOrder())
 		Components.padding(8).Parent = premiumRow
 		Components.label({
 			Text = t("ui.premium_perk"),
@@ -179,7 +179,7 @@ function ShopController.build(screen: ScreenGui)
 			{
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, 0, 0.5, 0),
-				Size = UDim2.fromOffset(180, Theme.TouchSize - 8),
+				Size = UDim2.fromOffset(180, Theme.TouchSize),
 				ZIndex = 12,
 			}
 		)

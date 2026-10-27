@@ -3,7 +3,7 @@
 	연출(클라이언트 전용, 게임 결과에 영향 없음):
 	  - 공연 결과: 해당 플롯 무대 위 색종이 + 내 공연이면 팝업
 	  - 뽑기 결과: 팝업
-	  - 건설 버튼·수집기 ProximityPrompt 문구 현지화
+	  - 월드 문구(건설 패드·건물·연습생 이름표·ProximityPrompt) 현지화(Locale/WorldText)
 	파트 수를 제한해(MAX_CONFETTI) 저사양 기기에서도 가볍게 유지한다.
 ]]
 
@@ -16,6 +16,7 @@ local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
 local Catalog = require(ReplicatedStorage.Shared.Trainees.Catalog)
 local Format = require(ReplicatedStorage.Shared.Economy.Format)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local WorldText = require(ReplicatedStorage.Shared.Locale.WorldText)
 
 local Theme = require(script.Parent.Parent.UI.Theme)
 local HudController = require(script.Parent.HudController)
@@ -87,28 +88,21 @@ function confettiAt(position: Vector3)
 	end)
 end
 
-local function localizePrompts()
-	local plots = Workspace:FindFirstChild("Plots")
-	if plots == nil then
-		return
-	end
-	for _, prompt in plots:GetDescendants() do
-		if prompt:IsA("ProximityPrompt") then
-			local pad = prompt.Parent
-			local id = pad and pad:GetAttribute("BuildingId")
-			if prompt.Name == "BuildPrompt" and type(id) == "string" then
-				local building = Buildings.get(id)
-				prompt.ActionText = t("ui.build")
-				prompt.ObjectText = if building
-					then ("%s · %s %s"):format(
-						t(building.nameKey),
-						Format.short(building.cost),
-						t("ui.fans")
-					)
-					else ""
-			elseif prompt.Name == "CollectPrompt" then
-				prompt.ActionText = t("ui.collect")
-			end
+-- 서버가 만든 월드 문구(건설 패드·건물 이름·연습생 이름표·ProximityPrompt)를 내 언어로 바꾼다(로컬 전용).
+local function localizeInstance(instance: Instance)
+	if instance:IsA("TextLabel") then
+		WorldText.relocalize(instance, StateController.language)
+	elseif instance:IsA("ProximityPrompt") then
+		local pad = instance.Parent
+		local id = pad and pad:GetAttribute("BuildingId")
+		if instance.Name == "BuildPrompt" and type(id) == "string" then
+			local building = Buildings.get(id)
+			instance.ActionText = t("ui.build")
+			instance.ObjectText = if building
+				then ("%s · %s %s"):format(t(building.nameKey), Format.short(building.cost), t("ui.fans"))
+				else ""
+		elseif instance.Name == "CollectPrompt" then
+			instance.ActionText = t("ui.collect")
 		end
 	end
 end
@@ -172,14 +166,15 @@ function EffectsController.start()
 		end
 	end)
 
-	-- 서버가 버튼을 다시 만들 때마다(구매 후) 문구를 현지화한다.
-	if StateController.language ~= "ko" then
-		Workspace.DescendantAdded:Connect(function(instance)
-			if instance:IsA("ProximityPrompt") then
-				task.defer(localizePrompts)
-			end
-		end)
-		localizePrompts()
+	-- 서버가 패드·이름표를 다시 만들 때마다(구매·라인업 변경 후) 문구를 현지화한다.
+	-- 속성이 붙은 뒤에 처리하도록 한 프레임 미룬다.
+	Workspace.DescendantAdded:Connect(function(instance)
+		if instance:IsA("TextLabel") or instance:IsA("ProximityPrompt") then
+			task.defer(localizeInstance, instance)
+		end
+	end)
+	for _, instance in Workspace:GetDescendants() do
+		localizeInstance(instance)
 	end
 end
 

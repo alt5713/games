@@ -20,6 +20,7 @@ local ProfileTemplate = require(ReplicatedStorage.Shared.Data.ProfileTemplate)
 local Rebirth = require(ReplicatedStorage.Shared.Economy.Rebirth)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Locale.Strings)
+local WorldText = require(ReplicatedStorage.Shared.Locale.WorldText)
 
 local NetService = require(script.Parent.NetService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -137,7 +138,8 @@ local function makePart(parent: Instance, name: string, size: Vector3, position:
 	return part
 end
 
-local function addLabel(part: BasePart, text: string, offsetY: number)
+-- key: Strings 키, cost: 건설 패드의 비용(선택). 클라이언트가 자기 언어로 다시 쓴다(WorldText).
+local function addLabel(part: BasePart, key: string, offsetY: number, cost: number?)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Label"
 	gui.Size = UDim2.fromOffset(180, 44)
@@ -151,7 +153,7 @@ local function addLabel(part: BasePart, text: string, offsetY: number)
 	label.Font = Enum.Font.GothamBold
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.4
-	label.Text = text
+	WorldText.apply(label, Strings.DEFAULT_LANGUAGE, key, cost)
 	label.Parent = gui
 	gui.Parent = part
 end
@@ -189,7 +191,7 @@ local function buildModel(
 		wall.Material = if building.tier >= 3 or accent
 			then Enum.Material.Neon
 			else Enum.Material.SmoothPlastic
-		addLabel(floor, Strings.get(building.nameKey, "ko"), height + 10 + building.tier * 3)
+		addLabel(floor, building.nameKey, height + 10 + building.tier * 3)
 		model.PrimaryPart = floor
 	elseif building.kind == "dropper" then
 		local body = makePart(model, "Body", Vector3.new(4, 6, 4), at + Vector3.new(0, 3, 0), color)
@@ -201,7 +203,7 @@ local function buildModel(
 			Color3.new(1, 1, 1)
 		)
 		top.Material = Enum.Material.Neon
-		addLabel(body, Strings.get(building.nameKey, "ko"), 6)
+		addLabel(body, building.nameKey, 6)
 		model.PrimaryPart = body
 	elseif building.kind == "conveyor" then
 		local belt = makePart(
@@ -213,7 +215,7 @@ local function buildModel(
 		)
 		local stripe = makePart(model, "Stripe", Vector3.new(16, 0.2, 1), at + Vector3.new(0, 1.1, 0), color)
 		stripe.Material = Enum.Material.Neon
-		addLabel(belt, Strings.get(building.nameKey, "ko"), 3)
+		addLabel(belt, building.nameKey, 3)
 		model.PrimaryPart = belt
 	else
 		local pillar = makePart(model, "Pillar", Vector3.new(5, 7, 5), at + Vector3.new(0, 3.5, 0), color)
@@ -221,7 +223,7 @@ local function buildModel(
 		pillar.Size = Vector3.new(7, 5, 5)
 		pillar.CFrame = CFrame.new(at + Vector3.new(0, 3.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
 		pillar.Material = Enum.Material.Glass
-		addLabel(pillar, Strings.get(building.nameKey, "ko"), 6)
+		addLabel(pillar, building.nameKey, 6)
 		model.PrimaryPart = pillar
 	end
 
@@ -269,15 +271,7 @@ local function renderButtons(player: Player, profile: Profile, plot: Model, orig
 		pad.Material = Enum.Material.Neon
 		pad:SetAttribute("BuildingId", building.id)
 		pad:SetAttribute("Cost", building.cost)
-		addLabel(
-			pad,
-			("%s\n%s %s"):format(
-				Strings.get(building.nameKey, "ko"),
-				Format.short(building.cost),
-				Strings.get("ui.fans", "ko")
-			),
-			4
-		)
+		addLabel(pad, building.nameKey, 4, building.cost)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "BuildPrompt"
 		prompt.ActionText = Strings.get("ui.build", "ko")
@@ -306,7 +300,7 @@ local function renderCollector(player: Player, plot: Model, origin: Vector3)
 		Color3.fromRGB(255, 200, 80)
 	)
 	pad.Material = Enum.Material.Neon
-	addLabel(pad, Strings.get("ui.collector", "ko"), 4)
+	addLabel(pad, "ui.collector", 4)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CollectPrompt"
 	prompt.ActionText = Strings.get("ui.collect", "ko")

@@ -15,6 +15,7 @@ local Income = require(ReplicatedStorage.Shared.Economy.Income)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Show = require(ReplicatedStorage.Shared.Performance.Show)
 local Strings = require(ReplicatedStorage.Shared.Locale.Strings)
+local WorldText = require(ReplicatedStorage.Shared.Locale.WorldText)
 
 local NetService = require(script.Parent.NetService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -114,7 +115,7 @@ local function buildNpc(trainee: Catalog.Trainee, level: number, at: Vector3): M
 	label.Font = Enum.Font.GothamBold
 	label.TextColor3 = accent
 	label.TextStrokeTransparency = 0.3
-	label.Text = ("%s Lv.%d"):format(Strings.get(trainee.nameKey, "ko"), level)
+	WorldText.apply(label, Strings.DEFAULT_LANGUAGE, trainee.nameKey, nil, level)
 	label.Parent = gui
 	gui.Parent = head
 

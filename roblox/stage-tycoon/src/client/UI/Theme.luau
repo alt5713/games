@@ -1,6 +1,9 @@
 --!strict
 -- 색·글꼴·크기. 대비가 높은 색 조합을 쓰고, 색만으로 정보를 전달하지 않는다(항상 글자 병기).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TouchTarget = require(ReplicatedStorage.Shared.UI.TouchTarget)
+
 local Theme = {}
 
 Theme.Font = Enum.Font.GothamBold
@@ -23,8 +26,8 @@ Theme.RarityColor = {
 	legendary = Color3.fromRGB(255, 200, 60),
 }
 
--- 터치 대상 최소 크기(px, UIScale 적용 전). 0.75 배율에서도 48px 이상이 되도록 64.
-Theme.TouchSize = 64
+-- 터치 대상 최소 크기(px, UIScale 적용 전). 0.75 배율에서도 48px 이상 (UI/TouchTarget)
+Theme.TouchSize = TouchTarget.SIZE
 Theme.Corner = UDim.new(0, 12)
 
 return Theme

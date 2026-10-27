@@ -28,6 +28,7 @@ local game, virtualRequire = VirtualGame.create(root, "test.project.json", {
 		return os.clock() - startClock
 	end,
 	-- 순수 계산 모듈이 쓰는 Roblox 데이터 타입(Lune 구현)
+	Vector2 = roblox.Vector2,
 	Vector3 = roblox.Vector3,
 	CFrame = roblox.CFrame,
 	Color3 = roblox.Color3,

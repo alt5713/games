@@ -9,6 +9,7 @@ local roblox = require("@lune/roblox")
 local VirtualGame = require("../tests/lib/VirtualGame")
 
 local game, virtualRequire = VirtualGame.create(process.cwd, "test.project.json", {
+	Vector2 = roblox.Vector2,
 	Vector3 = roblox.Vector3,
 	CFrame = roblox.CFrame,
 	Color3 = roblox.Color3,

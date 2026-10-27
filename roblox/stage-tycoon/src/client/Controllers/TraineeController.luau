@@ -69,7 +69,7 @@ function TraineeController.build(screen: ScreenGui)
 		for _, trainee in Catalog.list do
 			local entry = trainees[trainee.id]
 			if entry then
-				local row = Components.row(panel.content, 56, nextOrder())
+				local row = Components.row(panel.content, Theme.TouchSize + 8, nextOrder())
 				Components.padding(6).Parent = row
 				Components.label({
 					Text = ("%s · %s · %s"):format(
@@ -98,7 +98,7 @@ function TraineeController.build(screen: ScreenGui)
 				end, {
 					AnchorPoint = Vector2.new(1, 0.5),
 					Position = UDim2.new(1, 0, 0.5, 0),
-					Size = UDim2.fromOffset(110, 44),
+					Size = UDim2.fromOffset(120, Theme.TouchSize),
 					BackgroundColor3 = if selected then Theme.Good else Theme.PanelLight,
 					ZIndex = 12,
 				})

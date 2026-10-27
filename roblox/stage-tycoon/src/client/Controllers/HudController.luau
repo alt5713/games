@@ -76,7 +76,7 @@ function HudController.build(screen: ScreenGui)
 		Name = "Top",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(420, 132),
+		Size = UDim2.fromOffset(420, 140),
 		BackgroundColor3 = Theme.Background,
 		BackgroundTransparency = 0.15,
 		Parent = screen,
@@ -99,8 +99,8 @@ function HudController.build(screen: ScreenGui)
 	})
 	local barBack = Components.create("Frame", {
 		Name = "Collector",
-		Position = UDim2.fromOffset(0, 70),
-		Size = UDim2.new(1, -120, 0, 26),
+		Position = UDim2.fromOffset(0, 68),
+		Size = UDim2.new(1, -(Theme.TouchSize * 2 + 8), 0, 30),
 		BackgroundColor3 = Theme.PanelLight,
 		Parent = top,
 	}, { Components.corner(UDim.new(0, 8)) })
@@ -118,15 +118,15 @@ function HudController.build(screen: ScreenGui)
 	local collect = Components.button(t("ui.collect"), function()
 		StateController.send(Remotes.ToServer.Collect)
 	end, {
-		Position = UDim2.new(1, -112, 0, 64),
-		Size = UDim2.fromOffset(112, 40),
+		Position = UDim2.new(1, -Theme.TouchSize * 2, 0, 58),
+		Size = UDim2.fromOffset(Theme.TouchSize * 2, Theme.TouchSize),
 		BackgroundColor3 = Theme.Good,
 	})
 	collect.Parent = top
 	local status = Components.label({
 		Name = "Status",
 		Position = UDim2.fromOffset(0, 102),
-		Size = UDim2.new(1, 0, 0, 22),
+		Size = UDim2.new(1, -(Theme.TouchSize * 2 + 8), 0, 22),
 		Font = Theme.FontBody,
 		MaxTextSize = 18,
 		TextColor3 = Theme.Warn,
@@ -138,14 +138,21 @@ function HudController.build(screen: ScreenGui)
 		Name = "ButtonBar",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -8),
-		Size = UDim2.fromOffset(7 * (Theme.TouchSize + 36), Theme.TouchSize),
+		-- 좁은 화면(세로 모드 등)에서는 두 줄로 접힌다(Wraps). 위로 자라도록 아래 기준 + 자동 높이.
+		Size = UDim2.new(1, -16, 0, Theme.TouchSize),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Parent = screen,
 	}, {
+		Components.create(
+			"UISizeConstraint",
+			{ MaxSize = Vector2.new(7 * (Theme.TouchSize + 36), math.huge) }
+		),
 		Components.create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			Padding = UDim.new(0, 6),
+			Wraps = true,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})

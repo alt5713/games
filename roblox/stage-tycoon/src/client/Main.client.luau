@@ -1,11 +1,14 @@
 --!strict
 --[[
 	클라이언트 진입점: 화면(ScreenGui)을 만들고 컨트롤러를 띄운다.
-	UIScale 로 화면 크기에 맞추되 터치 버튼이 48px 아래로 작아지지 않게 0.75 를 하한으로 둔다.
+	UIScale 로 화면 크기에 맞추되 터치 버튼이 48px 아래로 작아지지 않게 하한을 둔다(UI/TouchTarget).
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local TouchTarget = require(ReplicatedStorage.Shared.UI.TouchTarget)
 
 local Controllers = script.Parent.Controllers
 
@@ -34,8 +37,7 @@ local function updateScale()
 	if camera == nil then
 		return
 	end
-	local viewport = camera.ViewportSize
-	scale.Scale = math.clamp(math.min(viewport.X / 1280, viewport.Y / 720), 0.75, 1.25)
+	scale.Scale = TouchTarget.scaleFor(camera.ViewportSize)
 end
 
 HudController.build(screen)

@@ -76,6 +76,11 @@ function Components.button(text: string, onClick: () -> (), props: { [string]: a
 		Components.padding(6),
 	})
 	Components.create("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 12, Parent = button })
+	-- 모바일 터치 대상 최소 크기 보장(UI/TouchTarget)
+	Components.create(
+		"UISizeConstraint",
+		{ MinSize = Vector2.new(Theme.TouchSize, Theme.TouchSize), Parent = button }
+	)
 	button.Activated:Connect(onClick)
 	return button
 end
@@ -119,7 +124,7 @@ function Components.panel(parent: Instance, titleText: string, closeText: string
 		Name = "Title",
 		Text = titleText,
 		Size = UDim2.new(1, -140, 0, 44),
-		Position = UDim2.fromOffset(16, 8),
+		Position = UDim2.fromOffset(16, 14),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 11,
 		Parent = frame,
@@ -128,16 +133,16 @@ function Components.panel(parent: Instance, titleText: string, closeText: string
 	local closeButton = Components.button(closeText, function()
 		panel.close()
 	end, {
-		Size = UDim2.fromOffset(110, 48),
-		Position = UDim2.new(1, -122, 0, 6),
+		Size = UDim2.fromOffset(110, Theme.TouchSize),
+		Position = UDim2.new(1, -122, 0, 4),
 		BackgroundColor3 = Theme.PanelLight,
 		ZIndex = 11,
 	})
 	closeButton.Parent = frame
 	local content = Components.create("ScrollingFrame", {
 		Name = "Content",
-		Position = UDim2.fromOffset(12, 60),
-		Size = UDim2.new(1, -24, 1, -72),
+		Position = UDim2.fromOffset(12, Theme.TouchSize + 12),
+		Size = UDim2.new(1, -24, 1, -(Theme.TouchSize + 24)),
 		BackgroundTransparency = 1,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
