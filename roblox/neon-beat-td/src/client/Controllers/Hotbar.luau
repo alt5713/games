@@ -46,34 +46,44 @@ local function entries(): { { defId: string, evolved: boolean } }
 	return out
 end
 
+local buttons: { { button: TextButton, cost: number } } = {}
+
+-- 볼트 변화에 따라 구매 가능 표시만 갱신 (버튼을 다시 만들지 않음 → 누르는 중인 버튼이 사라지지 않게)
+local function refreshAffordable()
+	local snap = Store.get("snapshot")
+	local volts = if snap then snap.volts else 0
+	for _, entry in buttons do
+		local affordable = volts >= entry.cost
+		entry.button.BackgroundColor3 = if affordable then Theme.panelLight else Theme.panel
+		entry.button.TextColor3 = if affordable then Theme.text else Theme.textDim
+	end
+end
+
 local function rebuild()
 	for _, child in frame:GetChildren() do
 		if child:IsA("TextButton") then
 			child:Destroy()
 		end
 	end
+	table.clear(buttons)
 	local list = entries()
 	local layout = Layout.hotbar(math.max(#list, 1), Root.viewport().X, Root.isTouch, Root.uiScale())
 	grid.CellSize = UDim2.fromOffset(layout.buttonSize, layout.buttonSize)
 	grid.CellPadding = UDim2.fromOffset(layout.spacing, layout.spacing)
 	frame.Size = UDim2.fromOffset(layout.totalWidth, layout.rows * (layout.buttonSize + layout.spacing))
-	local snap = Store.get("snapshot")
-	local volts = if snap then snap.volts else 0
 	local lang = Store.get("lang")
 	for slot, entry in list do
 		local def = UnitDefs.byId[entry.defId]
 		local cost = def.levels[1].cost
 		local name = if entry.evolved then def.evoName[lang] or def.evoName.en else def.name[lang] or def.name.en
-		local affordable = volts >= cost
 		local key = if slot <= 9 then tostring(slot) .. ". " else ""
 		local btn = Make.button({
 			Name = "Slot" .. slot,
 			LayoutOrder = slot,
 			Text = key .. name .. "\n⚡" .. cost,
-			BackgroundColor3 = if affordable then Theme.panelLight else Theme.panel,
-			TextColor3 = if affordable then Theme.text else Theme.textDim,
 			Parent = frame,
 		})
+		table.insert(buttons, { button = btn, cost = cost })
 		local stroke = btn:FindFirstChildOfClass("UIStroke")
 		if stroke then
 			stroke.Color = Theme.rarity[def.rarity]
@@ -83,6 +93,7 @@ local function rebuild()
 			Placement.begin(slot, entry)
 		end)
 	end
+	refreshAffordable()
 end
 
 local lastVolts = -1
@@ -94,10 +105,9 @@ function Hotbar.init()
 		rebuild()
 	end)
 	Store.on("snapshot", function(snap)
-		-- 구매 가능 여부 표시가 바뀔 때만 재구성
 		if snap and snap.volts ~= lastVolts then
 			lastVolts = snap.volts
-			rebuild()
+			refreshAffordable()
 		end
 	end)
 	-- 숫자 키로 슬롯 선택 (PC)

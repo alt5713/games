@@ -42,6 +42,7 @@ for _, file in files do
 		CFrame = roblox.CFrame,
 		Color3 = roblox.Color3,
 		Enum = roblox.Enum,
+		Instance = roblox.Instance,
 	}
 	for _, name in { "describe", "it", "itSKIP", "itFOCUS", "beforeEach", "afterEach", "beforeAll", "afterAll", "expect" } do
 		specEnv[name] = function(...)

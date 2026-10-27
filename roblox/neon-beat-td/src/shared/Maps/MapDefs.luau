@@ -1,5 +1,5 @@
 --!strict
--- 맵 정의. 좌표는 매치 원점 기준 로컬 좌표(XZ). 모든 맵은 기본 파트로 프로시저럴하게 생성된다.
+-- 맵 정의 (예시 데이터). 좌표는 매치 원점 기준 로컬 좌표(XZ). 모든 맵은 기본 파트로 프로시저럴하게 생성된다.
 
 export type Theme = { ground: Color3, path: Color3, accent: Color3, accent2: Color3 }
 export type MapDef = {

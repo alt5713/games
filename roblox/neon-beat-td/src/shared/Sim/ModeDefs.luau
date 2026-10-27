@@ -1,5 +1,5 @@
 --!strict
--- 게임 모드 정의: 일반 / 하드 / 무한
+-- 게임 모드 정의: 일반 / 하드 / 무한 (수치는 예시 데이터)
 
 export type ModeDef = {
 	id: string,

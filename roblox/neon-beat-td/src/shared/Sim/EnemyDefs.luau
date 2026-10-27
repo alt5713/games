@@ -1,5 +1,5 @@
 --!strict
--- 소음 몬스터 정의 (모두 오리지널 캐릭터). speed 단위: stud/초.
+-- 소음 몬스터 정의 (모두 오리지널 캐릭터). 수치는 예시 데이터. speed 단위: stud/초.
 
 export type EnemyDef = {
 	id: string,

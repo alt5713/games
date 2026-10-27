@@ -244,7 +244,7 @@ roblox/neon-beat-td/
 
 ## 테스트 결과
 
-(각 Phase 커밋 시 갱신)
+(마지막 실행 결과 — Phase 9 에서 갱신)
 
 ## Open questions
 
@@ -258,7 +258,34 @@ roblox/neon-beat-td/
 6. **부활 토큰**: 패배 직후 15초 창 안에서 파티원 누구나 1개 소모, 라이프 50% 회복. 횟수 제한 없음(협동 PvE라 경쟁 이점 없음).
 7. **퀘스트 기준 시각**: 일일 퀘스트·출석은 UTC 자정 기준으로 초기화(한국 시간 오전 9시).
 8. **로비/매치 분리**: 하나의 빌드를 두 Place 에 올리는 방식으로 가정했다. 실제 텔레포트(ReserveServer)는 스텁(`TeleportStub.ENABLE_REAL_TELEPORT = false`).
+9. **타입 검사**: 모든 파일은 `--!strict` 로 작성했지만, 이 환경에서 `luau-analyze`/luau-lsp 를 받을 수 없어 정적 타입 검사는 돌리지 못했다. Studio(또는 luau-lsp)에서 타입 경고가 나오면 정리가 필요하다.
+10. **Studio 실행 검증 없음**: 서버 서비스·클라이언트 UI 는 Roblox 엔진 위에서만 동작하므로 이 환경에서는 실행하지 못했다(린트·Rojo 빌드·리뷰만 통과). 첫 `rojo serve` 플레이 테스트에서 UI 배치·카메라·입력 감도를 확인해야 한다.
+11. **확률형 판매**: 소환권(개발자 상품)은 확률형 아이템이므로 소환 화면에 확률표를 항상 표시한다. 지역별 규제(예: 확률 공개 의무)에 맞춰 문구를 최종 확인해야 한다.
+12. **밸런스 수치**: 유닛·몬스터·보상·가격은 모두 예시 데이터. 플레이 테스트 후 조정.
+13. **저장 데이터 키**: DataStore 이름 `NBT_Profiles_v1`, `NBT_Receipts_v1`. 출시 후 스키마를 바꾸면 `Profile.reconcile` 로 보정하고 이름은 유지한다.
+14. **2배속 결정권**: 협동 매치에서 패스 소유자 한 명이 매치 전체 속도를 바꾼다. 다른 파티원이 불편해하면 투표 방식으로 바꿀 수 있다.
+
+
 
 ## 출시 체크리스트
 
-(Phase 9 에서 완성)
+> 아래는 **사람(제환)이 Studio / Creator Hub 에서 해야 할 일**이다. 이 저장소에서는 업로드·게시·배포를 하지 않는다.
+
+1. [ ] Roblox 계정 생성·**이메일 인증**, Roblox Studio 설치, Studio 에 **Rojo 플러그인** 설치 후 `rokit install` → `rojo serve` 로 연결해 플레이 테스트.
+2. [ ] 새 Place 생성 → **File > Publish to Roblox**. 공개 설정(Privacy)과 **연령 등급 설문(Maturity / Content Maturity)** 작성.
+   - 로비/매치를 나누려면 같은 유니버스에 Place 를 하나 더 만들고 같은 빌드를 게시한 뒤 `src/shared/Places/PlaceConfig.luau` 에 두 PlaceId 입력.
+3. [ ] Creator Hub 에서 **게임 패스 3개**(2배속·유닛 슬롯 +2·2배 보석)와 **개발자 상품 6개**(보석 3종·부활 토큰·소환권 1/10)를 만들고, 각 ID 를 `src/shared/Monetization/Config.luau` 의 `id = 0 -- TODO(제환): ID 입력` 자리에 넣는다. 가격은 위 가격표(예시 데이터)를 참고해 확정.
+4. [ ] **Game Settings > Security**: *Enable Studio Access to API Services* 허용 (DataStore). **Game Settings > Avatar**: **R15 전용**으로 설정 (미국 18+ DevEx 상향 환율 0.0054 자격 대비).
+5. [ ] 게임 아이콘·썸네일 업로드 — **오리지널 아트만** (실존 아이돌·기획사 이름/사진/로고, 가사 원문 사용 금지). 설명란에 비제휴 고지 포함:
+   "이 게임은 특정 기획사·아티스트와 무관한 팬메이드 오리지널 작품입니다."
+6. [ ] **DevEx** 준비: 만 13세 이상, Earned Robux 30,000 이상, 인증된 이메일, 실명, 세금 서류(W-8BEN 등), DevEx 포털 초대 수락. 신분증 인증은 **Settings > Account Info**.
+7. [ ] (선택) 실제 텔레포트를 쓰려면 `TeleportStub` 을 ReserveServer + TeleportAsync 로 구현하고 `ENABLE_REAL_TELEPORT = true`.
+8. [ ] Roblox 커뮤니티 표준 재확인: 확률형 아이템 확률 공개(소환 화면에 상시 표시됨), 13세 미만 고려한 순한 문구, 구독형 결제 없음.
+
+## 진행 요약
+
+(Phase 9 에서 작성)
+
+## 사람이 해야 할 일
+
+위 **출시 체크리스트** 1–8 항목 + **Open questions** 확인.

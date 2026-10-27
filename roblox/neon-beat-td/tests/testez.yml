@@ -20,3 +20,4 @@ globals:
   Color3: { any: true }
   Enum: { any: true }
   Bench: { any: true }
+  Instance: { any: true }

@@ -1,5 +1,5 @@
 --!strict
--- 진화: 같은 종류의 중복 유닛(미장착, 미진화)을 소모하고 보석을 내 진화형으로 바꾼다.
+-- 진화: 같은 종류의 중복 유닛(미장착, 미진화)을 소모하고 보석을 내 진화형으로 바꾼다. 조건 수치는 예시 데이터.
 
 local Inventory = require(script.Parent.Inventory)
 local UnitDefs = require(script.Parent.Parent.Units.UnitDefs)
