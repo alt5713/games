@@ -40,6 +40,7 @@ for _, file in files do
 		Vector2 = roblox.Vector2,
 		CFrame = roblox.CFrame,
 		Color3 = roblox.Color3,
+		Enum = roblox.Enum,
 	}
 	for _, name in { "describe", "it", "itSKIP", "itFOCUS", "beforeEach", "afterEach", "beforeAll", "afterAll", "expect" } do
 		specEnv[name] = function(...)

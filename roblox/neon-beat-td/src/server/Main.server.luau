@@ -12,6 +12,8 @@ local MatchService = require(Services.MatchService)
 local RemoteService = require(Services.RemoteService)
 local DataService = require(Services.DataService)
 local MetaService = require(Services.MetaService)
+local MonetizationService = require(Services.MonetizationService)
+local ReceiptProcessor = require(Services.ReceiptProcessor)
 
 local role = PlaceConfig.getRole(game.PlaceId)
 print("[NeonBeatTD] server role:", role)
@@ -25,25 +27,78 @@ local data = DataService.new({
 	wait = task.wait,
 })
 
-MetaService.init({
+local monetization
+local processor = ReceiptProcessor.new({
 	data = data,
-	hasExtraSlots = function(_player)
-		return false -- Phase 5: MonetizationService 로 교체
+	receiptStore = game:GetService("DataStoreService"):GetDataStore(ReceiptProcessor.STORE_NAME),
+	isPlayerInGame = function(userId)
+		return Players:GetPlayerByUserId(userId) ~= nil
+	end,
+	now = os.time,
+	onGranted = function(userId, _product)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			RemoteService.fire("Notify", player, "notify.purchaseThanks")
+			MetaService.push(player)
+		end
+	end,
+})
+monetization = MonetizationService.new({
+	marketplace = game:GetService("MarketplaceService"),
+	players = Players,
+	processor = processor,
+	wait = task.wait,
+	onChanged = function(player, _reason)
+		MetaService.push(player)
 	end,
 })
 
+MetaService.init({
+	data = data,
+	hasExtraSlots = function(player)
+		return monetization:owns(player, "extraSlots")
+	end,
+	isPremium = function(player)
+		return monetization:isPremium(player)
+	end,
+	ownsPass = function(player, key)
+		return monetization:owns(player, key)
+	end,
+})
+monetization:start()
+
+RemoteService.on("PromptPurchase", function(player, kind, key)
+	local ok, reason = monetization:prompt(player, kind, key)
+	if not ok and reason == "not_configured" then
+		RemoteService.fire("Notify", player, "notify.notConfigured")
+	end
+end)
+
 MatchService.init({
 	getLoadout = MetaService.getLoadout,
-	hasSpeedPass = function(_player)
-		return false -- Phase 5: MonetizationService 로 교체
+	hasSpeedPass = function(player)
+		return monetization:owns(player, "speed2x")
 	end,
-	consumeRevive = function(_player)
-		return false
+	consumeRevive = function(player)
+		local consumed = false
+		data:update(player.UserId, function(profile)
+			if profile.reviveTokens > 0 then
+				profile.reviveTokens -= 1
+				consumed = true
+				return true
+			end
+			return false
+		end)
+		if consumed then
+			RemoteService.fire("Notify", player, "notify.reviveUsed")
+			MetaService.push(player)
+		end
+		return consumed
 	end,
 	onMatchEnd = function(match, results)
 		for _, r in results do
 			data:update(r.player.UserId, function(profile)
-				profile.gems += r.gems
+				profile.gems += monetization:applyGemBonuses(r.player, r.gems)
 				profile.stats.matches += 1
 				if r.victory then
 					profile.stats.wins += 1

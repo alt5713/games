@@ -18,3 +18,4 @@ globals:
   Vector2: { any: true }
   CFrame: { any: true }
   Color3: { any: true }
+  Enum: { any: true }

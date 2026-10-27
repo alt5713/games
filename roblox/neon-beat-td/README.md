@@ -13,7 +13,7 @@
 | 2 | 경로·웨이브·적 시뮬레이션 순수 모듈 + 테스트 | ✅ |
 | 3 | 유닛 배치·사거리·타겟팅·업그레이드 (서버 권위) | ✅ |
 | 4 | 저장·인벤토리·소환(확률 공개)·진화 | ✅ |
-| 5 | 수익화: Game Pass / Developer Product / Premium | ⏳ |
+| 5 | 수익화: Game Pass / Developer Product / Premium | ✅ |
 | 6 | 클라이언트 UI: 배치 프리뷰, HUD, 상점, 모바일 | ⏳ |
 | 7 | 맵 3개, 하드·무한 모드, 일일 퀘스트 | ⏳ |
 | 8 | 보안·성능 (적 200체), 익스플로잇 점검 | ⏳ |
@@ -140,6 +140,37 @@ roblox/neon-beat-td/
 | 영웅 | 3 | 600 |
 | 전설 | 3 | 1500 |
 
+### 수익화 (Phase 5)
+
+- `shared/Monetization/Config.luau`: 패스·상품 목록. **ID 는 모두 `0` 플레이스홀더** (`-- TODO(제환): ID 입력`). ID 가 0 이면 구매 프롬프트를 띄우지 않고 "준비 중" 안내.
+- `server/Services/ReceiptProcessor.luau`: `ProcessReceipt` 실제 로직.
+  1. 전역 영수증 DataStore(`NBT_Receipts_v1`)에 PurchaseId 가 있으면 → `PurchaseGranted` (이미 지급)
+  2. 플레이어가 이 서버에 없거나 프로필 미로드 → `NotProcessedYet`
+  3. 프로필 영수증 기록에 있으면 → `PurchaseGranted`
+  4. 지급 + 영수증 기록을 **한 번의 프로필 저장**으로 확정. 저장 실패 시 메모리 롤백 후 `NotProcessedYet`
+  5. 전역 영수증 기록(실패해도 3번이 중복을 막음) → `PurchaseGranted`
+  같은 PurchaseId 동시 처리 차단(in-flight), 알 수 없는 상품·잘못된 영수증은 지급하지 않음.
+- `server/Services/MonetizationService.luau`: `ProcessReceipt` **단일 등록**(두 번째 등록은 assert), `UserOwnsGamePassAsync` 결과 캐시(실패 시 재시도 후 미소유 처리), `PromptGamePassPurchaseFinished` 로 캐시 갱신, `PlayerMembershipChanged` 처리, `PromptPremiumPurchase` 버튼 지원, 구매 요청 검증.
+- 혜택: 2배속(매치 전체), 유닛 슬롯 +2, 2배 보석(매치 보상). **Premium: 보석 +10%** (전투력에 영향 없음).
+- Premium Payouts 대비: 무한 모드·일일 퀘스트·출석 보상·플레이 시간 퀘스트로 체류 시간을 늘린다 (Phase 7).
+
+## 가격표 (예시 데이터)
+
+> 모든 가격은 예시 데이터이다. 실제 가격은 Creator Hub 에서 정한다. 구독형 상품은 없다.
+
+| 종류 | 키 | 이름 | 가격 (R$, 예시 데이터) | 내용 |
+| --- | --- | --- | --- | --- |
+| 게임 패스 | `speed2x` | 2배속 | 199 | 매치 2배속 토글 (협동: 매치 전체 적용) |
+| 게임 패스 | `extraSlots` | 유닛 슬롯 +2 | 249 | 로드아웃 4 → 6 슬롯 |
+| 게임 패스 | `gems2x` | 2배 보석 | 399 | 매치 보상 보석 ×2 |
+| 개발자 상품 | `gems_small` | 보석 100개 | 49 | 보석 +100 |
+| 개발자 상품 | `gems_medium` | 보석 450개 | 199 | 보석 +450 |
+| 개발자 상품 | `gems_large` | 보석 1250개 | 499 | 보석 +1250 |
+| 개발자 상품 | `revive_token` | 부활 토큰 | 39 | 패배 후 15초 안에 사용, 라이프 50% 회복 |
+| 개발자 상품 | `summon_ticket_1` | 소환권 1장 | 59 | 소환 1회 (확률 공개) |
+| 개발자 상품 | `summon_ticket_10` | 소환권 10장 | 499 | 소환 10회 (확률 공개) |
+| Premium | — | Premium 회원 혜택 | (Roblox Premium) | 보석 +10% |
+
 ## 테스트 결과
 
 (각 Phase 커밋 시 갱신)
@@ -152,7 +183,9 @@ roblox/neon-beat-td/
 2. **TestEZ 설치**: 세션 환경에서 GitHub(Wally 레지스트리) 접근이 막혀 TestEZ 를 받을 수 없었다. 대신 TestEZ 와 같은 API(`describe/it/expect(...).to.equal`)를 가진 경량 러너 `tests/lib/TestEZLite.luau` 를 포함했다. 스펙 파일은 TestEZ 형식이라 Studio 에서 TestEZ 로도 그대로 돌릴 수 있다. (`wally.toml` 에 dev-dependency 로 기재)
 3. **Selene Roblox std**: `selene generate-roblox-std` 가 오프라인 환경에서 실패해 최소 글로벌 정의(`roblox_lite.yml`)를 사용했다. 네트워크가 되는 PC 에서는 `std = "roblox"` 로 바꾸면 더 엄격한 검사가 된다.
 4. **협동 규칙**: 처치 볼트는 처치한 유닛 주인, 웨이브 보너스는 전원. 나간 플레이어의 유닛은 팀을 위해 남긴다. 2배속은 패스 소유자 누구나 매치 전체에 토글.
-5. **로비/매치 분리**: 하나의 빌드를 두 Place 에 올리는 방식으로 가정했다. 실제 텔레포트(ReserveServer)는 스텁(`TeleportStub.ENABLE_REAL_TELEPORT = false`).
+5. **2배 보석 + Premium 중첩**: 곱연산(60 × 2 × 1.1 = 132). 2배 보석은 매치 보상에만 적용하고 퀘스트·출석 보상에는 적용하지 않는다.
+6. **부활 토큰**: 패배 직후 15초 창 안에서 파티원 누구나 1개 소모, 라이프 50% 회복. 횟수 제한 없음(협동 PvE라 경쟁 이점 없음).
+7. **로비/매치 분리**: 하나의 빌드를 두 Place 에 올리는 방식으로 가정했다. 실제 텔레포트(ReserveServer)는 스텁(`TeleportStub.ENABLE_REAL_TELEPORT = false`).
 
 ## 출시 체크리스트
 

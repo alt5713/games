@@ -17,6 +17,8 @@ local MetaService = {}
 export type Deps = {
 	data: any, -- DataService 인스턴스
 	hasExtraSlots: (Player) -> boolean,
+	isPremium: ((Player) -> boolean)?,
+	ownsPass: ((Player, string) -> boolean)?,
 	onLoaded: ((Player, Profile.Data) -> ())?,
 }
 
@@ -29,12 +31,26 @@ local rng = {
 	end,
 }
 
+local PASS_KEYS = { "speed2x", "extraSlots", "gems2x" }
+
+local function publicFor(player: Player, data: Profile.Data)
+	local public = Profile.public(data)
+	public.slotCount = Inventory.slotCount(deps.hasExtraSlots(player))
+	public.premium = if deps.isPremium then deps.isPremium(player) else false
+	local passes = {}
+	if deps.ownsPass then
+		for _, key in PASS_KEYS do
+			passes[key] = deps.ownsPass(player, key)
+		end
+	end
+	public.passes = passes
+	return public
+end
+
 function MetaService.push(player: Player)
 	local data = deps.data:get(player.UserId)
 	if data then
-		local public = Profile.public(data)
-		public.slotCount = Inventory.slotCount(deps.hasExtraSlots(player))
-		RemoteService.fire("ProfileUpdate", player, public)
+		RemoteService.fire("ProfileUpdate", player, publicFor(player, data))
 	end
 end
 
@@ -124,9 +140,7 @@ function MetaService.init(d: Deps)
 		if not data then
 			return nil
 		end
-		local public = Profile.public(data)
-		public.slotCount = Inventory.slotCount(deps.hasExtraSlots(player))
-		return public
+		return publicFor(player, data)
 	end)
 
 	RemoteService.onInvoke("GetRates", function(_player: Player, bannerId: any)
