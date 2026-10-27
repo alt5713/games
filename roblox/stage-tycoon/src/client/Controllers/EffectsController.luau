@@ -113,9 +113,17 @@ function EffectsController.start()
 		end
 		local trainee = Catalog.get(result.id)
 		if trainee then
+			-- 서버는 DrawResult 하나만 보내고, 문구는 여기서 한 번만 만든다.
+			local headline = if result.result == "new"
+				then t("msg.new_trainee", { name = t(trainee.nameKey) })
+				elseif result.result == "levelup" then t(
+					"msg.dupe_trainee",
+					{ name = t(trainee.nameKey) }
+				)
+				else t(trainee.nameKey)
 			HudController.toast(
 				("%s · %s · %s"):format(
-					t(trainee.nameKey),
+					headline,
 					t("r." .. trainee.rarity),
 					t("ui.level", { level = result.level })
 				),

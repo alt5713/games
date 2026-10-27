@@ -2,7 +2,9 @@
 --[[
 	세션 락 DataStore 래퍼 (ProfileStore 와 같은 원리를 최소 구현).
 
-	레코드 형태: { data = <프로필>, meta = { lock = { jobId, time }?, createdAt, updatedAt, saveCount } }
+	레코드 형태: { data = <프로필>, meta = { lock = { jobId, sessionId, time }?, createdAt, updatedAt, saveCount } }
+	락의 주인은 sessionId(로드마다 새로 발급)로 판단한다. 같은 서버에 빠르게 재접속해도
+	이전 세션의 해제 저장이 끝나기 전에는 새 세션이 락을 잡지 않는다.
 
 	- load: UpdateAsync 로 락을 잡는다. 다른 서버가 lockTimeout 안에 잡고 있으면 재시도하고,
 	        그보다 오래된 락(서버 크래시)은 가져온다.
@@ -21,6 +23,7 @@ export type Options = {
 	jobId: string,
 	now: () -> number,
 	wait: ((number) -> ())?,
+	newSessionId: (() -> string)?,
 	lockTimeout: number?,
 	loadAttempts: number?,
 	retryDelay: number?,
@@ -29,6 +32,7 @@ export type Options = {
 
 export type Session = {
 	key: string,
+	sessionId: string,
 	data: any,
 	active: boolean,
 	lost: boolean,
@@ -40,6 +44,7 @@ export type SessionStore = {
 	jobId: string,
 	now: () -> number,
 	wait: (number) -> (),
+	newSessionId: () -> string,
 	lockTimeout: number,
 	loadAttempts: number,
 	retryDelay: number,
@@ -62,7 +67,12 @@ end
 SessionStore.deepCopy = deepCopy
 
 function SessionStore.new(options: Options): SessionStore
+	local counter = 0
 	return {
+		newSessionId = options.newSessionId or function()
+			counter += 1
+			return options.jobId .. "#" .. counter
+		end,
 		store = options.store,
 		jobId = options.jobId,
 		now = options.now,
@@ -86,6 +96,7 @@ function SessionStore.load(
 	prepare: ((any) -> any)?
 ): (Session?, string?)
 	local lastReason = "error"
+	local sessionId = self.newSessionId()
 	for attempt = 1, self.loadAttempts do
 		local outcome = "error"
 		local now = self.now()
@@ -94,11 +105,11 @@ function SessionStore.load(
 				record = record or { data = nil, meta = { createdAt = now, saveCount = 0 } }
 				record.meta = record.meta or { createdAt = now, saveCount = 0 }
 				local lock = record.meta.lock
-				if lock and lock.jobId ~= self.jobId and now - (lock.time or 0) < self.lockTimeout then
+				if lock and lock.sessionId ~= sessionId and now - (lock.time or 0) < self.lockTimeout then
 					outcome = "locked"
 					return nil
 				end
-				record.meta.lock = { jobId = self.jobId, time = now }
+				record.meta.lock = { jobId = self.jobId, sessionId = sessionId, time = now }
 				outcome = "ok"
 				return record
 			end)
@@ -110,10 +121,26 @@ function SessionStore.load(
 				data = makeDefault()
 			end
 			if prepare then
-				data = prepare(data)
+				local prepared, preparedData = pcall(prepare, data)
+				if not prepared then
+					-- 보정 실패: 락을 풀어 두고 실패를 알린다(데이터는 건드리지 않음).
+					pcall(function()
+						self.store:UpdateAsync(key, function(record)
+							local lock = record and record.meta and record.meta.lock
+							if lock and lock.sessionId == sessionId then
+								record.meta.lock = nil
+								return record
+							end
+							return nil
+						end)
+					end)
+					return nil, "error"
+				end
+				data = preparedData
 			end
 			return {
 				key = key,
+				sessionId = sessionId,
 				data = data,
 				active = true,
 				lost = false,
@@ -145,7 +172,7 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 		local ok = pcall(function()
 			self.store:UpdateAsync(session.key, function(record)
 				local lock = record and record.meta and record.meta.lock
-				if lock == nil or lock.jobId ~= self.jobId then
+				if lock == nil or lock.sessionId ~= session.sessionId then
 					stillOurs = false
 					return nil
 				end
@@ -153,7 +180,9 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 				record.data = payload
 				record.meta.updatedAt = now
 				record.meta.saveCount = (record.meta.saveCount or 0) + 1
-				record.meta.lock = if release then nil else { jobId = self.jobId, time = now }
+				record.meta.lock = if release
+					then nil
+					else { jobId = self.jobId, sessionId = session.sessionId, time = now }
 				return record
 			end)
 		end)

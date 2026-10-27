@@ -408,8 +408,15 @@ function TycoonService.rebirth(player: Player): boolean
 	return true
 end
 
+-- 오프라인 보상을 이미 처리한 플레이어 (그 전에는 저장 시 lastSeen 을 덮어쓰지 않는다)
+local offlineGranted: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 -- 입장 시 1회: 자리를 비운 동안의 팬 지급
 local function grantOffline(player: Player, profile: Profile)
+	if offlineGranted[player] then
+		return
+	end
+	offlineGranted[player] = true
 	local perSecond = Income.perSecond(profile.owned, TycoonService.multiplierFor(player, profile))
 	local reward = Offline.reward(perSecond, profile.lastSeen, os.time())
 	profile.lastSeen = os.time()
@@ -456,8 +463,10 @@ function TycoonService.start()
 	TycoonService.addMultiplierProvider(function(_, profile)
 		return Rebirth.multiplier(profile.rebirths)
 	end)
-	PlayerDataService.onBeforeSave(function(_, profile)
-		profile.lastSeen = os.time()
+	PlayerDataService.onBeforeSave(function(player, profile)
+		if offlineGranted[player] then
+			profile.lastSeen = os.time()
+		end
 	end)
 
 	PlotService.onPlotClaimed(function(player)

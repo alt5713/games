@@ -78,6 +78,35 @@ return function()
 			expect(ds.data.p1.data.fans).to.equal(7)
 		end)
 
+		it("does not let a quick rejoin on the same server steal a live session", function()
+			local ds = MockDataStore.new()
+			local clock = { t = 1000 }
+			local store = makeStore(ds, "A", clock)
+			local old = SessionStore.load(store, "p1", default)
+			old.data.fans = 10
+			-- 이전 세션의 해제 저장이 끝나기 전에 같은 서버에서 다시 로드
+			local _, reason = SessionStore.load(store, "p1", default)
+			expect(reason).to.equal("locked")
+			SessionStore.save(store, old, true)
+			local fresh = SessionStore.load(store, "p1", default)
+			expect(fresh.data.fans).to.equal(10)
+			fresh.data.fans = 11
+			expect(SessionStore.save(store, fresh)).to.equal(true)
+			expect(fresh.lost).to.equal(false)
+		end)
+
+		it("releases the lock and fails cleanly when prepare throws", function()
+			local ds = MockDataStore.new()
+			local clock = { t = 1000 }
+			local store = makeStore(ds, "A", clock)
+			local session, reason = SessionStore.load(store, "p1", default, function()
+				error("bad migration")
+			end)
+			expect(session).to.equal(nil)
+			expect(reason).to.equal("error")
+			expect(ds.data.p1.meta.lock).to.equal(nil)
+		end)
+
 		it("retries transient DataStore errors", function()
 			local ds = MockDataStore.new()
 			local clock = { t = 1000 }

@@ -47,13 +47,6 @@ local function announce(player: Player, pool: string, id: string, result: string
 		result = result,
 		level = level,
 	})
-	local trainee = Catalog.byId[id]
-	local name = Strings.get(trainee.nameKey, "ko")
-	if result == "new" then
-		NetService.notify(player, "msg.new_trainee", { name = name, nameKey = trainee.nameKey })
-	elseif result == "levelup" then
-		NetService.notify(player, "msg.dupe_trainee", { name = name, nameKey = trainee.nameKey })
-	end
 end
 
 -- ── NPC 표시 ────────────────────────────────────────────────────────────

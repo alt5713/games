@@ -82,6 +82,8 @@ end
 
 function Components.setEnabled(button: TextButton, enabled: boolean, color: Color3?)
 	button.Active = enabled
+	-- Interactable=false 면 Activated 가 확실히 발생하지 않는다(ID 0 상품 구매창 방지).
+	button.Interactable = enabled
 	button.AutoButtonColor = enabled
 	button.BackgroundColor3 = if enabled then (color or Theme.Accent) else Theme.Disabled
 end

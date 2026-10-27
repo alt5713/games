@@ -108,8 +108,15 @@ function PlotService.getPlot(player: Player): Model?
 	return if slot then plotModels[slot] else nil
 end
 
+-- 등록 시점에 이미 배정된 플롯에도 한 번 호출한다(서비스 시작 순서와 무관하게 동작).
 function PlotService.onPlotClaimed(callback: (Player, Model) -> ())
 	table.insert(claimedListeners, callback)
+	for userId, slot in allocator.byUser do
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			task.spawn(callback, player, plotModels[slot])
+		end
+	end
 end
 
 function PlotService.onPlotReleased(callback: (Player, Model) -> ())
@@ -133,7 +140,8 @@ local function onPlayerAdded(player: Player)
 	end
 	local plot = plotModels[slot]
 	plot:SetAttribute("OwnerUserId", player.UserId)
-	local sign = plot:FindFirstChild("Spawn") and plot.Spawn:FindFirstChild("OwnerSign")
+	local spawnPad = plot:FindFirstChild("Spawn")
+	local sign = spawnPad and spawnPad:FindFirstChild("OwnerSign")
 	if sign then
 		(sign :: any).Label.Text = player.DisplayName
 	end
@@ -160,8 +168,16 @@ local function onPlayerRemoving(player: Player)
 		callback(player, plot)
 	end
 	plot:SetAttribute("OwnerUserId", 0)
-	plot.Buildings:ClearAllChildren()
-	local sign = plot.Spawn:FindFirstChild("OwnerSign")
+	-- 이전 주인의 버튼·수집기·라인업(주인 확인 클로저 포함)을 모두 지워 다음 주인이 새로 받게 한다.
+	for _, child in plot:GetChildren() do
+		if child.Name == "Buildings" then
+			child:ClearAllChildren()
+		elseif child.Name ~= "Base" and child.Name ~= "Spawn" then
+			child:Destroy()
+		end
+	end
+	local spawnPad = plot:FindFirstChild("Spawn")
+	local sign = spawnPad and spawnPad:FindFirstChild("OwnerSign")
 	if sign then
 		(sign :: any).Label.Text = ""
 	end

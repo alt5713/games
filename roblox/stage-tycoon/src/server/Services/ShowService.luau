@@ -7,7 +7,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildRules = require(ReplicatedStorage.Shared.Tycoon.BuildRules)
-local Format = require(ReplicatedStorage.Shared.Economy.Format)
 local Income = require(ReplicatedStorage.Shared.Economy.Income)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Show = require(ReplicatedStorage.Shared.Performance.Show)
@@ -72,7 +71,6 @@ function ShowService.perform(player: Player): number
 		bonusPercent = math.floor((bonus - 1) * 100 + 0.5),
 		partners = partners,
 	})
-	NetService.notify(player, "msg.show_done", { amount = Format.short(amount) })
 	TycoonService.sync(player)
 	return amount
 end

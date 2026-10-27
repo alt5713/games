@@ -8,6 +8,7 @@
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -65,7 +66,12 @@ local function onPlayerAdded(player: Player)
 		publish(player, ProfileTemplate.new())
 		return
 	end
-	local session, reason = SessionStore.load(store, keyFor(player), ProfileTemplate.new, Migrations.run)
+	local loaded, session, reason =
+		pcall(SessionStore.load, store, keyFor(player), ProfileTemplate.new, Migrations.run)
+	if not loaded then
+		reason = tostring(session)
+		session = nil
+	end
 	if player.Parent == nil then
 		-- 로드 중에 나갔다면 락만 바로 풀어 준다.
 		if session then
@@ -121,13 +127,21 @@ end
 
 function PlayerDataService.init()
 	local ok, result = pcall(function()
-		return DataStoreService:GetDataStore(STORE_NAME)
+		local dataStore = DataStoreService:GetDataStore(STORE_NAME)
+		if RunService:IsStudio() then
+			-- Studio 에서 API 접근이 꺼져 있으면 GetDataStore 는 되지만 읽기가 실패한다.
+			dataStore:GetAsync("__probe")
+		end
+		return dataStore
 	end)
 	if ok then
 		store = SessionStore.new({
 			store = result :: any,
 			jobId = if game.JobId ~= "" then game.JobId else "studio-" .. tostring(os.time()),
 			now = os.time,
+			newSessionId = function()
+				return HttpService:GenerateGUID(false)
+			end,
 			wait = function(seconds)
 				task.wait(seconds)
 			end,
