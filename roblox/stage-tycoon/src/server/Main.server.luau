@@ -11,6 +11,8 @@ local order = {
 	require(Services.PlotService),
 	require(Services.TycoonService),
 	require(Services.MonetizationService),
+	require(Services.TraineeService),
+	require(Services.ShowService),
 }
 
 for _, service in order do
