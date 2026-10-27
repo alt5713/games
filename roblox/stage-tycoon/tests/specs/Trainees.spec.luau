@@ -55,16 +55,15 @@ return function()
 			end
 		end)
 
-		it("never gives common trainees from the lucky pool", function()
-			for _, row in Gacha.oddsTable("lucky") do
-				expect(row.rarity ~= "common").to.equal(true)
+		it("has no paid pool (draws use in-game fans only)", function()
+			for name in Gacha.POOLS do
+				expect(name).to.equal("standard")
 			end
 		end)
 
 		it("rolls deterministically with an injected rng", function()
 			expect(Gacha.roll("standard", seq({ 0 }))).to.equal("t_dotori")
 			expect(Catalog.get(Gacha.roll("standard", seq({ 0.999999 }))).rarity).to.equal("legendary")
-			expect(Catalog.get(Gacha.roll("lucky", seq({ 0 }))).rarity).to.equal("rare")
 		end)
 
 		it("matches published odds over many rolls", function()

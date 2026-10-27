@@ -21,13 +21,14 @@ export type Profile = {
 	daily: { lastClaimDay: number, streak: number },
 	receipts: { string },
 	lastSeen: number,
-	stats: { shows: number, draws: number, collects: number },
+	stats: { shows: number, draws: number, collects: number, fireworks: number },
 	-- v2
 	firstJoinAt: number,
 	tutorial: { step: number, done: boolean },
 	playtime: { sessions: number, seconds: number, lastSessionDay: number, activeDays: number },
 	cosmetics: { owned: { [string]: boolean }, equipped: string },
 	referredBy: number,
+	boostTokens: number,
 }
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
@@ -58,12 +59,13 @@ function ProfileTemplate.new(): Profile
 		daily = { lastClaimDay = -1, streak = 0 },
 		receipts = {},
 		lastSeen = 0,
-		stats = { shows = 0, draws = 0, collects = 0 },
+		stats = { shows = 0, draws = 0, collects = 0, fireworks = 0 },
 		firstJoinAt = 0,
 		tutorial = { step = 0, done = false },
 		playtime = { sessions = 0, seconds = 0, lastSessionDay = -1, activeDays = 0 },
 		cosmetics = { owned = {}, equipped = "default" },
 		referredBy = 0,
+		boostTokens = 0,
 	}
 end
 

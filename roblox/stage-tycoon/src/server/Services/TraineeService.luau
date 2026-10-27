@@ -2,12 +2,10 @@
 --[[
 	연습생 수집(뽑기)·라인업·NPC 표시.
 	  - 팬 뽑기: DrawTrainee 요청 → 서버가 가격 확인·차감·뽑기
-	  - 행운 뽑기: 개발자 상품 lucky_draw 지급 함수
 	  - 라인업: SetLineup 요청 → Show.validateLineup 으로 검증
 	NPC 는 무대 앞에 도형으로 만든 오리지널 캐릭터다.
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildRules = require(ReplicatedStorage.Shared.Tycoon.BuildRules)
@@ -18,7 +16,6 @@ local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Show = require(ReplicatedStorage.Shared.Performance.Show)
 local Strings = require(ReplicatedStorage.Shared.Locale.Strings)
 
-local MonetizationService = require(script.Parent.MonetizationService)
 local NetService = require(script.Parent.NetService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local PlotService = require(script.Parent.PlotService)
@@ -195,23 +192,6 @@ function TraineeService.setLineup(player: Player, ids: any): boolean
 	TraineeService.renderLineup(player)
 	TycoonService.sync(player)
 	return true
-end
-
-function TraineeService.init()
-	MonetizationService.registerProductHandler("lucky_draw", function(profile, receipt)
-		local id = Gacha.roll("lucky", rng)
-		local result, level = Catalog.add(profile.trainees, id)
-		profile.stats.draws += 1
-		return true,
-			function()
-				local player = Players:GetPlayerByUserId(receipt.PlayerId)
-				if player then
-					announce(player, "lucky", id, result, level)
-					TraineeService.renderLineup(player)
-					TycoonService.sync(player)
-				end
-			end
-	end)
 end
 
 function TraineeService.start()

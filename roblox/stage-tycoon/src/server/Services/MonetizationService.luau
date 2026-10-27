@@ -1,10 +1,12 @@
 --!strict
 --[[
-	수익화 서비스.
+	수익화 서비스 — 편의·외형만 판다(재화 판매·생산 배수·유료 뽑기 없음).
 	  - ProcessReceipt 콜백은 이 파일에서 단 한 번만 등록한다(다른 곳에서 대입 금지).
 	  - 게임 패스: GamePassCache + PromptGamePassPurchaseFinished
-	  - Premium: 소소한 편의 보너스(+10% 팬), PlayerMembershipChanged 반영
-	다른 서비스는 registerProductHandler 로 상품 지급 로직을 추가한다(예: 행운 연습생 뽑기).
+	    auto_collect(편의) · vip_lights / neon_pack(조명 꾸미기)
+	  - 개발자 상품: build_boost(즉시 건설, 편의) · cheer_fireworks(불꽃놀이 연출, 외형)
+	  - Premium: 수집기 보관 한도 2배(편의) + 전용 조명 꾸미기, PlayerMembershipChanged 반영
+	다른 서비스는 registerProductHandler 로 상품 지급 로직을 추가할 수 있다(Config.Products 에 있는 키만).
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -12,10 +14,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Benefits = require(ReplicatedStorage.Shared.Monetization.Benefits)
-local BuildRules = require(ReplicatedStorage.Shared.Tycoon.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Monetization.Config)
-local Format = require(ReplicatedStorage.Shared.Economy.Format)
-local Income = require(ReplicatedStorage.Shared.Economy.Income)
+local CosmeticCatalog = require(ReplicatedStorage.Shared.Cosmetics.Catalog)
+local Grants = require(ReplicatedStorage.Shared.Monetization.Grants)
+local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local GamePassCache = require(script.Parent.Parent.Lib.GamePassCache)
 local ReceiptProcessor = require(script.Parent.Parent.Lib.ReceiptProcessor)
 
@@ -66,9 +68,15 @@ function MonetizationService.isPremium(player: Player): boolean
 	return player.MembershipType == Enum.MembershipType.Premium
 end
 
+-- 꾸미기 보유 근거(게임 패스·Premium). 프로필에 저장하지 않고 매번 계산한다.
+function MonetizationService.entitlements(player: Player): CosmeticCatalog.Entitlements
+	return {
+		passes = MonetizationService.ownedPasses(player),
+		premium = MonetizationService.isPremium(player),
+	}
+end
+
 local function refreshAttributes(player: Player)
-	local owned = MonetizationService.ownedPasses(player)
-	player:SetAttribute("VipSkin", Benefits.vipSkin(owned))
 	player:SetAttribute("Premium", MonetizationService.isPremium(player))
 end
 
@@ -76,43 +84,35 @@ local function playerById(userId: number): Player?
 	return Players:GetPlayerByUserId(userId)
 end
 
--- ── 기본 상품 지급 ─────────────────────────────────────────────────────
-
-local function currentPerSecond(player: Player?, profile: any): number
-	if player == nil then
-		return Income.perSecond(profile.owned)
-	end
-	return Income.perSecond(profile.owned, TycoonService.multiplierFor(player, profile))
-end
-
-local function fanPackHandler(key: string): ReceiptProcessor.Handler
-	return function(profile, receipt)
-		local player = playerById(receipt.PlayerId)
-		local amount = Benefits.fanPackAmount(key, currentPerSecond(player, profile))
-		TycoonService.bank(profile, amount)
-		return true,
-			function()
-				if player then
-					NetService.notify(player, "msg.purchase_thanks", { amount = Format.short(amount) })
-					TycoonService.sync(player)
-				end
-			end
-	end
-end
+-- ── 상품 지급 (재화 없음: 편의·외형) ─────────────────────────────────
 
 local function buildBoostHandler(profile: any, receipt: ReceiptProcessor.ReceiptInfo)
 	local player = playerById(receipt.PlayerId)
-	local finished = BuildRules.finishNow(profile)
-	if finished == nil then
-		-- 건설 중이 아닐 때 구매되면 손해가 없도록 소형 팬 묶음으로 대신 지급한다.
-		TycoonService.bank(profile, Benefits.fanPackAmount("fans_small", currentPerSecond(player, profile)))
-	end
+	local result = Grants.buildBoost(profile)
 	return true,
 		function()
 			if player then
-				NetService.notify(player, if finished then "msg.construction_done" else "msg.purchase_thanks")
+				NetService.notify(
+					player,
+					if result == "finished" then "msg.construction_done" else "msg.boost_stored"
+				)
 				TycoonService.render(player)
 				TycoonService.sync(player)
+			end
+		end
+end
+
+local function fireworksHandler(profile: any, receipt: ReceiptProcessor.ReceiptInfo)
+	local player = playerById(receipt.PlayerId)
+	Grants.fireworks(profile)
+	return true,
+		function()
+			if player then
+				NetService.fireAll(Remotes.ToClient.Celebrate, {
+					userId = player.UserId,
+					slot = player:GetAttribute("PlotSlot"),
+				})
+				NetService.notify(player, "msg.purchase_thanks")
 			end
 		end
 end
@@ -120,9 +120,8 @@ end
 -- ── 수명 주기 ───────────────────────────────────────────────────────────
 
 function MonetizationService.init()
-	MonetizationService.registerProductHandler("fans_small", fanPackHandler("fans_small"))
-	MonetizationService.registerProductHandler("fans_large", fanPackHandler("fans_large"))
 	MonetizationService.registerProductHandler("build_boost", buildBoostHandler)
+	MonetizationService.registerProductHandler("cheer_fireworks", fireworksHandler)
 
 	processor = ReceiptProcessor.new({
 		getProfile = function(userId)
@@ -191,11 +190,8 @@ function MonetizationService.start()
 		task.spawn(onPlayerAdded, player)
 	end
 
-	TycoonService.addMultiplierProvider(function(player)
-		return Benefits.fanMultiplier(
-			MonetizationService.ownedPasses(player),
-			MonetizationService.isPremium(player)
-		)
+	TycoonService.addCollectorCapProvider(function(player)
+		return Benefits.collectorCapMultiplier(MonetizationService.isPremium(player))
 	end)
 	TycoonService.addAutoCollectProvider(function(player)
 		return Benefits.autoCollect(MonetizationService.ownedPasses(player))

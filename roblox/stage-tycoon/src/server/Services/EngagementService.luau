@@ -20,6 +20,7 @@ local SessionMetrics = require(ReplicatedStorage.Shared.Analytics.SessionMetrics
 local Tutorial = require(ReplicatedStorage.Shared.Onboarding.Tutorial)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 
+local MonetizationService = require(script.Parent.MonetizationService)
 local NetService = require(script.Parent.NetService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RewardService = require(script.Parent.RewardService)
@@ -128,7 +129,10 @@ end
 
 function EngagementService.equip(player: Player, id: string): boolean
 	local profile = PlayerDataService.get(player)
-	if profile == nil or not CosmeticCatalog.equip(profile.cosmetics, id) then
+	if
+		profile == nil
+		or not CosmeticCatalog.equip(profile.cosmetics, id, MonetizationService.entitlements(player))
+	then
 		NetService.notify(player, "err.unknown")
 		return false
 	end
@@ -184,21 +188,15 @@ function EngagementService.start()
 		EngagementService.equip(player, id)
 	end)
 
-	TycoonService.setAccentProvider(function(_, profile)
-		local equipped = profile.cosmetics and profile.cosmetics.equipped
-		if equipped == nil or equipped == "default" then
-			return nil
-		end
-		local item = CosmeticCatalog.get(equipped)
-		return item and item.color
+	TycoonService.setAccentProvider(function(player, profile)
+		return CosmeticCatalog.activeColor(profile.cosmetics, MonetizationService.entitlements(player))
 	end)
-	TycoonService.addSnapshotContributor(function(_, profile, snapshot)
+	TycoonService.addSnapshotContributor(function(player, profile, snapshot)
 		snapshot.tutorial = Tutorial.view(profile.tutorial)
-		local owned = {}
-		for id in profile.cosmetics.owned do
-			table.insert(owned, id)
-		end
-		snapshot.cosmetics = { owned = owned, equipped = profile.cosmetics.equipped }
+		snapshot.cosmetics = {
+			owned = CosmeticCatalog.ownedIds(profile.cosmetics, MonetizationService.entitlements(player)),
+			equipped = profile.cosmetics.equipped,
+		}
 	end)
 
 	-- 세션 마일스톤(5/15/30/60분) 커스텀 이벤트

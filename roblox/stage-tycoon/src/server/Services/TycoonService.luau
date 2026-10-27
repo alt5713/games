@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
 local BuildRules = require(ReplicatedStorage.Shared.Tycoon.BuildRules)
 local Format = require(ReplicatedStorage.Shared.Economy.Format)
+local Grants = require(ReplicatedStorage.Shared.Monetization.Grants)
 local Income = require(ReplicatedStorage.Shared.Economy.Income)
 local Offline = require(ReplicatedStorage.Shared.Economy.Offline)
 local ProfileTemplate = require(ReplicatedStorage.Shared.Data.ProfileTemplate)
@@ -70,6 +71,21 @@ end
 
 function TycoonService.addAutoCollectProvider(provider: (Player, Profile) -> boolean)
 	table.insert(autoCollectProviders, provider)
+end
+
+local capMultiplierProviders: { (Player) -> number } = {}
+
+-- 수집기 보관 한도 배수(Premium 편의 혜택 등). 생산량은 바꾸지 않는다.
+function TycoonService.addCollectorCapProvider(provider: (Player) -> number)
+	table.insert(capMultiplierProviders, provider)
+end
+
+function TycoonService.collectorCapFor(player: Player, perSecond: number): number
+	local multiplier = 1
+	for _, provider in capMultiplierProviders do
+		multiplier *= provider(player)
+	end
+	return Income.collectorCap(perSecond) * multiplier
 end
 
 function TycoonService.addSnapshotContributor(contributor: (Player, Profile, { [string]: any }) -> ())
@@ -140,22 +156,16 @@ local function addLabel(part: BasePart, text: string, offsetY: number)
 	gui.Parent = part
 end
 
-local VIP_COLOR = Color3.fromRGB(255, 215, 90)
-
 local function buildModel(
 	building: Buildings.Building,
 	origin: Vector3,
 	constructing: boolean,
-	vip: boolean?,
 	accent: Color3?
 ): Model
 	local model = Instance.new("Model")
 	model.Name = building.id
 	model:SetAttribute("BuildingId", building.id)
 	local color = TIER_COLORS[building.tier] or Color3.new(1, 1, 1)
-	if vip and building.kind == "stage" then
-		color = VIP_COLOR
-	end
 	local at = origin + Vector3.new(building.position.x, 0, building.position.z)
 
 	if building.kind == "stage" then
@@ -326,8 +336,7 @@ function TycoonService.render(player: Player)
 	local accent = if accentProvider then accentProvider(player, profile) else nil
 	for _, building in Buildings.list do
 		if profile.owned[building.id] and not (building.kind == "stage" and building.tier ~= topTier) then
-			buildModel(building, origin, false, player:GetAttribute("VipSkin") == true, accent).Parent =
-				folder
+			buildModel(building, origin, false, accent).Parent = folder
 		end
 	end
 	local construction = profile.construction
@@ -356,7 +365,8 @@ function TycoonService.snapshot(player: Player, profile: Profile): { [string]: a
 	local snapshot: { [string]: any } = {
 		fans = profile.fans,
 		pending = profile.pending,
-		collectorCap = Income.collectorCap(perSecond),
+		collectorCap = TycoonService.collectorCapFor(player, perSecond),
+		boostTokens = profile.boostTokens,
 		perSecond = perSecond,
 		multiplier = multiplier,
 		owned = owned,
@@ -397,6 +407,10 @@ function TycoonService.purchase(player: Player, id: string): boolean
 	if not ok then
 		NetService.notify(player, "err." .. (reason or "unknown"))
 		return false
+	end
+	-- 보관해 둔 즉시 건설권(개발자 상품)이 있으면 막 시작한 무대 건설에 바로 쓴다.
+	if Grants.applyStoredBoost(profile) then
+		NetService.notify(player, "msg.construction_done")
 	end
 	TycoonService.render(player)
 	TycoonService.sync(player)
@@ -464,7 +478,7 @@ local function tickPlayer(player: Player, profile: Profile, dt: number)
 		TycoonService.bank(profile, profile.pending + result.earned)
 		profile.pending = 0
 	else
-		local cap = Income.collectorCap(Income.perSecond(profile.owned, multiplier))
+		local cap = TycoonService.collectorCapFor(player, Income.perSecond(profile.owned, multiplier))
 		profile.pending = Income.addToCollector(profile.pending, result.earned, cap)
 	end
 	TycoonService.sync(player)

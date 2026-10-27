@@ -21,10 +21,10 @@ return function()
 				return env.saveResult
 			end,
 			productKeyForId = function(id)
-				return if id == PRODUCT_ID then "fans_small" else nil
+				return if id == PRODUCT_ID then "build_boost" else nil
 			end,
 			handlers = overrides.handlers or {
-				fans_small = function(profile)
+				build_boost = function(profile)
 					profile.fans += 100
 					return true, function()
 						env.afterCalls += 1
@@ -78,7 +78,7 @@ return function()
 		it("leaves the profile untouched when the handler fails", function()
 			local env = setup({
 				handlers = {
-					fans_small = function(profile)
+					build_boost = function(profile)
 						profile.fans += 100
 						error("boom")
 					end,
@@ -92,7 +92,7 @@ return function()
 		it("leaves the profile untouched when the handler declines", function()
 			local env = setup({
 				handlers = {
-					fans_small = function(profile)
+					build_boost = function(profile)
 						profile.fans += 100
 						return false
 					end,
@@ -133,7 +133,7 @@ return function()
 		it("rejects a concurrent duplicate while the first is in flight", function()
 			local env = setup()
 			local inner
-			env.processor.options.handlers.fans_small = function(profile)
+			env.processor.options.handlers.build_boost = function(profile)
 				inner = ReceiptProcessor.process(env.processor, receipt("A"))
 				profile.fans += 1
 				return true

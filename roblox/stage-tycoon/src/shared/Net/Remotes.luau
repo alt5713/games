@@ -32,6 +32,7 @@ Remotes.ToClient = table.freeze({
 	Notify = "Notify",
 	DrawResult = "DrawResult",
 	ShowResult = "ShowResult",
+	Celebrate = "Celebrate",
 })
 
 export type Rule = {

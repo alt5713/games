@@ -81,7 +81,7 @@ function Migrations.run(data: any): any
 	data.version = ProfileTemplate.VERSION
 	reconcile(data, ProfileTemplate.new())
 	-- 숫자 필드 방어 (NaN·음수 방지)
-	for _, field in { "fans", "pending", "lifetimeFans", "rebirths" } do
+	for _, field in { "fans", "pending", "lifetimeFans", "rebirths", "boostTokens" } do
 		local n = tonumber(data[field]) or 0
 		if n ~= n or n < 0 or n == math.huge then
 			n = 0

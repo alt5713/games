@@ -137,7 +137,7 @@ function EngagementController.build(screen: ScreenGui)
 			end
 			for _, item in CosmeticCatalog.list do
 				local entry = rows[item.id]
-				local has = item.source == "free" or owned[item.id] == true
+				local has = owned[item.id] == true
 				local equipped = cosmetics.equipped == item.id
 				entry.button.Text = if equipped
 					then t("ui.equipped")

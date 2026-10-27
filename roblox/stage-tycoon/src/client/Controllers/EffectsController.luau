@@ -25,6 +25,7 @@ local EffectsController = {}
 
 local t = StateController.t
 local MAX_CONFETTI = 40
+local confettiAt: (Vector3) -> ()
 local CONFETTI_COLORS = {
 	Color3.fromRGB(255, 120, 190),
 	Color3.fromRGB(255, 220, 90),
@@ -32,7 +33,34 @@ local CONFETTI_COLORS = {
 	Color3.fromRGB(150, 240, 150),
 }
 
-local function confettiAt(position: Vector3)
+-- 불꽃놀이(개발자 상품 cheer_fireworks, 외형 전용): 무대 위로 솟는 빛 기둥 + 색종이 두 번
+local function fireworksAt(position: Vector3)
+	for burst = 0, 2 do
+		task.delay(burst * 0.6, function()
+			local rocket = Instance.new("Part")
+			rocket.Anchored = true
+			rocket.CanCollide = false
+			rocket.CanQuery = false
+			rocket.Material = Enum.Material.Neon
+			rocket.Size = Vector3.new(0.5, 3, 0.5)
+			rocket.Color = CONFETTI_COLORS[burst + 1]
+			rocket.Position = position + Vector3.new((burst - 1) * 8, 0, 0)
+			rocket.Parent = Workspace
+			local tween = TweenService:Create(rocket, TweenInfo.new(0.6), {
+				Position = rocket.Position + Vector3.new(0, 24, 0),
+				Transparency = 0.6,
+			})
+			tween:Play()
+			tween.Completed:Wait()
+			rocket:Destroy()
+		end)
+	end
+	task.delay(0.7, function()
+		confettiAt(position + Vector3.new(0, 10, 0))
+	end)
+end
+
+function confettiAt(position: Vector3)
 	local folder = Instance.new("Folder")
 	folder.Name = "Confetti"
 	folder.Parent = Workspace
@@ -87,6 +115,18 @@ end
 
 function EffectsController.start()
 	local localPlayer = Players.LocalPlayer
+
+	StateController.remote(Remotes.ToClient.Celebrate).OnClientEvent:Connect(function(info)
+		if type(info) ~= "table" then
+			return
+		end
+		local plots = Workspace:FindFirstChild("Plots")
+		local plot = plots and plots:FindFirstChild(("Plot_%s"):format(tostring(info.slot)))
+		local base = plot and (plot :: Model).PrimaryPart
+		if base then
+			fireworksAt(base.Position + Vector3.new(0, 4, -36))
+		end
+	end)
 
 	StateController.remote(Remotes.ToClient.ShowResult).OnClientEvent:Connect(function(result)
 		if type(result) ~= "table" then

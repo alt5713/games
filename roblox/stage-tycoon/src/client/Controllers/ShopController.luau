@@ -1,6 +1,6 @@
 --!strict
 --[[
-	상점: 게임 패스·개발자 상품·Premium + 행운 뽑기 확률표(공개).
+	상점: 게임 패스·개발자 상품·Premium. 편의·외형 상품만 있고 유료 뽑기·재화 판매는 없다.
 	가격은 ID 가 설정되면 GetProductInfo 의 실제 가격, 아니면 Config 의 예시 가격에 "(예시)" 라벨.
 	구매 창은 Roblox 기본 프롬프트이며, 지급은 서버(ProcessReceipt)가 한다.
 ]]
@@ -10,7 +10,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Monetization.Config)
-local OddsView = require(ReplicatedStorage.Shared.Trainees.OddsView)
 
 local Components = require(script.Parent.Parent.UI.Components)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -187,28 +186,17 @@ function ShopController.build(screen: ScreenGui)
 		Components.setEnabled(premiumButton, not snapshot.premium, Theme.Warn)
 		premiumButton.Parent = premiumRow
 
-		-- 행운 뽑기 확률 공개
-		sectionTitle(panel.content, ("%s · %s"):format(t("ui.odds_title"), t("ui.pool.lucky")), nextOrder())
-		for _, row in OddsView.rows("lucky", StateController.language) do
-			local line = Components.row(panel.content, if row.isHeader then 34 else 28, nextOrder())
-			line.BackgroundTransparency = if row.isHeader then 0 else 0.5
-			Components.label({
-				Text = ("%s%s"):format(if row.isHeader then "" else "   ", row.label),
-				Size = UDim2.new(0.7, 0, 1, 0),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextColor3 = Theme.RarityColor[row.rarity] or Theme.Text,
-				ZIndex = 12,
-				Parent = line,
-			})
-			Components.label({
-				Text = row.percent,
-				Position = UDim2.fromScale(0.7, 0),
-				Size = UDim2.new(0.3, -8, 1, 0),
-				TextXAlignment = Enum.TextXAlignment.Right,
-				ZIndex = 12,
-				Parent = line,
-			})
-		end
+		-- 수익화 정책 안내: 유료 뽑기·재화 판매 없음, 가격 미정이면 예시 표시
+		local policy = Components.label({
+			Text = t("shop.policy"),
+			Size = UDim2.new(1, -8, 0, 56),
+			Font = Theme.FontBody,
+			TextColor3 = Theme.TextDim,
+			LayoutOrder = nextOrder(),
+			ZIndex = 11,
+			Parent = panel.content,
+		})
+		policy.TextWrapped = true
 	end
 
 	local lastPasses = ""

@@ -1,56 +1,45 @@
 --!strict
 --[[
-	수익화 설정. 가격(priceSample)은 모두 예시 데이터이며 실제 가격은 Creator Hub 에서 정한다.
-	ID 는 Studio/Creator Hub 에서 상품을 만든 뒤 입력한다. 0 이면 "미설정"으로 취급되어
-	구매 버튼이 비활성화되고 서버도 해당 상품을 처리하지 않는다.
-
+	수익화 설정 — 편의(convenience)·외형(cosmetic)만 판다. 페이투윈·유료 뽑기·재화 판매는 두지 않는다.
+	  - 재화(팬)를 직접 주거나 생산 배수를 올리는 상품은 금지(Monetization.spec 이 category 로 검사).
+	  - 가격(priceSample)은 모두 예시 데이터이며, 실제 가격이 정해질 때까지 상점에 "(예시)"로 표시된다.
+	  - ID 는 Creator Hub 에서 상품을 만든 뒤 입력한다. 0 이면 "미설정"이라 구매 버튼이 비활성화되고 서버도 처리하지 않는다.
 	구독형 상품은 두지 않는다(일회성 게임 패스 + 소모성 개발자 상품만).
 ]]
+
+export type Category = "convenience" | "cosmetic"
 
 export type GamePass = {
 	key: string,
 	id: number,
 	priceSample: number,
+	category: Category,
 	nameKey: string,
 	descKey: string,
 	order: number,
 }
 
-export type Product = {
-	key: string,
-	id: number,
-	priceSample: number,
-	nameKey: string,
-	descKey: string,
-	order: number,
-}
+export type Product = GamePass
 
 local Config = {}
 
+Config.ALLOWED_CATEGORIES = table.freeze({ convenience = true, cosmetic = true })
+
 -- stylua: ignore
 Config.GamePasses = {
-	double_fans = { key = "double_fans", id = 0, priceSample = 199, nameKey = "shop.pass.double_fans", descKey = "shop.pass.double_fans.desc", order = 1 }, -- TODO(제환): ID 입력
-	auto_collect = { key = "auto_collect", id = 0, priceSample = 149, nameKey = "shop.pass.auto_collect", descKey = "shop.pass.auto_collect.desc", order = 2 }, -- TODO(제환): ID 입력
-	vip_skin = { key = "vip_skin", id = 0, priceSample = 99, nameKey = "shop.pass.vip_skin", descKey = "shop.pass.vip_skin.desc", order = 3 }, -- TODO(제환): ID 입력
+	auto_collect = { key = "auto_collect", id = 0, priceSample = 149, category = "convenience", nameKey = "shop.pass.auto_collect", descKey = "shop.pass.auto_collect.desc", order = 1 }, -- TODO(제환): ID 입력
+	vip_lights = { key = "vip_lights", id = 0, priceSample = 99, category = "cosmetic", nameKey = "shop.pass.vip_lights", descKey = "shop.pass.vip_lights.desc", order = 2 }, -- TODO(제환): ID 입력
+	neon_pack = { key = "neon_pack", id = 0, priceSample = 129, category = "cosmetic", nameKey = "shop.pass.neon_pack", descKey = "shop.pass.neon_pack.desc", order = 3 }, -- TODO(제환): ID 입력
 } :: { [string]: GamePass }
 
 -- stylua: ignore
 Config.Products = {
-	fans_small = { key = "fans_small", id = 0, priceSample = 49, nameKey = "shop.product.fans_small", descKey = "shop.product.fans_small.desc", order = 1 }, -- TODO(제환): ID 입력
-	fans_large = { key = "fans_large", id = 0, priceSample = 249, nameKey = "shop.product.fans_large", descKey = "shop.product.fans_large.desc", order = 2 }, -- TODO(제환): ID 입력
-	build_boost = { key = "build_boost", id = 0, priceSample = 25, nameKey = "shop.product.build_boost", descKey = "shop.product.build_boost.desc", order = 3 }, -- TODO(제환): ID 입력
-	lucky_draw = { key = "lucky_draw", id = 0, priceSample = 79, nameKey = "shop.product.lucky_draw", descKey = "shop.product.lucky_draw.desc", order = 4 }, -- TODO(제환): ID 입력
+	build_boost = { key = "build_boost", id = 0, priceSample = 25, category = "convenience", nameKey = "shop.product.build_boost", descKey = "shop.product.build_boost.desc", order = 1 }, -- TODO(제환): ID 입력
+	cheer_fireworks = { key = "cheer_fireworks", id = 0, priceSample = 15, category = "cosmetic", nameKey = "shop.product.cheer_fireworks", descKey = "shop.product.cheer_fireworks.desc", order = 2 }, -- TODO(제환): ID 입력
 } :: { [string]: Product }
 
--- 팬 묶음: 현재 초당 팬 × seconds, 최소 minimum (예시 데이터)
-Config.FanPacks = {
-	fans_small = { seconds = 10 * 60, minimum = 500 },
-	fans_large = { seconds = 60 * 60, minimum = 5000 },
-}
-
--- 효과 (예시 데이터)
-Config.DOUBLE_FANS_MULTIPLIER = 2
-Config.PREMIUM_FAN_BONUS = 0.10 -- Premium 회원 +10% (편의 보너스, 페이투윈 아님)
+-- Premium 혜택(편의·외형): 수집기 보관 한도 배수 + 전용 조명 꾸미기. 생산량·재화는 같다.
+Config.PREMIUM_COLLECTOR_CAP_MULTIPLIER = 2
 
 -- 영수증 중복 방지 기록 개수 (프로필 안에 최근 N 개)
 Config.MAX_RECEIPTS = 100

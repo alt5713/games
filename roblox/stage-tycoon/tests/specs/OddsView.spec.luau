@@ -19,13 +19,9 @@ return function()
 			expect(headers).to.equal(4)
 		end)
 
-		it("omits rarities with zero chance", function()
-			local rows = OddsView.rows("lucky", "en")
-			expect(rows[1].label).to.equal("Rare")
-			expect(rows[1].percent).to.equal("70%")
-			for _, row in rows do
-				expect(row.rarity ~= "common").to.equal(true)
-			end
+		it("localizes rarity headers", function()
+			local rows = OddsView.rows("standard", "en")
+			expect(rows[1].label).to.equal("Common")
 		end)
 	end)
 end
