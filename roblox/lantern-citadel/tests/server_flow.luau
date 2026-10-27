@@ -89,6 +89,12 @@ local function makeCharacter(player)
 	return model
 end
 
+local friendships = {}
+local function befriend(a, b)
+	friendships[a .. ":" .. b] = true
+	friendships[b .. ":" .. a] = true
+end
+
 local function makePlayer(userId, name)
 	local attributes = {}
 	local p
@@ -104,6 +110,9 @@ local function makePlayer(userId, name)
 		loads = 0,
 		Kick = function(self, reason)
 			self.kicked = reason
+		end,
+		IsFriendsWith = function(self, otherId)
+			return friendships[self.UserId .. ":" .. otherId] == true
 		end,
 		SetAttribute = function(_self, key, value)
 			attributes[key] = value
@@ -147,6 +156,22 @@ local function tweenStub()
 		end,
 	}
 end
+
+-- AnalyticsService 기록(분석 이벤트 검사용)
+local analyticsLog = {}
+local function analyticsMethod(name)
+	return function(_self, player, ...)
+		table.insert(analyticsLog, { name = name, userId = player and player.UserId, args = table.pack(...) })
+	end
+end
+local analyticsStub = {
+	LogOnboardingFunnelStepEvent = analyticsMethod("onboarding"),
+	LogProgressionStartEvent = analyticsMethod("progression_start"),
+	LogProgressionCompleteEvent = analyticsMethod("progression_complete"),
+	LogProgressionFailEvent = analyticsMethod("progression_fail"),
+	LogEconomyEvent = analyticsMethod("economy"),
+	LogCustomEvent = analyticsMethod("custom"),
+}
 
 local guidCounter = 0
 local playersService = {
@@ -195,6 +220,7 @@ local stubs = {
 	},
 	TweenService = tweenStub(),
 	Lighting = real:GetService("Lighting"),
+	AnalyticsService = analyticsStub,
 }
 
 local virtualGame, virtualRequire
@@ -290,6 +316,8 @@ local names = {
 	"DuelService",
 	"AvatarService",
 	"LeaderboardService",
+	"RetentionService",
+	"TelemetryService",
 	"StateService",
 }
 local S = {}
@@ -989,6 +1017,7 @@ end)
 
 check("cloister: new lantern, repeating mid-boss with HUD cues, first-clear bonus only once", function()
 	local spot = Layout.lanternById.cloister_lantern
+	Data.get(A).tutorial.done = true -- 튜토리얼 보상이 섞이지 않게(튜토리얼은 아래 검사에서 따로 본다)
 	assert(realWorkspace.Citadel:FindFirstChild("CloisterLantern"), "cloister lantern model")
 	assert(realWorkspace.Citadel:FindFirstChild("AnteLantern"), "antechamber lantern model")
 	place(A, spot.x, spot.z + 4, spot.x, spot.z)
@@ -1039,6 +1068,147 @@ check("cloister: new lantern, repeating mid-boss with HUD cues, first-clear bonu
 	assert(slot(A).midbossKills == 2, "second kill counted")
 	assert(slot(A).embers + slot(A).banked - before2 == def.embers, "no bonus the second time")
 	assert(Net.last(A, "Notify") == "msg.midboss_clear", "repeat clear message")
+end)
+
+local function onboardingSteps(userId)
+	local steps = {}
+	for _, entry in analyticsLog do
+		if entry.name == "onboarding" and entry.userId == userId then
+			table.insert(steps, entry.args[1])
+		end
+	end
+	return steps
+end
+
+local function economy(userId, sku)
+	local n = 0
+	for _, entry in analyticsLog do
+		if entry.name == "economy" and entry.userId == userId and entry.args[6] == sku then
+			n += 1
+		end
+	end
+	return n
+end
+
+check(
+	"first session: daily stamp once a day, tutorial in 3 steps, next goal, analytics funnel in order",
+	function()
+		local E = joinGame(105, "Eun")
+		assert(Net.last(E, "Notify") == "msg.daily_claimed", "daily stamp on first join")
+		assert(Data.get(E).daily.stamps == 1 and slot(E).embers == 30, "first stamp: 30 embers")
+		assert(economy(105, "DailyReward") == 1, "daily reward logged as an economy source")
+		-- 같은 날 다시 들어와도 한 번만
+		leaveGame(E)
+		E = joinGame(105, "Eun")
+		assert(Data.get(E).daily.stamps == 1, "no second stamp on the same day")
+		-- 다음 날
+		W += 86400
+		leaveGame(E)
+		E = joinGame(105, "Eun")
+		assert(Data.get(E).daily.stamps == 2 and slot(E).embers == 70, "second day stamp: +40")
+		-- 튜토리얼 1: 등불
+		local snap = S.StateService.snapshot(E)
+		assert(snap.tutorial.key == "tutorial.light", "step 1 shown")
+		local gate = Layout.lanternById.gate_lantern
+		place(E, gate.x, gate.z + 4, gate.x, gate.z)
+		prompt("lantern").fire(E)
+		assert(Data.get(E).tutorial.step == 2, "step 1 done by resting")
+		-- 튜토리얼 2: 약공격 3 + 구르기 1 (서버가 받아 준 행동만 센다)
+		for _ = 1, Tuning.TUTORIAL_LIGHTS do
+			fighter(E).stamina.value = fighter(E).stamina.max
+			Net.call(E, "Action", "light")
+			stepFor(0.9)
+		end
+		assert(Data.get(E).tutorial.step == 2, "still needs a roll")
+		Net.call(E, "Action", "roll")
+		stepFor(0.7)
+		assert(Data.get(E).tutorial.step == 3, "step 2 done")
+		-- 튜토리얼 3: 적 하나
+		S.EnemyService.resetAll(true)
+		local m1 = mob("m1").mob
+		local before = slot(E).embers
+		for _ = 1, 40 do
+			if m1.state == "dead" then
+				break
+			end
+			place(E, m1.x, m1.z - 4, m1.x, m1.z)
+			fighter(E).hp = fighter(E).maxHp
+			fighter(E).stamina.value = fighter(E).stamina.max
+			Net.call(E, "Action", "light")
+			stepFor(0.6)
+		end
+		assert(m1.state == "dead", "tutorial mob down")
+		local t = Data.get(E).tutorial
+		assert(t.done and t.step == 4, "tutorial done")
+		local MobDefs = virtualRequire(Shared.Enemies.MobDefs)
+		assert(
+			slot(E).embers - before == MobDefs.byKey.straw_soldier.embers + Tuning.TUTORIAL_REWARD,
+			"tutorial reward"
+		)
+		snap = S.StateService.snapshot(E)
+		assert(snap.tutorial.done and snap.goal == "goal.cloister", "next goal: the cloister")
+		-- 온보딩 퍼널: 1 접속 → 2 첫 등불 → 3 공격·구르기 → 4 튜토리얼 끝, 한 번씩 순서대로(재접속해도 1번은 한 번)
+		local steps = onboardingSteps(105)
+		assert(#steps == 4, "four funnel steps, got " .. #steps)
+		for i = 1, 4 do
+			assert(steps[i] == i, "funnel order")
+		end
+		assert(economy(105, "TutorialReward") == 1, "tutorial reward logged")
+		leaveGame(E)
+	end
+)
+
+check("friend bonus: friends in the same server both get a cosmetic once, nothing else", function()
+	befriend(106, 107)
+	local F = joinGame(106, "Fia")
+	local embersF = slot(F).embers
+	local G = joinGame(107, "Gyu")
+	for _, p in { F, G } do
+		assert(Data.get(p).friendBonus, "bonus flag")
+		assert(Data.get(p).cosmetics.owned["cloak:friendship_cloak"], "friendship cloak")
+	end
+	assert(slot(F).embers == embersF, "no embers from the friend bonus")
+	local notices = Net.count(F, "Notify", "msg.friend_bonus")
+	leaveGame(G)
+	G = joinGame(107, "Gyu")
+	assert(Net.count(F, "Notify", "msg.friend_bonus") == notices, "only once")
+	-- 친구가 아니면 없음
+	local H = joinGame(108, "Han")
+	assert(not Data.get(H).friendBonus, "strangers get nothing")
+	for _, p in { F, G, H } do
+		leaveGame(p)
+	end
+end)
+
+check("analytics: boss attempts and level-ups are logged, failures never break the game", function()
+	local starts, levels = 0, 0
+	for _, entry in analyticsLog do
+		if entry.name == "progression_start" then
+			starts += 1
+		elseif
+			entry.name == "economy"
+			and type(entry.args[6]) == "string"
+			and entry.args[6]:match("^LevelUp")
+		then
+			levels += 1
+		end
+	end
+	assert(starts >= 3, "boss fight starts logged")
+	assert(levels >= 1, "level-up sink logged")
+	local Analytics = virtualRequire(Server.Engine.Analytics)
+	local broken = Analytics.new({
+		service = setmetatable({}, {
+			__index = function()
+				return function()
+					error("analytics down")
+				end
+			end,
+		}),
+		now = function()
+			return T
+		end,
+	})
+	assert(Analytics.custom(broken, A, "X", 1) == false, "failure swallowed")
 end)
 
 check("leaving saves and releases the session lock", function()

@@ -91,8 +91,10 @@ local function onLevelUp(player: Player)
 	if slot == nil then
 		return
 	end
+	local cost = Lantern.levelCost(slot.level)
 	local ok, reason = Lantern.levelUp(slot)
 	if ok then
+		Bus.levelUp:fire(player, slot.level, cost, Embers.total(slot))
 		CombatService.restore(player)
 		NetService.notify(player, "msg.level_up", { level = slot.level })
 	else

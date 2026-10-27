@@ -57,6 +57,24 @@ local texts: { [string]: string } = {
 	["msg.helper_sent_home"] = "잠들어서 내 등불로 돌아왔어요. 도와줘서 고마워요!",
 	["msg.helper_no_reward"] = "이번에는 보스를 거의 못 때려서 불씨 보상이 없어요. 다음엔 함께 싸워요!",
 
+	-- 첫 세션(튜토리얼·추천 목표·출석·친구)
+	["tutorial.light"] = "튜토리얼 1/3 · 등불에 다가가 E 를 눌러 쉬어요",
+	["tutorial.moves"] = "튜토리얼 2/3 · 약공격 {lights}/{needLights} · 구르기 {rolls}/{needRolls}",
+	["tutorial.fight"] = "튜토리얼 3/3 · 회랑의 적 하나를 쓰러뜨려요 (노랑은 막기, 빨강은 구르기)",
+	["msg.tutorial_step"] = "튜토리얼 {step}단계 끝! 잘했어요.",
+	["msg.tutorial_done"] = "튜토리얼 완료! 불씨 +{amount}",
+	["goal.cloister"] = "다음 목표 · 안뜰 서쪽 등나무 회랑의 등불을 켜요",
+	["goal.midboss"] = "다음 목표 · 등나무 회랑의 풍향계 기사를 쓰러뜨려요",
+	["goal.ante"] = "다음 목표 · 종탑 위 태엽 문을 지나 대기실 등불을 켜요",
+	["goal.boss"] = "다음 목표 · 빛의 장막 너머 태엽 파수꾼에게 도전해요",
+	["msg.daily_claimed"] = "등불 출석 {slot}번째 도장! 불씨 +{amount}",
+	["msg.daily_claimed_cosmetic"] = "등불 출석 7번째 도장! 불씨 +{amount}, 등불 도장 망토를 받았어요",
+	["msg.friend_bonus"] = "친구와 함께 왔어요! 우정 별빛 망토를 받았어요(외형만)",
+	["ui.daily"] = "등불 출석 {stamps}번 · 다음 도장 {next}/{total}칸",
+	["ui.daily_today"] = "오늘 도장을 받았어요. 내일 또 와요!",
+	["ui.invite"] = "친구 초대",
+	["ui.invite_note"] = "친구와 같이 놀면 둘 다 우정 별빛 망토(외형)를 받아요.",
+
 	-- 결투(동의 구역 PvP)
 	["msg.pvp_on"] = "결투 신청을 받아요. 결투장 안에서만 겨룰 수 있어요.",
 	["msg.pvp_off"] = "결투 신청을 받지 않아요.",

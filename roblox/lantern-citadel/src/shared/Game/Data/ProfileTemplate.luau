@@ -6,6 +6,7 @@
 	  v1 프로토타입: 슬롯.lanternLit(등불 하나)
 	  v2 폴리싱    : 슬롯.litLanterns·lastLantern(등불 여러 개 + 재접속 시 마지막 등불), playSeconds, pvp
 	  v3 콘텐츠    : 슬롯.midbossCleared·midbossKills(등나무 회랑 중간 보스)
+	  v4 리텐션    : tutorial(3단계), daily(등불 출석), funnel(분석 퍼널 기록), friendBonus
 ]]
 
 export type Shadow = {
@@ -57,11 +58,15 @@ export type Profile = {
 	receipts: { string },
 	playSeconds: number, -- 누적 플레이 시간(신규 유저 보호 판단)
 	pvp: Pvp,
+	tutorial: { step: number, done: boolean, lights: number, rolls: number },
+	daily: { lastDay: number, stamps: number },
+	funnel: { reached: { [string]: boolean }, logged: { [string]: boolean } },
+	friendBonus: boolean, -- 친구와 함께 놀아 우정 외형을 받았는지
 }
 
 local ProfileTemplate = {}
 
-ProfileTemplate.VERSION = 3
+ProfileTemplate.VERSION = 4
 
 function ProfileTemplate.newSlot(): Slot
 	return {
@@ -101,6 +106,10 @@ function ProfileTemplate.new(): Profile
 		receipts = {},
 		playSeconds = 0,
 		pvp = { enabled = false, wins = 0, losses = 0 },
+		tutorial = { step = 1, done = false, lights = 0, rolls = 0 },
+		daily = { lastDay = -1, stamps = 0 },
+		funnel = { reached = {}, logged = {} },
+		friendBonus = false,
 	}
 end
 

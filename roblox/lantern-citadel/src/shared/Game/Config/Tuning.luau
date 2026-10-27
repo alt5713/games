@@ -94,6 +94,11 @@ return table.freeze({
 	PVP_DECLINE_BLOCK = 600, -- 거절하면 그 상대의 신청을 이만큼 자동 거절
 	PVP_OUTSIDE_FORFEIT = 3, -- 결투장 밖에 이만큼 있으면 기권
 
+	-- 첫 세션 튜토리얼(폴리싱 Phase 5)
+	TUTORIAL_LIGHTS = 3,
+	TUTORIAL_ROLLS = 1,
+	TUTORIAL_REWARD = 50, -- 튜토리얼을 다 하면 받는 불씨
+
 	-- 일일 타임어택
 	LEADERBOARD_SIZE = 10,
 	LEADERBOARD_REFRESH = 120,

@@ -119,6 +119,10 @@ local function reward(entry: Entry, now: number)
 				end
 				local gained = Embers.gain(slot, amount)
 				CombatService.fx(player, "embers", { amount = gained })
+				Bus.mobKilled:fire(player, def.key)
+				if def.miniBoss then
+					Bus.embersGained:fire(player, gained, "MidbossReward", Embers.total(slot))
+				end
 				Bus.dirty:fire(player)
 			end
 		end

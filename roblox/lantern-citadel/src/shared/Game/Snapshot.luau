@@ -7,6 +7,7 @@
 local Account = require(script.Parent.Account)
 local Cosmetics = require(script.Parent.Config.Cosmetics)
 local Duel = require(script.Parent.Duel)
+local Retention = require(script.Parent.Retention)
 local Embers = require(script.Parent.Embers)
 local Lantern = require(script.Parent.Lantern)
 local Monetization = require(script.Parent.Config.Monetization)
@@ -103,6 +104,15 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 		},
 		modifier = TimeAttack.modifierFor(day).key,
 		lastLantern = slot.lastLantern,
+		tutorial = Retention.tutorialView(profile.tutorial),
+		goal = if profile.tutorial.done then Retention.nextGoal(slot) else nil,
+		daily = {
+			stamps = profile.daily.stamps,
+			nextSlot = Retention.dailySlot(profile.daily),
+			claimedToday = not Retention.canClaimDaily(profile.daily, day),
+			total = #Retention.DAILY_TABLE,
+		},
+		friendBonus = profile.friendBonus,
 		litLanterns = lit,
 		pvp = {
 			enabled = profile.pvp.enabled,

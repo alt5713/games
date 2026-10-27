@@ -20,6 +20,7 @@ local LanternMenu = require(Controllers.LanternMenu)
 local LockOn = require(Controllers.LockOn)
 local ShadowMarker = require(Controllers.ShadowMarker)
 local Toast = require(Controllers.Toast)
+local TutorialPanel = require(Controllers.TutorialPanel)
 
 local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 
@@ -35,6 +36,7 @@ screen.Parent = player:WaitForChild("PlayerGui")
 Hud.mount(screen)
 LanternMenu.mount(screen)
 DuelPanel.mount(screen)
+TutorialPanel.mount(screen)
 Toast.mount(screen)
 
 local FX_COLORS: { [string]: Color3 } = {
@@ -170,5 +172,6 @@ LockOn.start()
 Animator.start()
 ShadowMarker.start()
 DuelPanel.start()
+TutorialPanel.start()
 
 Net.send("RequestSync")

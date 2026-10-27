@@ -1,13 +1,14 @@
 --!strict
 --[[
 	프로필 버전 이전 + 로드 시 무결성 보정(빠진 필드는 기본값, 이상한 숫자는 0, 모르는 꾸미기는 기본값).
-	steps[v] : v → v+1. 0 → 1(버전 필드가 없던 데이터), 1 → 2(등불 여러 개·마지막 등불·플레이 시간·PvP), 2 → 3(중간 보스 기록).
+	steps[v] : v → v+1. 0 → 1(버전 필드가 없던 데이터), 1 → 2(등불 여러 개·마지막 등불·플레이 시간·PvP), 2 → 3(중간 보스 기록), 3 → 4(튜토리얼·출석·분석 퍼널·친구 보너스).
 	저장된 버전이 코드보다 새로우면 error → SessionStore 가 로드를 거부하고 잠금을 푼다(롤백 서버 보호).
 	오래된 불씨 그림자는 여기서 맡긴 불씨로 돌린다(Embers.expire).
 ]]
 
 local Cosmetics = require(script.Parent.Parent.Config.Cosmetics)
 local Embers = require(script.Parent.Parent.Embers)
+local Funnel = require(script.Parent.Parent.Funnel)
 local Layout = require(script.Parent.Parent.Layout)
 local Monetization = require(script.Parent.Parent.Config.Monetization)
 local ProfileTemplate = require(script.Parent.ProfileTemplate)
@@ -33,6 +34,33 @@ local steps: { [number]: (any) -> () } = {
 		end
 		data.playSeconds = 0
 		data.pvp = { enabled = false, wins = 0, losses = 0 }
+	end,
+	[3] = function(data)
+		-- 이미 놀던 사람은 튜토리얼·온보딩 퍼널을 다시 하지 않는다(퍼널은 새로 온 사람만 센다).
+		local played = false
+		if type(data.slots) == "table" then
+			for _, slot in data.slots do
+				if type(slot) == "table" then
+					local lit = type(slot.litLanterns) == "table" and next(slot.litLanterns) ~= nil
+					if lit or (type(slot.level) == "number" and slot.level > 1) then
+						played = true
+					end
+				end
+			end
+		end
+		data.tutorial = if played
+			then { step = 4, done = true, lights = 0, rolls = 0 }
+			else { step = 1, done = false, lights = 0, rolls = 0 }
+		data.daily = { lastDay = -1, stamps = 0 }
+		local funnel = { reached = {}, logged = {} }
+		if played then
+			for _, step in Funnel.ONBOARDING do
+				funnel.reached[tostring(step.index)] = true
+				funnel.logged[tostring(step.index)] = true
+			end
+		end
+		data.funnel = funnel
+		data.friendBonus = false
 	end,
 	[2] = function(data)
 		-- 중간 보스(풍향계 기사)는 v3 에서 생겼다. 예전 슬롯은 아직 안 깬 것으로 시작한다.
@@ -171,6 +199,27 @@ function ProfileMigrations.prepare(data: any, now: number?): ProfileTemplate.Pro
 	data.records.dailyDay = math.floor(finite(data.records.dailyDay))
 
 	data.playSeconds = count(data.playSeconds, 2 ^ 40)
+	local tutorial = data.tutorial
+	tutorial.step = math.clamp(count(tutorial.step), 1, 4)
+	tutorial.done = tutorial.done == true or tutorial.step >= 4
+	if tutorial.done then
+		tutorial.step = 4
+	end
+	tutorial.lights = count(tutorial.lights, Tuning.TUTORIAL_LIGHTS)
+	tutorial.rolls = count(tutorial.rolls, Tuning.TUTORIAL_ROLLS)
+	data.daily.lastDay = math.floor(finite(data.daily.lastDay))
+	data.daily.stamps = count(data.daily.stamps)
+	for _, field in { "reached", "logged" } do
+		local clean = {}
+		for key, value in data.funnel[field] do
+			local index = tonumber(key)
+			if index and Funnel.ONBOARDING[index] and value == true then
+				clean[tostring(index)] = true
+			end
+		end
+		data.funnel[field] = clean
+	end
+	data.friendBonus = data.friendBonus == true
 	data.pvp.enabled = data.pvp.enabled == true
 	data.pvp.wins = count(data.pvp.wins)
 	data.pvp.losses = count(data.pvp.losses)

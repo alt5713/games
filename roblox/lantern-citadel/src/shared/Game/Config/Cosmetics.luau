@@ -7,6 +7,8 @@
 	  product:<key>  : 개발자 상품 — 플레이어가 "이것"을 직접 골라 산다(상자·랜덤 없음)
 	  reward:boss    : 보스를 처음 쓰러뜨리면(판매하지 않음)
 	  reward:midboss : 중간 보스(풍향계 기사)를 처음 쓰러뜨리면(판매하지 않음)
+	  reward:daily   : 등불 출석 7번째 도장(판매하지 않음)
+	  reward:friend  : 친구와 같은 서버에서 함께 놀면(판매하지 않음, 초대 보상은 외형만)
 ]]
 
 export type Category = "weapon" | "lantern" | "cloak"
@@ -129,6 +131,20 @@ local list: { Cosmetic } = {
 		name = "노을 주황 망토",
 		color = { 240, 130, 70 },
 		source = "product:cos_cloak_sunset",
+	},
+	{
+		key = "lantern_stamp_cloak",
+		category = "cloak",
+		name = "등불 도장 망토",
+		color = { 250, 210, 120 },
+		source = "reward:daily",
+	},
+	{
+		key = "friendship_cloak",
+		category = "cloak",
+		name = "우정 별빛 망토",
+		color = { 150, 200, 255 },
+		source = "reward:friend",
 	},
 	{
 		key = "warden_cloak",

@@ -473,6 +473,7 @@ local function onAction(player: Player, action: string)
 		character:SetAttribute("LC_Action", label)
 		character:SetAttribute("LC_ActionId", state.actionId)
 		syncAttributes(player, state)
+		Bus.actionDone:fire(player, action)
 	elseif reason == "stamina" then
 		sendFx(player, "no_stamina")
 	elseif reason == "no_flask" then

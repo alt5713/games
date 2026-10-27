@@ -104,6 +104,12 @@ local stubs = {
 			return { Play = function() end, Completed = signal() }
 		end,
 	},
+	SocialService = {
+		CanSendGameInviteAsync = function()
+			return true
+		end,
+		PromptGameInvite = function() end,
+	},
 }
 
 local virtualGame, virtualRequire
@@ -236,6 +242,8 @@ check("StateSync, lantern menu tabs (main · co-op · slots · looks · shop · 
 	end
 	local menu = find(playerGui, "LanternMenu")
 	assert(menu and menu.Visible, "menu visible")
+	local tutorial = find(playerGui, "TutorialPanel")
+	assert(tutorial and tutorial.Visible, "tutorial step shown for a fresh profile")
 end)
 
 check("combat feedback, notifications and boss cues all render", function()
@@ -362,6 +370,20 @@ check("every string key the server can send has a Korean text", function()
 			"err.duel_cooldown",
 			"err.duel_blocked",
 			"err.duel_no_request",
+			"msg.daily_claimed",
+			"msg.daily_claimed_cosmetic",
+			"msg.tutorial_step",
+			"msg.tutorial_done",
+			"msg.friend_bonus",
+			"msg.midboss_first_clear",
+			"msg.midboss_clear",
+			"tutorial.light",
+			"tutorial.moves",
+			"tutorial.fight",
+			"goal.cloister",
+			"goal.midboss",
+			"goal.ante",
+			"goal.boss",
 		}
 	do
 		if not Strings.has(key) then

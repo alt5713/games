@@ -271,6 +271,7 @@ local function finishFight(won: boolean, now: number)
 				local slot = Account.activeSlot(profile)
 				local gained = Embers.gain(slot, payout.amount)
 				local first = Account.onBossCleared(profile, slot)
+				Bus.embersGained:fire(player, gained, "BossReward", Embers.total(slot))
 				CombatService.fx(player, "embers", { amount = gained })
 				NetService.notify(player, if first then "msg.boss_first_clear" else "msg.boss_clear")
 				Bus.dirty:fire(player)
@@ -318,6 +319,8 @@ local function finishFight(won: boolean, now: number)
 	syncAttributes()
 	-- 들어왔던 모든 사람에게 끝 신호 + 상태 다시 보내기(먼저 쓰러져 빠진 사람 포함)
 	for _, player in f.participants do
+		local completed = won and table.find(f.members, player) ~= nil
+		Bus.bossFight:fire(player, if completed then "complete" else "fail")
 		if player.Parent ~= nil then
 			NetService.fire(player, "BossCue", { kind = "end", fightId = f.id, won = won })
 			Bus.dirty:fire(player)
@@ -437,6 +440,9 @@ function BossService.tryEnter(player: Player): (boolean, string?)
 	end
 	BossBrain.wake(brain, now)
 	cue("start", { modifier = modifier.key, members = #list, solo = #list == 1 })
+	for _, member in list do
+		Bus.bossFight:fire(member, "start")
+	end
 	syncAttributes()
 	return true, nil
 end

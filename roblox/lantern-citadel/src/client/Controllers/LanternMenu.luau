@@ -6,7 +6,9 @@
 	서버가 모든 요청을 다시 검사한다(등불 근처·보스전 아님 등).
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SocialService = game:GetService("SocialService")
 
 local Make = require(script.Parent.Parent.UI.Make)
 local Net = require(script.Parent.Parent.Net)
@@ -95,6 +97,28 @@ local function renderMain(state: { [string]: any })
 	end
 	note(Strings.format("ui.best", { best = state.records.best, today = state.records.today }), 4)
 	note(Strings.format("ui.today_mod", { mod = Strings.get("mod." .. tostring(state.modifier)) }), 5)
+	local daily = state.daily
+	if daily then
+		note(
+			if daily.claimedToday
+				then Strings.get("ui.daily_today")
+				else Strings.format(
+					"ui.daily",
+					{ stamps = daily.stamps, next = daily.nextSlot, total = daily.total }
+				),
+			6
+		)
+	end
+	-- 친구 초대(Roblox 초대 창). 보상은 외형만.
+	local invite = row(Strings.get("ui.invite_note"), 7, Theme.SUB)
+	rowButton(invite, Strings.get("ui.invite"), Theme.BLUE, function()
+		pcall(function()
+			local localPlayer = Players.LocalPlayer
+			if SocialService:CanSendGameInviteAsync(localPlayer) then
+				SocialService:PromptGameInvite(localPlayer)
+			end
+		end)
+	end)
 end
 
 local function renderSigns(state: { [string]: any })
