@@ -10,6 +10,7 @@ local order = {
 	require(Services.PlayerDataService),
 	require(Services.PlotService),
 	require(Services.TycoonService),
+	require(Services.MonetizationService),
 }
 
 for _, service in order do

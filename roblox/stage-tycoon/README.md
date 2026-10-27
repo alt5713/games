@@ -52,6 +52,7 @@ tests/vendor/testez                         TestEZ 0.4.1 사본 (Roblox/testez@2
 - [x] Phase 1 — 툴체인·CI 스크립트·빈 플롯 배정 (`PlotAllocator`, `PlotService`)
 - [x] Phase 2 — 플롯 시스템(서버 권위), 건설 버튼·드로퍼·컨베이어 경제 모델
 - [x] Phase 3 — 세션 락 저장(`SessionStore`), 마이그레이션, 리버스·오프라인 계산식
+- [x] Phase 4 — 수익화: 게임 패스 캐시, ProcessReceipt 중복 방지, Premium 혜택·멤버십 변경
 
 ## 게임 구조
 
@@ -89,3 +90,32 @@ ProfileStore 의존성 대신 같은 원리의 최소 구현 `src/server/Lib/Ses
 | 리버스 배수 | 1 + 0.5 × 리버스횟수 |
 | 리버스 시 초기화 | 팬, 수집기, 건물, 건설 (연습생·누적 팬·출석·영수증 유지) |
 | 오프라인 보상 | min(비운 시간, 8시간) × 초당 팬 × 0.25 (1분 미만 제외) |
+
+### 수익화 (Phase 4)
+
+설정은 `src/shared/Monetization/Config.luau`. ID 는 모두 `0`(미설정) + `-- TODO(제환): ID 입력`. 0 인 상품은 상점 버튼이 비활성화되고 서버도 처리하지 않는다.
+
+- **게임 패스**: `GamePassCache` 가 입장 시 `UserOwnsGamePassAsync` 결과를 캐시(실패는 캐시하지 않고 30초 간격 재시도). 틱 루프는 캐시만 읽어 양보하지 않는다. `PromptGamePassPurchaseFinished` 에서 즉시 반영.
+- **개발자 상품**: `MarketplaceService.ProcessReceipt` 는 `MonetizationService.start` 에서 **한 번만** 대입(중복 시 assert). 본체는 `Lib/ReceiptProcessor`:
+  1. 플레이어/프로필 없음 → `NotProcessedYet`
+  2. `PurchaseId` 가 프로필 `receipts`(최근 100개)에 있으면 이미 지급 → 저장 확인 후 `PurchaseGranted`
+  3. 프로필 **사본**에 지급 → 성공 시 원본에 반영 + `PurchaseId` 기록 (같은 DataStore 레코드라 지급과 기록이 함께 저장됨)
+  4. 즉시 저장 실패 → `NotProcessedYet` (재시도 때 2번 경로라 이중 지급 없음)
+  5. 같은 `PurchaseId` 동시 처리 차단, 지급 함수 오류/거절 시 프로필 변경 없음
+- **Premium**: Premium 회원 +10% 팬(편의 보너스). `Players.PlayerMembershipChanged` 시 즉시 반영. 클라이언트 상점에 `PromptPremiumPurchase` 버튼.
+- **Premium Payouts 대비 체류 설계**: 오프라인 보상(재방문 유도), 일일 출석(Phase 6), 공연 쿨다운·건설 시간(세션 목표), 리버스 루프.
+
+## 가격표 (예시 데이터)
+
+| 구분 | 키 | 이름 | 가격(예시) | 효과 |
+| --- | --- | --- | --- | --- |
+| 게임 패스 | `double_fans` | 팬 2배 | 199 R$ | 모든 팬 획득 ×2 (영구) |
+| 게임 패스 | `auto_collect` | 자동 수집 | 149 R$ | 수집기 상한 없이 바로 입금 |
+| 게임 패스 | `vip_skin` | VIP 무대 스킨 | 99 R$ | 무대 색상 변경(꾸미기 전용) |
+| 개발자 상품 | `fans_small` | 팬 묶음 (소) | 49 R$ | 현재 초당 팬 × 10분 (최소 500) |
+| 개발자 상품 | `fans_large` | 팬 묶음 (대) | 249 R$ | 현재 초당 팬 × 1시간 (최소 5,000) |
+| 개발자 상품 | `build_boost` | 즉시 건설 | 25 R$ | 건설 중인 무대 즉시 완공 (건설 중이 아니면 팬 묶음(소)로 대체 지급) |
+| 개발자 상품 | `lucky_draw` | 행운 연습생 뽑기 | 79 R$ | 희귀 이상 확정 뽑기 (확률 공개, Phase 5) |
+| Premium | — | Roblox Premium | Roblox 가격 | +10% 팬 |
+
+구독형 상품은 없다. 실제 가격은 Creator Hub 에서 설정하며, 상점 UI 는 ID 가 설정되면 `GetProductInfo` 가격을 표시하고 미설정이면 `(예시)` 라벨을 붙인다.

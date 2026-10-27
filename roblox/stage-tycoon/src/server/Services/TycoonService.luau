@@ -122,11 +122,21 @@ local function addLabel(part: BasePart, text: string, offsetY: number)
 	gui.Parent = part
 end
 
-local function buildModel(building: Buildings.Building, origin: Vector3, constructing: boolean): Model
+local VIP_COLOR = Color3.fromRGB(255, 215, 90)
+
+local function buildModel(
+	building: Buildings.Building,
+	origin: Vector3,
+	constructing: boolean,
+	vip: boolean?
+): Model
 	local model = Instance.new("Model")
 	model.Name = building.id
 	model:SetAttribute("BuildingId", building.id)
 	local color = TIER_COLORS[building.tier] or Color3.new(1, 1, 1)
+	if vip and building.kind == "stage" then
+		color = VIP_COLOR
+	end
 	local at = origin + Vector3.new(building.position.x, 0, building.position.z)
 
 	if building.kind == "stage" then
@@ -284,7 +294,7 @@ function TycoonService.render(player: Player)
 	local topTier = BuildRules.stageTier(profile.owned)
 	for _, building in Buildings.list do
 		if profile.owned[building.id] and not (building.kind == "stage" and building.tier ~= topTier) then
-			buildModel(building, origin, false).Parent = folder
+			buildModel(building, origin, false, player:GetAttribute("VipSkin") == true).Parent = folder
 		end
 	end
 	local construction = profile.construction
