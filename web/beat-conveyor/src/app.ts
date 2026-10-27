@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { applyClear, BOOSTER_PRICE_STARS, BOOSTERS, buyBooster, claimDaily, consumeBooster, CONTINUE_PRICE_STARS, DAILY_REWARDS, dailyState, localDateString, payContinue } from './core/economy';
+import { applyClear, BOOSTER_PRICE_STARS, BOOSTERS, buyBooster, claimDaily, consumeBooster, CONTINUE_PRICE_STARS, DAILY_REWARDS, dailyState, localDateString, markInterstitialShown, payContinue, shouldShowInterstitial } from './core/economy';
 import type { BoosterKind, GameEngine } from './core/engine';
 import { detectLang, getLang, LANGS, setLang, t, type StringKey } from './core/i18n';
 import type { LevelData } from './core/level';
@@ -8,7 +8,10 @@ import levelsJson from './data/levels.json';
 import { sound } from './game/audio';
 import { GameScene } from './game/GameScene';
 import { VIEW_H, VIEW_W } from './game/layout';
+import { createAdProvider, readAdConfig, type AdProvider } from './services/ads';
+import { createPurchaseProvider, grantPurchase, priceLabel, PRODUCTS, type PurchaseProvider } from './services/purchases';
 import { artCanvas } from './ui/art';
+import { presentMockAd, presentMockPurchase } from './ui/mockOverlays';
 import { clear, h } from './ui/dom';
 
 declare global {
@@ -52,6 +55,8 @@ export class App {
   private storage = safeStorage();
   private save: SaveData = defaultSave();
   private usedHelp = false;
+  private ads!: AdProvider;
+  private iap!: PurchaseProvider;
 
   constructor(root: HTMLElement) {
     this.stage = h('div', { id: 'stage' });
@@ -81,6 +86,12 @@ export class App {
     sound.setSfx(this.save.settings.sfx);
     sound.musicOn = this.save.settings.music;
     this.levelIndex = Math.min(this.save.unlocked, this.levels.length - 1);
+    this.ads = createAdProvider(readAdConfig(import.meta.env), (kind, placement) => {
+      this.scene?.setPaused(true);
+      return presentMockAd(this.ui, kind, placement);
+    });
+    this.iap = createPurchaseProvider(String(import.meta.env.VITE_IAP_PROVIDER ?? 'mock'), this.storage, (p) => presentMockPurchase(this.ui, p));
+    await Promise.all([this.ads.init(), this.iap.init()]);
     await new Promise<void>((resolve) => {
       this.game = new Phaser.Game({
         type: Phaser.AUTO,
@@ -238,7 +249,42 @@ export class App {
         ),
       ),
     );
-    return [boosters];
+    const p = PRODUCTS[0];
+    const owned = this.save.purchases.includes(p.id);
+    const iapCard = h(
+      'div',
+      { class: 'card', 'data-product': p.id },
+      h('h4', {}, '🚫📺 ' + t(p.titleKey)),
+      h('div', {}, t(p.descKey)),
+      owned
+        ? h('div', { class: 'reward' }, t('shop.owned'))
+        : h('button', { class: 'btn primary', 'data-action': 'buy-iap', onclick: () => void this.buyProduct(p.id) }, t('shop.buy', { price: priceLabel(p, getLang()) })),
+      h('div', { class: 'muted', style: 'font-size:.75em' }, t('shop.priceNote')),
+      h('button', { class: 'btn small', 'data-action': 'restore', onclick: () => void this.restorePurchases() }, t('shop.restore')),
+    );
+    return [iapCard, boosters];
+  }
+
+  private async buyProduct(id: string): Promise<void> {
+    const res = await this.iap.purchase(id);
+    if (res.ok || res.error === 'already_owned') {
+      if (grantPurchase(this.save, id)) {
+        sound.coin();
+        this.toast('shop.thanks');
+      }
+      this.persist();
+    } else if (res.error !== 'cancelled') {
+      this.toast('shop.failed');
+    }
+    this.showShop();
+  }
+
+  private async restorePurchases(): Promise<void> {
+    const ids = await this.iap.restore();
+    for (const id of ids) grantPurchase(this.save, id);
+    this.persist();
+    this.showShop();
+    this.toast(ids.length ? 'shop.restored' : 'shop.nothingToRestore');
   }
 
   private showShop(): void {
@@ -393,8 +439,19 @@ export class App {
     if (k === 'scout') this.toast('hud.scoutHint');
   }
 
-  protected boosterOfferExtras(_k: BoosterKind, _close: () => void): HTMLElement[] {
-    return [];
+  private boosterOfferExtras(k: BoosterKind, close: () => void): HTMLElement[] {
+    if (!this.ads.isReady('rewarded')) return [];
+    return [
+      h('button', { class: 'btn pink', 'data-action': 'ad-booster', onclick: async () => {
+        const r = await this.ads.showRewarded('rewarded_booster');
+        if (r.rewarded) {
+          this.save.boosters[k]++;
+          this.persist();
+          sound.coin();
+        } else if (r.error === 'unavailable') this.toast('ad.unavailable');
+        close();
+      } }, '📺 ' + t('booster.watchAd')),
+    ];
   }
 
   private openBoosterOffer(k: BoosterKind): void {
@@ -478,13 +535,27 @@ export class App {
     );
   }
 
-  /** 클리어 후 다음 화면으로 가기 전 단계 (Phase 7: 전면 광고 정책 연결 지점). */
-  protected afterWin(_clearedIndex: number, next: () => void): void {
-    next();
+  /** 클리어 후 다음 화면으로 가기 전: 전면 광고 정책(3판마다 이하, 광고 제거 시 없음). */
+  private afterWin(clearedIndex: number, next: () => void): void {
+    if (!shouldShowInterstitial(this.save, clearedIndex) || !this.ads.isReady('interstitial')) {
+      next();
+      return;
+    }
+    markInterstitialShown(this.save);
+    this.persist();
+    void this.ads.showInterstitial('interstitial_level_end').then(next, next);
   }
 
-  protected continueExtras(_close: () => void): HTMLElement[] {
-    return [];
+  /** 이어하기: 보상형 광고 (끝까지 시청 시 슬롯 +1 하고 계속) */
+  private continueExtras(resume: () => void): HTMLElement[] {
+    if (!this.ads.isReady('rewarded')) return [];
+    return [
+      h('button', { class: 'btn pink', 'data-action': 'ad-continue', onclick: async () => {
+        const r = await this.ads.showRewarded('rewarded_continue');
+        if (r.rewarded) resume();
+        else if (r.error === 'unavailable') this.toast('ad.unavailable');
+      } }, '📺 ' + t('lose.continueAd')),
+    ];
   }
 
   private onLose(e: GameEngine): void {
@@ -493,6 +564,7 @@ export class App {
     const resume = () => {
       m.remove();
       this.usedHelp = true;
+      this.scene.setPaused(false);
       this.scene.continueGame();
     };
     const m = this.modal(
