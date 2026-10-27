@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif">
+<style>.f{fill:#fff;stroke:#333;stroke-width:2}.g{fill:#eee;stroke:#666;stroke-width:1.5}.d{fill:#ddd;stroke:#333;stroke-width:2;stroke-dasharray:6 4}.t{font-size:20px;fill:#222}.s{font-size:15px;fill:#555}.h{font-size:26px;font-weight:bold;fill:#111}.n{font-size:13px;fill:#b00}</style>
+<rect width="1280" height="720" fill="#fafafa" stroke="#222" stroke-width="4"/>
+<text x="24" y="40" class="h">BP-01 스테이지 선택 (월드맵)</text>
+<rect x="24" y="60" width="300" height="46" rx="8" class="g"/><text x="40" y="90" class="t">★ 27 / 60 (예시 데이터)</text>
+<rect x="1062" y="60" width="194" height="46" rx="8" class="g"/><text x="1078" y="90" class="t">● 코인 980</text>
+<path d="M120 600 C 300 600, 300 420, 480 420 S 700 260, 880 260 S 1100 140, 1180 160" fill="none" stroke="#999" stroke-width="10" stroke-linecap="round"/>
+<circle cx="120" cy="600" r="34" class="f"/><text x="120" y="607" text-anchor="middle" class="t">1</text><text x="120" y="656" text-anchor="middle" class="s">★★★</text>
+<circle cx="260" cy="560" r="34" class="f"/><text x="260" y="567" text-anchor="middle" class="t">2</text><text x="260" y="616" text-anchor="middle" class="s">★★★</text>
+<circle cx="380" cy="450" r="34" class="f"/><text x="380" y="457" text-anchor="middle" class="t">3</text><text x="380" y="506" text-anchor="middle" class="s">★★☆</text>
+<circle cx="520" cy="415" r="34" class="f"/><text x="520" y="422" text-anchor="middle" class="t">4</text><text x="520" y="471" text-anchor="middle" class="s">★☆☆</text>
+<circle cx="660" cy="350" r="34" class="f"/><text x="660" y="357" text-anchor="middle" class="t">5</text><text x="660" y="406" text-anchor="middle" class="s">●</text>
+<circle cx="800" cy="280" r="34" class="f"/><text x="800" y="287" text-anchor="middle" class="t">6</text><text x="800" y="336" text-anchor="middle" class="s">🔒</text>
+<circle cx="940" cy="250" r="34" class="f"/><text x="940" y="257" text-anchor="middle" class="t">7</text><text x="940" y="306" text-anchor="middle" class="s">🔒</text>
+<circle cx="1080" cy="180" r="34" class="f"/><text x="1080" y="187" text-anchor="middle" class="t">8</text><text x="1080" y="236" text-anchor="middle" class="s">🔒</text>
+<text x="660" y="300" text-anchor="middle" class="s">현재 스테이지(펄스 효과)</text>
+<rect x="24" y="140" width="250" height="190" rx="10" class="f"/><text x="40" y="172" class="t">모드</text><rect x="40" y="186" width="218" height="40" rx="8" class="g"/><text x="52" y="213" class="s">🧩 스테이지 퍼즐</text><rect x="40" y="234" width="218" height="40" rx="8" class="g"/><text x="52" y="261" class="s">🏗 자유 조립(샌드박스)</text><rect x="40" y="282" width="218" height="40" rx="8" class="g"/><text x="52" y="309" class="s">👥 친구 협동 퍼즐</text>
+<rect x="960" y="560" width="280" height="80" rx="40" fill="#333"/><text x="1100" y="610" text-anchor="middle" fill="#fff" font-size="26">5 스테이지 시작</text>
+<text x="1270" y="712" text-anchor="end" class="n">와이어프레임 · 숫자는 모두 예시 데이터</text></svg>

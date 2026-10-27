@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif">
+<style>.f{fill:#fff;stroke:#333;stroke-width:2}.g{fill:#eee;stroke:#666;stroke-width:1.5}.d{fill:#ddd;stroke:#333;stroke-width:2;stroke-dasharray:6 4}.t{font-size:20px;fill:#222}.s{font-size:15px;fill:#555}.h{font-size:26px;font-weight:bold;fill:#111}.n{font-size:13px;fill:#b00}</style>
+<rect width="1280" height="720" fill="#fafafa" stroke="#222" stroke-width="4"/>
+<text x="24" y="40" class="h">SV-03 업그레이드 · 상점</text>
+<rect x="24" y="60" width="1232" height="56" rx="8" class="g"/>
+<text x="60" y="96" class="t">[흡입 건]</text><text x="220" y="96" class="t">[탱크]</text><text x="360" y="96" class="t">[우주선 엔진]</text><text x="560" y="96" class="t">[펫 드론]</text><text x="740" y="96" class="t">[패스 · 상품]</text>
+<g>
+<rect x="24" y="136" width="390" height="420" rx="12" class="f"/><text x="44" y="172" class="t">흡입력 Lv 4 → 5</text><rect x="44" y="190" width="350" height="180" class="d"/><text x="219" y="285" text-anchor="middle" class="s">흡입 건 모델</text><text x="44" y="400" class="s">범위 +10% · 속도 +8% (예시 데이터)</text><rect x="44" y="470" width="350" height="64" rx="10" fill="#333"/><text x="219" y="510" text-anchor="middle" fill="#fff" font-size="22">● 800 코인으로 강화</text>
+<rect x="445" y="136" width="390" height="420" rx="12" class="f"/><text x="465" y="172" class="t">탱크 용량 50 → 75</text><rect x="465" y="190" width="350" height="180" class="d"/><text x="640" y="285" text-anchor="middle" class="s">탱크 모델</text><text x="465" y="400" class="s">한 번에 더 많이 수집 (예시 데이터)</text><rect x="465" y="470" width="350" height="64" rx="10" fill="#333"/><text x="640" y="510" text-anchor="middle" fill="#fff" font-size="22">● 1,200 코인</text>
+<rect x="866" y="136" width="390" height="420" rx="12" class="f"/><text x="886" y="172" class="t">게임 패스 예시</text>
+<rect x="886" y="190" width="350" height="70" rx="8" class="g"/><text x="900" y="232" class="s">자동 판매 (영구) — 로벅스 가격 미정</text>
+<rect x="886" y="270" width="350" height="70" rx="8" class="g"/><text x="900" y="312" class="s">2배 탱크 (영구) — 가격 미정</text>
+<rect x="886" y="350" width="350" height="70" rx="8" class="g"/><text x="900" y="392" class="s">개발자 상품: 크리스탈 묶음 — 가격 미정</text>
+<text x="886" y="460" class="s">※ 랜덤 뽑기 판매 없음 · 구매 전 확인창 2단계</text>
+<text x="886" y="486" class="s">※ 결제 버튼은 일반 버튼과 색 구분</text>
+</g>
+<text x="24" y="600" class="s">원칙: 코인(게임 내 획득)으로 모든 핵심 성장을 할 수 있어야 함. 로벅스 상품은 편의·꾸미기·시간 단축 위주.</text>
+<text x="1270" y="712" text-anchor="end" class="n">와이어프레임 · 숫자는 모두 예시 데이터</text></svg>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif">
+<style>.f{fill:#fff;stroke:#333;stroke-width:2}.g{fill:#eee;stroke:#666;stroke-width:1.5}.d{fill:#ddd;stroke:#333;stroke-width:2;stroke-dasharray:6 4}.t{font-size:20px;fill:#222}.s{font-size:15px;fill:#555}.h{font-size:26px;font-weight:bold;fill:#111}.n{font-size:13px;fill:#b00}</style>
+<rect width="1280" height="720" fill="#fafafa" stroke="#222" stroke-width="4"/>
+<text x="24" y="40" class="h">SV-02 행성 탐험 HUD — 핵심 루프 화면</text>
+<rect x="24" y="60" width="1232" height="590" rx="6" fill="#f2f2f2" stroke="#999"/>
+<text x="640" y="110" text-anchor="middle" class="s">3인칭 카메라 · 행성 표면(저폴리 지형)</text>
+<g class="g"><rect x="300" y="300" width="34" height="34"/><rect x="340" y="330" width="34" height="34"/><rect x="820" y="290" width="34" height="34"/><circle cx="900" cy="380" r="18"/><circle cx="420" cy="420" r="14"/></g>
+<text x="300" y="290" class="s">흡입 가능한 블록/아이템</text>
+<path d="M640 470 L560 330 L720 330 Z" fill="#cfe3ff" stroke="#3366aa" stroke-width="2" opacity=".8"/><text x="640" y="350" text-anchor="middle" class="s">흡입 원뿔(범위)</text>
+<rect x="600" y="470" width="80" height="110" rx="10" class="f"/><text x="640" y="530" text-anchor="middle" class="s">플레이어</text>
+<rect x="40" y="76" width="280" height="40" rx="8" class="f"/><rect x="40" y="76" width="190" height="40" rx="8" fill="#9bd" /><text x="56" y="103" class="t">탱크 38 / 50</text>
+<rect x="40" y="126" width="330" height="30" rx="6" class="f"/><text x="56" y="147" class="s">산소 ■■■■■□ (안전 장치, 0 되면 자동 귀환)</text>
+<circle cx="1170" cy="160" r="80" class="f"/><text x="1170" y="165" text-anchor="middle" class="s">미니맵</text>
+<rect x="960" y="76" width="140" height="40" rx="8" class="g"/><text x="976" y="103" class="s">● +12 코인</text>
+<rect x="40" y="520" width="180" height="110" rx="12" class="d"/><text x="130" y="580" text-anchor="middle" class="s">이동 조이스틱</text>
+<circle cx="1150" cy="560" r="70" fill="#333"/><text x="1150" y="566" text-anchor="middle" fill="#fff" font-size="20">흡입(홀드)</text>
+<circle cx="1030" cy="600" r="40" class="g"/><text x="1030" y="606" text-anchor="middle" class="s">점프</text>
+<circle cx="1050" cy="490" r="40" class="g"/><text x="1050" y="496" text-anchor="middle" class="s">발사</text>
+<rect x="430" y="76" width="420" height="44" rx="8" class="f"/><text x="640" y="105" text-anchor="middle" class="t">탱크가 가득 차면 우주선으로 돌아가 판매!</text>
+<rect x="760" y="600" width="200" height="40" rx="8" class="g"/><text x="860" y="626" text-anchor="middle" class="s">🚀 우주선 호출</text>
+<text x="1270" y="712" text-anchor="end" class="n">와이어프레임 · 숫자는 모두 예시 데이터</text></svg>

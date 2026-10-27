@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif">
+<style>.f{fill:#fff;stroke:#333;stroke-width:2}.g{fill:#eee;stroke:#666;stroke-width:1.5}.d{fill:#ddd;stroke:#333;stroke-width:2;stroke-dasharray:6 4}.t{font-size:20px;fill:#222}.s{font-size:15px;fill:#555}.h{font-size:26px;font-weight:bold;fill:#111}.n{font-size:13px;fill:#b00}</style>
+<rect width="1280" height="720" fill="#fafafa" stroke="#222" stroke-width="4"/>
+<text x="24" y="40" class="h">BP-03 클리어 결과 · 보상</text>
+<rect x="340" y="80" width="600" height="560" rx="16" class="f"/>
+<text x="640" y="140" text-anchor="middle" font-size="40" font-weight="bold">완성!</text>
+<text x="640" y="200" text-anchor="middle" font-size="48">★ ★ ☆</text>
+<text x="640" y="236" text-anchor="middle" class="s">★1 완성 · ★2 조각 남김 없이 · ★3 힌트 없이 (예시 규칙)</text>
+<rect x="420" y="260" width="440" height="160" class="d"/><text x="640" y="345" text-anchor="middle" class="s">완성된 구조물이 살아 움직이는 연출(예: 로봇이 걸어감)</text>
+<rect x="420" y="440" width="210" height="60" rx="8" class="g"/><text x="525" y="477" text-anchor="middle" class="t">● +40 (예시 데이터)</text>
+<rect x="650" y="440" width="210" height="60" rx="8" class="g"/><text x="755" y="477" text-anchor="middle" class="t">새 블록 색 해금</text>
+<rect x="420" y="540" width="200" height="64" rx="32" class="g"/><text x="520" y="580" text-anchor="middle" class="t">다시 하기</text>
+<rect x="660" y="540" width="200" height="64" rx="32" fill="#333"/><text x="760" y="580" text-anchor="middle" fill="#fff" font-size="22">다음 스테이지</text>
+<text x="980" y="300" class="s">광고 강제 시청 없음</text><text x="980" y="326" class="s">(로블록스 내 보상형 광고는</text><text x="980" y="352" class="s"> 연령 정책 확인 후 결정)</text>
+<text x="1270" y="712" text-anchor="end" class="n">와이어프레임 · 숫자는 모두 예시 데이터</text></svg>

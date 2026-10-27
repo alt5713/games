@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif">
+<style>.f{fill:#fff;stroke:#333;stroke-width:2}.g{fill:#eee;stroke:#666;stroke-width:1.5}.d{fill:#ddd;stroke:#333;stroke-width:2;stroke-dasharray:6 4}.t{font-size:20px;fill:#222}.s{font-size:15px;fill:#555}.h{font-size:26px;font-weight:bold;fill:#111}.n{font-size:13px;fill:#b00}</style>
+<rect width="1280" height="720" fill="#fafafa" stroke="#222" stroke-width="4"/>
+<text x="24" y="40" class="h">SV-04 성계 지도 — 행성 선택</text>
+<rect x="24" y="60" width="1232" height="590" rx="6" fill="#f0f0f5" stroke="#999"/>
+<circle cx="640" cy="360" r="40" fill="#ffd" stroke="#333" stroke-width="2"/><text x="640" y="365" text-anchor="middle" class="s">항성</text>
+<ellipse cx="640" cy="360" rx="200" ry="120" fill="none" stroke="#aaa" stroke-dasharray="4 4"/><ellipse cx="640" cy="360" rx="360" ry="210" fill="none" stroke="#aaa" stroke-dasharray="4 4"/><ellipse cx="640" cy="360" rx="520" ry="270" fill="none" stroke="#aaa" stroke-dasharray="4 4"/>
+<circle cx="840" cy="360" r="30" class="f"/><text x="840" y="410" text-anchor="middle" class="s">① 초원 행성 (해금)</text>
+<circle cx="380" cy="230" r="36" class="f"/><text x="380" y="285" text-anchor="middle" class="s">② 얼음 행성 (해금)</text>
+<circle cx="1000" cy="200" r="42" class="g"/><text x="1000" y="260" text-anchor="middle" class="s">③ 사막 행성 🔒 엔진 Lv3</text>
+<circle cx="200" cy="520" r="46" class="g"/><text x="200" y="584" text-anchor="middle" class="s">④ 용암 행성 🔒 엔진 Lv5</text>
+<circle cx="1100" cy="560" r="26" class="d"/><text x="1100" y="604" text-anchor="middle" class="s">⑤ ??? (이벤트 행성)</text>
+<rect x="40" y="76" width="320" height="120" rx="10" class="f"/><text x="56" y="108" class="t">선택: ① 초원 행성</text><text x="56" y="136" class="s">주요 자원: 잎사귀 블록, 별가루</text><text x="56" y="160" class="s">난이도 ★☆☆ · 권장 탱크 50</text>
+<rect x="960" y="76" width="280" height="64" rx="32" fill="#333"/><text x="1100" y="116" text-anchor="middle" fill="#fff" font-size="22">착륙하기</text>
+<text x="640" y="640" text-anchor="middle" class="s">행성 = 콘텐츠 업데이트 단위. 주간 업데이트 시 ⑤ 이벤트 행성 교체.</text>
+<text x="1270" y="712" text-anchor="end" class="n">와이어프레임 · 숫자는 모두 예시 데이터</text></svg>
