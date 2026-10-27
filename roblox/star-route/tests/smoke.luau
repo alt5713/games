@@ -322,6 +322,52 @@ check("Client UI mounts and renders every menu", function()
 	Toast.show("smoke")
 end)
 
+-- 폴리싱 6단계: 모든 메뉴의 버튼이 작은 폰에서도 44pt 이상이고, 언어 버튼이 한국어 ↔ English 를 바꾼다
+check("touch targets are large enough and the language toggle works", function()
+	local Client = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client
+	local Layout = virtualRequire(Client.UI.Layout)
+	local Locale = virtualRequire(Client.UI.Locale)
+	local Menus = virtualRequire(Client.Controllers.Menus)
+	local Store = virtualRequire(Client.Store)
+	local Strings = virtualRequire(Shared.Game.Locale.Strings)
+	assert(Layout.scaleFor(roblox.Vector2.new(800, 360)) == Layout.MIN_SCALE, "small phone scale")
+	Layout.update(roblox.Vector2.new(800, 360))
+	local problems = {}
+	local scanned = 0
+	local function scan()
+		for _, gui in playerGui:GetDescendants() do
+			if gui:IsA("TextButton") or gui:IsA("ImageButton") then
+				scanned += 1
+				if not Layout.touchOk(gui.Size) then
+					table.insert(problems, gui:GetFullName() .. " " .. tostring(gui.Size))
+				end
+			end
+		end
+	end
+	for _, name in Menus.NAMES do
+		Menus.open(name)
+		scan()
+	end
+	assert(scanned > 80, "button scan found too few buttons: " .. scanned)
+	assert(#problems == 0, "too small to tap: " .. table.concat(problems, ", "))
+	Strings.setLanguage("ko")
+	Locale.toggle()
+	assert(Strings.language() == "en", "toggle did not switch to English")
+	local englishLaser = false
+	for _, gui in playerGui:GetDescendants() do
+		if gui:IsA("TextButton") and gui.Text == "Laser" then
+			englishLaser = true
+		end
+	end
+	assert(englishLaser, "bound Laser button was not translated")
+	for _, name in Menus.NAMES do
+		Menus.open(name) -- 영어로 모든 메뉴를 다시 그려도 오류가 없다
+	end
+	Store.set(Store.state)
+	Locale.toggle()
+	assert(Strings.language() == "ko", "toggle did not switch back")
+end)
+
 -- 회귀: "순간이동 → 가만히" 를 반복하면 의심 판정이 0 으로 돌아가 이동 검사를 피하던 약점
 check("movement guard catches teleport-then-rest", function()
 	local ShipService = virtualRequire(Server.Services.ShipService)

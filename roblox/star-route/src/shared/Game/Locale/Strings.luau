@@ -1,6 +1,9 @@
 --!strict
 --[[
-	게임 안 문구(한국어). {name} 자리표시는 Strings.format 으로 채운다.
+	게임 안 문구(한국어 + 영어). {name} 자리표시는 Strings.format 으로 채운다.
+	언어: 클라이언트가 Roblox 로캘로 처음 고르고(한국어가 아니면 영어) 메뉴의 언어 버튼으로 바꾼다.
+	서버가 만드는 표지판(모두가 같이 봄)은 Strings.bilingual 로 "한국어 / English" 를 함께 쓴다.
+	두 표는 같은 키·같은 자리표시를 가져야 한다(Text.spec 이 검사).
 	규칙: 다른 회사의 게임·브랜드·지명·함선 이름을 쓰지 않는다. 회사 표기는 StarRoad.
 	모든 이름(성계·정거장·광석·배)은 자체 창작이다.
 ]]
@@ -308,12 +311,356 @@ local ko: { [string]: string } = {
 	["ui.invite_count"] = "함께 온 친구 {n}명",
 	["ui.invite_button"] = "초대하기",
 	["ui.protected"] = "새 선장 보호 중: 해적이 화물을 가져가지 않아요 (약 {minutes}분 남음)",
+	["ui.language"] = "한국어 / English",
 }
+
+local en: { [string]: string } = {
+	["game.title"] = "Star Vein Route",
+	["game.studio"] = "StarRoad Game Dev Center",
+
+	-- Ores
+	["item.iron_ore"] = "Gray Iron Ore",
+	["item.blue_crystal"] = "Blue Crystal",
+	["item.sunset_copper"] = "Sunset Copper",
+	["item.frost_ice"] = "Frost Crystal",
+	["item.star_amber"] = "Star Honey Amber",
+	["item.rainbow_opal"] = "Rainbow Opal",
+	["item.meteor_gold"] = "Meteor Gold",
+	["item.void_pearl"] = "Abyss Pearl",
+	-- Goods
+	["item.supply_tea"] = "Space Barley Tea Crate",
+	["item.repair_parts"] = "Repair Parts",
+	["item.star_cell"] = "Starlight Cell",
+	-- Contract cargo
+	["item.crate_letter"] = "Mail Bag",
+	["item.crate_medicine"] = "First Aid Kit",
+	["item.crate_seed"] = "Seed Bundle",
+	["item.crate_beacon"] = "Beacon Parts",
+
+	-- Nodes
+	["node.rock_iron"] = "Iron Rock",
+	["node.rock_blue"] = "Blue Crystal Rock",
+	["node.rock_copper"] = "Copper Rock",
+	["node.rock_ice"] = "Ice Rock",
+	["node.rock_amber"] = "Amber Rock",
+	["node.rock_opal"] = "Opal Rock",
+	["node.rock_gold"] = "Meteor Gold Rock",
+	["node.rock_pearl"] = "Abyss Pearl Rock",
+
+	-- Rarity
+	["rarity.common"] = "Common",
+	["rarity.uncommon"] = "Uncommon",
+	["rarity.rare"] = "Rare",
+	["rarity.epic"] = "Epic",
+	["rarity.legendary"] = "Legendary",
+
+	-- Ships
+	["ship.sparrow"] = "Sparrow",
+	["ship.mole"] = "Mole",
+	["ship.turtle"] = "Turtle",
+	["ship.swallow"] = "Swallow",
+	["ship.whale"] = "Whale",
+	["role.balanced"] = "Balanced",
+	["role.mining"] = "Miner",
+	["role.cargo"] = "Hauler",
+	["role.fast"] = "Fast",
+
+	-- Upgrades
+	["upgrade.power"] = "Mining Laser",
+	["upgrade.capacity"] = "Cargo Hold",
+	["upgrade.radius"] = "Scoop Range",
+
+	-- Systems, sites, stations
+	["zone.anchor"] = "Anchor Star System",
+	["zone.sunset"] = "Sunset System",
+	["zone.abyss"] = "Abyss System",
+	["site.anchor_belt"] = "Green Asteroid Belt",
+	["site.anchor_moon"] = "Moss Moon Orbit",
+	["site.sunset_belt"] = "Copper Asteroid Belt",
+	["site.sunset_planet"] = "Sunset Planet Orbit",
+	["site.sunset_ring"] = "Ice Ring",
+	["site.abyss_belt"] = "Honey Asteroid Belt",
+	["site.abyss_crystal"] = "Crystal Planet Orbit",
+	["site.abyss_rift"] = "Abyss Rift",
+	["station.anchor_station"] = "Anchor Station",
+	["station.sunset_station"] = "Sunset Trade Port",
+	["station.abyss_station"] = "Abyss Lighthouse Base",
+	["safety.green"] = "Safe zone · no pirates",
+	["safety.yellow"] = "Caution zone · pirate drones (safe near the station, chase them off to get stolen ore back)",
+
+	-- Purchases (prices are example data)
+	["pass.cargo_plus"] = "Bigger Cargo Hold",
+	["pass.cargo_plus.desc"] = "Every ship's cargo hold is 1.5x. Laser, speed and prices stay the same.",
+	["pass.auto_route"] = "Auto Route",
+	["pass.auto_route.desc"] = "Pick a destination and your ship flies there itself. Same speed.",
+	["pass.vip"] = "VIP Style",
+	["pass.vip.desc"] = "3 engine flame colors and a VIP name tag. Same stats.",
+	["product.fuel_refill"] = "Fuel Refill",
+	["product.fuel_refill.desc"] = "Fills your current ship's tank. You can also refuel with credits at any station.",
+	["product.credits_pack"] = "Credit Pack",
+	["product.credits_pack.desc"] = "1,500 credits. Does not count toward the trade volume ranking.",
+	["product.market_intel"] = "Market Intel Boost 30 min",
+	["product.market_intel.desc"] = "See live prices and trends at every station for 30 minutes.",
+	["shop.example_price"] = "R$ {price} (example price)",
+	["shop.not_ready"] = "Coming soon",
+	["shop.not_ready_price"] = "Coming soon (example R$ {price})",
+	["shop.kind.cosmetic"] = "Cosmetic",
+	["shop.kind.convenience"] = "Convenience",
+	["shop.kind.timesaver"] = "Time saver",
+	["shop.confirm"] = "Buy this? Tap again to open the payment window.",
+	["shop.owned"] = "Owned",
+
+	-- Tutorial
+	["tut.launch"] = "Tap 'Launch' to board the Sparrow!",
+	["tut.first_break"] = "Fly to the Green Asteroid Belt and hold the laser on a rock! Let go when the gauge is in the green.",
+	["tut.scoop"] = "Fly close to the ore pieces and they load by themselves! ({progress}/{count})",
+	["tut.sell"] = "Go back to Anchor Station in the middle and sell at the 'Market'!",
+	["tut.upgrade"] = "Upgrade the 'Mining Laser' in the upgrade window. The first one is free!",
+	["tut.contract"] = "Take a delivery contract from the station's 'Contract Board'!",
+	["tut.starmap"] = "Open the star map to see the next system!",
+	["tut.done"] = "Apprentice miner graduated! Check today's requests too.",
+	["tut.stage1"] = "First Mining",
+	["tut.stage2"] = "First Trade",
+	["tut.stage3"] = "Become a Captain",
+	["tut.stage_label"] = "Stage {stage}/{stages} · {name}",
+	["tut.pirate_tease"] = "Red pirate drones flickered far away in the Sunset System… go when you're ready!",
+
+	-- Requests
+	["quest.mine"] = "Break {target} rocks",
+	["quest.collect"] = "Scoop {target} ore pieces",
+	["quest.collectItem"] = "Collect {target} {item}",
+	["quest.sell"] = "Sell at a market {target} times",
+	["quest.earn"] = "Earn {target} credits",
+	["quest.contract"] = "Finish {target} delivery contracts",
+	["quest.trade"] = "Buy goods {target} times",
+	["quest.travel"] = "Warp between systems {target} times",
+	["quest.raidHit"] = "Chase off pirate drones by {target}",
+
+	-- Contracts
+	["contract.deliver"] = "{amount} {item}: {from} → {to}",
+	["contract.supply"] = "Supply {amount} {item} to {to}",
+	["contract.fast"] = "+25% if done within {seconds}s",
+
+	-- Notifications
+	["msg.sold"] = "Sold {count} {item} for {credits} credits!",
+	["msg.sold_all"] = "Sold {count} cargo for {credits} credits!",
+	["msg.bought"] = "Bought {count} {item} for {credits} credits.",
+	["msg.discovery"] = "New ore found! {item} (+{credits} credits)",
+	["msg.cargo_full"] = "Cargo hold is full! Head to a station market.",
+	["msg.crack"] = "Crack! The rock split open!",
+	["msg.too_weak"] = "Hold a bit longer! (let go in the green)",
+	["msg.too_strong"] = "Too strong! The laser cools down for a moment.",
+	["msg.too_hard"] = "Too hard! Upgrade your mining laser.",
+	["msg.out_of_range"] = "Too far. Get a little closer.",
+	["msg.upgraded"] = "{axis} level {level}!",
+	["msg.ship_bought"] = "{ship} is ready! The tank is full too.",
+	["msg.ship_equipped"] = "Switched to {ship}.",
+	["msg.zone_unlocked"] = "The route to {zone} is open!",
+	["msg.warp_charging"] = "Charging warp to {zone}… {seconds}s",
+	["msg.warped"] = "Arrived at {zone}!",
+	["msg.refueled"] = "Refueled {units} (-{credits} credits)",
+	["msg.rescue_fuel"] = "Here's free emergency fuel! Refuel early next time.",
+	["msg.daily"] = "Day {streak} login reward: {credits} credits",
+	["msg.quest_done"] = "Request complete! Claim your reward.",
+	["msg.quest_claimed"] = "Request reward {credits} credits",
+	["msg.playtime"] = "Today's flight box: {credits} credits",
+	["msg.contract_accepted"] = "Contract accepted! Destination: {station}",
+	["msg.contract_delivered"] = "Contract done! {credits} credits",
+	["msg.contract_fast"] = "Fast delivery bonus included!",
+	["msg.contract_abandoned"] = "Contract dropped. (no penalty)",
+	["msg.raid_appear"] = "Comet-tail pirate drones appeared at {zone} {site}! Chase them off with your laser!",
+	["msg.raid_won"] = "All pirate drones chased off! Prices at {station} go up for a while.",
+	["msg.raid_lost"] = "The pirate drones left. Let's chase them off together next time!",
+	["msg.raid_reward"] = "Pirate chase reward: {credits} credits",
+	["msg.raid_reward_capped"] = "You've collected all of today's pirate chase rewards. See you tomorrow!",
+	["msg.raid_no_reward"] = "Keep your laser on the drones a bit longer to earn the reward.",
+	["msg.plundered"] = "A pirate drone snatched 1 {item}! Chase them off to get it back.",
+	["msg.plunder_returned"] = "You chased off the pirates and got back {count} ore!",
+	["msg.plunder_returned_credits"] = "Your hold was full, so you got {credits} credits instead of the recovered ore.",
+	["msg.plunder_lost"] = "{count} ore could not be recovered. Near the station is always safe.",
+	["msg.raid_protected"] = "New captain protection: pirates won't take your cargo. (about {minutes} min left)",
+	["msg.protection_over"] = "New captain protection is over. Watch out for pirate drones in yellow systems!",
+	["msg.purchase_thanks"] = "Thank you for your purchase!",
+	["msg.trail"] = "Engine flame color changed.",
+	["msg.autopilot_on"] = "Auto route: heading to {target}!",
+	["msg.autopilot_arrived"] = "Auto route arrived!",
+
+	-- Errors (reason codes)
+	["err.no_credits"] = "Not enough credits.",
+	["err.max_level"] = "Already at the top level.",
+	["err.ship_cap"] = "You need a bigger ship to go higher.",
+	["err.owned"] = "You already have it.",
+	["err.not_owned"] = "You don't have that ship yet.",
+	["err.requires_ship"] = "You need the previous ship first.",
+	["err.requires_zone"] = "Open the previous system first.",
+	["err.locked"] = "This system is still locked.",
+	["err.unlocked"] = "This system is already open.",
+	["err.same_zone"] = "You're already in this system.",
+	["err.not_docked"] = "You can do this when docked at a station.",
+	["err.empty"] = "No cargo to sell.",
+	["err.rate_limited"] = "Please tap a little slower.",
+	["err.not_vip"] = "Needs the VIP Style pass.",
+	["err.generic"] = "You can't do that right now.",
+	["err.price_moved"] = "The price changed in the meantime. Check the new price and tap again.",
+	["err.unknown_axis"] = "Unknown upgrade.",
+	["err.unknown_ship"] = "Unknown ship.",
+	["err.unknown_zone"] = "Unknown system.",
+	["err.unknown_item"] = "Unknown item.",
+	["err.contract_cargo"] = "Contract cargo can't be sold.",
+	["err.not_traded"] = "This market doesn't take that item.",
+	["err.not_sold_here"] = "This market doesn't sell that item.",
+	["err.no_space"] = "No room in the cargo hold.",
+	["err.full"] = "The tank is already full.",
+	["err.contracts_full"] = "You can hold up to {max} contracts at once.",
+	["err.no_fuel"] = "Not enough fuel. Refuel at a station.",
+	["err.busy"] = "Already charging a warp.",
+	["err.unknown_route"] = "There's no route there.",
+	["err.unknown"] = "Unknown contract.",
+	["err.active"] = "That contract is already in progress.",
+	["err.not_active"] = "That contract isn't in progress.",
+	["err.cooldown"] = "This contract comes back a little later.",
+	["err.wrong_station"] = "That contract belongs to another station.",
+	["err.missing_cargo"] = "Not enough contract cargo.",
+	["err.not_seated"] = "You need to be in your ship.",
+	["err.warping"] = "Not while warping.",
+	["err.cooling"] = "The laser is cooling down.",
+	["err.too_hard"] = "Too hard! Upgrade your mining laser.",
+
+	-- UI
+	["ui.launch"] = "Launch",
+	["ui.board"] = "Board",
+	["ui.laser"] = "Laser",
+	["ui.target"] = "Target",
+	["ui.no_target"] = "No rock nearby",
+	["ui.upgrades"] = "Upgrades",
+	["ui.shipyard"] = "Shipyard",
+	["ui.starmap"] = "Star Map",
+	["ui.market"] = "Market",
+	["ui.contracts"] = "Contract Board",
+	["ui.daily"] = "Today",
+	["ui.book"] = "Ore Book",
+	["ui.shop"] = "Shop",
+	["ui.invite"] = "Invite Friends",
+	["ui.close"] = "Close",
+	["ui.buy"] = "Buy",
+	["ui.buy_n"] = "Buy {n}",
+	["ui.sell"] = "Sell",
+	["ui.sell_all"] = "Sell all",
+	["ui.equip"] = "Fly",
+	["ui.equipped"] = "Flying",
+	["ui.unlock"] = "Open route",
+	["ui.warp"] = "Warp",
+	["ui.warping"] = "Warping…",
+	["ui.here"] = "Here",
+	["ui.claim"] = "Claim",
+	["ui.claimed"] = "Claimed",
+	["ui.accept"] = "Accept",
+	["ui.deliver"] = "Deliver",
+	["ui.abandon"] = "Drop",
+	["ui.refuel"] = "Refuel",
+	["ui.skip_tutorial"] = "Skip tutorial",
+	["ui.credits"] = "Credits",
+	["ui.cargo"] = "Cargo",
+	["ui.fuel"] = "Fuel",
+	["ui.trade_volume"] = "Trade volume",
+	["ui.docked"] = "Docked",
+	["ui.featured_site"] = "Today's vein: {site}",
+	["ui.demand"] = "Today's demand: {station} {item} +40%",
+	["ui.friend_bonus"] = "Friend bonus +10%",
+	["ui.intel"] = "Market intel",
+	["ui.daily_login"] = "Login reward",
+	["ui.daily_quests"] = "Today's requests",
+	["ui.playtime"] = "Today's 10-minute flight",
+	["ui.leaderboard"] = "Trade volume ranking",
+	["ui.requires_tier"] = "Needs ship tier {tier}",
+	["ui.undiscovered"] = "???",
+	["ui.trail"] = "Engine flame",
+	["ui.raid"] = "Pirate drones",
+	["ui.free"] = "Free!",
+	["ui.sell_price"] = "Sell",
+	["ui.buy_price"] = "Buy",
+	["ui.last_seen"] = "Last seen prices",
+	["ui.live"] = "Live",
+	["ui.prices_title"] = "{station} prices",
+	["ui.my_cargo"] = "My cargo",
+	["ui.goods"] = "Buy goods",
+	["ui.active_contracts"] = "Active contracts ({n}/{max})",
+	["ui.board_contracts"] = "This station's board",
+	["ui.no_contracts"] = "No contracts to take right now.",
+	["ui.go_station"] = "Dock at a station to see this.",
+	["ui.autopilot"] = "Auto route",
+	["ui.autopilot_stop"] = "Stop auto route",
+	["ui.go"] = "Go",
+	["ui.warp_cost"] = "Fuel {fuel} · {seconds}s",
+	["ui.ship_stats"] = "Speed {speed} · Laser {power} · Cargo {capacity} · Fuel {fuel}",
+	["ui.discovered"] = "Found {found} / {total}",
+	["ui.streak"] = "Day {streak} reward: {credits} credits",
+	["ui.playtime_progress"] = "{minutes} / {goal} min",
+	["ui.example_note"] = "Prices are example data. Payment is confirmed again in the Roblox payment window.",
+	["ui.vip_only"] = "Available with the VIP Style pass.",
+	["ui.hardness"] = "Hardness {hardness}",
+	["ui.gauge_hint"] = "Let go in the green!",
+	["trail.default"] = "Plain White",
+	["trail.gold"] = "Golden",
+	["trail.aurora"] = "Aurora",
+	["trail.rose"] = "Rose",
+	["trail.comet"] = "Comet",
+	["trail.friend"] = "Friendship",
+	["trail.comet.how"] = "Unlocks when you finish tutorial stage 3 yourself (free)",
+	["trail.friend.how"] = "Invite a friend and join together to unlock it for both (free)",
+	["msg.stage_reward"] = "Tutorial stage {stage} done! +{credits} credits",
+	["msg.trail_unlocked"] = "New engine flame '{trail}'! Change it in the shop.",
+	["msg.invite_joined"] = "You came from a friend's invite! Got the '{trail}' engine flame.",
+	["msg.invite_thanks"] = "The friend you invited is here! Got the '{trail}' engine flame.",
+	["ui.tomorrow"] = "Come back tomorrow for: {credits} credits",
+	["ui.invite_desc"] = "Join together and both get the 'Friendship' engine flame (cosmetic)",
+	["ui.invite_count"] = "Friends who joined: {n}",
+	["ui.invite_button"] = "Invite",
+	["ui.protected"] = "New captain protection: pirates won't take your cargo (about {minutes} min left)",
+	["ui.language"] = "한국어 / English",
+}
+
+local tables: { [string]: { [string]: string } } = { ko = ko, en = en }
 
 local Strings = {}
 
+Strings.LANGUAGES = table.freeze({ "ko", "en" })
+Strings.DEFAULT = "ko"
+
+local current = Strings.DEFAULT
+
+-- Roblox 로캘 id(예: "ko-kr", "en-us")를 지원 언어로. 한국어가 아니면 영어
+function Strings.languageFor(localeId: string?): string
+	if type(localeId) == "string" and string.lower(localeId):sub(1, 2) == "ko" then
+		return "ko"
+	end
+	return "en"
+end
+
+function Strings.setLanguage(language: string)
+	if tables[language] then
+		current = language
+	end
+end
+
+function Strings.language(): string
+	return current
+end
+
+-- 지금 언어 → 한국어 → 키 순서로 찾는다(번역이 빠져도 빈칸이 되지 않게)
 function Strings.get(key: string): string
-	return ko[key] or key
+	return tables[current][key] or ko[key] or key
+end
+
+function Strings.getIn(language: string, key: string): string
+	local t = tables[language] or ko
+	return t[key] or ko[key] or key
+end
+
+-- 서버가 만드는 월드 표지판처럼 모두가 같이 보는 글: "한국어 / English"
+function Strings.bilingual(key: string): string
+	local a, b = Strings.getIn("ko", key), Strings.getIn("en", key)
+	return if a == b then a else a .. " / " .. b
 end
 
 function Strings.has(key: string): boolean
@@ -336,8 +683,9 @@ function Strings.format(key: string, args: { [string]: any }?): string
 	)
 end
 
-function Strings.all(): { [string]: string }
-	return table.clone(ko)
+-- 한 언어의 전체 표(기본 한국어)
+function Strings.all(language: string?): { [string]: string }
+	return table.clone(tables[language or "ko"] or ko)
 end
 
 return Strings

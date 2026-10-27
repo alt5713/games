@@ -98,6 +98,12 @@
 						},
 						"Make": {
 							"$path": "../space-collector/src/client/UI/Make.luau"
+						},
+						"Layout": {
+							"$path": "../space-collector/src/client/UI/Layout.luau"
+						},
+						"Locale": {
+							"$path": "../space-collector/src/client/UI/Locale.luau"
 						}
 					},
 					"Controllers": {

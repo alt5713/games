@@ -13,6 +13,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Flight = require(script.Parent.Flight)
 local Hud = require(script.Parent.Hud)
+local Layout = require(script.Parent.Parent.UI.Layout)
+local Locale = require(script.Parent.Parent.UI.Locale)
 local Make = require(script.Parent.Parent.UI.Make)
 local Menus = require(script.Parent.Menus)
 local Net = require(script.Parent.Parent.Net)
@@ -41,25 +43,31 @@ local BLINK: { [string]: string } = {
 }
 
 function Tutorial.mount(screen: ScreenGui)
-	launch = Make.button(Strings.get("ui.launch"), Theme.ACCENT, function()
-		Net.send("TutorialEvent", "launch")
-	end, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.62),
-		Size = UDim2.fromOffset(260, 90),
-		TextColor3 = Color3.fromRGB(60, 40, 0),
-		Visible = false,
-		Parent = screen,
-	})
-	skip = Make.button(Strings.get("ui.skip_tutorial"), Theme.ROW, function()
-		Net.send("SkipTutorial")
-	end, {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -100),
-		Size = UDim2.fromOffset(200, 34),
-		Visible = false,
-		Parent = screen,
-	})
+	launch = Locale.bind(
+		Layout.scaled(Make.button(Strings.get("ui.launch"), Theme.ACCENT, function()
+			Net.send("TutorialEvent", "launch")
+		end, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.62),
+			Size = UDim2.fromOffset(260, 90),
+			TextColor3 = Color3.fromRGB(60, 40, 0),
+			Visible = false,
+			Parent = screen,
+		})),
+		"ui.launch"
+	)
+	skip = Locale.bind(
+		Layout.scaled(Make.button(Strings.get("ui.skip_tutorial"), Theme.ROW, function()
+			Net.send("SkipTutorial")
+		end, {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -100),
+			Size = UDim2.fromOffset(220, Layout.BUTTON),
+			Visible = false,
+			Parent = screen,
+		})),
+		"ui.skip_tutorial"
+	)
 	marker = Make.new("BillboardGui", {
 		Name = "TutorialMarker",
 		Size = UDim2.fromOffset(90, 50),

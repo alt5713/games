@@ -14,6 +14,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Flight = require(script.Parent.Flight)
+local Layout = require(script.Parent.Parent.UI.Layout)
+local Locale = require(script.Parent.Parent.UI.Locale)
 local Make = require(script.Parent.Parent.UI.Make)
 local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
@@ -117,7 +119,7 @@ function Laser.target(): BasePart?
 end
 
 function Laser.mount(screen: ScreenGui)
-	local button = Make.new("TextButton", {
+	local button = Layout.scaled(Make.new("TextButton", {
 		Name = "Laser",
 		Text = Strings.get("ui.laser"),
 		Font = Theme.FONT,
@@ -129,7 +131,8 @@ function Laser.mount(screen: ScreenGui)
 		Size = UDim2.fromOffset(140, 140),
 		AutoButtonColor = false,
 		Parent = screen,
-	}, { Make.corner(70), Make.stroke(Color3.new(1, 1, 1), 3), Make.padding(28) })
+	}, { Make.corner(70), Make.stroke(Color3.new(1, 1, 1), 3), Make.padding(28) }))
+	Locale.bind(button, "ui.laser")
 	refs.button = button
 	-- 버튼을 누른 그 입력(손가락)이 떨어질 때만 끈다(조이스틱 손가락과 구분)
 	local holdInput: InputObject? = nil
@@ -158,7 +161,7 @@ function Laser.mount(screen: ScreenGui)
 	})
 
 	-- 압력 게이지(화면 가운데 아래)
-	local gauge = Make.new("Frame", {
+	local gauge = Layout.scaled(Make.new("Frame", {
 		Name = "Gauge",
 		BackgroundColor3 = Theme.BG,
 		BackgroundTransparency = 0.15,
@@ -167,7 +170,7 @@ function Laser.mount(screen: ScreenGui)
 		Size = UDim2.fromOffset(360, 64),
 		Visible = false,
 		Parent = screen,
-	}, { Make.corner(14), Make.padding(8) })
+	}, { Make.corner(14), Make.padding(8) }))
 	refs.gauge = gauge
 	local bar = Make.new("Frame", {
 		BackgroundColor3 = Color3.fromRGB(40, 40, 70),
@@ -188,11 +191,14 @@ function Laser.mount(screen: ScreenGui)
 		ZIndex = 3,
 		Parent = bar,
 	}, { Make.corner(3) })
-	refs.gaugeText = Make.label(Strings.get("ui.gauge_hint"), {
-		Position = UDim2.fromOffset(0, 26),
-		Size = UDim2.new(1, 0, 0, 24),
-		Parent = gauge,
-	})
+	refs.gaugeText = Locale.bind(
+		Make.label(Strings.get("ui.gauge_hint"), {
+			Position = UDim2.fromOffset(0, 26),
+			Size = UDim2.new(1, 0, 0, 24),
+			Parent = gauge,
+		}),
+		"ui.gauge_hint"
+	)
 
 	highlight = Instance.new("Highlight")
 	highlight.FillTransparency = 0.7

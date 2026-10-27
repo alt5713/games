@@ -6,11 +6,15 @@
 	  왼쪽: 메뉴 버튼(교역소·계약 게시판은 정박 중일 때 강조)    우하단: 레이저(Laser 컨트롤러)
 	  하단 중앙: 탑승 버튼(내렸을 때), 워프 충전 표시, 자동 항로 멈춤 버튼
 	결제 버튼은 HUD 에 두지 않는다(상점 창에서만).
+	터치: 누르는 버튼은 모두 Layout.BUTTON(56) 이상이라 작은 화면에서 0.8배로 줄어도 44pt 아래로 내려가지 않는다(UI/Layout).
+	고정 글자는 Locale.bind 로 묶어 언어를 바꾸면 바로 바뀐다.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Flight = require(script.Parent.Flight)
+local Layout = require(script.Parent.Parent.UI.Layout)
+local Locale = require(script.Parent.Parent.UI.Locale)
 local Make = require(script.Parent.Parent.UI.Make)
 local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
@@ -37,6 +41,8 @@ local MENUS: { { any } } = {
 	{ "invite", "ui.invite", Theme.ROW },
 }
 Hud.MENUS = table.freeze(MENUS)
+-- 화면 세로가 이보다 짧으면 왼쪽 메뉴를 2줄 격자로(버튼 9개 × 56px 이 한 줄로 안 들어감)
+Hud.GRID_BELOW = 860
 
 function Hud.onMenu(name: string, fn: () -> ())
 	menuHandlers[name] = fn
@@ -85,7 +91,7 @@ local function meter(parent: Instance, name: string, color: Color3): (Frame, Tex
 end
 
 function Hud.mount(screen: ScreenGui)
-	local status = pill(screen, "Status", UDim2.fromOffset(12, 12), UDim2.fromOffset(260, 136))
+	local status = Layout.scaled(pill(screen, "Status", UDim2.fromOffset(12, 12), UDim2.fromOffset(260, 136)))
 	Make.list(4).Parent = status
 	refs.credits =
 		Make.label("0", { TextColor3 = Theme.ACCENT, Size = UDim2.new(1, 0, 0, 28), Parent = status })
@@ -93,17 +99,21 @@ function Hud.mount(screen: ScreenGui)
 	refs.fuelFill, refs.fuelText = meter(status, "Fuel", Theme.FUEL)
 	refs.volume = Make.label("", { TextColor3 = Theme.SUB, Size = UDim2.new(1, 0, 0, 22), Parent = status })
 
-	local objective =
+	local objective = Layout.scaled(
 		pill(screen, "Objective", UDim2.new(0.5, 0, 0, 12), UDim2.new(0.44, 0, 0, 48), Vector2.new(0.5, 0))
+	)
 	refs.objective = Make.label("", { Size = UDim2.fromScale(1, 1), TextWrapped = true, Parent = objective })
 
-	local raid =
+	local raid = Layout.scaled(
 		pill(screen, "Raid", UDim2.new(0.5, 0, 0, 66), UDim2.new(0.44, 0, 0, 44), Vector2.new(0.5, 0))
+	)
 	raid.Visible = false
 	refs.raid = raid
 	refs.raidFill, refs.raidText = meter(raid, "Bar", Theme.PIRATE)
 
-	local zone = pill(screen, "Zone", UDim2.new(1, -12, 0, 12), UDim2.fromOffset(270, 124), Vector2.new(1, 0))
+	local zone = Layout.scaled(
+		pill(screen, "Zone", UDim2.new(1, -12, 0, 12), UDim2.fromOffset(270, 124), Vector2.new(1, 0))
+	)
 	Make.list(2).Parent = zone
 	refs.zoneName = Make.label("", { Size = UDim2.new(1, 0, 0, 28), Parent = zone })
 	refs.zoneSafety = Make.label("", { Size = UDim2.new(1, 0, 0, 22), TextWrapped = true, Parent = zone })
@@ -115,14 +125,14 @@ function Hud.mount(screen: ScreenGui)
 		Parent = zone,
 	})
 
-	local menu = Make.new("Frame", {
+	local menu = Layout.scaled(Make.new("Frame", {
 		Name = "Menu",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 12, 0.5, 30),
 		AnchorPoint = Vector2.new(0, 0.5),
-		Size = UDim2.fromOffset(130, 440),
+		Size = UDim2.fromOffset(130, #Hud.MENUS * (Layout.BUTTON + 5)),
 		Parent = screen,
-	}, { Make.list(5) })
+	}))
 	for index, entry in Hud.MENUS do
 		local name, key, color = entry[1], entry[2], entry[3]
 		local button = Make.button(Strings.get(key), color, function()
@@ -130,13 +140,44 @@ function Hud.mount(screen: ScreenGui)
 			if fn then
 				fn()
 			end
-		end, { Size = UDim2.fromOffset(130, 42), LayoutOrder = index })
+		end, { Size = UDim2.fromOffset(130, Layout.BUTTON), LayoutOrder = index })
+		Locale.bind(button, key)
 		if color == Theme.ACCENT then
 			button.TextColor3 = Color3.fromRGB(60, 40, 0)
 		end
 		refs["menu_" .. name] = button
 		button.Parent = menu
 	end
+	-- 넓은 화면: 세로 한 줄 / 세로가 짧은 화면(폰 가로·작은 태블릿): 2줄 격자(버튼 크기는 그대로)
+	local menuLayout: Instance? = nil
+	local wasCompact: boolean? = nil
+	Layout.onChanged(function(viewport)
+		local compact = Layout.compact(viewport) or viewport.Y < Hud.GRID_BELOW
+		if compact == wasCompact then
+			return
+		end
+		wasCompact = compact
+		if menuLayout then
+			menuLayout:Destroy()
+		end
+		local count = #Hud.MENUS
+		if compact then
+			local rows = math.ceil(count / 2)
+			menuLayout = Make.new("UIGridLayout", {
+				CellSize = UDim2.fromOffset(112, Layout.BUTTON),
+				CellPadding = UDim2.fromOffset(6, 6),
+				FillDirectionMaxCells = 2,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Parent = menu,
+			})
+			menu.Size = UDim2.fromOffset(2 * 112 + 6, rows * Layout.BUTTON + (rows - 1) * 6)
+		else
+			local list = Make.list(5)
+			list.Parent = menu
+			menuLayout = list
+			menu.Size = UDim2.fromOffset(130, count * Layout.BUTTON + (count - 1) * 5)
+		end
+	end)
 	refs.dailyBadge = Make.new("Frame", {
 		BackgroundColor3 = Theme.BAD,
 		Size = UDim2.fromOffset(16, 16),
@@ -145,15 +186,18 @@ function Hud.mount(screen: ScreenGui)
 		Parent = refs.menu_daily,
 	}, { Make.corner(8) })
 
-	refs.board = Make.button(Strings.get("ui.board"), Theme.GOOD, function()
-		Net.send("Board")
-	end, {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -24),
-		Size = UDim2.fromOffset(180, 60),
-		Visible = false,
-		Parent = screen,
-	})
+	refs.board = Locale.bind(
+		Layout.scaled(Make.button(Strings.get("ui.board"), Theme.GOOD, function()
+			Net.send("Board")
+		end, {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -24),
+			Size = UDim2.fromOffset(180, Layout.BUTTON + 4),
+			Visible = false,
+			Parent = screen,
+		})),
+		"ui.board"
+	)
 	refs.warp = Make.label("", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.4),
@@ -162,15 +206,18 @@ function Hud.mount(screen: ScreenGui)
 		Visible = false,
 		Parent = screen,
 	})
-	refs.autopilot = Make.button(Strings.get("ui.autopilot_stop"), Theme.ROW, function()
-		Flight.setAutopilot(nil)
-	end, {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -190),
-		Size = UDim2.fromOffset(200, 40),
-		Visible = false,
-		Parent = screen,
-	})
+	refs.autopilot = Locale.bind(
+		Layout.scaled(Make.button(Strings.get("ui.autopilot_stop"), Theme.ROW, function()
+			Flight.setAutopilot(nil)
+		end, {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -190),
+			Size = UDim2.fromOffset(220, Layout.BUTTON),
+			Visible = false,
+			Parent = screen,
+		})),
+		"ui.autopilot_stop"
+	)
 end
 
 local function objectiveText(state: any): string

@@ -57,6 +57,8 @@ for _, reused in
 		{ "StarterPlayer.StarterPlayerScripts.Client.Net", "ModuleScript" },
 		{ "StarterPlayer.StarterPlayerScripts.Client.Store", "ModuleScript" },
 		{ "StarterPlayer.StarterPlayerScripts.Client.UI.Make", "ModuleScript" },
+		{ "StarterPlayer.StarterPlayerScripts.Client.UI.Layout", "ModuleScript" },
+		{ "StarterPlayer.StarterPlayerScripts.Client.UI.Locale", "ModuleScript" },
 		{ "StarterPlayer.StarterPlayerScripts.Client.Controllers.Toast", "ModuleScript" },
 	}
 do

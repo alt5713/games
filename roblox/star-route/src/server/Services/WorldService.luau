@@ -140,11 +140,11 @@ local function buildStation(systemId: string, folder: Folder)
 	lamp.Parent = model
 	label(
 		lamp,
-		Strings.get(station.nameKey)
+		Strings.bilingual(station.nameKey)
 			.. "\n"
-			.. Strings.get("ui.market")
+			.. Strings.bilingual("ui.market")
 			.. " · "
-			.. Strings.get("ui.contracts"),
+			.. Strings.bilingual("ui.contracts"),
 		Vector3.new(0, 8, 0),
 		UDim2.fromOffset(280, 70)
 	)
@@ -196,7 +196,7 @@ local function buildStation(systemId: string, folder: Folder)
 	})
 	core.Parent = gate
 	gate.PrimaryPart = core
-	label(core, Strings.get("ui.starmap"), Vector3.new(0, 15, 0), UDim2.fromOffset(160, 40))
+	label(core, Strings.bilingual("ui.starmap"), Vector3.new(0, 15, 0), UDim2.fromOffset(160, 40))
 	gate.Parent = model
 
 	model.PrimaryPart = deck
@@ -221,7 +221,7 @@ local function buildSite(siteId: string, folder: Folder)
 	marker.Parent = model
 	label(
 		marker,
-		Strings.get(site.nameKey),
+		Strings.bilingual(site.nameKey),
 		Vector3.zero,
 		UDim2.fromOffset(220, 50),
 		Color3.fromRGB(200, 230, 255)
@@ -323,7 +323,7 @@ local function buildBoard()
 	text.Font = Enum.Font.FredokaOne
 	text.TextScaled = true
 	text.TextYAlignment = Enum.TextYAlignment.Top
-	text.Text = Strings.get("ui.leaderboard")
+	text.Text = Strings.bilingual("ui.leaderboard")
 	text.Parent = gui
 	boardPart.Parent = worldFolder
 	board = boardPart

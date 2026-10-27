@@ -337,12 +337,16 @@ return function()
 				"le" .. "go",
 				"미니" .. "피규어",
 				"스타 " .. "시티즌",
+				"star " .. "citizen",
+				"mini" .. "fig",
 			}
-			for key, text in Strings.all() do
-				local lowered = string.lower(text)
-				for _, word in banned do
-					if lowered:find(word, 1, true) then
-						error(("banned word in %s"):format(key))
+			for _, language in Strings.LANGUAGES do
+				for key, text in Strings.all(language) do
+					local lowered = string.lower(text)
+					for _, word in banned do
+						if lowered:find(word, 1, true) then
+							error(("banned word in %s (%s)"):format(key, language))
+						end
 					end
 				end
 			end

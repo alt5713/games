@@ -12,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SocialService = game:GetService("SocialService")
 
 local Flight = require(script.Parent.Flight)
+local Layout = require(script.Parent.Parent.UI.Layout)
+local Locale = require(script.Parent.Parent.UI.Locale)
 local Make = require(script.Parent.Parent.UI.Make)
 local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
@@ -42,10 +44,13 @@ local confirmAt = 0
 local lastTouch = 0 -- 창을 누르거나 스크롤한 시각(그동안은 다시 그리지 않음: 탭·드래그가 끊기지 않게)
 local pendingRedraw = false
 
+-- 줄 높이는 버튼(Layout.BUTTON)이 들어가도록 최소 ROW_MIN
+local ROW_MIN = 72
+
 local function row(height: number?): Frame
 	return Make.new("Frame", {
 		BackgroundColor3 = Theme.ROW,
-		Size = UDim2.new(1, -8, 0, height or 64),
+		Size = UDim2.new(1, -8, 0, math.max(height or ROW_MIN, ROW_MIN)),
 		Parent = body,
 	}, { Make.corner(12), Make.padding(8) })
 end
@@ -78,7 +83,7 @@ local function rowButton(parent: Instance, text: string, color: Color3, onClick:
 	end, {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1 - (s - 1) * 0.21, 0, 0.5, 0),
-		Size = UDim2.new(if slot then 0.2 else 0.36, 0, 0, 40),
+		Size = UDim2.new(if slot then 0.2 else 0.36, 0, 0, Layout.BUTTON),
 		AutoButtonColor = onClick ~= nil,
 		Parent = parent,
 	})
@@ -678,18 +683,34 @@ function Menus.mount(screen: ScreenGui)
 	)
 	title = Make.label(
 		"",
-		{ Size = UDim2.new(1, -60, 0, 36), TextXAlignment = Enum.TextXAlignment.Left, Parent = window }
+		{ Size = UDim2.new(1, -256, 0, 44), TextXAlignment = Enum.TextXAlignment.Left, Parent = window }
 	)
-	Make.button(Strings.get("ui.close"), Theme.BAD, Menus.close, {
+	Locale.bind(
+		Make.button(Strings.get("ui.close"), Theme.BAD, Menus.close, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			Size = UDim2.fromOffset(90, Layout.BUTTON),
+			Parent = window,
+		}),
+		"ui.close"
+	)
+	-- 언어 바꾸기(한국어 ↔ English). 메뉴 내용은 Store 를 다시 그려서, 고정 글자는 Locale.bind 로 바뀐다
+	Make.button(Strings.get("ui.language"), Theme.ROW, function()
+		Locale.toggle()
+		if current then
+			title.Text = Strings.get(TITLES[current :: string])
+		end
+	end, {
+		Name = "Language",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.fromOffset(80, 36),
+		Position = UDim2.new(1, -96, 0, 0),
+		Size = UDim2.fromOffset(150, Layout.BUTTON),
 		Parent = window,
 	})
 	body = Make.new("ScrollingFrame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 44),
-		Size = UDim2.new(1, 0, 1, -44),
+		Position = UDim2.fromOffset(0, Layout.BUTTON + 8),
+		Size = UDim2.new(1, 0, 1, -(Layout.BUTTON + 8)),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		ScrollBarThickness = 8,
