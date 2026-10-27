@@ -8,6 +8,7 @@
 ]]
 
 local GameTypes = require(script.Parent.Parent.GameTypes)
+local Types = require(script.Parent.Parent.Parent.Engine.Types)
 
 type ItemDef = GameTypes.ItemDef
 
@@ -17,7 +18,7 @@ local function ore(
 	zones: { string },
 	weight: number,
 	value: number,
-	shape: any,
+	shape: Types.Shape,
 	color: { number }
 ): ItemDef
 	return {

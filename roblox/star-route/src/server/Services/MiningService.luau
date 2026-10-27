@@ -183,7 +183,7 @@ function MiningService.spawnFragment(
 	owner: number
 ): BasePart?
 	local def = Items.byId[itemId]
-	local folder = WorldService.fragmentsFolder(systemId)
+	local folder: Folder? = WorldService.fragmentsFolder(systemId)
 	if def == nil or folder == nil then
 		return nil
 	end
@@ -416,7 +416,7 @@ local function scoopTick(player: Player, dt: number)
 		state,
 		candidates,
 		stats,
-		Items.byId,
+		Items.byId :: any,
 		dt,
 		math.max(0, stats.capacity - profile.cargo.used)
 	)
@@ -500,7 +500,7 @@ function MiningService.start()
 		while true do
 			task.wait(Tuning.LASER_TICK)
 			local now = os.clock()
-			local ok, err = pcall(laserTick, now - last)
+			local ok, err = pcall(laserTick :: any, now - last)
 			last = now
 			if not ok then
 				warn("[MiningService] laser " .. tostring(err))
@@ -515,7 +515,7 @@ function MiningService.start()
 			local dt = now - last
 			last = now
 			for _, player in Players:GetPlayers() do
-				local ok, err = pcall(scoopTick, player, dt)
+				local ok, err = pcall(scoopTick :: any, player, dt)
 				if not ok then
 					warn("[MiningService] scoop " .. tostring(err))
 				end

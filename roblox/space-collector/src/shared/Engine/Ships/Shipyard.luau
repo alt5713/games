@@ -49,9 +49,9 @@ end
 
 -- 사면 바로 장착한다(아이들이 "샀는데 왜 안 바뀌지?"를 겪지 않게).
 function Shipyard.buy(holder: ShipHolder, ship: Types.ShipDef?): Reason
-	local reason = Shipyard.check(holder, ship)
+	local reason: Reason = Shipyard.check(holder, ship)
 	if reason ~= "ok" or ship == nil then
-		return reason
+		return reason :: Reason
 	end
 	if not Wallet.spend(holder, ship.price) then
 		return "no_credits"

@@ -73,7 +73,8 @@ function Benefits.validateEffects(
 	extraAllowed: { [string]: boolean }?
 ): { string }
 	local allowed: { [string]: boolean } = { capacityMultiplier = true, autoSell = true, vip = true }
-	for field, ok in extraAllowed or {} do
+	local extra: { [string]: boolean } = extraAllowed or {}
+	for field, ok in extra do
 		if ok and not Benefits.FORBIDDEN[field] then
 			allowed[field] = true
 		end

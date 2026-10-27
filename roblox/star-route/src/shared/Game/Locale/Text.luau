@@ -58,7 +58,8 @@ end
 
 function Text.format(key: string, args: { [string]: any }?): string
 	local resolved: { [string]: any } = {}
-	for k, v in args or {} do
+	local given: { [string]: any } = args or {}
+	for k, v in given do
 		resolved[k] = if type(v) == "number" and not RAW_NUMBERS[k] then Text.number(v) else v
 	end
 	local function swap(idKey: string, nameKey: string, fn: (string) -> string)
@@ -80,6 +81,11 @@ end
 -- 의뢰 한 줄 설명
 function Text.quest(quest: { kind: string, target: number, itemId: string? }): string
 	return Text.format("quest." .. quest.kind, { target = quest.target, itemId = quest.itemId })
+end
+
+-- 계약 사유 코드 → 오류 문구 키("full" 은 연료가 아니라 동시 계약 수)
+function Text.contractReasonKey(reason: string): string
+	return if reason == "full" then "err.contracts_full" else "err." .. reason
 end
 
 -- 계약 한 줄 설명

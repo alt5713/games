@@ -52,9 +52,9 @@ function UpgradeTree.buy(
 	ship: Types.ShipDef,
 	free: boolean?
 ): (Reason, number, number)
-	local reason, price = UpgradeTree.check(holder, axis, ship, free)
+	local reason: Reason, price = UpgradeTree.check(holder, axis, ship, free)
 	if reason ~= "ok" or axis == nil then
-		return reason, 0, if axis then holder.upgrades[axis.id] or 0 else 0
+		return reason :: Reason, 0, if axis then holder.upgrades[axis.id] or 0 else 0
 	end
 	if not Wallet.spend(holder, price) then
 		return "no_credits", 0, holder.upgrades[axis.id] or 0

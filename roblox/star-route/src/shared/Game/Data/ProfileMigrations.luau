@@ -69,7 +69,7 @@ function ProfileMigrations.prepare(data: any): ProfileTemplate.Profile
 	local ship = Ships.byId[data.ships.equipped]
 	data.fuel = math.min(sanitizeNumber(data.fuel, ProfileTemplate.START_FUEL), ship.fuelCapacity)
 	-- 화물: 알 수 없는 아이템 제거, used 재계산. 원가 기록은 남은 교역품만
-	Cargo.normalize(data.cargo, Items.byId)
+	Cargo.normalize(data.cargo, Items.byId :: any)
 	for itemId, cost in data.cargoCost do
 		if (data.cargo.items[itemId] or 0) <= 0 then
 			data.cargoCost[itemId] = nil

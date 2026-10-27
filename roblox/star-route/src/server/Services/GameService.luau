@@ -18,6 +18,7 @@ local ShipService = require(script.Parent.ShipService)
 local Game = ReplicatedStorage.Shared.Game
 local Actions = require(Game.Actions)
 local Contracts = require(Game.Config.Contracts)
+local Text = require(Game.Locale.Text)
 
 local GameService = {}
 
@@ -222,7 +223,7 @@ function GameService.start()
 				NetService.notify(player, "msg.contract_accepted", { stationId = def.to })
 				NetService.effect(player, "contract", ShipService.position(player), {})
 			else
-				fail(player, reason)
+				NetService.notify(player, Text.contractReasonKey(reason), { max = Contracts.MAX_ACTIVE })
 			end
 		end)
 	)
@@ -344,7 +345,7 @@ function GameService.start()
 			task.wait(WARP_TICK)
 			for _, player in Players:GetPlayers() do
 				if ShipService.isWarping(player) then
-					local ok, err = pcall(completeWarp, player, false)
+					local ok, err = pcall(completeWarp :: any, player, false)
 					if not ok then
 						warn("[GameService] warp " .. tostring(err))
 					end

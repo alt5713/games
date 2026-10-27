@@ -155,6 +155,19 @@ end
 local Server = virtualGame:GetService("ServerScriptService").Server
 local Shared = virtualGame:GetService("ReplicatedStorage").Shared
 
+check("every server and client module loads", function()
+	local Client = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client
+	for _, folder in { Server.Services, Client.Controllers, Client.UI } do
+		for _, module in folder:GetChildren() do
+			if module.ClassName == "ModuleScript" then
+				virtualRequire(module)
+			end
+		end
+	end
+	virtualRequire(Client.Net)
+	virtualRequire(Client.Store)
+end)
+
 check("WorldService.init builds 3 systems, stations and 8 sites", function()
 	local WorldService = virtualRequire(Server.Services.WorldService)
 	local Systems = virtualRequire(Shared.Game.Config.Systems)

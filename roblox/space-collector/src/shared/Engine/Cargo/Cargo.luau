@@ -46,7 +46,11 @@ function Cargo.remove(cargo: Cargo, item: ItemDef, count: number): number
 		return 0
 	end
 	local left = have - n
-	cargo.items[item.id] = if left > 0 then left else nil
+	if left > 0 then
+		cargo.items[item.id] = left
+	else
+		cargo.items[item.id] = nil
+	end
 	cargo.used = math.max(0, cargo.used - item.weight * n)
 	return n
 end

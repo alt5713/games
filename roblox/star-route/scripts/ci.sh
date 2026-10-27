@@ -14,6 +14,8 @@ if [[ "${1:-}" == "--fix" ]]; then
 	stylua "${FORMAT_PATHS[@]}" --glob '**/*.luau'
 fi
 
+mkdir -p build
+
 echo "== StyLua (format check)"
 stylua --check "${FORMAT_PATHS[@]}" --glob '**/*.luau'
 
@@ -34,6 +36,24 @@ fi
 
 echo "== Selene (lint)"
 selene "${LINT_PATHS[@]}"
+
+echo "== Luau 타입 검사 (--!strict, luau-lsp)"
+# 정의 파일은 luau-lsp 버전에 맞춰 고정한다(rokit.toml 의 luau-lsp 버전과 같게).
+LUAU_LSP_VERSION=1.70.0
+DEFS="${LUAU_DEFS:-build/globalTypes-$LUAU_LSP_VERSION.d.luau}"
+if ! command -v luau-lsp > /dev/null; then
+	echo "luau-lsp 가 없습니다. 'rokit install' 후 다시 실행하세요." >&2
+	exit 1
+fi
+if [[ ! -f "$DEFS" ]]; then
+	curl -sSLf -o "$DEFS" "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/$LUAU_LSP_VERSION/scripts/globalTypes.d.luau"
+fi
+rojo sourcemap default.project.json --output build/sourcemap.json > /dev/null
+if luau-lsp analyze --definitions="$DEFS" --sourcemap=build/sourcemap.json src 2>&1 | grep -E "(Type|Syntax)Error"; then
+	echo "타입 오류가 있습니다." >&2
+	exit 1
+fi
+echo "타입 오류 0"
 
 echo "== Luau compile check (src, tests/specs)"
 lune run "$ENGINE_DIR/tests/check_compile.luau"

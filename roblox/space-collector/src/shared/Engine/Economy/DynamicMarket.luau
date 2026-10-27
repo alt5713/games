@@ -159,7 +159,8 @@ end
 
 function DynamicMarket.activeEvents(market: Market, stationId: string): { [string]: Event }
 	local result = {}
-	for key, event in market.events[stationId] or {} do
+	local events: { [string]: Event } = market.events[stationId] or {}
+	for key, event in events do
 		if event.endsAt > market.clock then
 			result[key] = event
 		end
@@ -189,7 +190,8 @@ function DynamicMarket.validate(config: Config): { string }
 				table.insert(problems, ("station %s factor %s"):format(stationId, itemId))
 			end
 		end
-		for itemId in station.sells or {} do
+		local sells: { [string]: boolean } = station.sells or {}
+		for itemId in sells do
 			if station.factors[itemId] == nil then
 				table.insert(problems, ("station %s sells untraded %s"):format(stationId, itemId))
 			end
@@ -222,7 +224,11 @@ function DynamicMarket.new(config: Config): Market
 		for _, station in self.pressure do
 			for itemId, p in station do
 				local nextP = p * decay
-				station[itemId] = if math.abs(nextP) < 1e-4 then nil else nextP
+				if math.abs(nextP) < 1e-4 then
+					station[itemId] = nil
+				else
+					station[itemId] = nextP
+				end
 			end
 		end
 		for _, events in self.events do

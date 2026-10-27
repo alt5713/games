@@ -382,19 +382,23 @@ function ShipService.spawn(player: Player)
 	local old = records[player]
 	local wasSeated = old ~= nil and ShipService.isSeated(player)
 	local oldCFrame = if old then old.hull.CFrame else nil
-	if old then
-		old.model:Destroy()
-		records[player] = nil
-	end
 	local vip = false
 	if statsProvider then
 		local stats = (statsProvider :: (Player) -> any)(player)
 		vip = stats ~= nil and stats.vip == true
 	end
+	local warping = if old then old.model:GetAttribute("Warping") else nil
+	if old then
+		old.model:Destroy()
+		records[player] = nil
+	end
 	local record = buildModel(player, profile.ships.equipped, profile.cosmetics.trail, vip)
 	records[player] = record
 	record.model.Parent = workspace:FindFirstChild("Ships")
 	placeAt(record, oldCFrame or WorldService.spawnCFrame(profile.zones.current))
+	if ShipService.isWarping(player) then
+		record.model:SetAttribute("Warping", warping)
+	end
 	ShipService.refresh(player)
 
 	record.seat:GetPropertyChangedSignal("Occupant"):Connect(function()
@@ -456,7 +460,8 @@ local function checkMovement(player: Player, record: Record, maxSpeed: number)
 	local systemId = currentSystem(player)
 	local planeY = WorldService.planeY(systemId)
 	local outside = WorldService.systemAt(pos) ~= systemId or math.abs(pos.Y - planeY) > 40
-	if outside and verdict ~= "grace" then
+	local inGrace = verdict == "grace"
+	if outside and not inGrace then
 		placeAt(record, WorldService.spawnCFrame(systemId))
 		if ShipService.isSeated(player) then
 			ShipService.board(player)

@@ -90,7 +90,8 @@ function ContractBook.check(state: State, def: ContractDef?, ctx: Context): Reas
 	if state.active[def.id] then
 		return "active"
 	end
-	for _, zoneId in def.requiresZones or {} do
+	local requires: { string } = def.requiresZones or {}
+	for _, zoneId in requires do
 		if not ctx.unlocked[zoneId] then
 			return "locked"
 		end
@@ -109,9 +110,9 @@ end
 
 -- load(): deliver 계약 화물을 싣는다(실을 수 없으면 false)
 function ContractBook.accept(state: State, def: ContractDef?, ctx: Context, load: (() -> boolean)?): Reason
-	local reason = ContractBook.check(state, def, ctx)
+	local reason: Reason = ContractBook.check(state, def, ctx)
 	if reason ~= "ok" or def == nil then
-		return reason
+		return reason :: Reason
 	end
 	if def.kind == "deliver" and load and not load() then
 		return "no_space"
@@ -145,9 +146,9 @@ function ContractBook.deliver(
 	have: number,
 	unload: () -> ()
 ): (Reason, number, boolean)
-	local reason = ContractBook.checkDeliver(state, def, stationId, have)
+	local reason: Reason = ContractBook.checkDeliver(state, def, stationId, have)
 	if reason ~= "ok" or def == nil then
-		return reason, 0, false
+		return reason :: Reason, 0, false
 	end
 	local active = state.active[def.id]
 	unload()

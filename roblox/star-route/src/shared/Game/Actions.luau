@@ -243,7 +243,7 @@ function Actions.mine(
 	local effective = Actions.effectiveNode(profile, node)
 	local verdict = PressureBreaker.judge(effective, pressure, power, Actions.BREAKER)
 	if verdict ~= "ok" then
-		return verdict, {}
+		return verdict :: PressureBreaker.Verdict, {}
 	end
 	profile.stats.mined += 1
 	recordQuest(profile, ctx, "mine", 1)
@@ -285,6 +285,15 @@ end
 
 ---------------------------------------------------------------- 교역
 
+-- 남은 교역품 원가 기록(화물이 없거나 0 이하면 지운다)
+local function setCost(profile: Profile, itemId: string, left: number)
+	if left > 0 and Cargo.count(profile.cargo, itemId) > 0 then
+		profile.cargoCost[itemId] = left
+	else
+		profile.cargoCost[itemId] = nil
+	end
+end
+
 -- 화물을 내리면서 교역품 원가 기록도 같은 비율로 줄인다. 반환: 내린 개수, 그만큼의 원가
 local function unloadItem(profile: Profile, def: GameTypes.ItemDef, count: number): (number, number)
 	local have = Cargo.count(profile.cargo, def.id)
@@ -294,8 +303,7 @@ local function unloadItem(profile: Profile, def: GameTypes.ItemDef, count: numbe
 	end
 	local cost = profile.cargoCost[def.id] or 0
 	local basis = if have > 0 then math.floor(cost * removed / have + 0.5) else 0
-	local left = cost - basis
-	profile.cargoCost[def.id] = if left > 0 and Cargo.count(profile.cargo, def.id) > 0 then left else nil
+	setCost(profile, def.id, cost - basis)
 	return removed, basis
 end
 
@@ -361,8 +369,7 @@ function Actions.sellItem(
 	if sale.itemCount <= 0 then
 		return "not_traded", nil
 	end
-	local left = cost - basis
-	profile.cargoCost[itemId] = if left > 0 and Cargo.count(profile.cargo, itemId) > 0 then left else nil
+	setCost(profile, itemId, cost - basis)
 	profile.stats.sold += sale.itemCount
 	profile.stats.tradeVolume += math.max(0, sale.earned - basis)
 	recordQuest(profile, ctx, "sell", 1)
@@ -505,7 +512,7 @@ export type WarpReason = ZoneRules.Reason | WarpRoute.Reason
 function Actions.beginWarp(profile: Profile, zoneId: string, now: number, state: WarpRoute.State): WarpReason
 	local zoneReason = ZoneRules.checkTravel(profile, Systems.byId[zoneId])
 	if zoneReason ~= "ok" then
-		return zoneReason
+		return zoneReason :: ZoneRules.Reason
 	end
 	local jumps, fuel, seconds = Actions.warpCost(profile, zoneId)
 	if jumps == nil then
@@ -544,28 +551,28 @@ function Actions.buyUpgrade(profile: Profile, axisId: string): (UpgradeTree.Reas
 	if reason == "ok" then
 		tutorialEvent(profile, "upgrade_" .. axisId)
 	end
-	return reason, cost, level
+	return reason :: UpgradeTree.Reason, cost, level
 end
 
 -- 새 배는 연료를 가득 채워서 준다
 function Actions.buyShip(profile: Profile, shipId: string): Shipyard.Reason
-	local reason = Shipyard.buy(profile, Ships.byId[shipId])
+	local reason = Shipyard.buy(profile, Ships.byId[shipId] :: any)
 	if reason == "ok" then
 		profile.fuel = Actions.fuelCapacity(profile)
 	end
-	return reason
+	return reason :: Shipyard.Reason
 end
 
 function Actions.equipShip(profile: Profile, shipId: string): Shipyard.Reason
-	local reason = Shipyard.equip(profile, Ships.byId[shipId])
+	local reason = Shipyard.equip(profile, Ships.byId[shipId] :: any)
 	if reason == "ok" then
 		profile.fuel = math.min(profile.fuel, Actions.fuelCapacity(profile))
 	end
-	return reason
+	return reason :: Shipyard.Reason
 end
 
 function Actions.unlockZone(profile: Profile, zoneId: string): ZoneRules.Reason
-	return ZoneRules.unlock(profile, Systems.byId[zoneId], Shipyard.bestTier(profile, Ships.byId))
+	return ZoneRules.unlock(profile, Systems.byId[zoneId], Shipyard.bestTier(profile, Ships.byId :: any))
 end
 
 ---------------------------------------------------------------- 운송 계약
@@ -595,7 +602,7 @@ function Actions.acceptContract(profile: Profile, contractId: string, ctx: Conte
 	if reason == "ok" then
 		tutorialEvent(profile, "contract_accept")
 	end
-	return reason
+	return reason :: ContractBook.Reason
 end
 
 -- 반환: 사유, 보상, 빠른 배달 보너스 여부
@@ -624,9 +631,9 @@ function Actions.deliverContract(
 		profile.stats.contractsDone += 1
 		profile.stats.tradeVolume += paid
 		recordQuest(profile, ctx, "contract", 1)
-		return reason, paid, fast
+		return "ok", paid, fast
 	end
-	return reason, 0, false
+	return reason :: ContractBook.Reason, 0, false
 end
 
 function Actions.abandonContract(profile: Profile, contractId: string): ContractBook.Reason

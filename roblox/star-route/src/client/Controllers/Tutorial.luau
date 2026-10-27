@@ -128,8 +128,8 @@ local function update()
 	launch.Visible = not tut.done and tut.stepId == "launch"
 	skip.Visible = not tut.done
 
-	local target = if tut.done then nil else targetFor(state)
-	marker.Adornee = target
+	local target: Instance? = if tut.done then nil else targetFor(state)
+	marker.Adornee = target :: any
 	marker.Enabled = target ~= nil
 
 	local blink = math.floor(os.clock() * 2) % 2 == 0

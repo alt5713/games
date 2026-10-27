@@ -48,9 +48,9 @@ function ZoneRules.checkUnlock(holder: ZoneHolder, zone: Types.ZoneDef?, bestShi
 end
 
 function ZoneRules.unlock(holder: ZoneHolder, zone: Types.ZoneDef?, bestShipTier: number): Reason
-	local reason = ZoneRules.checkUnlock(holder, zone, bestShipTier)
+	local reason: Reason = ZoneRules.checkUnlock(holder, zone, bestShipTier)
 	if reason ~= "ok" or zone == nil then
-		return reason
+		return reason :: Reason
 	end
 	if not Wallet.spend(holder, zone.unlockCost) then
 		return "no_credits"
@@ -73,11 +73,11 @@ function ZoneRules.checkTravel(holder: ZoneHolder, zone: Types.ZoneDef?): Reason
 end
 
 function ZoneRules.travel(holder: ZoneHolder, zone: Types.ZoneDef?): Reason
-	local reason = ZoneRules.checkTravel(holder, zone)
+	local reason: Reason = ZoneRules.checkTravel(holder, zone)
 	if reason == "ok" and zone then
 		holder.zones.current = zone.id
 	end
-	return reason
+	return reason :: Reason
 end
 
 -- 설정 표 검사. 문제가 있으면 오류 목록을 돌려준다(빈 목록 = 통과).

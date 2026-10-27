@@ -270,6 +270,65 @@ return function()
 			expect(table.concat(missing, ",")).to.equal("")
 		end)
 
+		it("every failure reason the server can send has a message", function()
+			local Text = require(Game.Locale.Text)
+			local reasons = {
+				-- Actions 교역·연료, 엔진 Shipyard·UpgradeTree·ZoneRules·WarpRoute
+				"not_docked",
+				"unknown_item",
+				"contract_cargo",
+				"not_traded",
+				"empty",
+				"not_sold_here",
+				"no_space",
+				"no_credits",
+				"full",
+				"unknown_ship",
+				"owned",
+				"not_owned",
+				"requires_ship",
+				"requires_zone",
+				"unknown_axis",
+				"max_level",
+				"ship_cap",
+				"unknown_zone",
+				"unlocked",
+				"locked",
+				"same_zone",
+				"unknown_route",
+				"no_fuel",
+				"busy",
+				-- 서비스가 직접 보내는 것
+				"not_seated",
+				"warping",
+				"cooling",
+				"rate_limited",
+				"not_vip",
+				"generic",
+				"too_hard",
+			}
+			for _, reason in reasons do
+				expect(Strings.has("err." .. reason)).to.equal(true)
+			end
+			-- 엔진 ContractBook 사유("full" 은 계약 수 전용 문구로 바꿔 보낸다)
+			for _, reason in
+				{
+					"unknown",
+					"active",
+					"not_active",
+					"cooldown",
+					"wrong_station",
+					"locked",
+					"full",
+					"no_space",
+					"missing_cargo",
+				}
+			do
+				expect(Strings.has(Text.contractReasonKey(reason))).to.equal(true)
+			end
+			expect(Text.contractReasonKey("full")).to.equal("err.contracts_full")
+		end)
+
 		it("in-game text avoids banned words and other companies' names", function()
 			-- 금지어를 그대로 쓰지 않도록 조각으로 이어 붙인다
 			local banned = {

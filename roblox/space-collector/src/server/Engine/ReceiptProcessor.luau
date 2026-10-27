@@ -111,7 +111,7 @@ function ReceiptProcessor.process(self: ReceiptProcessor, receipt: ReceiptInfo):
 		end
 
 		local working = deepCopy(profile)
-		local handled, granted, afterCommit = pcall(handler, working, receipt)
+		local handled, granted, afterCommit = pcall(handler :: any, working, receipt)
 		if not handled or granted ~= true then
 			self.log(("grant failed for %s: %s"):format(purchaseId, tostring(granted)))
 			return "NotProcessedYet"
@@ -133,7 +133,7 @@ function ReceiptProcessor.process(self: ReceiptProcessor, receipt: ReceiptInfo):
 		self.log("receipt processing error: " .. tostring(decision))
 		return "NotProcessedYet"
 	end
-	return decision
+	return decision :: Decision
 end
 
 return ReceiptProcessor

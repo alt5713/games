@@ -57,7 +57,7 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 	local ship = Actions.ship(profile)
 	local stats = Actions.stats(profile, ctx)
 	local mods = Actions.modifiers(profile, ctx)
-	local bestTier = Shipyard.bestTier(profile, Ships.byId)
+	local bestTier = Shipyard.bestTier(profile, Ships.byId :: any)
 	local intel = Actions.intelActive(profile, now)
 	local market = ctx.market
 
@@ -82,7 +82,7 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 			owned = profile.ships.owned[def.id] == true,
 			equipped = profile.ships.equipped == def.id,
 			price = def.price,
-			status = Shipyard.check(profile, def),
+			status = Shipyard.check(profile, def :: any),
 		})
 	end
 

@@ -52,7 +52,8 @@ function WarpRoute.jumps(links: Links, from: string, to: string): number?
 		depth += 1
 		local nextFrontier = {}
 		for _, node in frontier do
-			for _, neighbor in links[node] or {} do
+			local neighbors: { string } = links[node] or {}
+			for _, neighbor in neighbors do
 				if neighbor == to then
 					return depth
 				end

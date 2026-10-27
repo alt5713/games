@@ -107,6 +107,11 @@ local function trendArrow(trend: number): string
 	return if trend > 0 then " ▲" elseif trend < 0 then " ▼" else ""
 end
 
+function Menus.close()
+	current = nil
+	window.Visible = false
+end
+
 local function autopilotTo(position: Vector3)
 	Flight.setAutopilot(position)
 	Menus.close()
@@ -258,7 +263,12 @@ local function contractRow(entry: any, active: boolean, state: any)
 			Net.send("AcceptContract", entry.id)
 		end)
 	else
-		rowButton(r, errText(entry.status), Theme.DISABLED, nil)
+		rowButton(
+			r,
+			Text.format(Text.contractReasonKey(entry.status), { max = state.contracts.max }),
+			Theme.DISABLED,
+			nil
+		)
 	end
 end
 
@@ -592,11 +602,6 @@ function Menus.open(name: string)
 			Net.send("TutorialEvent", "open_starmap")
 		end
 	end
-end
-
-function Menus.close()
-	current = nil
-	window.Visible = false
 end
 
 function Menus.isOpen(name: string): boolean

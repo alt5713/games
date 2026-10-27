@@ -133,7 +133,7 @@ function Laser.mount(screen: ScreenGui)
 	refs.button = button
 	-- 버튼을 누른 그 입력(손가락)이 떨어질 때만 끈다(조이스틱 손가락과 구분)
 	local holdInput: InputObject? = nil
-	button.InputBegan:Connect(function(input)
+	button.InputBegan:Connect(function(input: InputObject)
 		if
 			input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch
@@ -142,7 +142,7 @@ function Laser.mount(screen: ScreenGui)
 			startHold()
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
 		if holdInput ~= nil and input == holdInput then
 			holdInput = nil
 			endHold()

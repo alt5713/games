@@ -25,7 +25,7 @@ local Hud = {}
 local refs: { [string]: any } = {}
 local menuHandlers: { [string]: () -> () } = {}
 
-Hud.MENUS = table.freeze({
+local MENUS: { { any } } = {
 	{ "market", "ui.market", Theme.ACCENT },
 	{ "contracts", "ui.contracts", Theme.ACCENT },
 	{ "upgrades", "ui.upgrades", Theme.BLUE },
@@ -35,7 +35,8 @@ Hud.MENUS = table.freeze({
 	{ "book", "ui.book", Theme.GOOD },
 	{ "shop", "ui.shop", Theme.PAY },
 	{ "invite", "ui.invite", Theme.ROW },
-})
+}
+Hud.MENUS = table.freeze(MENUS)
 
 function Hud.onMenu(name: string, fn: () -> ())
 	menuHandlers[name] = fn

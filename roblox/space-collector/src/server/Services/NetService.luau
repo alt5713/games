@@ -24,7 +24,8 @@ local guard = RemoteGuard.new({
 			local now = os.clock()
 			if (lastRateNotice[player] or 0) + NOTIFY_COOLDOWN < now then
 				lastRateNotice[player] = now
-				NetService.notify(player, "err.rate_limited")
+				local net: any = NetService
+				net.notify(player, "err.rate_limited")
 			end
 		elseif kind ~= "error" then
 			warn(("[NetService] %s from %d on %s"):format(kind, player.UserId, remote))
@@ -39,7 +40,8 @@ local guard = RemoteGuard.new({
 function NetService.init()
 	local folder = Instance.new("Folder")
 	folder.Name = Remotes.FOLDER_NAME
-	for _, group in { Remotes.ToServer, Remotes.ToClient } do
+	local groups: { { [string]: string } } = { Remotes.ToServer :: any, Remotes.ToClient :: any }
+	for _, group in groups do
 		for _, name in group do
 			local remote = Instance.new("RemoteEvent")
 			remote.Name = name
@@ -47,7 +49,7 @@ function NetService.init()
 			events[name] = remote
 		end
 	end
-	for _, name in Remotes.ToClient do
+	for _, name: string in Remotes.ToClient :: any do
 		events[name].OnServerEvent:Connect(function(player)
 			RemoteGuard.report(guard, player, name, "unexpected")
 		end)
