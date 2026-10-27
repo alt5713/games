@@ -70,6 +70,8 @@ local function refreshPasses(player: Player)
 	Bus.dirty:fire(player)
 end
 
+MonetizationService.VERIFY_RETRY_DELAYS = { 2, 4, 8 }
+
 function MonetizationService.passKeyForId(passId: number): string?
 	if type(passId) ~= "number" or passId <= 0 then
 		return nil
@@ -128,7 +130,8 @@ function MonetizationService.start()
 	end
 
 	-- 구매 완료 신호만 믿지 않고 UserOwnsGamePassAsync 로 다시 확인한 뒤 반영한다.
-	-- 확인 API 가 실패하면 지금은 반영하지 않고 안내만 한다(다음 접속 때 refreshPasses 가 다시 확인).
+	-- 구매 직후에는 보유 확인이 늦게 반영될 수 있어서 VERIFY_RETRY_DELAYS 간격으로 몇 번 더 확인한다.
+	-- 끝내 확인되지 않으면 안내만 한다(다음 접속 때 refreshPasses 가 다시 확인).
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 		if not purchased then
 			return
@@ -137,20 +140,29 @@ function MonetizationService.start()
 		if key == nil then
 			return
 		end
-		local owns, known = GamePassCache.verify(passCache, player.UserId, passId)
-		if not known then
+		task.spawn(function()
+			local attempts = #MonetizationService.VERIFY_RETRY_DELAYS + 1
+			for attempt = 1, attempts do
+				if player.Parent == nil then
+					return
+				end
+				local owns = GamePassCache.verify(passCache, player.UserId, passId)
+				if owns then
+					local set = owned[player] or {}
+					owned[player] = set
+					set[key] = true
+					NetService.notify(player, "msg.purchase_thanks")
+					Bus.passesChanged:fire(player)
+					Bus.dirty:fire(player)
+					return
+				end
+				local delay = MonetizationService.VERIFY_RETRY_DELAYS[attempt]
+				if delay then
+					task.wait(delay)
+				end
+			end
 			NetService.notify(player, "msg.purchase_pending")
-			return
-		end
-		if not owns or player.Parent == nil then
-			return
-		end
-		local set = owned[player] or {}
-		owned[player] = set
-		set[key] = true
-		NetService.notify(player, "msg.purchase_thanks")
-		Bus.passesChanged:fire(player)
-		Bus.dirty:fire(player)
+		end)
 	end)
 
 	Bus.profileLoaded:connect(refreshPasses)

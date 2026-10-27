@@ -142,7 +142,7 @@ return function()
 			expect(data.tutorial.done).to.equal(true)
 			expect(data.tutorial.step).to.equal(ProfileMigrations.TUTORIAL_STEPS)
 			expect(data.resume.levelId).to.equal("")
-			expect(data.stats.sessions).to.equal(0)
+			expect(data.stats.sessions).to.equal(1) -- v1 플레이어는 이미 플레이한 사람
 			-- 기존 값은 그대로
 			expect(data.hints.tokens).to.equal(2)
 			expect(data.levels.t01_first_piece.stars).to.equal(3)

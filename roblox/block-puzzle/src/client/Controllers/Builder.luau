@@ -10,6 +10,7 @@
 	고스트는 놓을 수 있으면 조각 색, 겹치거나 범위 밖이면 빨강. 실제 판정은 서버가 한다.
 ]]
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -558,17 +559,21 @@ function Builder.applyLayout(width: number, height: number, touch: boolean)
 	end
 end
 
+-- 배치는 ScreenGui 좌표(상단 바·안전 영역을 뺀 영역) 기준이어야 한다. 화면 전체(ViewportSize)를 쓰면
+-- GUI 좌표가 상단 바만큼 아래에서 시작해 맨 아래 놓기·빼기 버튼과 트레이가 화면 밖으로 밀린다.
 function Builder.relayout()
-	local camera = workspace.CurrentCamera
-	if camera == nil then
-		return
+	local width, height = 0, 0
+	if root and root.AbsoluteSize.X > 0 and root.AbsoluteSize.Y > 0 then
+		width, height = root.AbsoluteSize.X, root.AbsoluteSize.Y
+	else
+		local camera = workspace.CurrentCamera
+		if camera == nil then
+			return
+		end
+		local inset = GuiService:GetGuiInset()
+		width, height = camera.ViewportSize.X - inset.X, camera.ViewportSize.Y - inset.Y
 	end
-	local size = camera.ViewportSize
-	Builder.applyLayout(
-		size.X,
-		size.Y,
-		UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	)
+	Builder.applyLayout(width, height, UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 end
 
 function Builder.touchLayout(): Layout.TouchLayout?
@@ -856,7 +861,9 @@ function Builder.start()
 
 	Builder.relayout()
 	if workspace.CurrentCamera then
-		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(Builder.relayout)
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			task.defer(Builder.relayout) -- GUI 크기가 먼저 바뀐 뒤 다시 잰다
+		end)
 	end
 
 	RunService.RenderStepped:Connect(function()

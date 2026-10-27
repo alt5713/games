@@ -100,13 +100,33 @@ return function()
 	end)
 
 	describe("onboarding funnel", function()
-		it("logs each step at most once and never goes backwards", function()
+		it("logs each step exactly once, even out of order", function()
 			local profile = ProfileTemplate.new()
 			expect(Retention.onboardingStep(profile, "joined").step).to.equal(1)
 			expect(Retention.onboardingStep(profile, "joined")).to.equal(nil)
-			expect(Retention.onboardingStep(profile, "first_clear").step).to.equal(3)
-			expect(Retention.onboardingStep(profile, "first_place")).to.equal(nil)
+			-- 레벨 3을 튜토리얼(돌려서 놓기)보다 먼저 깨는 흔한 순서
+			expect(Retention.onboardingStep(profile, "level3_clear").step).to.equal(5)
+			expect(Retention.onboardingStep(profile, "tutorial_done").step).to.equal(4)
+			expect(Retention.onboardingStep(profile, "tutorial_done")).to.equal(nil)
 			expect(Retention.onboardingStep(profile, "nope")).to.equal(nil)
+		end)
+
+		it("migrated v1 players are not new users and skip the onboarding funnel", function()
+			local count = 0
+			for _ in Retention.ONBOARDING do
+				count += 1
+			end
+			expect(ProfileMigrations.ONBOARDING_ALL).to.equal(2 ^ count - 1)
+			local data = ProfileMigrations.prepare({ version = 1, createdAt = NOW - 30 * DAY, levels = {} })
+			expect(data.stats.sessions).to.equal(1)
+			expect(Retention.beginSession(data, NOW).isNew).to.equal(false)
+			for key in Retention.ONBOARDING do
+				expect(Retention.onboardingStep(data, key)).to.equal(nil)
+			end
+			expect(Retention.acceptReferral(data, 1, 2, false)).to.equal(false)
+			-- 새로 만든 프로필은 신규 유저
+			local fresh = ProfileTemplate.new()
+			expect(Retention.beginSession(fresh, NOW).isNew).to.equal(true)
 		end)
 
 		it("steps are numbered 1..n without gaps", function()

@@ -9,7 +9,8 @@
 	  - 재접속 복원: campaign·daily 판은 바뀔 때마다 profile.resume 에 적어 두고(저장은 자동 저장·퇴장 저장),
 	    다시 들어오면 같은 판을 열어 조각을 서버 규칙(Board.place)으로 다시 놓는다. 힌트 사용·이동 수·시간도 이어진다.
 	    "나가기"를 누르거나 완성·스킵하면 지운다. 주간·대결은 기록 경쟁이라 복원하지 않는다.
-	  - "처음부터"를 눌러도 그 판에서 쓴 힌트 수는 남는다(힌트 → 별 최대 2개 규칙을 초기화로 피하지 못하게).
+	  - "처음부터"를 눌러도, "나가기" 후 같은 레벨을 다시 열어도 그 레벨에서 쓴 힌트 수는 남는다
+	    (힌트 → 별 최대 2개 규칙을 초기화로 피하지 못하게). 그 레벨을 한 번 완성하면 지운다.
 ]]
 
 local Players = game:GetService("Players")
@@ -48,6 +49,12 @@ export type Session = {
 }
 
 local sessions: { [Player]: Session } = {}
+-- 이 서버에서 레벨별로 쓴 힌트 수(완성 전까지 유지). 키 = 모드 .. ":" .. 레벨 id
+local hintedLevels: { [Player]: { [string]: number } } = {}
+
+local function hintKey(mode: string, levelId: string): string
+	return mode .. ":" .. levelId
+end
 local solutionCache: { [string]: { Solver.Placement } } = {}
 
 local HINT_MODES = { campaign = true, daily = true }
@@ -172,9 +179,9 @@ local function teardown(player: Player)
 	Bus.boardLeft:fire(player, session.mode, session.matchId)
 end
 
-function PuzzleService.leave(player: Player)
+function PuzzleService.leave(player: Player, skipped: boolean?)
 	local session = sessions[player]
-	if session and session.level and not session.finished then
+	if session and session.level and not session.finished and not skipped then
 		Bus.gameEvent:fire(
 			player,
 			"quit",
@@ -239,6 +246,10 @@ function PuzzleService.startLevel(
 		session.matchId = matchId
 		session.locked = true
 	end
+	local hinted = hintedLevels[player]
+	if hinted then
+		session.hintsUsed = hinted[hintKey(mode, level.id)] or 0
+	end
 	Bus.gameEvent:fire(player, "opened", { mode = mode, levelNumber = level.number, levelName = level.id })
 	PuzzleService.sync(player)
 	return true
@@ -294,6 +305,9 @@ local function complete(player: Player, session: Session)
 	BoardRenderer.celebrate(session.render)
 	if Progress.RESUME_MODES[session.mode] then
 		forgetResume(player)
+	end
+	if hintedLevels[player] then
+		hintedLevels[player][hintKey(session.mode, level.id)] = nil
 	end
 	Bus.gameEvent:fire(
 		player,
@@ -510,6 +524,9 @@ function PuzzleService.start()
 		end
 		Progress.consumeHint(profile, os.time(), unlimited)
 		session.hintsUsed += 1
+		local hinted = hintedLevels[player] or {}
+		hintedLevels[player] = hinted
+		hinted[hintKey(session.mode, (session.level :: Levels.Level).id)] = session.hintsUsed
 		rememberResume(player, session)
 		NetService.fire(player, "Hint", hint)
 		NetService.notify(player, if hint.kind == "remove" then "msg.hint_remove" else "msg.hint_place")
@@ -534,7 +551,7 @@ function PuzzleService.start()
 		end
 		NetService.notify(player, "msg.skip_used")
 		Bus.dirty:fire(player)
-		PuzzleService.leave(player)
+		PuzzleService.leave(player, true) -- 건너뛰기는 실패(quit) 지표로 세지 않는다
 	end)
 
 	-- 스킨·패스가 바뀌면 판을 다시 그린다(자유 모드 판 크기는 다음에 열 때 반영)
@@ -576,6 +593,7 @@ function PuzzleService.start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		teardown(player)
+		hintedLevels[player] = nil
 	end)
 end
 
@@ -590,7 +608,7 @@ function PuzzleService.restore(player: Player, resume: any, level: Levels.Level)
 	local session = sessions[player]
 	Board.load(session.board, items)
 	session.board.moves = math.max(moves, session.board.placedCount)
-	session.hintsUsed = hintsUsed
+	session.hintsUsed = math.max(session.hintsUsed, hintsUsed)
 	session.startedAt = os.clock() - spent
 	NetService.notify(player, "msg.resumed", { name = level.name, levelId = level.id })
 	afterChange(player, session)

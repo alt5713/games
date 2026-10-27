@@ -3,7 +3,9 @@
 	프로필 버전 이전 + 로드 시 무결성 보정(빠진 필드는 기본값, 이상한 숫자는 0, 모르는 레벨·스킨은 정리).
 	steps[v] : v → v+1.
 	  0 → 1 : 버전 필드가 없던 데이터(나머지는 fill 이 채운다)
-	  1 → 2 : tutorialDone → tutorial{ step, done }, 영수증 중복 제거, 별이 있는데 skipped 인 기록 정리
+	  1 → 2 : tutorialDone → tutorial{ step, done }, 영수증 중복 제거, 별이 있는데 skipped 인 기록 정리,
+	          v1 에서 온 플레이어는 "이미 플레이한 사람"으로 stats 를 채운다(세션 1, 온보딩 퍼널 전부 기록됨)
+	          → 업데이트 뒤 첫 접속을 신규 유저로 세거나(초대 보너스·NewUserSession) 온보딩 퍼널을 다시 밟지 않게
 	저장된 버전이 코드보다 새로우면 error → SessionStore 가 로드를 거부하고 잠금을 푼다(롤백 서버 보호).
 ]]
 
@@ -15,12 +17,29 @@ local Tuning = require(script.Parent.Parent.Config.Tuning)
 local ProfileMigrations = {}
 
 local TUTORIAL_STEPS = 3
+local ONBOARDING_ALL = 2 ^ 7 - 1 -- Retention.ONBOARDING 7단계 비트 전부(retention.spec 이 맞는지 검사)
 
 local steps: { [number]: (any) -> () } = {
 	[0] = function(_data)
 		-- 버전 필드가 없던 데이터. 아래 fill 이 나머지를 채운다.
 	end,
 	[1] = function(data)
+		if type(data.stats) ~= "table" then
+			local firstDay = if type(data.createdAt) == "number" and data.createdAt > 0
+				then math.floor(data.createdAt / 86400)
+				else -1
+			data.stats = {
+				sessions = 1,
+				playSeconds = 0,
+				firstDay = firstDay,
+				lastDay = firstDay,
+				daysPlayed = 1,
+				todayDay = -1,
+				todaySeconds = 0,
+				tenMinuteDays = 0,
+				onboarding = ONBOARDING_ALL,
+			}
+		end
 		local done = data.tutorialDone == true
 		data.tutorialDone = nil
 		data.tutorial = { step = if done then TUTORIAL_STEPS else 0, done = done }
@@ -45,6 +64,7 @@ local steps: { [number]: (any) -> () } = {
 }
 
 ProfileMigrations.TUTORIAL_STEPS = TUTORIAL_STEPS
+ProfileMigrations.ONBOARDING_ALL = ONBOARDING_ALL
 
 local function count(value: any): number
 	if type(value) ~= "number" or value ~= value or value < 0 or value == math.huge then
@@ -125,6 +145,7 @@ function ProfileMigrations.prepare(data: any): ProfileTemplate.Profile
 	for _, key in { "sessions", "playSeconds", "daysPlayed", "todaySeconds", "tenMinuteDays", "onboarding" } do
 		data.stats[key] = count(data.stats[key])
 	end
+	data.stats.onboarding = math.min(data.stats.onboarding, ONBOARDING_ALL)
 	data.invite.referrals = count(data.invite.referrals)
 	data.invite.referredBy = count(data.invite.referredBy)
 	local friends = {}

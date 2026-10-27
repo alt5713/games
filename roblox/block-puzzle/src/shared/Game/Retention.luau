@@ -140,13 +140,19 @@ end
 
 -- ── 온보딩 퍼널 ──────────────────────────────────────────
 
--- 아직 기록하지 않은 단계면 기록하고 { step, name } 을 돌려준다. 이미 지났거나 모르는 키면 nil.
+-- 아직 기록하지 않은 단계면 기록하고 { step, name } 을 돌려준다. 이미 기록했거나 모르는 키면 nil.
+-- 단계마다 비트 하나(순서가 섞여도 — 예: 튜토리얼보다 레벨 3을 먼저 깨도 — 각 단계를 1번씩 기록한다).
 function Retention.onboardingStep(profile: Profile, key: string): { step: number, name: string }?
 	local def = Retention.ONBOARDING[key]
-	if def == nil or def.step <= profile.stats.onboarding then
+	if def == nil then
 		return nil
 	end
-	profile.stats.onboarding = def.step
+	local bit = 2 ^ (def.step - 1)
+	local mask = profile.stats.onboarding
+	if (mask // bit) % 2 == 1 then
+		return nil
+	end
+	profile.stats.onboarding = mask + bit
 	return def
 end
 

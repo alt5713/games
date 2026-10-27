@@ -344,7 +344,9 @@ end)
 check("skip token opens the next level with 0 stars", function()
 	marketplace.ProcessReceipt({ PurchaseId = "S-1", PlayerId = 101, ProductId = 9002 })
 	Net.call(A, "StartLevel", "t03_stepping_stones")
+	local fails = analyticsCount("LogProgressionFailEvent", 101)
 	Net.call(A, "UseSkip")
+	assert(analyticsCount("LogProgressionFailEvent", 101) == fails, "skip is not logged as a failure")
 	local profile = DataService.get(A)
 	assert(profile.levels.t03_stepping_stones.skipped == true and profile.skipTokens == 0)
 	assert(PuzzleService.session(A) == nil, "left board")
@@ -485,18 +487,39 @@ check("reset keeps the hint star cap", function()
 	local result = Net.last(A, "Result")
 	assert(result.levelId == "t02_little_tower" and result.stars == 2 and result.hintCapped, "capped")
 	Net.call(A, "LeaveBoard")
+	-- 나가기 → 같은 레벨 다시 열기로도 피할 수 없다(완성 전까지)
+	Net.call(A, "StartLevel", "t04_bench")
+	Net.call(A, "RequestHint")
+	Net.call(A, "LeaveBoard")
+	Net.call(A, "StartLevel", "t04_bench")
+	assert(PuzzleService.session(A).hintsUsed == 1, "hint count survives leave + reopen")
+	solveCurrent(A)
+	assert(Net.last(A, "Result").stars == 2, "still capped after reopening")
+	-- 완성한 뒤 다시 열면 새 판
+	Net.call(A, "StartLevel", "t04_bench")
+	assert(PuzzleService.session(A).hintsUsed == 0, "fresh after a clear")
+	Net.call(A, "LeaveBoard")
 end)
 
 check("game pass purchase signal is verified before granting", function()
 	local MonetizationService = virtualRequire(Server.Services.MonetizationService)
+	MonetizationService.VERIFY_RETRY_DELAYS = { 0.02, 0.02 }
 	local calls = marketplace.ownsCalls
-	-- 가짜 '구매 완료' 신호(실제로는 안 삼): 반영하지 않는다
+	-- 가짜 '구매 완료' 신호(실제로는 안 삼): 몇 번 다시 확인해도 없으면 반영하지 않고 안내만
 	marketplace.PromptGamePassPurchaseFinished.fire(A, 7001, true)
-	assert(marketplace.ownsCalls == calls + 1, "asked the API again")
+	task.wait(0.15)
+	assert(
+		marketplace.ownsCalls == calls + 3,
+		"asked the API 3 times, got " .. (marketplace.ownsCalls - calls)
+	)
 	assert(MonetizationService.passesFor(A).skin_pack ~= true, "not granted without ownership")
-	-- 진짜 구매
-	ownedPasses["101:7001"] = true
+	assert(Net.last(A, "Notify") == "msg.purchase_pending", "pending notice")
+	-- 진짜 구매인데 보유 확인이 한 번 늦게 반영되는 경우
+	local lagCalls = marketplace.ownsCalls
 	marketplace.PromptGamePassPurchaseFinished.fire(A, 7001, true)
+	ownedPasses["101:7001"] = true
+	task.wait(0.15)
+	assert(marketplace.ownsCalls == lagCalls + 2, "retried once after a lagging 'not owned'")
 	assert(MonetizationService.passesFor(A).skin_pack == true, "granted after verification")
 	assert(Net.last(A, "Notify") == "msg.purchase_thanks")
 	-- 모르는 패스 id 는 무시

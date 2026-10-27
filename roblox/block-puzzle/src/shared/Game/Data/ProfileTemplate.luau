@@ -38,7 +38,7 @@ export type Stats = {
 	todayDay: number,
 	todaySeconds: number,
 	tenMinuteDays: number,
-	onboarding: number, -- 기록한 온보딩 퍼널 최고 단계
+	onboarding: number, -- 기록한 온보딩 퍼널 단계 비트마스크(단계 n = 2^(n-1)). 순서가 섞여도 단계마다 1번
 }
 
 -- 친구 초대 보너스(외형만): rewarded = 우정 스킨 열림
