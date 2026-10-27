@@ -85,7 +85,7 @@ return function()
 
 		it("finishes the stage under construction", function()
 			local profile = constructing()
-			expect(Grants.buildBoost(profile)).to.equal("finished")
+			expect(Grants.buildBoost(profile, 0)).to.equal("finished")
 			expect(profile.owned.stage_small_theater).to.equal(true)
 			expect(profile.boostTokens).to.equal(0)
 		end)
@@ -93,7 +93,7 @@ return function()
 		it("stores a token when nothing is being built and uses it on the next stage", function()
 			local profile = ProfileTemplate.new()
 			local fansBefore = profile.fans
-			expect(Grants.buildBoost(profile)).to.equal("stored")
+			expect(Grants.buildBoost(profile, 0)).to.equal("stored")
 			expect(profile.boostTokens).to.equal(1)
 			expect(profile.fans).to.equal(fansBefore) -- 재화로 바꿔 주지 않는다
 			for _, id in { "conveyor_basic", "dropper_speaker", "upgrade_mirror", "dropper_dance" } do
@@ -136,7 +136,7 @@ return function()
 				end,
 				handlers = {
 					build_boost = function(profile)
-						Grants.buildBoost(profile)
+						Grants.buildBoost(profile, 0)
 						return true
 					end,
 					cheer_fireworks = function(profile)

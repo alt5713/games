@@ -471,6 +471,10 @@ local function tickPlayer(player: Player, profile: Profile, dt: number)
 	if TycoonService.isAutoCollect(player, profile) then
 		TycoonService.bank(profile, profile.pending + result.earned)
 		profile.pending = 0
+		-- 자동 수집 보유자도 튜토리얼 "수집" 단계를 넘길 수 있게 한다(튜토리얼 중에만 알림).
+		if result.earned > 0 and not profile.tutorial.done then
+			emit(player, "collect", result.earned)
+		end
 	else
 		local cap = TycoonService.collectorCapFor(player, Income.perSecond(profile.owned, multiplier))
 		profile.pending = Income.addToCollector(profile.pending, result.earned, cap)

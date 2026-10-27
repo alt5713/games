@@ -140,6 +140,55 @@ return function()
 		end)
 	end)
 
+	describe("Phase 7 review fixes", function()
+		it("marks the session held as soon as the lock transform runs", function()
+			local ds = MockDataStore.new()
+			local store = makeStore(ds, "A", { t = 1000 })
+			local heldDuringLoad = nil
+			local session = SessionStore.load(store, "p1", function()
+				heldDuringLoad = store.held.p1
+				return { fans = 0 }
+			end)
+			expect(heldDuringLoad).to.equal(session.sessionId)
+		end)
+
+		it("does not report a lost lock when its own release landed first", function()
+			local ds = MockDataStore.new()
+			local clock = { t = 1000 }
+			local store = makeStore(ds, "A", clock)
+			local session = SessionStore.load(store, "p1", default)
+			session.data.fans = 4
+			ds.beforeTransform = function()
+				SessionStore.save(store, session, true) -- 퇴장 저장이 먼저 끝남
+			end
+			session.active = true
+			expect(SessionStore.save(store, session)).to.equal(true)
+			expect(session.lost).to.equal(false)
+			expect(ds.data.p1.meta.lock).to.equal(nil)
+			expect(ds.data.p1.data.fans).to.equal(4)
+		end)
+
+		it("never counts migrated v1 players as new users", function()
+			local SessionMetrics = require(ReplicatedStorage.Shared.Analytics.SessionMetrics)
+			local migrated =
+				Migrations.run({ version = 1, lastSeen = 5000, owned = { stage_practice = true } })
+			expect(migrated.firstJoinAt).to.equal(5000)
+			expect(SessionMetrics.begin(migrated, 100000).isNewUser).to.equal(false)
+			local noSeen = Migrations.run({ version = 1 })
+			expect(noSeen.firstJoinAt > 0).to.equal(true)
+			expect(ProfileTemplate.new().firstJoinAt).to.equal(0)
+		end)
+
+		it("stores a build boost instead of spending it on a build that already finished", function()
+			local Grants = require(ReplicatedStorage.Shared.Monetization.Grants)
+			local profile = ProfileTemplate.new()
+			profile.construction = { id = "stage_small_theater", finishAt = 100 }
+			expect(Grants.buildBoost(profile, 150)).to.equal("stored")
+			expect(profile.owned.stage_small_theater).to.equal(true)
+			expect(profile.boostTokens).to.equal(1)
+		end)
+	end)
+
 	describe("Data version migration", function()
 		it("migrates v1 players with progress past the tutorial", function()
 			local data = { version = 1, fans = 10, lifetimeFans = 500, owned = { stage_practice = true } }

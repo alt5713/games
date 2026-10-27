@@ -88,7 +88,7 @@ end
 
 local function buildBoostHandler(profile: any, receipt: ReceiptProcessor.ReceiptInfo)
 	local player = playerById(receipt.PlayerId)
-	local result = Grants.buildBoost(profile)
+	local result = Grants.buildBoost(profile, os.time())
 	return true,
 		function()
 			if player then

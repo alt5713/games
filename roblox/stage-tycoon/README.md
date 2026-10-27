@@ -1,71 +1,110 @@
 # 스타 무대 타이쿤 (Stage Tycoon)
 
-> **바로 보기**: [진행 요약](#진행-요약) · [테스트 결과](#테스트-결과) · [Open questions](#open-questions) · [사람이 해야 할 일](#사람이-해야-할-일) · [출시 체크리스트](#출시-체크리스트) · [가격표](#가격표-예시-데이터)
+> **바로 보기**: [실행법](#실행법) · [폴리싱 변경 요약](#폴리싱-변경-요약) · [테스트 결과](#테스트-결과) · [밸런스](#밸런스-예시-데이터) · [수익 구조](#수익-구조-예시-데이터) · [출시 체크리스트](#비공개-테스트출시-체크리스트) · [사람이 해야 할 일](#사람이-해야-할-일) · [결정이 필요한 질문](#제환님-결정이-필요한-질문) · [Open questions](#open-questions)
 
 > 이 게임은 특정 기획사·아티스트와 무관한 팬메이드 오리지널 작품입니다.
-> 모든 캐릭터·곡명·아트는 오리지널이며, 실존 인물·그룹·로고·가사를 사용하지 않습니다.
+> 모든 캐릭터·곡명·아트는 오리지널(코드로 만든 도형·색)이며, 실존 인물·그룹·로고·가사·타 게임 IP·브릭 모양 블록을 사용하지 않습니다.
 
-빈 공터에서 연습실 → 소극장 → 돔 공연장까지 무대를 짓는 Roblox 타이쿤/증분 시뮬레이션.
-오리지널 연습생 NPC를 모아 공연을 열면 팬(재화)이 쌓이고, 리버스(재데뷔)로 배수를 올린다.
+StarRoad 게임개발센터의 Roblox 타이쿤/증분 시뮬레이션. 빈 공터에서 연습실 → 소극장 → 콘서트홀 → 아레나 → 돔 공연장까지 무대를 짓고,
+오리지널 연습생 NPC를 모아 공연을 열면 팬(재화)이 쌓인다. 리버스(재데뷔)로 배수를 올린다.
 
-## 개발 환경
+## 실행법
+
+### 도구
 
 | 도구 | 버전(`rokit.toml`) | 용도 |
 | --- | --- | --- |
 | Rojo | 7.7.1 | 파일 ↔ Studio 동기화, `.rbxl` 빌드 |
 | Wally | 0.3.2 | 패키지(TestEZ — Studio 실행용 dev 의존성) |
-| Selene | 0.31.0 | 린트 |
+| Selene | 0.31.0 | 린트 (`roblox_lite+testez` std) |
 | StyLua | 2.3.0 | 포맷 |
-| Lune | 0.11.1 | 헤드리스 테스트 실행 |
+| Lune | 0.11.1 | 헤드리스 테스트·밸런스 시뮬레이션 |
+| luau-lsp | 1.60.0 | `--!strict` 타입 검사 (폴리싱 Phase 1 추가) |
 
 ```bash
-rokit install            # 도구 설치
-wally install            # (선택) Studio 에서 TestEZ 를 쓸 때
-./scripts/ci.sh          # 포맷 검사 + 린트 + 테스트 + 빌드
-./scripts/ci.sh --fix    # 포맷 자동 수정 후 같은 검사
-lune run tests/run_tests.luau [이름패턴]   # 테스트만
+cd roblox/stage-tycoon
+rokit install                       # 도구 설치
+wally install                       # (선택) Studio 에서 TestEZ 를 쓸 때
+./scripts/ci.sh                     # 포맷 → 금지어 → 문자열 키 → 린트 → 타입 → 테스트 → 밸런스 → 빌드
+./scripts/ci.sh --fix               # StyLua 로 포맷을 고친 뒤 같은 검사
+lune run tests/run_tests.luau [이름패턴]     # 테스트만
+lune run scripts/balance.luau [초]          # 밸런스 리포트(마크다운 표), 목표 미달이면 종료 코드 1
+lune run scripts/check_strings.luau         # 코드에서 쓰는 문자열 키가 ko/en 에 모두 있는지
+./scripts/typecheck.sh                      # luau-lsp strict 타입 검사 (정의 파일은 build/ 에 캐시)
 rojo build default.project.json -o build/stage-tycoon.rbxl   # 빌드만 (build/ 는 커밋 제외)
-rojo serve               # Studio Rojo 플러그인과 연결
+rojo serve                          # Studio Rojo 플러그인과 연결
 ```
 
-업로드·publish 명령은 이 저장소의 스크립트에 없다(의도적으로 금지).
+업로드·publish 명령은 이 저장소의 스크립트에 없다(의도적으로 금지). 비밀값(API 키 등)은 커밋하지 않으며 `.env` 는 `.gitignore` 대상이다(`.env.example` 만 있음).
 
 ### 폴더 구조
 
 ```
-src/shared  → ReplicatedStorage.Shared      순수 로직(경제·계산식·확률·검증), 설정, 문자열
+src/shared  → ReplicatedStorage.Shared      순수 로직(경제·계산식·확률·검증·튜토리얼·지표·꾸미기), 설정, 문자열
 src/server  → ServerScriptService.Server    Main.server.luau + Services/(Roblox API) + Lib/(주입식, 테스트됨)
-src/client  → StarterPlayerScripts.Client   HUD·상점 등 UI
+src/client  → StarterPlayerScripts.Client   HUD·상점·연습생·출석·친구/꾸미기·튜토리얼 배너 등 UI
 tests/specs                                 TestEZ 스펙 (*.spec.luau)
-tests/mocks                                 DataStore·Marketplace 등 Roblox API 목
+tests/mocks                                 DataStore·Marketplace 목
+tests/sim/BalanceSim.luau                   밸런스 시뮬레이터 (Balance.spec·scripts/balance.luau 공용)
 tests/lib/VirtualGame.luau                  Lune 용 가상 DataModel (instance require 지원)
 tests/vendor/testez                         TestEZ 0.4.1 사본 (Roblox/testez@26a5247, Apache-2.0, LICENSE 포함)
+scripts/                                    ci.sh · typecheck.sh · balance.luau · check_strings.luau
 ```
 
 ### 헤드리스 테스트 방식
 
 `tests/run_tests.luau` 는 `test.project.json` 을 Rojo 와 같은 규칙으로 읽어 **가상 DataModel** 을 만든다.
-모든 모듈은 `script` 와 instance 방식 `require` 가 주입된 환경에서 로드되므로, 게임 코드는 Studio 와 똑같이
+모든 모듈은 `script` 와 instance 방식 `require` 가 주입된 환경에서 로드되므로 게임 코드는 Studio 와 똑같이
 `require(script.Parent.Foo)` / `require(ReplicatedStorage.Shared.X)` 를 쓰고, 스펙도 그대로 Studio 에서 돌릴 수 있다.
-러너는 실제 TestEZ(`TestBootstrap:run`)를 쓰며, 실패가 있으면 종료 코드 1 을 낸다.
+`Vector2/Vector3/CFrame/Color3/UDim/UDim2/Enum` 은 Lune 의 `@lune/roblox` 구현을 주입한다. 러너는 실제 TestEZ(`TestBootstrap:run`)를 쓰며 실패가 있으면 종료 코드 1.
 
-## 진행 현황
+## 폴리싱 변경 요약
 
-- [x] Phase 1 — 툴체인·CI 스크립트·빈 플롯 배정 (`PlotAllocator`, `PlotService`)
-- [x] Phase 2 — 플롯 시스템(서버 권위), 건설 버튼·드로퍼·컨베이어 경제 모델
-- [x] Phase 3 — 세션 락 저장(`SessionStore`), 마이그레이션, 리버스·오프라인 계산식
-- [x] Phase 4 — 수익화: 게임 패스 캐시, ProcessReceipt 중복 방지, Premium 혜택·멤버십 변경
-- [x] Phase 5 — 연습생 NPC 수집·확률표(공개)·공연 이벤트
-- [x] Phase 6 — 클라이언트 UI: HUD·상점·연습생·출석·리버스·정보, 모바일 버튼, 세션 목표
-- [x] Phase 7 — 소셜: 합동 공연 보너스, 리더보드(OrderedDataStore), leaderstats
-- [x] Phase 8 — 보안: RemoteEvent 검증·레이트 리밋(RemoteGuard), 익스플로잇 체크리스트
-- [x] Phase 9 — 셀프 리뷰·개선, README 마무리
+기반: `claude/roblox-stage-tycoon-4ya5wj`(MVP Phase 1~9). 폴리싱 커밋은 `feat/roblox-stage-tycoon` 에만 push 했다(main·PR·머지·공개 전환·출시 없음).
+
+| Phase | 커밋 | 내용 |
+| --- | --- | --- |
+| 1 | `polish(stage-tycoon): phase 1` | 상태 점검(기존 CI 103개 통과 확인). luau-lsp strict 타입 검사를 처음 돌려 드러난 **타입 오류(파일 13개)** 수정(카탈로그 리터럴 추론, 서비스 목록, `pcall` 반환, nil 가능 값, 원격 이름 루프 등), deprecated `IsFriendsWith` → `IsFriendsWithAsync`. `scripts/typecheck.sh` 를 CI 에 추가, Roblox 데이터 타입을 테스트 환경에 주입, `PlotLayout` 스펙 추가 |
+| 2 | `polish(stage-tycoon): phase 2` | **저장**: 지수 백오프 재시도(1·2·4초), 시도마다 최신 데이터 복사, `seq`/`lastWrite` 로 늦게 도착한 옛 스냅샷이 새 데이터를 덮어쓰지 못하게 함. **세션 잠금**: 자동 저장(60초)을 하트비트로 보고 락 타임아웃 30분 → 10분, 해제 저장이 끝내 실패해도 같은 서버 재접속은 즉시 허용(다른 서버는 계속 대기). **마이그레이션**: v1 → v2(튜토리얼·지표·꾸미기 필드, 기존 진행 유저는 튜토리얼 완료로 이관), 서버보다 새 버전 데이터는 로드 거부(롤백 배포 시 덮어쓰기 방지). **리스폰·재접속**: `RespawnLocation` + `HumanoidRootPart` 대기 후 자기 플롯으로 이동. **동시 구매 경합**: 영수증 지급 함수가 양보하면 실패 처리(사본 커밋이 다른 변경을 덮어쓰지 않게) |
+| 3 | `polish(stage-tycoon): phase 3` | Lune 밸런스 시뮬레이터 + `Balance.spec`(CI 에서 목표 검사) + `scripts/balance.luau` 리포트. 초반 비용·건설 시간 조정, 2단계 드로퍼 `응원 현수막` 추가, 공연 보상의 무대 배수 완화(후반 공연이 생산의 2.5배였음), 첫 연습생 무료 |
+| 4 | `polish(stage-tycoon): phase 4` | Creator Rewards(일일 참여·신규 유저 유입) 대응: 튜토리얼 3단계(건설 → 수집 → 공연, 배너 + 단계 보상), 출석 창 세션당 1회 자동 안내, 친구 초대 보너스(외형 전용 `우정 응원봉` 조명), 세션 지표(세션 수·누적 시간·활동 일수) + `AnalyticsService` 온보딩 퍼널·커스텀 이벤트(세션 시작/길이/마일스톤, 출석, 튜토리얼 완료, 초대 입장) |
+| 5 | `polish(stage-tycoon): phase 5` | 수익화 정리: **편의·외형만**. 팬 2배 패스·팬 묶음·행운(유료) 뽑기·Premium +10% 팬 제거. 자동 수집(편의)·VIP 골드/네온 조명(외형) 패스, 즉시 건설(편의, 건설 중이 아니면 건설권 보관)·응원 불꽃놀이(외형) 상품, Premium 은 수집기 보관 2배 + 오로라 조명. 가격은 전부 `(예시)` 표시. 실제 지급 함수로 ProcessReceipt 멱등 테스트 |
+| 6 | `polish(stage-tycoon): phase 6` | 모바일: 모든 버튼에 최소 터치 크기 강제(`UISizeConstraint`, 0.75 배율에서도 48px 이상), HUD 수집 버튼 40px → 64px, 닫기·라인업·Premium 버튼 확대, 하단 7버튼 바 좁은 화면에서 두 줄로 접힘. 한국어+영어: 월드 문구(건설 패드·건물·연습생 이름표)를 플레이어 언어로 로컬 현지화(`Locale/WorldText`), 코드에서 쓰는 모든 문자열 키를 ko/en 양쪽에서 검사하는 `check_strings.luau` 를 CI 에 추가, 자리표시자 일치 검사 |
+| 7 | `polish(stage-tycoon): phase 7` | 셀프 리뷰(독립 리뷰 포함) 반영 — 아래 목록 |
+
+**Phase 7 셀프 리뷰에서 고친 것** (독립 코드 리뷰 결과 포함)
+
+- 자동 수집 패스 보유자는 수집기가 늘 비어 있어 튜토리얼 2단계(수집)에 영원히 멈추던 문제 → 자동 입금도 튜토리얼 수집으로 인정.
+- v1 → v2 이관 유저가 `firstJoinAt = 0` 이라 분석에서 **신규 유저**로 집계되던 문제 → 이관 때 첫 접속 시각을 채움.
+- 로드가 아직 끝나지 않았을 때 같은 서버에서 재접속하면 새 세션이 락을 가져갈 수 있던 경합 → 락을 잡는 순간(UpdateAsync 변환 안) 살아 있는 세션으로 표시.
+- 퇴장 저장과 `BindToClose`·자동 저장이 겹치면 이미 나간 플레이어를 "락 상실"로 기록·킥하던 문제 → 같은 세션이 먼저 해제한 경우는 정상 종료로 처리.
+- 완공 시각이 지났지만 틱이 아직 반영하지 않은 건설에 즉시 건설이 쓰이던 문제 → 먼저 건설 상태를 갱신하고, 이미 끝났으면 건설권으로 보관.
+- 남아 있던 "행운 뽑기"·"Premium Payouts" 주석 정리(Creator Rewards 기준으로).
+
+## 테스트 결과
+
+`./scripts/ci.sh` (2026-10-27, 마지막 커밋 기준)
+
+| 단계 | 결과 |
+| --- | --- |
+| StyLua 포맷 검사 | 통과 |
+| 금지어 검사(브리프의 금지 단어 2개, 한·영) | 통과 |
+| 문자열 키 검사 | 코드 사용 150곳, ko/en 각 133키 일치 |
+| Selene 린트 | 0 errors, 0 warnings |
+| luau-lsp `--!strict` 타입 검사 | 0 type errors (`src` 전체) |
+| Lune + TestEZ | **160 passed, 0 failed, 0 skipped** (스펙 파일 23개) |
+| 밸런스 시뮬레이션 | 첫 10분 목표 모두 충족 |
+| `rojo build default.project.json` | 성공 (`build/stage-tycoon.rbxl`, 커밋 제외) |
+
+테스트 수 변화: 폴리싱 전 103개(스펙 17개) → 160개(스펙 23개). 새 스펙: `PlotLayout`, `DataSafety`(저장 재시도·순서·락·재접속·마이그레이션·구매 경합·리뷰 수정), `Balance`, `Engagement`(튜토리얼·세션 지표·꾸미기·초대·분석), `MonetizationPolicy`(정책·지급·ProcessReceipt 멱등), `UiLayout`(터치 크기·배율·월드 문구 현지화).
+
+헤드리스로 실행할 수 없는 부분(Services·클라이언트 UI)은 strict 타입 검사·코드 리뷰·빌드까지만 확인했다 → Studio 플레이 테스트 필요([체크리스트](#비공개-테스트출시-체크리스트)). 리뷰에서 나온 `RespawnLocation` 동작(비활성 SpawnLocation 에도 적용되는지)은 Studio 확인 항목이며, 적용되지 않아도 캐릭터 생성 후 자기 플롯으로 옮기는 보정이 있다.
 
 ## 게임 구조
 
-### 경제 모델 (Phase 2)
+### 경제
 
-`src/shared/Config/Buildings.luau` 의 카탈로그(**예시 데이터**)를 순서대로 짓는다. 연습실 → 소극장 → 콘서트홀 → 아레나 → 돔 공연장의 5단계.
+`src/shared/Config/Buildings.luau` 의 카탈로그(**예시 데이터**, 23개)를 순서대로 짓는다. 연습실 → 소극장 → 콘서트홀 → 아레나 → 돔 공연장의 5단계.
 
 | 종류 | 동작 |
 | --- | --- |
@@ -74,101 +113,78 @@ tests/vendor/testez                         TestEZ 0.4.1 사본 (Roblox/testez@2
 | `conveyor` 컨베이어 | 레일 위 티켓 가치 × `multiplier` |
 | `upgrade` 업그레이드 | 수집기 배수 × `multiplier` |
 
-- 초당 팬 = Σ(드로퍼 value / interval) × Π(컨베이어·업그레이드 배수) × 외부 배수(리버스·패스·Premium·합동 공연)
-- 서버가 1초마다 `Income.step` 으로 이산 시뮬레이션 → 수집기(`pending`)에 적립. 수집기 상한은 15분치(최소 100).
-- 플레이어는 플롯의 수집기 패드(ProximityPrompt) 또는 HUD 버튼으로 수집한다. 자동 수집 패스는 바로 입금.
-- 건설 버튼은 플롯 앞쪽에 다음 3개까지 ProximityPrompt 패드로 표시된다(모바일·콘솔 동일 조작).
-- 모든 판정은 `BuildRules`(서버). 클라이언트는 `StateSync` 스냅샷만 받는다.
+- 초당 팬 = Σ(드로퍼 value / interval) × Π(컨베이어·업그레이드 배수) × 외부 배수(리버스·합동 공연). **유료 배수는 없다.**
+- 서버가 1초마다 `Income.step` 으로 이산 시뮬레이션 → 수집기(`pending`)에 적립. 수집기 상한은 15분치(최소 100, Premium 은 보관 한도 2배).
+- 건설 버튼은 플롯 앞쪽 ProximityPrompt 패드(다음 3개), 수집은 수집기 패드 또는 HUD 버튼. 모든 판정은 서버(`BuildRules`), 클라이언트는 `StateSync` 스냅샷만 받는다.
+- 리버스: 필요 팬 1,000,000 × 5^횟수, 배수 1 + 0.5 × 횟수. 오프라인 보상: min(비운 시간, 8시간) × 초당 팬 × 0.25.
 
-### 데이터 저장 (Phase 3)
+### 데이터 저장 (`Lib/SessionStore`, 세션 락)
 
-ProfileStore 의존성 대신 같은 원리의 최소 구현 `src/server/Lib/SessionStore.luau` 를 쓴다(주입식, 목으로 테스트).
+- 레코드 `{ data, meta = { lock = { jobId, sessionId, time }, lastWrite = { sessionId, seq }, createdAt, updatedAt, saveCount } }` — DataStore `PlayerData_v1`, 키 `player_<UserId>`.
+- **로드**: `UpdateAsync` 로 락 획득. 다른 서버의 락이 10분 이내면 재시도(최대 6회, 3·6·9…초), 10분이 지난 락(죽은 서버)은 가져온다. 이 서버의 이전 세션이 이미 끝났다면(해제 실패 포함) 바로 넘겨받는다. 실패하면 친절한 문구로 킥.
+- **저장**: 락이 우리 것일 때만 기록, 지수 백오프 4회. `seq` 로 옛 스냅샷 역전 방지. 다른 서버가 락을 가져갔다면 `lost` → 킥(복제 방지). 60초 자동 저장(락 하트비트), 퇴장·`BindToClose` 시 저장 + 해제.
+- **마이그레이션**(`Data/Migrations`, 현재 v2): 단계 변환 → 템플릿 기본값 보정 → 숫자 필드 방어(NaN·음수·무한). 서버보다 새 버전이면 로드 거부.
 
-- 레코드: `{ data, meta = { lock = { jobId, time }, createdAt, updatedAt, saveCount } }` — DataStore `PlayerData_v1`, 키 `player_<UserId>`
-- 로드: `UpdateAsync` 로 락 획득. 다른 서버의 락이 30분 이내면 재시도(최대 6회, 점증 대기), 30분이 지난 락(크래시)은 가져온다. 실패 시 킥.
-- 저장: 락이 우리 것일 때만 기록. 다른 서버가 가져갔다면 `lost` 처리 후 킥(덮어쓰기 방지). 60초 자동 저장, 퇴장·`BindToClose` 시 저장+해제.
-- `Migrations.run`: 버전 단계 변환 + 템플릿 기본값 보정 + 숫자 필드 방어(NaN·음수).
+### 연습생·공연
 
-### 리버스·오프라인 (예시 데이터)
+오리지널 연습생 11명(`Trainees/Catalog`, 일반 명사로 만든 창작 이름, 외형은 서버가 도형으로 생성).
 
-| 항목 | 계산식 |
-| --- | --- |
-| 리버스 필요 팬 | 1,000,000 × 5^리버스횟수 |
-| 리버스 배수 | 1 + 0.5 × 리버스횟수 |
-| 리버스 시 초기화 | 팬, 수집기, 건물, 건설 (연습생·누적 팬·출석·영수증 유지) |
-| 오프라인 보상 | min(비운 시간, 8시간) × 초당 팬 × 0.25 (1분 미만 제외) |
+| 등급 | 파워 | 팬 뽑기 확률(예시, 게임 안에 공개) | 연습생 |
+| --- | --- | --- | --- |
+| 일반 | 1 | 70% (각 17.5%) | 도토리, 말랑, 보리, 콩이 |
+| 희귀 | 3 | 24% (각 8%) | 새벽별, 파랑새, 햇살 |
+| 영웅 | 8 | 5% (각 2.5%) | 별똥별, 노을빛 |
+| 전설 | 20 | 1% (각 0.5%) | 오로라, 혜성 |
 
-### 수익화 (Phase 4)
+- 뽑기는 **게임 안에서 번 팬으로만**(현재 초당 팬 × 120초, 최소 200, 첫 연습생 무료). 유료 뽑기 없음. 2만 회 통계 테스트로 공개 확률과 실제 분포 일치 확인.
+- 공연: 라인업 최대 5명, 쿨다운 60초. 보상 = (초당 팬 × 30 + 20) × (1 + 0.1 × 파워) × 무대 배수(1 + 0.25 × (단계 − 1)) × 합동 공연 보너스.
 
-설정은 `src/shared/Monetization/Config.luau`. ID 는 모두 `0`(미설정) + `-- TODO(제환): ID 입력`. 0 인 상품은 상점 버튼이 비활성화되고 서버도 처리하지 않는다.
+### 첫 세션 리텐션 · Creator Rewards 대응 (폴리싱 Phase 4)
 
-- **게임 패스**: `GamePassCache` 가 입장 시 `UserOwnsGamePassAsync` 결과를 캐시(실패는 캐시하지 않고 30초 간격 재시도). 틱 루프는 캐시만 읽어 양보하지 않는다. `PromptGamePassPurchaseFinished` 에서 즉시 반영.
-- **개발자 상품**: `MarketplaceService.ProcessReceipt` 는 `MonetizationService.start` 에서 **한 번만** 대입(중복 시 assert). 본체는 `Lib/ReceiptProcessor`:
-  1. 플레이어/프로필 없음 → `NotProcessedYet`
-  2. `PurchaseId` 가 프로필 `receipts`(최근 100개)에 있으면 이미 지급 → 저장 확인 후 `PurchaseGranted`
-  3. 프로필 **사본**에 지급 → 성공 시 원본에 반영 + `PurchaseId` 기록 (같은 DataStore 레코드라 지급과 기록이 함께 저장됨)
-  4. 즉시 저장 실패 → `NotProcessedYet` (재시도 때 2번 경로라 이중 지급 없음)
-  5. 같은 `PurchaseId` 동시 처리 차단, 지급 함수 오류/거절 시 프로필 변경 없음
-- **Premium**: Premium 회원 +10% 팬(편의 보너스). `Players.PlayerMembershipChanged` 시 즉시 반영. 클라이언트 상점에 `PromptPremiumPurchase` 버튼.
-- **Premium Payouts 대비 체류 설계**: 오프라인 보상(재방문 유도), 일일 출석(Phase 6), 공연 쿨다운·건설 시간(세션 목표), 리버스 루프.
+Roblox Creator Rewards 는 일일 참여와 신규 유저 유입을 기준으로 보상하므로, 첫 세션을 끝까지 이끌고 다음 날 다시 오게 하는 데 집중했다.
 
-### 연습생·공연 (Phase 5)
+| 장치 | 내용 | 코드 |
+| --- | --- | --- |
+| 튜토리얼 3단계 | ① 건설 패드에서 첫 건물 ② 수집기에서 팬 수집 ③ 첫 연습생(무료) 뽑고 공연. 상단 배너(1/3), 단계 보상 20·30·50 팬(예시) | `Onboarding/Tutorial`, `EngagementService`, `EngagementController` |
+| 일일 보상 | 7일 주기 연속 출석(7일차 ×3). 받을 수 있으면 세션마다 한 번 출석 창 자동 안내(튜토리얼 끝난 뒤) | `Rewards/DailyLogin`, `RewardService` |
+| 세션 목표 | 접속 5/15/30/60분 자동 보너스 | `Rewards/SessionGoals` |
+| 친구 초대 보너스 | 초대받아 들어오면 본인과(같은 서버라면) 초대한 사람에게 `우정 응원봉` 조명 — **외형만** | `Social/InviteBonus`, `Cosmetics/Catalog` |
+| 세션 지표 | 프로필에 세션 수·누적 시간·활동 일수·첫 접속 시각 집계 | `Analytics/SessionMetrics` |
+| 분석 이벤트 | `AnalyticsService` 온보딩 퍼널(Joined → FirstBuild → FirstCollect → FirstShow, 신규 유저만·단계당 1회) + 커스텀 이벤트 `SessionStart`(D-n·신규/복귀) · `SessionLength`(초, 구간) · `SessionMilestone`(5/15/30/60분) · `DailyClaim` · `TutorialComplete` · `InviteJoin`. 서버 전체 분당 100건 예산, 모두 pcall, 개인 정보 미전송 | `Lib/Analytics` |
 
-오리지널 연습생 11명(`src/shared/Trainees/Catalog.luau`). 이름은 일반 명사로 만든 창작 캐릭터이고, 외형은 서버가 도형으로 만든다.
+### 소셜
 
-**뽑기 확률 (예시 데이터 — 게임 안 확률표에 그대로 공개)**
+- **합동 공연**: 같은 서버의 친구가 30초 안에 공연했다면 친구 1명당 +10%(최대 +30%).
+- **리더보드**: OrderedDataStore 에 누적 팬을 순서 보존 정수로 인코딩해 기록, 플롯 사이 보드에 상위 10명. **leaderstats**: 팬·리버스.
 
-| 등급 | 파워 | 팬 뽑기 | 행운 뽑기(유료) | 연습생 |
-| --- | --- | --- | --- | --- |
-| 일반 | 1 | 70% (각 17.5%) | 0% | 도토리, 말랑, 보리, 콩이 |
-| 희귀 | 3 | 24% (각 8%) | 70% (각 23.33%) | 새벽별, 파랑새, 햇살 |
-| 영웅 | 8 | 5% (각 2.5%) | 25% (각 12.5%) | 별똥별, 노을빛 |
-| 전설 | 20 | 1% (각 0.5%) | 5% (각 2.5%) | 오로라, 혜성 |
+### UI · 현지화 (폴리싱 Phase 6)
 
-- 팬 뽑기 가격: 현재 초당 팬 × 120초 (최소 200 팬). 중복은 레벨 업 재료(최대 Lv.5, 레벨당 파워 +50%).
-- 확률표 뷰 모델 `Trainees/OddsView` 를 상점·연습생 창이 그대로 그린다. 통계 테스트(2만 회)로 공개 확률과 실제 뽑기 분포가 일치하는지 검증.
-- 공연: 라인업 최대 5명, 쿨다운 60초. 보상 = (초당 팬 × 30 + 50) × (1 + 0.1 × 라인업 파워) × 무대 단계 × 외부 보너스(합동 공연).
-
-### UI (Phase 6)
-
-모든 UI 는 `src/client` 에서 코드로 만든다(외부 에셋 없음). 문자열은 `Locale/Strings` (ko/en, `LocalizationService.RobloxLocaleId` 로 선택).
+모든 UI 는 `src/client` 에서 코드로 만든다(외부 에셋 없음). 문자열은 `Locale/Strings`(ko/en 133키, `LocalizationService.RobloxLocaleId` 로 선택, 기타 언어는 영어).
 
 | 화면 | 내용 |
 | --- | --- |
-| HUD(상단) | 팬, 초당 팬, 배수, 리버스 횟수, 수집기 게이지 + 수집 버튼, 건설 타이머 |
-| 하단 버튼 바 | 상점 · 연습생 · 공연(쿨다운 표시) · 출석 · 리버스 · 정보 |
-| 상점 | 게임 패스 3, 개발자 상품 4, Premium 버튼, **행운 뽑기 확률표** |
-| 연습생 | 팬 뽑기(가격 표시), 보유 연습생 + 라인업 토글(최대 5), **팬 뽑기 확률표** |
-| 출석 | 7일 보상 미리보기 + 받기 |
-| 정보 | 비제휴 고지·안내 (입장 시 8초간 배너로도 표시) |
+| HUD(상단) | 팬, 초당 팬, 배수, 리버스 횟수, 수집기 게이지 + 수집 버튼(64px), 건설 타이머 |
+| 튜토리얼 배너 | 현재 단계(1/3)와 할 일 |
+| 하단 버튼 바(7) | 상점 · 연습생 · 공연(쿨다운) · 출석 · 리버스 · 친구·꾸미기 · 정보 — 좁은 화면은 두 줄 |
+| 상점 | 게임 패스 3, 개발자 상품 2, Premium, 수익화 정책 안내 |
+| 연습생 | 팬 뽑기(가격), 보유 연습생 + 라인업 토글, 확률표(공개) |
+| 친구·꾸미기 | 친구 초대 버튼, 조명 꾸미기 7종 장착 |
+| 출석 / 정보 | 7일 보상 미리보기 / 비제휴 고지(입장 시 8초 배너) |
 
-- 모바일: 버튼 최소 64px(UIScale 하한 0.75 → 실제 48px 이상), `ScreenInsets = DeviceSafeInsets`, 건설·수집은 ProximityPrompt 라 터치·게임패드·키보드 모두 동작.
-- 접근성: 고대비 색, 등급은 색 + 글자 병기, 큰 글씨(`UITextSizeConstraint` 최소 12).
-- 뷰 모델(`UI/HudModel`, `Trainees/OddsView`)은 공유 모듈로 분리해 헤드리스 테스트.
-- 출석: UTC 자정 기준, 연속 출석 7일 주기(7일차 ×3). 세션 목표: 접속 후 5/15/30/60분에 자동 보너스 — Premium Payouts 체류 시간 확대용.
+- **터치**: `UI/TouchTarget` — 버튼 최소 64px(UIScale 하한 0.75 → 실제 48px 이상)를 `Components.button` 이 `UISizeConstraint` 로 강제. `ScreenInsets = DeviceSafeInsets`. 건설·수집은 ProximityPrompt 라 터치·게임패드·키보드 동일.
+- **월드 문구 현지화**: 서버는 이름표를 기본 언어로 만들고 `WorldTextKey` 속성을 남긴다 → 각 클라이언트가 자기 언어로 로컬 변경(`Locale/WorldText`).
+- **접근성**: 고대비 색, 등급은 색 + 글자 병기, `UITextSizeConstraint` 최소 12.
 
-### 소셜 (Phase 7)
+### 보안 (서버 권위)
 
-- **합동 공연**: 같은 서버의 친구가 30초 안에 공연했다면 친구 1명당 +10%(최대 3명, +30%). 친구 여부는 입장 시 `IsFriendsWith` 로 한 번 조회해 캐시. 친구가 공연하면 "30초 안에 공연하면 보너스" 알림, HUD 에 현재 보너스 표시.
-- **리더보드**: `LeaderboardTotalFans_v1` OrderedDataStore 에 누적 팬(`lifetimeFans`)을 2분마다·퇴장 시 기록(값이 바뀐 경우만). OrderedDataStore 는 정수만 받으므로 `floor(log10(팬) × 1e9) + 1` 로 인코딩(순서 보존, 1e308 까지). 플롯 사이 통로의 양면 보드에 상위 10명 표시.
-- **leaderstats**: 플레이어 목록에 팬(축약 문자열)·리버스 횟수.
+모든 클라이언트 → 서버 요청은 `NetService.on` → `Lib/RemoteGuard` 를 거친다: 원격별 토큰 버킷 레이트 리밋(`Net/Remotes.Rules`), 인자 허용 목록·타입·길이 검증(정리된 값만 전달), 핸들러 오류 격리, 60초 위반 60회면 킥, 규칙 없는 원격은 등록 거부. 새 원격 `EquipCosmetic` 도 꾸미기 id 허용 목록 + 서버 보유 확인을 거친다.
 
-### 보안 (Phase 8)
-
-모든 클라이언트 → 서버 요청은 `NetService.on` → `Lib/RemoteGuard` 를 거친다.
-
-1. **레이트 리밋**: 원격별 토큰 버킷(`Security/RateLimiter`). 규칙은 `Net/Remotes.Rules` (예: Purchase 순간 5회·초당 2회, Rebirth 순간 2회·5초당 1회).
-2. **인자 검증**: `Security/Validate` — 허용 목록(건물 id·연습생 id), 문자열 길이, 연속 배열·최대 길이, 남는 인자 거부. 통과한 **정리된 값**만 핸들러에 전달.
-3. **오류 격리**: 핸들러 예외는 pcall 로 잡아 기록.
-4. **남용 차단**: 60초 안에 위반 60회면 킥. 레이트 리밋 알림은 3초에 한 번만.
-5. 규칙이 없는 원격은 등록 자체가 실패(assert). 서버 → 클라이언트 원격을 클라이언트가 쏘면 위반으로 기록.
-
-## 밸런스 (Phase 3 시뮬레이션, 예시 데이터)
+## 밸런스 (예시 데이터)
 
 `lune run scripts/balance.luau [초]` 가 `tests/sim/BalanceSim.luau` 로 신규 유저의 첫 세션을 1초 단위로 재생해 아래 표를 만든다.
 같은 목표를 `tests/specs/Balance.spec.luau` 가 CI 에서 검사한다(목표를 벗어나면 실패).
 
-**가정한 신규 유저**: 10초마다 수집, 살 수 있는 가장 싼 건물을 바로 구매, 첫 연습생(무료) 뽑기 후 쿨다운마다 공연, 1일차 출석 수령, 세션 목표 자동 지급. 게임 패스·Premium·리버스·합동 공연 없음(배수 1).
+**가정한 신규 유저**: 10초마다 수집, 살 수 있는 가장 싼 건물을 바로 구매, 첫 연습생(무료) 뽑기 후 쿨다운마다 공연, 1일차 출석 수령, 튜토리얼 3단계 보상, 세션 목표 자동 지급. 게임 패스·Premium·리버스·합동 공연 없음(배수 1).
 
 **첫 10분 목표 (`BalanceSim.TARGETS`)**: 첫 구매 20초 이내 · 10분 안 구매 8회 이상 · 구매 간격 최대 90초 · 소극장 완공 3~6분 · 첫 공연 3분 이내 · 드로퍼/배수 건물 회수 시간 10분 이하.
 
@@ -247,6 +263,24 @@ ProfileStore 의존성 대신 같은 원리의 최소 구현 `src/server/Lib/Ses
 무대 완공 시각(10800초 시뮬레이션): 2단계 3:22, 3단계 11:40, 4단계 33:02, 5단계 58:02
 첫 구매 0:01 · 첫 연습생 0:01 · 첫 공연 0:01 · 10분 수입 비중: 생산 104K / 공연 53.1K / 세션 목표 4.16K / 출석 100 / 튜토리얼 100
 
+## 수익 구조 (예시 데이터)
+
+원칙: **편의·외형만 판매**. 팬(재화) 판매·생산 배수·능력치·유료(로벅스) 뽑기는 없다. 가격이 정해지지 않은 상품은 상점에 `(예시)` 라벨로 표시되고, ID 가 `0` 이면 구매 버튼이 비활성화된다.
+
+| 구분 | 키 | 이름 | 분류 | 가격(예시) | 효과 |
+| --- | --- | --- | --- | --- | --- |
+| 게임 패스 | `auto_collect` | 자동 수집 | 편의 | 149 R$ | 수집기에 들르지 않아도 바로 입금 (생산량 동일) |
+| 게임 패스 | `vip_lights` | VIP 골드 조명 | 외형 | 99 R$ | 무대 배경 골드 조명 꾸미기 |
+| 게임 패스 | `neon_pack` | 네온 조명 팩 | 외형 | 129 R$ | 네온 조명 3종(블루·그린·바이올렛) |
+| 개발자 상품 | `build_boost` | 즉시 건설 | 편의 | 25 R$ | 건설 중인 무대 즉시 완공. 건설 중이 아니면 즉시 건설권으로 보관 → 다음 무대에 자동 사용 |
+| 개발자 상품 | `cheer_fireworks` | 응원 불꽃놀이 | 외형 | 15 R$ | 내 무대 위 불꽃놀이 연출 1회(모두에게 보임) |
+| Premium | — | Roblox Premium | 편의·외형 | Roblox 가격 | 수집기 보관 한도 2배 + 오로라 조명 꾸미기 |
+| 무료 | — | 친구 초대 보너스 | 외형 | — | 초대한 사람·초대받은 사람 모두 우정 응원봉 조명 |
+
+**Phase 5 에서 없앤 것**: 팬 2배 패스(`double_fans`, 생산 배수), 팬 묶음 소/대(`fans_small`·`fans_large`, 재화 판매), 행운 연습생 뽑기(`lucky_draw`, 유료 뽑기), Premium +10% 팬(생산 배수). 연습생 뽑기는 게임 안에서 번 팬으로만 하며 확률은 연습생 창에 공개한다.
+
+**ProcessReceipt 멱등 처리**: `Lib/ReceiptProcessor` + 순수 지급 함수 `Monetization/Grants`. 같은 `PurchaseId` 반복·저장 실패 후 재시도·동시 처리·지급 함수 양보·알 수 없는 상품 모두 테스트(`ReceiptProcessor.spec`, `MonetizationPolicy.spec`, `DataSafety.spec`).
+
 ## 익스플로잇 체크리스트
 
 | 위협 | 대응 | 상태 |
@@ -265,111 +299,88 @@ ProfileStore 의존성 대신 같은 원리의 최소 구현 `src/server/Lib/Ses
 | 서버가 클라이언트 응답 대기(RemoteFunction 악용) | RemoteFunction 미사용 | ✅ |
 | 이동 속도·텔레포트 핵 | Roblox 기본(클라이언트 이동 권한). 경제가 위치에 의존하지 않아 영향 작음 | ⚠️ 범위 밖 |
 | 재화 오버플로·NaN 저장 | `bank()` 가 NaN·무한·음수 무시, 로드 시 숫자 필드 정리 | ✅ |
+| 꾸미기 장착 조작(없는 아이템·미보유 아이템) | `EquipCosmetic` id 허용 목록 + 서버가 패스·Premium·초대 보유를 다시 확인 | ✅ |
+| 초대 보너스 위조 | 클라이언트 값이 아닌 `GetJoinData().ReferredByPlayerId`, 자기 자신·잘못된 값 거부, 외형만 지급 | ✅ |
+| 낮은 버전 서버가 새 스키마 덮어쓰기 | 미래 버전 데이터 로드 거부(락 해제 후 킥) | ✅ |
+| 동시 저장 역전으로 진행 되돌리기 | `seq`/`lastWrite` 로 옛 스냅샷 기록 거부 | ✅ |
 
-## 수익 구조 (예시 데이터 — Phase 5 정리)
+## 비공개 테스트·출시 체크리스트
 
-원칙: **편의·외형만 판매**. 팬(재화) 판매·생산 배수·능력치·유료(로벅스) 뽑기는 없다. 가격이 정해지지 않은 상품은 상점에 `(예시)` 라벨로 표시되고, ID 가 `0` 이면 구매 버튼이 비활성화된다.
+코드는 업로드·publish 를 하지 않는다. 아래는 사람이 Studio·Creator Hub 에서 할 일이다. **공개 전환·출시는 제환님 승인 후에만.**
 
-| 구분 | 키 | 이름 | 분류 | 가격(예시) | 효과 |
-| --- | --- | --- | --- | --- | --- |
-| 게임 패스 | `auto_collect` | 자동 수집 | 편의 | 149 R$ | 수집기에 들르지 않아도 바로 입금 (생산량 동일) |
-| 게임 패스 | `vip_lights` | VIP 골드 조명 | 외형 | 99 R$ | 무대 배경 골드 조명 꾸미기 |
-| 게임 패스 | `neon_pack` | 네온 조명 팩 | 외형 | 129 R$ | 네온 조명 3종(블루·그린·바이올렛) |
-| 개발자 상품 | `build_boost` | 즉시 건설 | 편의 | 25 R$ | 건설 중인 무대 즉시 완공. 건설 중이 아니면 즉시 건설권으로 보관 → 다음 무대에 자동 사용 |
-| 개발자 상품 | `cheer_fireworks` | 응원 불꽃놀이 | 외형 | 15 R$ | 내 무대 위 불꽃놀이 연출 1회(모두에게 보임) |
-| Premium | — | Roblox Premium | 편의·외형 | Roblox 가격 | 수집기 보관 한도 2배 + 오로라 조명 꾸미기 |
-| 무료 | — | 친구 초대 보너스 | 외형 | — | 초대한 사람·초대받은 사람 모두 우정 응원봉 조명 |
+### A. 비공개 테스트 (Private)
 
-**Phase 5 에서 없앤 것**: 팬 2배 패스(`double_fans`, 생산 배수), 팬 묶음 소/대(`fans_small`·`fans_large`, 재화 판매), 행운 연습생 뽑기(`lucky_draw`, 유료 뽑기), Premium +10% 팬(생산 배수). 연습생 뽑기는 게임 안에서 번 팬으로만 하며 확률은 연습생 창에 공개한다.
+1. **계정·도구**: Roblox 계정 이메일 인증 → Studio 설치 → Rojo 플러그인 설치 → `rokit install` 후 `rojo serve`, Studio 에서 Connect.
+2. **비공개 Place 게시**: 새 Place → File > Publish to Roblox. 공개 범위는 **Private**(본인·초대한 테스터만). 서버 최대 인원 **8명**(`PlotLayout.SLOT_COUNT`).
+3. **Game Settings**: Security > *Enable Studio Access to API Services* 켜기(DataStore), Avatar > R15.
+4. **Studio 플레이 테스트** (`Start Server + 2 Players`)
+   - [ ] 입장 → 플롯 배정, 튜토리얼 배너 1/3 → 건설 → 2/3 수집 → 3/3 무료 연습생 뽑기 + 공연 → 완료 알림
+   - [ ] 출석 창 자동 안내(튜토리얼 뒤), 받기 1회만
+   - [ ] 캐릭터 리셋(리스폰) 시 자기 플롯 패드로 돌아옴
+   - [ ] 나갔다 바로 재접속 → 데이터 유지·오프라인 보상, "데이터를 불러오지 못했어요" 킥 없음
+   - [ ] 두 클라이언트로 빠르게 연타 구매 → 잔액 음수·중복 건물 없음, 레이트 리밋 알림
+   - [ ] 친구 합동 공연 보너스, 리더보드 갱신
+   - [ ] 언어를 English 로 바꿔 HUD·패널·월드 이름표·프롬프트가 영어로 보이는지
+   - [ ] Device Emulator(휴대폰 가로·세로, 태블릿)에서 버튼이 잘리지 않고 하단 바가 두 줄로 접히는지
+5. **수익화 테스트**: Creator Hub > Monetization 에서 패스 3개·상품 2개를 만들고 `Config.luau` 의 `id = 0`(`TODO(제환)`)에 입력 → Studio Test Purchase 로
+   - [ ] 자동 수집·VIP 골드·네온 조명이 즉시 반영, 친구·꾸미기 창에서 장착 가능
+   - [ ] 즉시 건설: 건설 중이면 완공, 아니면 "건설권 보관" 후 다음 무대 즉시 완공
+   - [ ] 불꽃놀이 연출이 다른 플레이어에게도 보임
+   - [ ] 같은 구매를 다시 처리해도 중복 지급 없음(출력 창 `[Receipt]` 로그)
+6. **분석 확인**: Creator Hub > Analytics 에서 온보딩 퍼널(Joined → FirstBuild → FirstCollect → FirstShow)과 커스텀 이벤트(SessionStart·SessionLength 등)가 들어오는지(반영까지 수 시간 걸릴 수 있음).
+7. **초대 보너스**: 테스터 계정 둘로 친구 초대 → 초대 링크로 입장 시 둘 다 `우정 응원봉` 조명 받는지.
+8. **비공개 테스터 5~10명 플레이** 후 세션 길이·튜토리얼 완료율·D1 재방문을 Analytics 에서 확인하고 밸런스 수치 조정.
 
-**ProcessReceipt 멱등 처리**: `Lib/ReceiptProcessor` + 순수 지급 함수 `Monetization/Grants`. 같은 `PurchaseId` 반복·저장 실패 후 재시도·동시 처리·지급 함수 양보·알 수 없는 상품 모두 테스트(`ReceiptProcessor.spec`, `MonetizationPolicy.spec`, `DataSafety.spec`).
+### B. 공개 출시 (승인 후)
 
-## 출시 체크리스트
-
-코드는 업로드·publish 를 하지 않는다. 아래는 제환이 Studio·Creator Hub 에서 직접 할 일이다.
-
-1. **계정·도구**: Roblox 계정 이메일 인증 → Roblox Studio 설치 → Studio 에 Rojo 플러그인 설치 → 이 폴더에서 `rokit install` 후 `rojo serve`, Studio 플러그인에서 Connect.
-2. **Place 생성·게시**: 새 Place(Baseplate 의 기본 파트는 삭제해도 됨) → File > Publish to Roblox. 공개 범위 설정, **연령 등급 설문(Maturity / Content Maturity)** 작성.
-3. **수익화 상품 생성**: Creator Hub > 해당 경험 > Monetization 에서
-   - 게임 패스 3개(`double_fans`, `auto_collect`, `vip_skin`) 생성·판매 활성화
-   - 개발자 상품 4개(`fans_small`, `fans_large`, `build_boost`, `lucky_draw`) 생성
-   - 발급된 ID 를 `src/shared/Monetization/Config.luau` 의 `id = 0` 자리에 입력(`TODO(제환)` 검색). 가격은 위 가격표(예시)를 참고해 확정.
-4. **Game Settings**
-   - Security: **Enable Studio Access to API Services** 켜기(DataStore — Studio 테스트용)
-   - Avatar: **R15 전용** (DevEx 상향 환율 자격 대비)
-   - Places: 서버 최대 인원 **8명** (`PlotLayout.SLOT_COUNT` 와 일치)
-5. **아이콘·썸네일**: 오리지널 아트로 제작해 업로드(실존 인물·로고·타 IP 금지). 설명에 비제휴 고지 문구 포함.
-6. **DevEx 준비**: 만 13세 이상, Earned Robux 30,000 이상, 인증된 이메일, 실명, 세금 서류(W-8BEN 등), DevEx 포털 초대 수락. 신분증 인증은 Settings > Account Info.
-   - 미국 18+ 상향 환율(0.0054) 자격 대비: Avatar R15 전용 설정 확인.
-7. **출시 전 점검**: Studio Play(Start Server + 2 Players)로 플롯 배정·구매·수집·뽑기·공연·출석 확인, Test Purchase 로 게임 패스·상품 지급 확인(중복 지급 없는지), 모바일 에뮬레이터로 버튼 크기 확인.
-
-## Open questions
-
-판단이 필요했던 부분은 아래처럼 가정하고 진행했다. 바꾸고 싶으면 알려 주면 된다.
-
-1. **브랜치**: 브리프는 `feat/roblox-stage-tycoon` 을 지정했지만, 이 작업 세션은 `claude/roblox-stage-tycoon-4ya5wj` 브랜치로만 push 하도록 설정되어 있어 그 브랜치에 커밋·push 했다. 필요하면 같은 커밋을 `feat/roblox-stage-tycoon` 로 옮기면 된다.
-2. **ProfileStore 대신 자체 `SessionStore`**: 같은 원리(세션 락·락 상실 감지)를 최소 구현하고 목으로 테스트했다. Wally 의존성을 줄이기 위한 선택. ProfileStore 로 바꿀 경우 `PlayerDataService` 만 교체하면 된다.
-3. **TestEZ 실행**: 실제 TestEZ 0.4.1 을 `tests/vendor/testez` 에 그대로 두고, Lune 에서 가상 DataModel(`tests/lib/VirtualGame.luau`)로 instance 방식 `require` 를 흉내 내 실행한다. Studio 에서는 `test.project.json` + Wally 의 TestEZ 로도 같은 스펙을 돌릴 수 있다.
-4. **Selene std**: 이 작업 환경에서는 Roblox API 덤프를 받을 수 없어 `selene generate-roblox-std` 대신 `roblox_lite.yml`(selene 기본 roblox_base + `game`/`Enum` 등 any 처리)을 저장소에 넣었다. 네트워크가 되는 곳에서는 `std = "roblox+testez"` 로 바꾸면 더 엄격한 검사가 된다.
-5. **타입 검사**: `luau-lsp`/`luau-analyze` 를 이 환경에 설치할 수 없어 `--!strict` 타입 검사는 CI 에 넣지 못했다. Studio 스크립트 분석 창 또는 luau-lsp 로 한 번 확인 필요.
-6. **Roblox 런타임 코드 검증 범위**: Services·클라이언트 UI 는 헤드리스로 실행할 수 없어 코드 리뷰와 빌드(`rojo build`)까지만 확인했다. Studio 플레이 테스트가 필요하다.
-7. **밸런스 수치**: 건물 가격·리버스·뽑기 확률·보상 계산식은 모두 예시 데이터. 탐욕적 구매 시뮬레이션 기준 소극장 ≈7분, 콘서트홀 ≈32분, 아레나 ≈87분, 돔 ≈2시간 20분(배수 없이, 계속 수집할 때).
-8. **서버 정원 8명**: 플롯 8칸. 늘리려면 `PlotLayout.SLOT_COUNT` 와 Studio 의 Max Players 를 같이 바꾼다.
-9. **즉시 건설 상품을 건설 중이 아닐 때 산 경우**: 손해가 없도록 팬 묶음(소)로 대체 지급한다. 상점 버튼은 항상 활성(가격 표시)이라 이 경로가 필요했다.
-10. **Premium 혜택 +10%**: 브리프 예시 그대로. 페이투윈을 피하려고 게임 패스(2배)와 곱해지는 정도만 둔다.
-11. **합동 공연 판정**: "같은 서버의 Roblox 친구가 30초 안에 공연" 으로 정의했다(파티/그룹 기능 없이 구현 가능한 최소 규칙).
-12. **오프라인 보상**: 최대 8시간 × 25%. 재방문 동기와 인플레이션 사이의 임의 값.
-13. **firebase.json**: 저장소 루트가 Firebase Hosting `public: "."` 이라 다음 배포 때 게임 소스가 웹에 올라가지 않도록 `ignore` 에 `roblox/**` 를 추가했다(배포는 하지 않음).
-14. **CI**: GitHub Actions 워크플로는 추가하지 않고 `scripts/ci.sh` 만 두었다(기존 배포 워크플로와 섞이지 않게). 필요하면 Rokit 설치 후 이 스크립트를 부르는 잡을 추가하면 된다.
-15. **알림 중복 제거**: 공연·뽑기 결과는 서버가 결과 이벤트 하나만 보내고 클라이언트가 문구를 한 번 만든다.
-
-## 진행 요약
-
-Phase 1~9(MVP) 완료. 브랜치 `claude/roblox-stage-tycoon-4ya5wj` 에 Phase 별 커밋.
-
-| Phase | 결과 |
-| --- | --- |
-| 1 | Rokit/Rojo/Wally/Selene/StyLua/Lune 셋업, Lune 에서 실제 TestEZ 헤드리스 실행, `scripts/ci.sh`, 플롯 배정 |
-| 2 | 건물 카탈로그(5단계 무대), 드로퍼→컨베이어→수집기 경제, 건설 규칙, 프로시저럴 플롯 렌더 |
-| 3 | 세션 락 저장(`SessionStore`), 마이그레이션, 리버스·오프라인 보상 |
-| 4 | 게임 패스 캐시, ProcessReceipt 중복 방지(단일 등록), Premium 혜택·멤버십 변경 |
-| 5 | 오리지널 연습생 11명, 공개 확률표, 팬/행운 뽑기, 공연 이벤트 |
-| 6 | 클라이언트 UI(HUD·상점·연습생·출석·리버스·정보), 모바일 버튼, 출석·세션 목표 |
-| 7 | 합동 공연 보너스, OrderedDataStore 리더보드, leaderstats |
-| 8 | 원격 인자 검증·레이트 리밋·남용 킥, 익스플로잇 체크리스트 |
-| 9 | 셀프 리뷰(아래) 반영, README 마무리 |
-
-**Phase 9 셀프 리뷰에서 고친 것**
-
-- 같은 서버 빠른 재접속 시 이전 세션의 해제 저장과 경합해 데이터가 유실·킥될 수 있던 문제 → 락 주인을 `jobId` 대신 로드마다 새로 발급하는 `sessionId`(GUID)로 판단.
-- 마이그레이션 오류 시 락만 잡고 멈추던 문제 → `prepare` 오류를 잡아 락 해제 후 실패 반환, 서비스에서 킥.
-- 플레이어가 나간 플롯에 이전 주인의 수집기·버튼·라인업이 남아 다음 주인의 수집 프롬프트가 동작하지 않던 문제 → 해제 시 정리.
-- 서비스 시작 전에 이미 들어와 있던 플레이어(Studio 단독 플레이)의 플롯이 렌더되지 않던 문제 → `onPlotClaimed` 가 기존 배정에도 호출.
-- 오프라인 보상이 입장 직후 자동 저장과 겹치면 0 이 되던 문제 → 보상 처리 전에는 `lastSeen` 을 덮어쓰지 않음.
-- Studio 에서 API 접근이 꺼져 있을 때 45초 재시도 후 킥되던 문제 → 시작 시 읽기 시험 후 메모리 모드.
-- 공연·뽑기 알림이 두 번 뜨던 문제, 비활성 버튼(`Interactable=false`)으로 ID 0 상품 구매창 차단, `--!strict` 경고가 날 멤버 접근 정리.
-- 초당 팬 0.5 가 "0" 으로 보이던 표시(`Format.rate`), 플롯 사이 공백 낙하(바닥·로비 스폰), 리더보드 1 팬 인코딩 경계.
-
-## 테스트 결과
-
-`./scripts/ci.sh` (2026-10-27 기준)
-
-| 단계 | 결과 |
-| --- | --- |
-| StyLua 포맷 검사 | 통과 |
-| 금지어 검사 | 통과 |
-| Selene 린트 (`roblox_lite+testez`) | 0 errors, 0 warnings |
-| Lune + TestEZ | **103 passed, 0 failed** (스펙 17개) |
-| `rojo build default.project.json` | 성공 (`build/stage-tycoon.rbxl`, 커밋 제외) |
-
-테스트 대상: 플롯 배정, 건물 카탈로그 무결성, 경제(이산/연속 일치, 수집기 상한), 건설 규칙, 숫자 포맷, 문자열 테이블(ko/en 키 일치·금지어), 세션 락(락 충돌·오래된 락 회수·락 상실·재접속·재시도·마이그레이션 오류), 리버스·오프라인·마이그레이션, ProcessReceipt(중복·동시·저장 실패·지급 실패·기록 상한), 게임 패스 캐시, 혜택, 연습생·뽑기(공개 확률 합 100%, 2만 회 분포), 확률표 뷰, 공연, 출석·세션 목표, HUD 뷰 모델, 합동 공연·리더보드, 레이트 리밋·인자 검증·원격 가드.
-
-헤드리스로 실행할 수 없는 부분(Services·클라이언트 UI)은 코드 리뷰와 빌드까지만 확인했다 → Studio 플레이 테스트 필요.
+1. 연령 등급 설문(Content Maturity) 작성, 설명에 비제휴 고지 문구 포함, 아이콘·썸네일은 오리지널 아트(실존 인물·로고·타 IP·브릭 모양 금지, 브리프의 금지 단어 사용 금지).
+2. 가격 확정(상점의 `(예시)` 라벨이 사라졌는지 — ID 를 넣으면 실제 가격 표시).
+3. 공개 범위 Public 전환 → 첫 48시간 오류 로그(Developer Console)·DataStore 오류율 모니터링.
+4. DevEx 준비: 만 13세 이상, 인증 이메일, 세금 서류, DevEx 포털 정보.
 
 ## 사람이 해야 할 일
 
-1. [출시 체크리스트](#출시-체크리스트) 1~7 단계 (계정·Studio·Rojo 연결, Place 게시와 연령 설문, 게임 패스·개발자 상품 생성 후 `Config.luau` ID 입력, API 접근·R15 전용·최대 인원 8, 오리지널 아이콘·썸네일, DevEx 서류).
-2. Studio 에서 `Start Server + 2 Players` 플레이 테스트: 플롯 배정, 구매·수집, 뽑기·라인업·공연, 친구 합동 보너스, 출석, 리버스, 재접속 시 데이터 유지·오프라인 보상, Test Purchase 지급(중복 없음).
-3. Studio 스크립트 분석(또는 luau-lsp)으로 `--!strict` 타입 경고 확인.
-4. 밸런스 수치(가격·확률·보상, 모두 예시 데이터) 확정 후 README 가격표·확률표 갱신.
-5. [Open questions](#open-questions) 검토(특히 브랜치 이름, ProfileStore 사용 여부).
+1. 위 체크리스트 A(비공개 테스트) 진행 — 특히 Studio 실행이 필요한 Services·UI 동작 확인(헤드리스로는 순수 로직만 검증됨).
+2. Creator Hub 에서 게임 패스 3개(`auto_collect`, `vip_lights`, `neon_pack`)·개발자 상품 2개(`build_boost`, `cheer_fireworks`) 생성 후 ID 입력, 가격 확정.
+3. 아이콘·썸네일·설명문 제작(오리지널 아트, 고지 문구 포함).
+4. Analytics 대시보드에서 퍼널·세션 길이 확인 후 밸런스(`Config/Buildings.luau`, `Performance/Show.luau`, `Onboarding/Tutorial.luau`) 조정 → `lune run scripts/balance.luau` 로 목표 재검사.
+5. 아래 [결정이 필요한 질문](#제환님-결정이-필요한-질문)에 답하기.
+
+## 제환님 결정이 필요한 질문
+
+1. **가격**: 상품 5개 가격이 모두 예시다(자동 수집 149 · VIP 골드 조명 99 · 네온 조명 팩 129 · 즉시 건설 25 · 응원 불꽃놀이 15 R$). 확정 가격은?
+2. **즉시 건설(`build_boost`)을 편의 상품으로 남길까?** 건설 대기(20초~10분)를 건너뛰는 시간 단축이라 진행 속도에 약간 영향이 있다. 엄격한 "외형·편의만" 기준이면 빼도 된다.
+3. **Premium 혜택**: 기존 +10% 팬(생산 배수)을 페이투윈으로 보고 *수집기 보관 2배 + 오로라 조명*으로 바꿨다. 이대로 괜찮은가?
+4. **친구 초대 보너스**: 초대한 사람은 *같은 서버에 있을 때만* 즉시 받는다. 다른 서버·오프라인일 때도 받게 하려면 DataStore 대기열(다음 접속 시 지급)을 추가해야 한다. 필요한가?
+5. **튜토리얼 보상·첫 연습생 무료**: 단계 보상 20·30·50 팬과 첫 뽑기 무료가 적당한가? (밸런스 표의 첫 10분 곡선 기준)
+6. **첫 10분 목표**: 첫 구매 20초 이내, 10분 안 구매 8회 이상, 구매 간격 최대 90초, 소극장 3~6분, 첫 공연 3분 이내로 잡았다. 목표를 바꿀까?
+7. **서버 정원 8명**이 적당한가? (플롯 8칸, 늘리면 맵이 커짐)
+8. **비공개 테스트 범위**: 테스터를 누구로(인원·기간) 할지, 공개 출시 시점은 언제로 할지.
+9. **ProfileStore 사용 여부**: 지금은 같은 원리의 자체 `SessionStore`(테스트 포함)다. 커뮤니티 표준인 ProfileStore 로 바꿀까?
+10. **leaderstats 이름**: 플레이어 목록 열 이름이 한국어(`팬`, `리버스`)다. 영어 사용자도 고려해 영어로 바꿀까?
+
+## Open questions
+
+판단이 필요했던 부분은 아래처럼 가정하고 진행했다(질문 없이 끝까지 완료하라는 지시에 따름). 바꾸고 싶으면 알려 주면 된다.
+
+1. **시작 브랜치**: 원격에 `feat/roblox-stage-tycoon` 이 없어서 `claude/roblox-stage-tycoon-4ya5wj`(MVP 마지막 커밋 `e473b13`)에서 `feat/roblox-stage-tycoon` 을 새로 만들었고, 커밋·push 는 이 브랜치에만 했다. main push·PR·머지·공개 전환·출시는 하지 않았다.
+2. **도구 설치**: 이 작업 환경에는 Rokit 이 없어 `rokit.toml` 과 같은 버전의 바이너리(Rojo 7.7.1, Lune 0.11.1, Selene 0.31.0, StyLua 2.3.0, Wally 0.3.2, luau-lsp 1.60.0)를 GitHub 릴리스에서 직접 받아 실행했다. 로컬에서는 `rokit install` 이면 된다.
+3. **타입 검사 정의 파일**: `scripts/typecheck.sh` 는 luau-lsp 와 같은 태그(1.60.0)의 `globalTypes.d.luau` 를 처음 실행 때 내려받아 `build/` 에 캐시한다(커밋하지 않음). 오프라인이면 첫 실행이 실패한다.
+4. **Selene std**: Roblox API 덤프 대신 저장소의 `roblox_lite.yml` 을 쓴다. 대신 luau-lsp strict 타입 검사가 Roblox API 이름·시그니처를 확인한다.
+5. **Roblox 런타임 검증 범위**: Services·클라이언트 UI 는 헤드리스로 실행할 수 없어 strict 타입 검사·코드 리뷰·`rojo build` 까지만 확인했다. 순수 로직(저장·마이그레이션·영수증·튜토리얼·지표·꾸미기·밸런스·현지화)은 모두 테스트로 검증했다. Studio 플레이 테스트가 필요하다.
+6. **락 타임아웃 10분**: 자동 저장 60초가 락 시각을 갱신하므로, 10분 넘게 갱신이 없으면 죽은 서버로 본다. 살아 있는 서버가 10분 넘게 저장에 실패하면 다른 서버가 락을 가져가고, 원래 서버는 다음 저장 때 `lost` 를 감지해 킥한다(복제 없음, 그 사이 진행은 유실 가능).
+7. **같은 서버 재접속**: 해제 저장이 끝내 실패한 경우 마지막으로 성공한 저장 시점의 데이터로 다시 들어온다(최대 60초 진행 유실 가능, 대신 30분 잠김은 없음).
+8. **데이터 버전**: 미래 버전 데이터는 로드를 거부하고 킥한다(데이터 보존 우선). 롤백 배포를 할 때는 스키마 버전을 내리지 않도록 주의.
+9. **영수증 지급 함수는 양보 금지**: 지급 함수는 사본에 동기적으로 적용해야 한다. 양보하면 실패(`NotProcessedYet`)로 처리하고 아무것도 반영하지 않는다(Roblox 가 다시 호출).
+10. **밸런스 시뮬레이션의 유저 모델**: 10초마다 수집, 가장 싼 건물 즉시 구매, 쿨다운마다 공연. 실제 유저는 더 느릴 수 있으므로 비공개 테스트 지표로 다시 맞춘다. 모든 수치는 예시 데이터.
+11. **유료 뽑기 제거**: 행운 연습생 뽑기(로벅스)를 없앴다. 팬 뽑기는 재화를 팔지 않으므로 간접 유료 뽑기도 아니다. 확률은 계속 공개한다.
+12. **즉시 건설 상품**: 편의 상품으로 남겼다(시간 단축). 건설 중이 아닐 때 사면 팬으로 바꿔 주지 않고 "건설권"으로 보관한다(재화 지급 없음).
+13. **Premium**: 생산 +10% 대신 수집기 보관 2배(편의) + 오로라 조명(외형).
+14. **친구 초대 보너스**: `Player:GetJoinData().ReferredByPlayerId` 로 판단. 초대한 사람은 같은 서버에 있을 때만 즉시 지급(교차 서버 지급은 미구현).
+15. **분석 이벤트 이름·필드**: 커스텀 이벤트 이름은 영어 PascalCase, 필드는 `CustomField01~03` 에 짧은 라벨만. 개인 정보는 보내지 않는다.
+16. **세션 목표·출석 보상은 팬(게임 재화)**: 무료 보상이므로 유지했다.
+17. **leaderstats 이름**은 기존대로 한국어(`팬`·`리버스`). 월드 이름표와 UI 는 플레이어 언어를 따른다.
+18. **firebase.json**: 저장소 루트가 Firebase Hosting `public: "."` 이라 `ignore` 에 `roblox/**` 가 있다(기존 변경 유지, 배포하지 않음).
+19. **CI**: GitHub Actions 는 추가하지 않고 `scripts/ci.sh` 로 통일(기존 웹 배포 워크플로와 섞이지 않게).
+20. **RespawnLocation**: 플롯 스폰 패드는 다른 플레이어가 무작위로 스폰하지 않도록 `Enabled = false` 다. 이 상태에서 `Player.RespawnLocation` 이 적용되는지는 Studio 에서 확인 필요(적용 안 돼도 텔레포트 보정으로 자기 플롯에 도착).
+21. **새 건물 `응원 현수막`**: 2단계 8~12분 구매 공백을 메우려고 추가했다(위치 `x = -40, z = -20`, 오리지널 이름).

@@ -13,7 +13,9 @@ local Grants = {}
 
 export type BoostResult = "finished" | "stored"
 
-function Grants.buildBoost(profile: any): (BoostResult, string?)
+function Grants.buildBoost(profile: any, now: number): (BoostResult, string?)
+	-- 이미 완공 시각이 지난 건설에는 쓰지 않는다(틱이 아직 반영하지 않았을 수 있음) → 건설권으로 보관
+	BuildRules.updateConstruction(profile, now)
 	local finished = BuildRules.finishNow(profile)
 	if finished then
 		return "finished", finished

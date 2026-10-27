@@ -129,10 +129,16 @@ function SessionStore.load(
 					return nil
 				end
 				record.meta.lock = { jobId = self.jobId, sessionId = sessionId, time = now }
+				-- 락을 잡는 순간 이 서버의 살아 있는 세션으로 표시한다(로드 중 같은 서버 재접속이 가로채지 못하게).
+				self.held[key] = sessionId
 				outcome = "ok"
 				return record
 			end)
 		end)
+
+		if not (ok and outcome == "ok") and self.held[key] == sessionId then
+			self.held[key] = nil
+		end
 
 		if ok and outcome == "ok" and type(result) == "table" then
 			local data = result.data
@@ -153,6 +159,9 @@ function SessionStore.load(
 							return nil
 						end)
 					end)
+					if self.held[key] == sessionId then
+						self.held[key] = nil
+					end
 					return nil, "error"
 				end
 				data = preparedData
@@ -197,6 +206,7 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 	for attempt = 1, self.saveAttempts do
 		local now = self.now()
 		local stillOurs = false
+		local releasedByUs = false
 		session.seq += 1
 		local seq = session.seq
 		local payload = deepCopy(session.data)
@@ -205,6 +215,9 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 				local lock = record and record.meta and record.meta.lock
 				if lock == nil or lock.sessionId ~= session.sessionId then
 					stillOurs = false
+					-- 같은 세션의 다른 저장(퇴장·종료 시 해제)이 먼저 락을 푼 경우는 상실이 아니다.
+					local last = record and record.meta and record.meta.lastWrite
+					releasedByUs = lock == nil and last ~= nil and last.sessionId == session.sessionId
 					return nil
 				end
 				stillOurs = true
@@ -229,6 +242,10 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 			end)
 		end)
 		if ok then
+			if releasedByUs then
+				endSession(self, session)
+				return true
+			end
 			if not stillOurs then
 				-- 다른 서버가 락을 가져갔다(또는 이미 해제됨). 더 이상 이 세션으로 덮어쓰지 않는다.
 				session.lost = true

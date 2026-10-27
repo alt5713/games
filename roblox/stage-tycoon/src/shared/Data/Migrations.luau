@@ -31,6 +31,9 @@ end
 Migrations.steps = {
 	-- v1 → v2: 이미 진행한 유저에게 튜토리얼을 다시 보여 주지 않는다.
 	[1] = function(data: any): any
+		-- v1 프로필은 이미 한 번 이상 접속한 유저다. 분석에서 신규 유저로 세지 않도록 첫 접속 시각을 채운다.
+		local lastSeen = tonumber(data.lastSeen) or 0
+		data.firstJoinAt = if lastSeen > 0 then lastSeen else 1
 		if hasProgress(data) then
 			data.tutorial = { step = 3, done = true }
 		end
