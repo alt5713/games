@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = require(ReplicatedStorage.Shared.Game.Net.Remotes)
+local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 local RemoteGuard = require(script.Parent.Parent.Engine.RemoteGuard)
 
 local NetService = {}
@@ -32,7 +33,7 @@ local guard = RemoteGuard.new({
 	end,
 	onAbuse = function(player, count)
 		warn(("[NetService] kicking %d after %d violations"):format(player.UserId, count))
-		player:Kick("비정상적인 요청이 너무 많아요. (Too many invalid requests.)")
+		player:Kick(Strings.get("kick.abuse", Strings.localeFor(player.LocaleId)))
 	end,
 })
 

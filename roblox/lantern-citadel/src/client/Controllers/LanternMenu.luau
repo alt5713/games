@@ -90,10 +90,7 @@ local function renderMain(state: { [string]: any })
 		Net.send("BankEmbers")
 	end)
 	if state.shadow then
-		note(
-			("불씨 그림자 %d개가 성채 어딘가에 남아 있어요."):format(state.shadow.amount),
-			3
-		)
+		note(Strings.format("ui.shadow_left", { amount = state.shadow.amount }), 3)
 	end
 	note(Strings.format("ui.best", { best = state.records.best, today = state.records.today }), 4)
 	note(Strings.format("ui.today_mod", { mod = Strings.get("mod." .. tostring(state.modifier)) }), 5)
@@ -109,6 +106,11 @@ local function renderMain(state: { [string]: any })
 			6
 		)
 	end
+	-- 언어 바꾸기(한국어 ↔ English). Main.client 가 화면을 다시 그린다.
+	local language = row("한국어 / English", 8, Theme.SUB)
+	rowButton(language, Strings.get("ui.language"), Theme.ROW, function()
+		Store.set("locale", Strings.otherLocale())
+	end)
 	-- 친구 초대(Roblox 초대 창). 보상은 외형만.
 	local invite = row(Strings.get("ui.invite_note"), 7, Theme.SUB)
 	rowButton(invite, Strings.get("ui.invite"), Theme.BLUE, function()
@@ -156,15 +158,17 @@ end
 local function renderSlots(state: { [string]: any })
 	for _, slot in state.slots do
 		local text = if slot.exists
-			then ("%d번 · Lv %d%s"):format(slot.index, slot.level, if slot.bossCleared then " ★" else "")
-			else ("%d번 · 비어 있음"):format(slot.index)
+			then Strings.format("ui.slot_row", { slot = slot.index, level = slot.level }) .. (if slot.bossCleared
+				then " ★"
+				else "")
+			else Strings.format("ui.slot_empty", { slot = slot.index })
 		local r = row(text, slot.index)
 		if slot.locked then
 			rowButton(r, Strings.get("ui.locked"), Theme.DISABLED, function()
 				LanternMenu.show("shop")
 			end)
 		elseif slot.index ~= state.slot then
-			rowButton(r, "고르기", Theme.BLUE, function()
+			rowButton(r, Strings.get("ui.choose"), Theme.BLUE, function()
 				Net.send("SelectSlot", slot.index)
 			end)
 		end
@@ -173,7 +177,11 @@ end
 
 local function renderLooks(state: { [string]: any })
 	for i, item in state.cosmetics do
-		local r = row(item.name, i, Color3.fromRGB(item.color[1], item.color[2], item.color[3]))
+		local r = row(
+			Strings.get(item.nameKey or item.name),
+			i,
+			Color3.fromRGB(item.color[1], item.color[2], item.color[3])
+		)
 		if item.equipped then
 			rowButton(r, Strings.get("ui.equipped"), Theme.DISABLED, function() end)
 		elseif item.owned then
@@ -194,7 +202,7 @@ local function renderShop(state: { [string]: any })
 		local priceLabel = if item.priceStatus == "final"
 			then ("R$ %d"):format(item.price)
 			else Strings.format("ui.price_example", { price = item.price })
-		local r = row(("%s · %s"):format(item.name, priceLabel), i)
+		local r = row(("%s · %s"):format(Strings.get(item.nameKey or item.name), priceLabel), i)
 		if item.owned then
 			rowButton(r, Strings.get("ui.owned"), Theme.DISABLED, function() end)
 		elseif not item.ready then
@@ -212,12 +220,12 @@ end
 local function renderRanking(_state: { [string]: any })
 	local ranking = Store.ranking
 	if ranking == nil or #ranking.rows == 0 then
-		note("아직 오늘 기록이 없어요. 혼자 깨면 기록이 올라가요!", 1)
+		note(Strings.get("ui.rank_none_today"), 1)
 		return
 	end
 	note(Strings.format("ui.today_mod", { mod = Strings.get("mod." .. tostring(ranking.modifier)) }), 0)
 	for i, entry in ranking.rows do
-		row(("%d. %s  %.1f초"):format(entry.rank, entry.name, entry.time), i)
+		row(Strings.format("ui.rank_row", { rank = entry.rank, name = entry.name, time = entry.time }), i)
 	end
 end
 

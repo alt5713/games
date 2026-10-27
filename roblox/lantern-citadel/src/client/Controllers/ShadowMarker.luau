@@ -6,6 +6,8 @@
 
 local Store = require(script.Parent.Parent.Store)
 
+local Strings = require(game:GetService("ReplicatedStorage").Shared.Game.Locale.Strings)
+
 local ShadowMarker = {}
 
 local orb: BasePart? = nil
@@ -43,7 +45,7 @@ local function show(shadow: { amount: number, x: number, y: number, z: number })
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Text = ("불씨 그림자 %d"):format(shadow.amount)
+	label.Text = Strings.format("ui.shadow_marker", { amount = shadow.amount })
 	label.TextColor3 = Color3.fromRGB(230, 210, 255)
 	label.TextStrokeTransparency = 0.2
 	label.TextScaled = true

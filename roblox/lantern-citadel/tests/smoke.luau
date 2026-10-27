@@ -32,7 +32,7 @@ local function signal()
 end
 
 for _, className in { "TextButton", "ImageButton" } do
-	for _, eventName in { "Activated", "MouseButton1Click" } do
+	for _, eventName in { "Activated", "MouseButton1Click", "InputBegan", "InputEnded" } do
 		roblox.implementProperty(className, eventName, function()
 			return signal()
 		end)
@@ -48,6 +48,11 @@ end)
 roblox.implementMethod("Instance", "GetAttributeChangedSignal", function()
 	return signal()
 end)
+for _, eventName in { "ChildAdded", "DescendantAdded" } do
+	roblox.implementProperty("Instance", eventName, function()
+		return signal()
+	end)
+end
 
 local playerGui = roblox.Instance.new("Folder")
 playerGui.Name = "PlayerGui"
@@ -64,6 +69,7 @@ local localPlayer = {
 	UserId = 1,
 	Name = "Tester",
 	DisplayName = "Tester",
+	LocaleId = "ko-kr",
 	Character = nil,
 	CharacterAdded = signal(),
 	GetAttribute = function(_self, key)
@@ -103,6 +109,10 @@ local stubs = {
 		Create = function()
 			return { Play = function() end, Completed = signal() }
 		end,
+	},
+	UserInputService = {
+		TouchEnabled = true, -- 모바일처럼: 터치 버튼을 그린다
+		KeyboardEnabled = false,
 	},
 	SocialService = {
 		CanSendGameInviteAsync = function()
@@ -200,7 +210,7 @@ check("Main.client mounts the HUD and listens to every ToClient remote", functio
 		assert(clientHandlers[name], "no client handler for " .. name)
 	end
 	assert(sent[#sent].name == "RequestSync", "requests a sync")
-	for _, action in { "LC_Light", "LC_Heavy", "LC_Roll", "LC_Guard", "LC_Parry", "LC_Flask", "LC_Lock" } do
+	for _, action in { "LC_light", "LC_heavy", "LC_roll", "LC_guard", "LC_parry", "LC_flask", "LC_lock" } do
 		assert(bound[action], "input bound: " .. action)
 	end
 end)
@@ -310,6 +320,56 @@ check("combat feedback, notifications and boss cues all render", function()
 	assert(find(playerGui, "DuelPanel"), "duel panel")
 	stubs.RunService.Heartbeat.fire(1 / 60)
 	task.wait(0.05)
+end)
+
+check("touch controls: big attack button and a roll button laid out without overlaps", function()
+	local touch = find(playerGui, "TouchControls")
+	assert(touch, "touch controls on a touch device")
+	local TouchLayout = virtualRequire(Shared.UI.TouchLayout)
+	for _, name in TouchLayout.NAMES do
+		assert(touch:FindFirstChild(name), "touch button " .. name)
+	end
+	local light, roll = touch.light, touch.roll
+	assert(light.Size.X.Offset > roll.Size.X.Offset, "attack is the biggest button")
+	assert(light.Text == "공격" and roll.Text == "구르기", "Korean labels")
+end)
+
+check("language switch redraws the screen in English and back", function()
+	local Store = virtualRequire(virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client.Store)
+	local Strings = virtualRequire(Shared.Game.Locale.Strings)
+	-- 서버가 만드는 월드 표지판(키 속성 포함)
+	local citadel = roblox.Instance.new("Folder")
+	citadel.Name = "Citadel"
+	local promptPart = roblox.Instance.new("Part")
+	promptPart.Parent = citadel
+	local prompt = roblox.Instance.new("ProximityPrompt")
+	prompt.ActionText = "쉬기"
+	prompt:SetAttribute("LC_ActionKey", "prompt.rest")
+	prompt:SetAttribute("LC_ObjectKey", "object.lantern")
+	prompt.Parent = promptPart
+	local rankLabel = roblox.Instance.new("TextLabel")
+	rankLabel:SetAttribute("LC_TextKey", "ui.rank_row")
+	rankLabel:SetAttribute("LC_Arg_rank", 1)
+	rankLabel:SetAttribute("LC_Arg_name", "Ari")
+	rankLabel:SetAttribute("LC_Arg_time", 61.2)
+	rankLabel.Parent = citadel
+	citadel.Parent = realWorkspace
+	Store.set("locale", "en")
+	task.wait()
+	assert(Strings.getLocale() == "en", "locale en")
+	local touch = find(playerGui, "TouchControls")
+	assert(touch and touch.light.Text == "Attack", "touch labels in English")
+	serverSends("StateSync", snapshot(false))
+	local tutorial = find(playerGui, "TutorialPanel")
+	local label = tutorial and tutorial:FindFirstChildOfClass("TextLabel")
+	assert(
+		label and label.Text:find("Tutorial", 1, true),
+		"tutorial text in English: " .. tostring(label and label.Text)
+	)
+	serverSends("LanternMenu", { open = true })
+	Store.set("locale", "ko")
+	task.wait()
+	assert(find(playerGui, "TouchControls").light.Text == "공격", "back to Korean")
 end)
 
 check("every string key the server can send has a Korean text", function()

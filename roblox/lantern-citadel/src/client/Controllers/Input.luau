@@ -3,7 +3,8 @@
 	전투 입력(키보드·마우스·게임패드·터치). 서버에는 "하고 싶은 행동"만 보낸다.
 	  약공격 왼쪽 클릭 / R1      강공격 F / R2       구르기 Space / B
 	  가드 Shift 누르기 / L1     쳐내기 Q / L2       물약 R / X       대상 고정 Tab·가운데 클릭 / R3
-	터치 버튼은 ContextActionService 가 만든다.
+	터치 버튼은 TouchControls(Phase 7: 오른손 엄지 부채꼴 배치)가 만들고 Input.handle 로 넘긴다.
+	ContextActionService 는 키보드·게임패드만 묶는다(기본 터치 버튼은 만들지 않음 — 겹침 방지).
 
 	반응을 빠르게 보이게 하는 로컬 예측:
 	  - 구르기: 서버에 보내는 동시에 캐릭터를 짧게 밀어낸다(무적 판정은 서버가 따로 계산).
@@ -121,13 +122,21 @@ local function send(action: string)
 	end
 end
 
-local function bind(name: string, fn: (Enum.UserInputState) -> (), title: string?, ...: any)
-	ContextActionService:BindAction(name, function(_name, state, _input)
+local handlers: { [string]: (Enum.UserInputState) -> () } = {}
+
+local function bind(name: string, fn: (Enum.UserInputState) -> (), ...: any)
+	handlers[name] = fn
+	ContextActionService:BindAction("LC_" .. name, function(_name, state, _input)
 		fn(state)
 		return Enum.ContextActionResult.Sink
-	end, title ~= nil, ...)
-	if title then
-		ContextActionService:SetTitle(name, title)
+	end, false, ...)
+end
+
+-- 터치 버튼 등 다른 입력에서 같은 동작을 부른다(name: light·heavy·roll·parry·flask·guard·lock)
+function Input.handle(name: string, state: Enum.UserInputState)
+	local fn = handlers[name]
+	if fn then
+		fn(state)
 	end
 end
 
@@ -142,32 +151,32 @@ function Input.onLockToggle(fn: () -> ())
 end
 
 function Input.start()
-	bind("LC_Light", function(state)
+	bind("light", function(state)
 		if state == Enum.UserInputState.Begin then
 			send("light")
 		end
-	end, "공격", Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR1)
-	bind("LC_Heavy", function(state)
+	end, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR1)
+	bind("heavy", function(state)
 		if state == Enum.UserInputState.Begin then
 			send("heavy")
 		end
-	end, "강공격", Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
-	bind("LC_Roll", function(state)
+	end, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
+	bind("roll", function(state)
 		if state == Enum.UserInputState.Begin then
 			send("roll")
 		end
-	end, "구르기", Enum.KeyCode.Space, Enum.KeyCode.ButtonB)
-	bind("LC_Parry", function(state)
+	end, Enum.KeyCode.Space, Enum.KeyCode.ButtonB)
+	bind("parry", function(state)
 		if state == Enum.UserInputState.Begin then
 			send("parry")
 		end
-	end, "쳐내기", Enum.KeyCode.Q, Enum.KeyCode.ButtonL2)
-	bind("LC_Flask", function(state)
+	end, Enum.KeyCode.Q, Enum.KeyCode.ButtonL2)
+	bind("flask", function(state)
 		if state == Enum.UserInputState.Begin then
 			send("flask")
 		end
-	end, "물약", Enum.KeyCode.R, Enum.KeyCode.ButtonX)
-	bind("LC_Guard", function(state)
+	end, Enum.KeyCode.R, Enum.KeyCode.ButtonX)
+	bind("guard", function(state)
 		local held = state == Enum.UserInputState.Begin
 		if state == Enum.UserInputState.Begin or state == Enum.UserInputState.End then
 			if held ~= guardHeld then
@@ -175,12 +184,12 @@ function Input.start()
 				Net.send("Guard", held)
 			end
 		end
-	end, "가드", Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL1)
-	bind("LC_Lock", function(state)
+	end, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL1)
+	bind("lock", function(state)
 		if state == Enum.UserInputState.Begin then
 			onLockToggle()
 		end
-	end, "고정", Enum.KeyCode.Tab, Enum.UserInputType.MouseButton3, Enum.KeyCode.ButtonR3)
+	end, Enum.KeyCode.Tab, Enum.UserInputType.MouseButton3, Enum.KeyCode.ButtonR3)
 
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()

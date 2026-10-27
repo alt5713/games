@@ -16,6 +16,7 @@ local NetService = require(script.Parent.NetService)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Layout = require(ReplicatedStorage.Shared.Game.Layout)
+local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 
 local WorldService = {}
 
@@ -158,12 +159,12 @@ local function buildLantern(l: Layout.LanternSpot)
 	lanternFlames[l.id] = lanternFlame
 	model.PrimaryPart = cage
 	model:SetAttribute("LC_LanternId", l.id)
-	local prompt = Build.prompt(cage, "쉬기", "등불", 12)
+	local prompt = Build.prompt(cage, "prompt.rest", "object.lantern", 12)
 	prompts["lantern:" .. l.id] = prompt
 	if l.id == Layout.DEFAULT_LANTERN then
 		prompts.lantern = prompt
 	end
-	Build.billboard(cage, "등불", Color3.fromRGB(255, 230, 170), 3)
+	Build.billboard(cage, "label.lantern", Color3.fromRGB(255, 230, 170), 3)
 end
 
 local function buildRankingBoard()
@@ -189,7 +190,7 @@ local function buildRankingBoard()
 	layout.Padding = UDim.new(0, 4)
 	layout.Parent = frame
 	rankingFrame = frame
-	WorldService.setRanking({}, "오늘의 태엽 타임어택")
+	WorldService.setRanking({})
 end
 
 -- PvP 동의 구역(결투장): 바닥 원 + 둘레 말뚝. 결투는 신청·수락한 두 사람이 이 원 안에 있을 때만 판정이 켜진다.
@@ -221,7 +222,7 @@ local function buildDuelRing()
 			Parent = root,
 		})
 	end
-	Build.billboard(disc, "결투장", Color3.fromRGB(200, 220, 255), 4)
+	Build.billboard(disc, "label.duel", Color3.fromRGB(200, 220, 255), 4)
 end
 
 -- 등나무 회랑(폴리싱 Phase 4): 안뜰 서쪽. 앞뜰(잡몹 2) → 정원(중간 보스 풍향계 기사). 입구에 등불.
@@ -314,7 +315,7 @@ local function buildCorridor()
 		Material = Enum.Material.DiamondPlate,
 		Parent = root,
 	})
-	prompts.shortcut = Build.prompt(shortcutPart, "지름길 문 열기", "쇠창살 문", 8)
+	prompts.shortcut = Build.prompt(shortcutPart, "prompt.shortcut", "object.shortcut", 8)
 end
 
 local function buildStairs()
@@ -391,7 +392,7 @@ local function buildStairs()
 		Parent = doorPart,
 	})
 	gear.Name = "DoorGear"
-	prompts.door = Build.prompt(doorPart, "태엽 문 열기", "태엽 문", 10)
+	prompts.door = Build.prompt(doorPart, "prompt.door", "object.door", 10)
 end
 
 local function buildAntechamberAndArena()
@@ -428,7 +429,7 @@ local function buildAntechamberAndArena()
 		Transparency = 0.45,
 		Parent = root,
 	})
-	prompts.fog = Build.prompt(fogPart, "빛의 장막 지나기", "태엽 홀", 10)
+	prompts.fog = Build.prompt(fogPart, "prompt.fog", "object.fog", 10)
 
 	local ar = Layout.arena
 	Build.part({
@@ -515,7 +516,7 @@ local function buildAntechamberAndArena()
 		CanCollide = false,
 		Parent = root,
 	})
-	prompts.exit = Build.prompt(exit, "장막 밖으로", "대기실", 8)
+	prompts.exit = Build.prompt(exit, "prompt.exit", "object.exit", 8)
 end
 
 local function setLighting()
@@ -624,7 +625,7 @@ function WorldService.setLanternGlow(id: string, bright: boolean)
 	end
 end
 
-function WorldService.setRanking(rows: { { rank: number, name: string, time: number } }, title: string)
+function WorldService.setRanking(rows: { { rank: number, name: string, time: number } })
 	local frame = rankingFrame
 	if frame == nil then
 		return
@@ -634,28 +635,34 @@ function WorldService.setRanking(rows: { { rank: number, name: string, time: num
 			child:Destroy()
 		end
 	end
-	local function line(text: string, order: number, size: number, color: Color3)
+	-- 글자 키·값을 속성으로 달아 두면 클라이언트 Localizer 가 자기 언어로 바꾼다(기본은 한국어)
+	local function line(key: string, args: { [string]: any }?, order: number, size: number, color: Color3)
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.new(1, 0, 0, size)
 		label.BackgroundTransparency = 1
-		label.Text = text
+		label.Text = Strings.format(key, args, "ko")
+		label:SetAttribute("LC_TextKey", key)
+		for name, value in args or {} do
+			label:SetAttribute("LC_Arg_" .. name, value)
+		end
 		label.TextColor3 = color
 		label.TextScaled = true
 		label.Font = Enum.Font.FredokaOne
 		label.LayoutOrder = order
 		label.Parent = frame
 	end
-	line(title, 0, 52, Color3.fromRGB(255, 220, 140))
+	line("ui.rank_title", nil, 0, 52, Color3.fromRGB(255, 220, 140))
 	if #rows == 0 then
-		line(
-			"아직 기록이 없어요. 첫 번째가 되어 보세요!",
-			1,
-			36,
-			Color3.fromRGB(230, 220, 200)
-		)
+		line("ui.rank_empty", nil, 1, 36, Color3.fromRGB(230, 220, 200))
 	end
 	for i, row in rows do
-		line(("%d. %s  %.1f초"):format(row.rank, row.name, row.time), i, 34, Color3.fromRGB(240, 235, 220))
+		line(
+			"ui.rank_row",
+			{ rank = row.rank, name = row.name, time = row.time },
+			i,
+			34,
+			Color3.fromRGB(240, 235, 220)
+		)
 	end
 end
 

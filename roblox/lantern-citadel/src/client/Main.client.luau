@@ -18,13 +18,18 @@ local Hud = require(Controllers.Hud)
 local Input = require(Controllers.Input)
 local LanternMenu = require(Controllers.LanternMenu)
 local LockOn = require(Controllers.LockOn)
+local Localizer = require(Controllers.Localizer)
 local ShadowMarker = require(Controllers.ShadowMarker)
 local Toast = require(Controllers.Toast)
+local TouchControls = require(Controllers.TouchControls)
 local TutorialPanel = require(Controllers.TutorialPanel)
 
 local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 
 local player = Players.LocalPlayer
+
+-- 언어: Roblox 설정 언어(한국어가 아니면 영어). 등불 메뉴의 언어 버튼으로 바꿀 수 있다.
+Strings.setLocale(Strings.localeFor(player.LocaleId))
 
 local screen = Instance.new("ScreenGui")
 screen.Name = "CitadelHud"
@@ -33,11 +38,19 @@ screen.IgnoreGuiInset = false
 screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screen.Parent = player:WaitForChild("PlayerGui")
 
-Hud.mount(screen)
-LanternMenu.mount(screen)
-DuelPanel.mount(screen)
-TutorialPanel.mount(screen)
-Toast.mount(screen)
+-- 화면 전체를 (다시) 만든다. 언어를 바꾸면 지우고 새로 그린다.
+local function mountAll()
+	for _, child in screen:GetChildren() do
+		child:Destroy()
+	end
+	Hud.mount(screen)
+	LanternMenu.mount(screen)
+	DuelPanel.mount(screen)
+	TutorialPanel.mount(screen)
+	TouchControls.mount(screen)
+	Toast.mount(screen)
+end
+mountAll()
 
 local FX_COLORS: { [string]: Color3 } = {
 	dodge = Color3.fromRGB(230, 230, 255),
@@ -173,5 +186,19 @@ Animator.start()
 ShadowMarker.start()
 DuelPanel.start()
 TutorialPanel.start()
+TouchControls.start()
+Localizer.start()
+
+Store.subscribe("locale", function(locale: string)
+	if locale == Strings.getLocale() then
+		return
+	end
+	Strings.setLocale(locale)
+	mountAll()
+	Localizer.applyAll(workspace:FindFirstChild("Citadel"))
+	if Store.state then
+		Store.set("state", Store.state)
+	end
+end)
 
 Net.send("RequestSync")

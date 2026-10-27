@@ -1,6 +1,8 @@
 --!strict
 --[[
-	화면 문구(한국어). 서버는 키만 보내고 클라이언트가 문구로 바꾼다. {name} 자리에 값을 넣는다.
+	화면 문구(한국어 + 영어). 서버는 키만 보내고 클라이언트가 자기 언어로 바꾼다. {name} 자리에 값을 넣는다.
+	언어는 Roblox LocaleId 로 고르고(한국어가 아니면 영어), 등불 메뉴의 언어 버튼으로 바꿀 수 있다.
+	두 표의 키·자리표시자는 tests/ui.spec 이 같은지 검사한다.
 	레퍼런스 게임 이름·고유 용어는 쓰지 않는다. 쓰러짐은 "잠들었어요"로 순화한다.
 ]]
 
@@ -9,7 +11,7 @@ local Strings = {}
 Strings.GAME_TITLE = "등불 성채"
 Strings.STUDIO = "StarRoad 게임개발센터"
 
-local texts: { [string]: string } = {
+local ko: { [string]: string } = {
 	-- 공통 알림
 	["err.rate_limited"] = "조금 천천히 눌러 주세요.",
 	["err.need_lantern"] = "등불 가까이에서만 할 수 있어요.",
@@ -214,14 +216,361 @@ local texts: { [string]: string } = {
 	["ui.price_final"] = "R$ {price}",
 	["ui.shop_note"] = "외형만 바뀌어요. 능력치는 팔지 않아요. (가격은 예시 데이터)",
 	["ui.controls_text"] = "약공격 왼쪽 클릭 · 강공격 F · 구르기 Space · 가드 Shift(누르기) · 쳐내기 Q\n물약 R · 대상 고정 Tab/가운데 클릭 · 상호작용 E",
+	-- 폴리싱 Phase 7: 외형·상점·월드 표지판·메뉴·터치 버튼·킥 문구
+	["cos.weapon.default"] = "등불지기 검",
+	["cos.weapon.brass_blade"] = "놋쇠 검",
+	["cos.weapon.moon_blade"] = "달빛 검",
+	["cos.weapon.coral_blade"] = "산호 검",
+	["cos.weapon.starlight_blade"] = "별가루 검",
+	["cos.lantern.default"] = "호박색 불꽃",
+	["cos.lantern.mint_flame"] = "박하색 불꽃",
+	["cos.lantern.violet_flame"] = "보랏빛 불꽃",
+	["cos.lantern.rose_flame"] = "장밋빛 불꽃",
+	["cos.lantern.wind_flame"] = "바람결 불꽃",
+	["cos.lantern.aurora_flame"] = "오로라 불꽃",
+	["cos.cloak.default"] = "회색 망토",
+	["cos.cloak.dawn_cloak"] = "새벽 파랑 망토",
+	["cos.cloak.forest_cloak"] = "숲 초록 망토",
+	["cos.cloak.sunset_cloak"] = "노을 주황 망토",
+	["cos.cloak.lantern_stamp_cloak"] = "등불 도장 망토",
+	["cos.cloak.friendship_cloak"] = "우정 별빛 망토",
+	["cos.cloak.warden_cloak"] = "태엽 망토",
+	["shop.weapon_skin_pack.name"] = "무기 외형 팩",
+	["shop.weapon_skin_pack.desc"] = "놋쇠·달빛·산호 검 외형 3종. 공격력은 그대로예요.",
+	["shop.lantern_skin_pack.name"] = "등불 외형 팩",
+	["shop.lantern_skin_pack.desc"] = "허리 등불 불꽃 색 3종(박하·보라·장미). 밝기와 효과는 그대로예요.",
+	["shop.extra_save_slots.name"] = "추가 저장 슬롯",
+	["shop.extra_save_slots.desc"] = "등불지기를 2명 더 만들어 처음부터 따로 키울 수 있어요(슬롯 3개).",
+	["shop.cos_weapon_starlight.name"] = "별가루 검 외형",
+	["shop.cos_lantern_aurora.name"] = "오로라 불꽃 외형",
+	["shop.cos_cloak_dawn.name"] = "새벽 파랑 망토",
+	["shop.cos_cloak_forest.name"] = "숲 초록 망토",
+	["shop.cos_cloak_sunset.name"] = "노을 주황 망토",
+	["shop.product.desc"] = "고른 외형 하나를 바로 받아요. 랜덤이 아니에요.",
+	["prompt.rest"] = "쉬기",
+	["object.lantern"] = "등불",
+	["prompt.shortcut"] = "지름길 문 열기",
+	["object.shortcut"] = "쇠창살 문",
+	["prompt.door"] = "태엽 문 열기",
+	["object.door"] = "태엽 문",
+	["prompt.fog"] = "빛의 장막 지나기",
+	["object.fog"] = "태엽 홀",
+	["prompt.exit"] = "장막 밖으로",
+	["object.exit"] = "대기실",
+	["label.lantern"] = "등불",
+	["label.duel"] = "결투장",
+	["ui.rank_title"] = "오늘의 태엽 타임어택",
+	["ui.rank_empty"] = "아직 기록이 없어요. 첫 번째가 되어 보세요!",
+	["ui.rank_row"] = "{rank}. {name}  {time}초",
+	["ui.rank_none_today"] = "아직 오늘 기록이 없어요. 혼자 깨면 기록이 올라가요!",
+	["ui.shadow_left"] = "불씨 그림자 {amount}개가 성채 어딘가에 남아 있어요.",
+	["ui.shadow_marker"] = "불씨 그림자 {amount}",
+	["ui.slot_row"] = "{slot}번 · Lv {level}",
+	["ui.slot_empty"] = "{slot}번 · 비어 있음",
+	["ui.choose"] = "고르기",
+	["ui.language"] = "English",
+	["input.light"] = "공격",
+	["input.heavy"] = "강공격",
+	["input.roll"] = "구르기",
+	["input.parry"] = "쳐내기",
+	["input.flask"] = "물약",
+	["input.guard"] = "가드",
+	["input.lock"] = "고정",
+	["ui.controls_touch"] = "오른쪽 큰 버튼 공격 · 구르기로 피하기 · 가드는 누르고 있기",
+	["kick.load_failed"] = "데이터를 불러오지 못했어요. 잠시 후 다시 들어와 주세요. ({reason})",
+	["kick.other_server"] = "다른 서버에서 접속해서 이 서버의 연결을 끝냈어요.",
+	["kick.abuse"] = "비정상적인 요청이 너무 많아요.",
 }
 
-function Strings.get(key: string): string
-	return texts[key] or key
+local en: { [string]: string } = {
+	["err.rate_limited"] = "Slow down a little, please.",
+	["err.need_lantern"] = "You can only do that near a lantern.",
+	["err.in_fight"] = "You can't do that during the boss fight.",
+	["err.shortcut_wrong_side"] = "This gate only opens from the other side. Try another way!",
+	["msg.door_opened"] = "The clockwork door slowly opened.",
+	["msg.shortcut_opened"] = "Shortcut opened! Now you can come straight from the lantern.",
+	["msg.purchase_thanks"] = "Thank you! It's ready to use.",
+	["shop.busy"] = "You can look at the shop at a lantern after the boss fight.",
+	["shop.owned"] = "You already have this.",
+	["shop.not_ready"] = "This item isn't ready yet.",
+	["msg.lantern_first"] = "The lantern is lit again! If you fall asleep, you'll wake up here.",
+	["msg.rested"] = "You rested by the lantern. Health and potions are full.",
+	["err.rest_dead"] = "You can't rest right now.",
+	["err.rest_boss"] = "You can't rest during the boss fight.",
+	["err.rest_combat"] = "You're still fighting. Step away for a moment, then rest.",
+	["err.rest_unknown"] = "You can only rest near a lantern.",
+	["msg.level_up"] = "You got stronger! Keeper level {level}",
+	["err.level_max"] = "You're already at the highest level.",
+	["err.level_embers"] = "Not enough embers.",
+	["msg.banked"] = "You left {amount} embers with the lantern. They're safe even if you fall asleep.",
+	["msg.shadow_recovered"] = "You got your ember shadow back! +{amount}",
+	["msg.slot_selected"] = "Switched to keeper #{slot}.",
+	["err.slot_locked"] = "You need Extra Save Slots for this.",
+	["err.slot_range"] = "That slot doesn't exist.",
+	["err.slot_party"] = "You can't switch slots while playing together.",
+	["err.cosmetic_unknown"] = "Unknown look.",
+	["err.cosmetic_not_owned"] = "You don't have this look yet.",
+	["msg.sign_placed"] = "Help sign placed. When someone calls you, you'll go to them.",
+	["msg.sign_removed"] = "Help sign removed.",
+	["err.party_in_party"] = "You're already helping another keeper.",
+	["err.party_hosting"] = "You can't place a sign while you have helpers.",
+	["err.party_self"] = "You can't call yourself.",
+	["err.party_no_sign"] = "That keeper can't be called right now.",
+	["err.party_full"] = "You can call up to 2 helpers.",
+	["err.party_host_is_helper"] = "You can't call others while you're helping someone.",
+	["msg.summoned_helper"] = "{name} came to help!",
+	["msg.summoned_by"] = "{name} called you. Let's beat the boss together!",
+	["msg.helper_left"] = "{name} went home.",
+	["msg.party_ended"] = "Co-op ended.",
+	["msg.helper_sent_home"] = "You fell asleep and returned to your own lantern. Thanks for helping!",
+	["msg.helper_no_reward"] = "You barely hit the boss this time, so no embers. Fight together next time!",
+	["tutorial.light"] = "Tutorial 1/3 · Walk to the lantern and press E to rest",
+	["tutorial.moves"] = "Tutorial 2/3 · Light attack {lights}/{needLights} · Roll {rolls}/{needRolls}",
+	["tutorial.fight"] = "Tutorial 3/3 · Defeat one enemy in the corridor (yellow: block, red: roll)",
+	["msg.tutorial_step"] = "Tutorial step {step} done! Nice work.",
+	["msg.tutorial_done"] = "Tutorial complete! Embers +{amount}",
+	["goal.cloister"] = "Next goal · Light the lantern in the Wisteria Cloister, west of the courtyard",
+	["goal.midboss"] = "Next goal · Defeat the Weathervane Knight in the Wisteria Cloister",
+	["goal.ante"] = "Next goal · Go through the clockwork door and light the waiting room lantern",
+	["goal.boss"] = "Next goal · Challenge the Clockwork Warden beyond the veil of light",
+	["msg.daily_claimed"] = "Lantern stamp #{slot}! Embers +{amount}",
+	["msg.daily_claimed_cosmetic"] = "Lantern stamp #7! Embers +{amount} and the Lantern Stamp Cloak",
+	["msg.friend_bonus"] = "You're playing with a friend! You got the Friendship Starlight Cloak (looks only)",
+	["ui.daily"] = "Lantern stamps {stamps} · next stamp {next}/{total}",
+	["ui.daily_today"] = "You got today's stamp. Come back tomorrow!",
+	["ui.invite"] = "Invite friends",
+	["ui.invite_note"] = "Play with a friend and you both get the Friendship Starlight Cloak (looks only).",
+	["msg.pvp_on"] = "Duel requests on. You can only duel inside the duel ring.",
+	["msg.pvp_off"] = "Duel requests off.",
+	["err.pvp_new_player"] = "You can turn on duels after a bit more adventuring.",
+	["err.pvp_need_boss"] = "Defeat the Clockwork Warden once to turn on duels.",
+	["msg.duel_sent"] = "You asked {name} for a duel.",
+	["msg.duel_declined"] = "{name} doesn't want to duel right now.",
+	["msg.duel_win"] = "You won the duel! Nobody lost anything.",
+	["msg.duel_lose"] = "You lost the duel. Nobody lost anything. Good match!",
+	["msg.duel_draw"] = "The duel ended in a draw.",
+	["err.duel_self"] = "You can't duel yourself.",
+	["err.duel_busy"] = "You can't ask for a duel right now.",
+	["err.duel_off"] = "Turn on duel requests in the lantern menu first.",
+	["err.duel_new_player"] = "You can duel after a bit more adventuring.",
+	["err.duel_need_boss"] = "Defeat the Clockwork Warden once to duel.",
+	["err.duel_ring"] = "You can only ask inside the duel ring.",
+	["err.duel_target_unavailable"] = "That keeper can't take a duel right now.",
+	["err.duel_level_gap"] = "Your levels are too far apart for a duel.",
+	["err.duel_cooldown"] = "You can ask the same keeper again in a little while.",
+	["err.duel_blocked"] = "That keeper doesn't want to duel right now.",
+	["err.duel_no_request"] = "There's no duel request.",
+	["boss.name"] = "Clockwork Warden",
+	["boss.phase2_name"] = "Fully Wound Clockwork Warden",
+	["err.boss_busy"] = "Another keeper is fighting in the Clockwork Hall.",
+	["err.boss_resetting"] = "The Clockwork Warden is winding back up. Just a moment!",
+	["err.boss_dead"] = "You can't go in right now.",
+	["msg.boss_first_clear"] = "You beat the Clockwork Warden for the first time! Reward: Clockwork Cloak",
+	["msg.boss_clear"] = "You beat the Clockwork Warden again!",
+	["msg.daily_best"] = "Today's best time! {time}s",
+	["msg.run_time"] = "Time {time}s",
+	["msg.run_coop"] = "Time {time}s (co-op times aren't ranked)",
+	["pattern.pendulum_sweep"] = "Pendulum Sweep",
+	["pattern.gear_slam"] = "Gear Slam",
+	["pattern.spring_charge"] = "Spring Charge",
+	["pattern.chime_wave"] = "Chime Wave",
+	["pattern.needle_jabs"] = "Triple Needle Jab",
+	["pattern.falling_cogs"] = "Falling Cogs",
+	["pattern.overwound_spin"] = "Overwound Spin",
+	["pattern.double_sweep"] = "Double Pendulum Sweep",
+	["hint.yellow"] = "Yellow light: block or parry",
+	["hint.red"] = "Red light: roll away!",
+	["cue.start"] = "You entered the Clockwork Hall",
+	["cue.opening"] = "Now's your chance!",
+	["cue.now_roll"] = "Roll now!",
+	["cue.now_block"] = "Block or parry now!",
+	["cue.stagger"] = "Wobbling! Hit hard",
+	["cue.parried"] = "Parried! Critical chance",
+	["cue.transition"] = "The spring winds all the way!",
+	["cue.phase2"] = "The Clockwork Warden got faster!",
+	["cue.victory"] = "The Clockwork Warden stopped!",
+	["cue.reset"] = "The Clockwork Warden fell asleep again",
+	["mod.steady"] = "Steady Spring",
+	["mod.quick_gears"] = "Quick Gears (attacks are a bit faster)",
+	["mod.iron_spring"] = "Iron Spring (wobbles less)",
+	["mod.early_overwind"] = "Early Overwind (phase 2 comes sooner)",
+	["zone.courtyard"] = "Gate Courtyard",
+	["zone.corridor"] = "Crumbled Corridor",
+	["zone.stairs"] = "Bell Tower Stairs",
+	["zone.landing"] = "Landing",
+	["zone.arena"] = "Clockwork Hall",
+	["zone.cloister"] = "Wisteria Cloister",
+	["zone.antechamber"] = "Clockwork Hall Waiting Room",
+	["mob.straw_soldier"] = "Straw Soldier",
+	["mob.rust_pikeman"] = "Rusty Pikeman",
+	["mob.ember_moth"] = "Ember Moth",
+	["mob.weathervane_knight"] = "Weathervane Knight",
+	["pattern.vane_slash"] = "Vane Slash",
+	["pattern.gust_lunge"] = "Gust Lunge",
+	["pattern.whirl_gust"] = "Whirlwind",
+	["pattern.feather_volley"] = "Feather Volley",
+	["msg.midboss_first_clear"] = "You beat the Weathervane Knight for the first time! Bonus embers + Breeze Flame",
+	["msg.midboss_clear"] = "The Weathervane Knight stopped again. It comes back when you rest at a lantern.",
+	["fx.dodge"] = "Dodge!",
+	["fx.parry"] = "Parry!",
+	["fx.guard"] = "Blocked",
+	["fx.guardBreak"] = "Guard broken!",
+	["fx.crit"] = "Critical!",
+	["fx.immune"] = "That won't work now",
+	["fx.no_stamina"] = "Out of stamina",
+	["fx.no_flask"] = "No potions left. Rest at a lantern to refill",
+	["fx.died"] = "You fell asleep…",
+	["fx.died_sub"] = "You'll wake up at the lantern. {dropped} embers stayed where you fell.",
+	["fx.embers"] = "Embers +{amount}",
+	["ui.hp"] = "Health",
+	["ui.stamina"] = "Stamina",
+	["ui.flasks"] = "Potions",
+	["ui.embers"] = "Embers",
+	["ui.banked"] = "Saved",
+	["ui.lock"] = "Lock",
+	["ui.lantern_menu"] = "Lantern",
+	["ui.level_up"] = "Get stronger",
+	["ui.bank"] = "Save embers",
+	["ui.signs"] = "Co-op",
+	["ui.place_sign"] = "Place help sign",
+	["ui.remove_sign"] = "Remove sign",
+	["ui.summon"] = "Call",
+	["ui.leave_party"] = "End co-op",
+	["ui.slots"] = "Save slots",
+	["ui.looks"] = "Looks",
+	["ui.shop"] = "Shop",
+	["ui.ranking"] = "Today's ranking",
+	["ui.close"] = "Close",
+	["ui.controls"] = "Controls",
+	["ui.duel"] = "Duel ring",
+	["ui.pvp_on"] = "Turn on duels",
+	["ui.pvp_off"] = "Turn off duels",
+	["ui.accept"] = "Accept",
+	["ui.decline"] = "Decline",
+	["ui.duel_request"] = "Ask {name} for a duel",
+	["ui.duel_incoming"] = "{name} wants to duel",
+	["cue.duel_countdown"] = "Get ready to duel!",
+	["cue.duel_fight"] = "Go!",
+	["hint.duel"] = "Leaving the ring means giving up. Nobody loses anything.",
+	["ui.equip"] = "Wear",
+	["ui.equipped"] = "Wearing",
+	["ui.locked"] = "Locked",
+	["ui.buy"] = "Choose",
+	["ui.owned"] = "Owned",
+	["ui.not_ready"] = "Coming soon",
+	["ui.no_signs"] = "Nobody has placed a help sign right now.",
+	["ui.today_mod"] = "Today's spring: {mod}",
+	["ui.best"] = "My best {best}s · today {today}s",
+	["ui.price_example"] = "R$ {price} (example price)",
+	["ui.price_final"] = "R$ {price}",
+	["ui.shop_note"] = "Only looks change. We never sell power. (Prices are example data)",
+	["ui.controls_text"] = "Light attack: left click · Heavy: F · Roll: Space · Guard: hold Shift · Parry: Q\nPotion: R · Lock on: Tab/middle click · Interact: E",
+	-- 폴리싱 Phase 7
+	["cos.weapon.default"] = "Keeper's Sword",
+	["cos.weapon.brass_blade"] = "Brass Sword",
+	["cos.weapon.moon_blade"] = "Moonlight Sword",
+	["cos.weapon.coral_blade"] = "Coral Sword",
+	["cos.weapon.starlight_blade"] = "Stardust Sword",
+	["cos.lantern.default"] = "Amber Flame",
+	["cos.lantern.mint_flame"] = "Mint Flame",
+	["cos.lantern.violet_flame"] = "Violet Flame",
+	["cos.lantern.rose_flame"] = "Rose Flame",
+	["cos.lantern.wind_flame"] = "Breeze Flame",
+	["cos.lantern.aurora_flame"] = "Aurora Flame",
+	["cos.cloak.default"] = "Gray Cloak",
+	["cos.cloak.dawn_cloak"] = "Dawn Blue Cloak",
+	["cos.cloak.forest_cloak"] = "Forest Green Cloak",
+	["cos.cloak.sunset_cloak"] = "Sunset Orange Cloak",
+	["cos.cloak.lantern_stamp_cloak"] = "Lantern Stamp Cloak",
+	["cos.cloak.friendship_cloak"] = "Friendship Starlight Cloak",
+	["cos.cloak.warden_cloak"] = "Clockwork Cloak",
+	["shop.weapon_skin_pack.name"] = "Sword Look Pack",
+	["shop.weapon_skin_pack.desc"] = "3 sword looks: brass, moonlight, coral. Attack stays the same.",
+	["shop.lantern_skin_pack.name"] = "Lantern Look Pack",
+	["shop.lantern_skin_pack.desc"] = "3 belt-lantern flame colors (mint, violet, rose). Brightness and effects stay the same.",
+	["shop.extra_save_slots.name"] = "Extra Save Slots",
+	["shop.extra_save_slots.desc"] = "Make 2 more keepers and raise them from the start (3 slots).",
+	["shop.cos_weapon_starlight.name"] = "Stardust Sword Look",
+	["shop.cos_lantern_aurora.name"] = "Aurora Flame Look",
+	["shop.cos_cloak_dawn.name"] = "Dawn Blue Cloak",
+	["shop.cos_cloak_forest.name"] = "Forest Green Cloak",
+	["shop.cos_cloak_sunset.name"] = "Sunset Orange Cloak",
+	["shop.product.desc"] = "You get exactly the look you chose. Not random.",
+	["prompt.rest"] = "Rest",
+	["object.lantern"] = "Lantern",
+	["prompt.shortcut"] = "Open shortcut gate",
+	["object.shortcut"] = "Iron Gate",
+	["prompt.door"] = "Open clockwork door",
+	["object.door"] = "Clockwork Door",
+	["prompt.fog"] = "Pass the veil of light",
+	["object.fog"] = "Clockwork Hall",
+	["prompt.exit"] = "Leave through the veil",
+	["object.exit"] = "Waiting Room",
+	["label.lantern"] = "Lantern",
+	["label.duel"] = "Duel Ring",
+	["ui.rank_title"] = "Today's Clockwork Time Attack",
+	["ui.rank_empty"] = "No times yet. Be the first!",
+	["ui.rank_row"] = "{rank}. {name}  {time}s",
+	["ui.rank_none_today"] = "No times today yet. Clear it solo to get on the board!",
+	["ui.shadow_left"] = "Your ember shadow ({amount}) is still somewhere in the citadel.",
+	["ui.shadow_marker"] = "Ember shadow {amount}",
+	["ui.slot_row"] = "#{slot} · Lv {level}",
+	["ui.slot_empty"] = "#{slot} · empty",
+	["ui.choose"] = "Choose",
+	["ui.language"] = "한국어",
+	["input.light"] = "Attack",
+	["input.heavy"] = "Heavy",
+	["input.roll"] = "Roll",
+	["input.parry"] = "Parry",
+	["input.flask"] = "Potion",
+	["input.guard"] = "Guard",
+	["input.lock"] = "Lock",
+	["ui.controls_touch"] = "Big right button: attack · Roll to dodge · Hold Guard",
+	["kick.load_failed"] = "We couldn't load your data. Please rejoin in a moment. ({reason})",
+	["kick.other_server"] = "You joined from another server, so this one disconnected you.",
+	["kick.abuse"] = "Too many invalid requests.",
+}
+
+local tables: { [string]: { [string]: string } } = { ko = ko, en = en }
+local current = "ko"
+
+Strings.LOCALES = { "ko", "en" }
+Strings.DEFAULT_LOCALE = "ko"
+
+-- Roblox LocaleId("ko-kr", "en-us" …) → 이 게임의 언어("ko" | "en"). 한국어가 아니면 영어.
+function Strings.localeFor(localeId: string?): string
+	if type(localeId) == "string" and localeId:lower():sub(1, 2) == "ko" then
+		return "ko"
+	end
+	return "en"
 end
 
-function Strings.format(key: string, args: { [string]: any }?): string
-	local text = Strings.get(key)
+function Strings.setLocale(locale: string)
+	if tables[locale] then
+		current = locale
+	end
+end
+
+function Strings.getLocale(): string
+	return current
+end
+
+-- 다른 언어로 바꾸기(등불 메뉴의 언어 버튼)
+function Strings.otherLocale(): string
+	return if current == "ko" then "en" else "ko"
+end
+
+function Strings.table(locale: string): { [string]: string }
+	return tables[locale] or ko
+end
+
+function Strings.get(key: string, locale: string?): string
+	local t = tables[locale or current] or ko
+	return t[key] or ko[key] or key
+end
+
+function Strings.format(key: string, args: { [string]: any }?, locale: string?): string
+	local text = Strings.get(key, locale)
 	if args then
 		text = text:gsub("{(%w+)}", function(name)
 			local value = args[name]
@@ -238,7 +587,7 @@ function Strings.format(key: string, args: { [string]: any }?): string
 end
 
 function Strings.has(key: string): boolean
-	return texts[key] ~= nil
+	return ko[key] ~= nil
 end
 
 return Strings

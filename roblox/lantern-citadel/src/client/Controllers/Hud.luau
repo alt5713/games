@@ -111,7 +111,9 @@ function Hud.mount(screen: ScreenGui)
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = screen,
 	})
-	controlsLabel = Make.label(Strings.get("ui.controls_text"), {
+	local UserInputService = game:GetService("UserInputService")
+	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	controlsLabel = Make.label(Strings.get(if touch then "ui.controls_touch" else "ui.controls_text"), {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 16, 1, -16),
 		Size = UDim2.fromOffset(520, 44),

@@ -75,7 +75,7 @@ function LeaderboardService.refresh()
 	end
 	lastRows = rows
 	lastDay = day
-	WorldService.setRanking(rows, "오늘의 태엽 타임어택")
+	WorldService.setRanking(rows)
 	NetService.fireAll("Ranking", payload(day))
 end
 

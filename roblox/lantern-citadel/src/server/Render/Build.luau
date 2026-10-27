@@ -3,6 +3,9 @@
 	서버 쪽 파트 생성 도우미(회색 상자 맵·모델·효과 공용).
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
+
 local Build = {}
 
 export type PartProps = { [string]: any }
@@ -82,10 +85,18 @@ function Build.light(parent: BasePart, color: Color3, range: number, brightness:
 	return light
 end
 
-function Build.prompt(parent: Instance, action: string, object: string, distance: number?): ProximityPrompt
+-- actionKey/objectKey 는 Strings 키. 기본 글자는 한국어, 클라이언트 Localizer 가 자기 언어로 바꾼다.
+function Build.prompt(
+	parent: Instance,
+	actionKey: string,
+	objectKey: string,
+	distance: number?
+): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = action
-	prompt.ObjectText = object
+	prompt.ActionText = Strings.get(actionKey, "ko")
+	prompt.ObjectText = Strings.get(objectKey, "ko")
+	prompt:SetAttribute("LC_ActionKey", actionKey)
+	prompt:SetAttribute("LC_ObjectKey", objectKey)
 	prompt.HoldDuration = 0.25
 	prompt.MaxActivationDistance = distance or 10
 	prompt.RequiresLineOfSight = false
@@ -93,7 +104,7 @@ function Build.prompt(parent: Instance, action: string, object: string, distance
 	return prompt
 end
 
-function Build.billboard(parent: Instance, text: string, color: Color3, height: number): BillboardGui
+function Build.billboard(parent: Instance, textKey: string, color: Color3, height: number): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(220, 50)
 	gui.StudsOffset = Vector3.new(0, height, 0)
@@ -103,7 +114,8 @@ function Build.billboard(parent: Instance, text: string, color: Color3, height: 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Text = text
+	label.Text = Strings.get(textKey, "ko")
+	label:SetAttribute("LC_TextKey", textKey)
 	label.TextColor3 = color
 	label.TextStrokeTransparency = 0.3
 	label.TextScaled = true
