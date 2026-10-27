@@ -3,6 +3,7 @@ import { ITEM, VACUUM_COOLDOWN_CATEGORY } from "./core/ids";
 import { blockRadiusFor, radiusFor } from "./core/upgrades";
 import { VACUUM_LIMITS, isGreenBlock } from "./core/vacuum";
 import { maybeFindShard, openCodex } from "./game/codex";
+import { useEffects } from "./game/fx";
 import { openMainMenu, registerMenuEntry } from "./game/menu";
 import { backpackSink, forget, load } from "./game/store";
 import { runVacuum } from "./game/vacuum";
@@ -14,16 +15,19 @@ function useVacuum(player: Player): void {
   const sink = backpackSink(player);
   let absorbed = 0;
   let absorbedGreen = false;
+  const fx = useEffects(player);
   const report = runVacuum(
     player,
     { radius: radiusFor(range), blockRadius: blockRadiusFor(range) },
     sink,
     (e) => {
       absorbed++;
+      fx.absorbed(e.location);
       if (e.kind === "block" && isGreenBlock(e.typeId)) absorbedGreen = true;
     },
   );
   sink.flush();
+  fx.finish();
   maybeFindShard(player, absorbed, absorbedGreen);
   if (report.full) {
     player.onScreenDisplay.setActionBar({ translate: "starroad.vacuum.full" });

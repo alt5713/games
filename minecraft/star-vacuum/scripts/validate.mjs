@@ -139,13 +139,22 @@ for (const f of existsSync(recipesDir) ? walk(recipesDir) : []) {
   for (const ch of used) if (!shaped.key[ch]) fail(`${rel(f)}: pattern symbol '${ch}' has no key`);
 }
 
-// 6. Particles reference existing textures.
+// 6. Particles reference existing textures; particles spawned by scripts exist.
 const particleDir = join(RP, "particles");
+const particleIds = new Set();
 for (const f of existsSync(particleDir) ? walk(particleDir) : []) {
   const p = readJson(f);
-  const tex = p?.particle_effect?.description?.basic_render_parameters?.texture;
+  const desc = p?.particle_effect?.description;
+  if (!desc?.identifier) fail(`${rel(f)}: particle_effect.description.identifier missing`);
+  particleIds.add(desc?.identifier);
+  const tex = desc?.basic_render_parameters?.texture;
   if (tex && !existsSync(join(RP, `${tex}.png`))) fail(`${rel(f)}: texture ${tex}.png missing`);
 }
+const fxSource = existsSync(join(root, "src/game/fx.ts"))
+  ? readFileSync(join(root, "src/game/fx.ts"), "utf8")
+  : "";
+for (const m of fxSource.matchAll(/SPARKLE = "([^"]+)"/g))
+  if (!particleIds.has(m[1])) fail(`src/game/fx.ts: particle ${m[1]} not defined in RP`);
 
 // 7. Literal translate keys used in scripts exist in the RP lang.
 for (const f of walk(join(root, "src")).filter((f) => f.endsWith(".ts"))) {
