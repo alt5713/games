@@ -1,0 +1,15 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": { "identifier": "starroad:star_backpack" },
+    "tags": ["crafting_table"],
+    "pattern": ["SLS", "LAL", "LLL"],
+    "key": {
+      "S": { "item": "minecraft:string" },
+      "L": { "item": "minecraft:leather" },
+      "A": { "item": "minecraft:amethyst_shard" }
+    },
+    "unlock": { "context": "AlwaysUnlocked" },
+    "result": { "item": "starroad:star_backpack" }
+  }
+}

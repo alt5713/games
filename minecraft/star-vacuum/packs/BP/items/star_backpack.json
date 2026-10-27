@@ -1,0 +1,15 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:item": {
+    "description": {
+      "identifier": "starroad:star_backpack",
+      "menu_category": { "category": "equipment" }
+    },
+    "components": {
+      "minecraft:icon": "starroad_star_backpack",
+      "minecraft:display_name": { "value": "item.starroad.star_backpack.name" },
+      "minecraft:max_stack_size": 1,
+      "minecraft:rarity": "uncommon"
+    }
+  }
+}

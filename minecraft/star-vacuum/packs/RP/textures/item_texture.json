@@ -4,6 +4,9 @@
   "texture_data": {
     "starroad_star_vacuum": {
       "textures": "textures/items/star_vacuum"
+    },
+    "starroad_star_backpack": {
+      "textures": "textures/items/star_backpack"
     }
   }
 }
