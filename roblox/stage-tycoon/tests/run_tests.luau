@@ -4,6 +4,7 @@
 
 	test.project.json 을 가상 DataModel 로 마운트하고, vendored TestEZ 로
 	ServerStorage.Tests.Specs 아래 *.spec 모듈을 실행한다.
+	스펙·목에 들어 있는 프로필·가격·유저 id 는 모두 테스트용 예시 데이터다.
 ]]
 
 local process = require("@lune/process")

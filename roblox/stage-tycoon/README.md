@@ -109,21 +109,6 @@ ProfileStore 의존성 대신 같은 원리의 최소 구현 `src/server/Lib/Ses
 - **Premium**: Premium 회원 +10% 팬(편의 보너스). `Players.PlayerMembershipChanged` 시 즉시 반영. 클라이언트 상점에 `PromptPremiumPurchase` 버튼.
 - **Premium Payouts 대비 체류 설계**: 오프라인 보상(재방문 유도), 일일 출석(Phase 6), 공연 쿨다운·건설 시간(세션 목표), 리버스 루프.
 
-## 가격표 (예시 데이터)
-
-| 구분 | 키 | 이름 | 가격(예시) | 효과 |
-| --- | --- | --- | --- | --- |
-| 게임 패스 | `double_fans` | 팬 2배 | 199 R$ | 모든 팬 획득 ×2 (영구) |
-| 게임 패스 | `auto_collect` | 자동 수집 | 149 R$ | 수집기 상한 없이 바로 입금 |
-| 게임 패스 | `vip_skin` | VIP 무대 스킨 | 99 R$ | 무대 색상 변경(꾸미기 전용) |
-| 개발자 상품 | `fans_small` | 팬 묶음 (소) | 49 R$ | 현재 초당 팬 × 10분 (최소 500) |
-| 개발자 상품 | `fans_large` | 팬 묶음 (대) | 249 R$ | 현재 초당 팬 × 1시간 (최소 5,000) |
-| 개발자 상품 | `build_boost` | 즉시 건설 | 25 R$ | 건설 중인 무대 즉시 완공 (건설 중이 아니면 팬 묶음(소)로 대체 지급) |
-| 개발자 상품 | `lucky_draw` | 행운 연습생 뽑기 | 79 R$ | 희귀 이상 확정 뽑기 (확률 공개, Phase 5) |
-| Premium | — | Roblox Premium | Roblox 가격 | +10% 팬 |
-
-구독형 상품은 없다. 실제 가격은 Creator Hub 에서 설정하며, 상점 UI 는 ID 가 설정되면 `GetProductInfo` 가격을 표시하고 미설정이면 `(예시)` 라벨을 붙인다.
-
 ### 연습생·공연 (Phase 5)
 
 오리지널 연습생 11명(`src/shared/Trainees/Catalog.luau`). 이름은 일반 명사로 만든 창작 캐릭터이고, 외형은 서버가 도형으로 만든다.
@@ -193,3 +178,56 @@ ProfileStore 의존성 대신 같은 원리의 최소 구현 `src/server/Lib/Ses
 | 서버가 클라이언트 응답 대기(RemoteFunction 악용) | RemoteFunction 미사용 | ✅ |
 | 이동 속도·텔레포트 핵 | Roblox 기본(클라이언트 이동 권한). 경제가 위치에 의존하지 않아 영향 작음 | ⚠️ 범위 밖 |
 | 재화 오버플로·NaN 저장 | `bank()` 가 NaN·무한·음수 무시, 로드 시 숫자 필드 정리 | ✅ |
+
+## 가격표 (예시 데이터)
+
+| 구분 | 키 | 이름 | 가격(예시) | 효과 |
+| --- | --- | --- | --- | --- |
+| 게임 패스 | `double_fans` | 팬 2배 | 199 R$ | 모든 팬 획득 ×2 (영구) |
+| 게임 패스 | `auto_collect` | 자동 수집 | 149 R$ | 수집기 상한 없이 바로 입금 |
+| 게임 패스 | `vip_skin` | VIP 무대 스킨 | 99 R$ | 무대 색상 변경(꾸미기 전용) |
+| 개발자 상품 | `fans_small` | 팬 묶음 (소) | 49 R$ | 현재 초당 팬 × 10분 (최소 500) |
+| 개발자 상품 | `fans_large` | 팬 묶음 (대) | 249 R$ | 현재 초당 팬 × 1시간 (최소 5,000) |
+| 개발자 상품 | `build_boost` | 즉시 건설 | 25 R$ | 건설 중인 무대 즉시 완공 (건설 중이 아니면 팬 묶음(소)로 대체 지급) |
+| 개발자 상품 | `lucky_draw` | 행운 연습생 뽑기 | 79 R$ | 희귀 이상 확정 뽑기 (확률 공개, Phase 5) |
+| Premium | — | Roblox Premium | Roblox 가격 | +10% 팬 |
+
+구독형 상품은 없다. 실제 가격은 Creator Hub 에서 설정하며, 상점 UI 는 ID 가 설정되면 `GetProductInfo` 가격을 표시하고 미설정이면 `(예시)` 라벨을 붙인다.
+
+## 출시 체크리스트
+
+코드는 업로드·publish 를 하지 않는다. 아래는 제환이 Studio·Creator Hub 에서 직접 할 일이다.
+
+1. **계정·도구**: Roblox 계정 이메일 인증 → Roblox Studio 설치 → Studio 에 Rojo 플러그인 설치 → 이 폴더에서 `rokit install` 후 `rojo serve`, Studio 플러그인에서 Connect.
+2. **Place 생성·게시**: 새 Place(Baseplate 의 기본 파트는 삭제해도 됨) → File > Publish to Roblox. 공개 범위 설정, **연령 등급 설문(Maturity / Content Maturity)** 작성.
+3. **수익화 상품 생성**: Creator Hub > 해당 경험 > Monetization 에서
+   - 게임 패스 3개(`double_fans`, `auto_collect`, `vip_skin`) 생성·판매 활성화
+   - 개발자 상품 4개(`fans_small`, `fans_large`, `build_boost`, `lucky_draw`) 생성
+   - 발급된 ID 를 `src/shared/Monetization/Config.luau` 의 `id = 0` 자리에 입력(`TODO(제환)` 검색). 가격은 위 가격표(예시)를 참고해 확정.
+4. **Game Settings**
+   - Security: **Enable Studio Access to API Services** 켜기(DataStore — Studio 테스트용)
+   - Avatar: **R15 전용** (DevEx 상향 환율 자격 대비)
+   - Places: 서버 최대 인원 **8명** (`PlotLayout.SLOT_COUNT` 와 일치)
+5. **아이콘·썸네일**: 오리지널 아트로 제작해 업로드(실존 인물·로고·타 IP 금지). 설명에 비제휴 고지 문구 포함.
+6. **DevEx 준비**: 만 13세 이상, Earned Robux 30,000 이상, 인증된 이메일, 실명, 세금 서류(W-8BEN 등), DevEx 포털 초대 수락. 신분증 인증은 Settings > Account Info.
+   - 미국 18+ 상향 환율(0.0054) 자격 대비: Avatar R15 전용 설정 확인.
+7. **출시 전 점검**: Studio Play(Start Server + 2 Players)로 플롯 배정·구매·수집·뽑기·공연·출석 확인, Test Purchase 로 게임 패스·상품 지급 확인(중복 지급 없는지), 모바일 에뮬레이터로 버튼 크기 확인.
+
+## Open questions
+
+판단이 필요했던 부분은 아래처럼 가정하고 진행했다. 바꾸고 싶으면 알려 주면 된다.
+
+1. **브랜치**: 브리프는 `feat/roblox-stage-tycoon` 을 지정했지만, 이 작업 세션은 `claude/roblox-stage-tycoon-4ya5wj` 브랜치로만 push 하도록 설정되어 있어 그 브랜치에 커밋·push 했다. 필요하면 같은 커밋을 `feat/roblox-stage-tycoon` 로 옮기면 된다.
+2. **ProfileStore 대신 자체 `SessionStore`**: 같은 원리(세션 락·락 상실 감지)를 최소 구현하고 목으로 테스트했다. Wally 의존성을 줄이기 위한 선택. ProfileStore 로 바꿀 경우 `PlayerDataService` 만 교체하면 된다.
+3. **TestEZ 실행**: 실제 TestEZ 0.4.1 을 `tests/vendor/testez` 에 그대로 두고, Lune 에서 가상 DataModel(`tests/lib/VirtualGame.luau`)로 instance 방식 `require` 를 흉내 내 실행한다. Studio 에서는 `test.project.json` + Wally 의 TestEZ 로도 같은 스펙을 돌릴 수 있다.
+4. **Selene std**: 이 작업 환경에서는 Roblox API 덤프를 받을 수 없어 `selene generate-roblox-std` 대신 `roblox_lite.yml`(selene 기본 roblox_base + `game`/`Enum` 등 any 처리)을 저장소에 넣었다. 네트워크가 되는 곳에서는 `std = "roblox+testez"` 로 바꾸면 더 엄격한 검사가 된다.
+5. **타입 검사**: `luau-lsp`/`luau-analyze` 를 이 환경에 설치할 수 없어 `--!strict` 타입 검사는 CI 에 넣지 못했다. Studio 스크립트 분석 창 또는 luau-lsp 로 한 번 확인 필요.
+6. **Roblox 런타임 코드 검증 범위**: Services·클라이언트 UI 는 헤드리스로 실행할 수 없어 코드 리뷰와 빌드(`rojo build`)까지만 확인했다. Studio 플레이 테스트가 필요하다.
+7. **밸런스 수치**: 건물 가격·리버스·뽑기 확률·보상 계산식은 모두 예시 데이터. 탐욕적 구매 시뮬레이션 기준 소극장 ≈7분, 콘서트홀 ≈32분, 아레나 ≈87분, 돔 ≈2시간 20분(배수 없이, 계속 수집할 때).
+8. **서버 정원 8명**: 플롯 8칸. 늘리려면 `PlotLayout.SLOT_COUNT` 와 Studio 의 Max Players 를 같이 바꾼다.
+9. **즉시 건설 상품을 건설 중이 아닐 때 산 경우**: 손해가 없도록 팬 묶음(소)로 대체 지급한다. 상점 버튼은 항상 활성(가격 표시)이라 이 경로가 필요했다.
+10. **Premium 혜택 +10%**: 브리프 예시 그대로. 페이투윈을 피하려고 게임 패스(2배)와 곱해지는 정도만 둔다.
+11. **합동 공연 판정**: "같은 서버의 Roblox 친구가 30초 안에 공연" 으로 정의했다(파티/그룹 기능 없이 구현 가능한 최소 규칙).
+12. **오프라인 보상**: 최대 8시간 × 25%. 재방문 동기와 인플레이션 사이의 임의 값.
+13. **firebase.json**: 저장소 루트가 Firebase Hosting `public: "."` 이라 다음 배포 때 게임 소스가 웹에 올라가지 않도록 `ignore` 에 `roblox/**` 를 추가했다(배포는 하지 않음).
+14. **CI**: GitHub Actions 워크플로는 추가하지 않고 `scripts/ci.sh` 만 두었다(기존 배포 워크플로와 섞이지 않게). 필요하면 Rokit 설치 후 이 스크립트를 부르는 잡을 추가하면 된다.

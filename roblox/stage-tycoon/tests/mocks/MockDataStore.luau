@@ -1,4 +1,5 @@
 --[[
+	예시 데이터: 이 목이 다루는 값은 모두 테스트용 예시 데이터다.
 	DataStore / OrderedDataStore 목. Roblox 처럼 값을 복사해 저장하고,
 	failNext 로 다음 N 번의 호출을 실패시켜 재시도 경로를 테스트한다.
 ]]
