@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-LINT_PATHS=(src tests/specs tests/mocks)
+LINT_PATHS=(src tests/specs tests/mocks tests/sim)
 FORMAT_PATHS=(src tests)
 
 if [[ "${1:-}" == "--fix" ]]; then
@@ -32,6 +32,9 @@ echo "== luau-lsp (strict type check)"
 
 echo "== Lune + TestEZ (unit tests)"
 lune run tests/run_tests.luau
+
+echo "== 밸런스 시뮬레이션 (첫 10분 목표)"
+lune run scripts/balance.luau > /dev/null
 
 echo "== Rojo build"
 mkdir -p build

@@ -22,6 +22,9 @@
 				},
 				"Mocks": {
 					"$path": "tests/mocks"
+				},
+				"Sim": {
+					"$path": "tests/sim"
 				}
 			}
 		}

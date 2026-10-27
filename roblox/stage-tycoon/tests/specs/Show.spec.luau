@@ -37,9 +37,10 @@ return function()
 		end)
 
 		it("computes rewards from income, power, stage tier and bonus", function()
-			-- (10*30 + 50) * (1 + 0.1*10) * 2 * 1.2 = 350 * 2 * 2 * 1.2
-			expect(Show.reward(10, 10, 2, 1.2)).to.equal(1680)
-			expect(Show.reward(0, 0, 0)).to.equal(50)
+			-- (10*30 + 20) * (1 + 0.1*10) * 1.25 * 1.2 = 320 * 2 * 1.25 * 1.2
+			expect(Show.reward(10, 10, 2, 1.2)).to.equal(960)
+			expect(Show.stageFactor(5)).to.equal(2)
+			expect(Show.reward(0, 0, 0)).to.equal(20)
 		end)
 	end)
 end

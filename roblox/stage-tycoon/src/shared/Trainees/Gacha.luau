@@ -21,7 +21,11 @@ Gacha.POOLS = {
 Gacha.STANDARD_COST_SECONDS = 120
 Gacha.STANDARD_COST_MIN = 200
 
-function Gacha.standardCost(perSecond: number): number
+-- ownedCount 가 0 이면(첫 연습생) 무료: 첫 공연까지 걸리는 시간을 줄인다(Phase 3 밸런스).
+function Gacha.standardCost(perSecond: number, ownedCount: number?): number
+	if ownedCount == 0 then
+		return 0
+	end
 	return math.max(Gacha.STANDARD_COST_MIN, math.floor(perSecond * Gacha.STANDARD_COST_SECONDS))
 end
 

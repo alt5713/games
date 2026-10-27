@@ -37,7 +37,11 @@ local function perSecond(player: Player, profile: any): number
 end
 
 function TraineeService.drawCost(player: Player, profile: any): number
-	return Gacha.standardCost(perSecond(player, profile))
+	local ownedCount = 0
+	for _ in profile.trainees do
+		ownedCount += 1
+	end
+	return Gacha.standardCost(perSecond(player, profile), ownedCount)
 end
 
 local function announce(player: Player, pool: string, id: string, result: string, level: number)

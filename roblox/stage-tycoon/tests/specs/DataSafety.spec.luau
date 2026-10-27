@@ -189,8 +189,9 @@ return function()
 			state.owned.conveyor_basic = true
 			state.owned.dropper_speaker = true
 			state.owned.upgrade_mirror = true
-			state.fans = 350
-			-- 같은 틱에 두 요청: 두 번째는 잔액 부족으로 거절돼야 한다.
+			local cost = require(ReplicatedStorage.Shared.Config.Buildings).byId.dropper_dance.cost
+			state.fans = cost + 50
+			-- 같은 틱에 두 요청: 두 번째는 이미 보유(또는 잔액 부족)로 거절돼야 한다.
 			expect((BuildRules.purchase(state, "dropper_dance", 0))).to.equal(true)
 			expect((BuildRules.purchase(state, "dropper_dance", 0))).to.equal(false)
 			expect(state.fans).to.equal(50)
