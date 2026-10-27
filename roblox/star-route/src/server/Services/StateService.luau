@@ -59,11 +59,16 @@ function StateService.init()
 end
 
 function StateService.start()
+	-- 퇴장한 플레이어 항목이 다시 생기지 않게(퇴장 뒤에 오는 dirty 무시)
 	Bus.dirty:connect(function(player: Player)
-		dirty[player] = true
+		if player.Parent ~= nil then
+			dirty[player] = true
+		end
 	end)
 	Bus.profileLoaded:connect(function(player: Player)
-		dirty[player] = true
+		if player.Parent ~= nil then
+			dirty[player] = true
+		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		dirty[player] = nil

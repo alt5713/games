@@ -121,7 +121,8 @@
 		"Workspace": {
 			"$properties": {
 				"Gravity": 196.2,
-				"FallenPartsDestroyHeight": -400
+				"FallenPartsDestroyHeight": -400,
+				"StreamingEnabled": false
 			}
 		}
 	}

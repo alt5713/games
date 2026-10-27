@@ -42,16 +42,21 @@ end
 
 local function completeWarp(player: Player, force: boolean)
 	local profile = DataService.get(player)
-	local state = ShipService.warpState(player)
-	if profile == nil or state.target == nil then
+	local state = ShipService.peekWarp(player)
+	if profile == nil or state == nil or state.target == nil then
 		return
 	end
 	local now = if force then math.huge else os.clock()
+	local wasTarget = state.target
 	local arrived = Actions.completeWarp(profile, state, now, PlayerContext.build(player))
 	if arrived then
 		ShipService.finishWarp(player, arrived)
 		NetService.notify(player, "msg.warped", { zoneId = arrived })
 		NetService.effect(player, "warp", nil, {})
+		Bus.dirty:fire(player)
+	elseif wasTarget ~= nil and state.target == nil then
+		-- 워프 상태는 끝났는데 도착 처리가 실패: 배가 묶인 채 남지 않게 지금 성계로 풀어 준다
+		ShipService.finishWarp(player, profile.zones.current)
 		Bus.dirty:fire(player)
 	end
 end

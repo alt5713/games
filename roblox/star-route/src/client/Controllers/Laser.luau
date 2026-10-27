@@ -270,6 +270,12 @@ local function updateBeams()
 			end
 			if targetPart and muzzle then
 				alive[model] = true
+				local old = beams[model]
+				if old and old.attachment.Parent == nil then
+					-- 이전 목표(바위)가 사라지며 붙어 있던 Attachment 도 지워졌다 → 새로 만든다
+					old.beam:Destroy()
+					beams[model] = nil
+				end
 				local entry = beams[model]
 				if entry == nil then
 					local attachment = Instance.new("Attachment")
@@ -340,8 +346,13 @@ function Laser.start()
 	task.spawn(function()
 		while true do
 			task.wait(0.1)
-			updateTarget()
-			updateBeams()
+			local ok, err = pcall(function()
+				updateTarget()
+				updateBeams()
+			end)
+			if not ok then
+				warn("[Laser] " .. tostring(err))
+			end
 		end
 	end)
 end

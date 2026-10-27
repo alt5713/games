@@ -49,7 +49,9 @@ if [[ ! -f "$DEFS" ]]; then
 	curl -sSLf -o "$DEFS" "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/$LUAU_LSP_VERSION/scripts/globalTypes.d.luau"
 fi
 rojo sourcemap default.project.json --output build/sourcemap.json > /dev/null
-if luau-lsp analyze --definitions="$DEFS" --sourcemap=build/sourcemap.json src 2>&1 | grep -E "(Type|Syntax)Error"; then
+# luau-lsp 는 오류가 있으면 0 이 아닌 값으로 끝나므로(pipefail) 결과를 파일로 받은 뒤 검사한다
+luau-lsp analyze --definitions="$DEFS" --sourcemap=build/sourcemap.json src > build/types.log 2>&1 || true
+if grep -E "(Type|Syntax)Error" build/types.log; then
 	echo "타입 오류가 있습니다." >&2
 	exit 1
 fi

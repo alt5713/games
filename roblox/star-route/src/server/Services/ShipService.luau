@@ -316,6 +316,11 @@ function ShipService.warpState(player: Player): WarpRoute.State
 	return state
 end
 
+-- 새로 만들지 않고 읽기만(퇴장한 플레이어 항목이 다시 생기지 않게)
+function ShipService.peekWarp(player: Player): WarpRoute.State?
+	return warps[player]
+end
+
 function ShipService.isWarping(player: Player): boolean
 	local state = warps[player]
 	return state ~= nil and WarpRoute.isWarping(state)
@@ -476,6 +481,10 @@ local function checkMovement(player: Player, record: Record, maxSpeed: number)
 		end
 		return
 	end
+	if verdict == "suspicious" then
+		-- 기준 위치를 옮기지 않는다: "순간이동 → 잠깐 쉬기"를 반복해도 거리가 쌓여 3번째에 되돌린다
+		return
+	end
 	record.lastPos = pos
 	if verdict == "ok" then
 		record.lastGood = record.hull.CFrame
@@ -498,9 +507,16 @@ end
 
 function ShipService.start()
 	Bus.profileLoaded:connect(function(player: Player)
-		if player.Character then
-			placeCharacterOnDeck(player)
-			ShipService.spawn(player)
+		local character = player.Character
+		if character then
+			task.spawn(function()
+				character:WaitForChild("HumanoidRootPart", 5)
+				if player.Parent == nil or records[player] ~= nil then
+					return
+				end
+				placeCharacterOnDeck(player)
+				ShipService.spawn(player)
+			end)
 		end
 		player.CharacterAdded:Connect(function()
 			task.wait(0.3)
@@ -524,7 +540,10 @@ function ShipService.start()
 			record.model:Destroy()
 			records[player] = nil
 		end
-		warps[player] = nil
+		-- 퇴장 처리(워프 도착 처리)가 먼저 끝나도록 한 박자 늦게 지운다
+		task.defer(function()
+			warps[player] = nil
+		end)
 	end)
 	task.spawn(function()
 		while true do

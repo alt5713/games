@@ -168,8 +168,13 @@ function Tutorial.start()
 	task.spawn(function()
 		while true do
 			task.wait(0.3)
-			update()
-			checkGate()
+			local ok, err = pcall(function()
+				update()
+				checkGate()
+			end)
+			if not ok then
+				warn("[Tutorial] " .. tostring(err))
+			end
 		end
 	end)
 end

@@ -39,6 +39,8 @@ local body: ScrollingFrame
 local current: string? = nil
 local confirmKey: string? = nil
 local confirmAt = 0
+local lastTouch = 0 -- 창을 누르거나 스크롤한 시각(그동안은 다시 그리지 않음: 탭·드래그가 끊기지 않게)
+local pendingRedraw = false
 
 local function row(height: number?): Frame
 	return Make.new("Frame", {
@@ -579,6 +581,16 @@ local function redraw()
 	if current == nil or state == nil then
 		return
 	end
+	if os.clock() - lastTouch < 1.5 then
+		if not pendingRedraw then
+			pendingRedraw = true
+			task.delay(1.6, function()
+				pendingRedraw = false
+				redraw()
+			end)
+		end
+		return
+	end
 	local keepScroll = body.CanvasPosition
 	Make.clear(body)
 	Make.list(6).Parent = body
@@ -595,6 +607,7 @@ function Menus.open(name: string)
 	title.Text = Strings.get(TITLES[name])
 	window.Visible = true
 	body.CanvasPosition = Vector2.zero
+	lastTouch = 0
 	redraw()
 	if name == "starmap" then
 		local state = Store.state
@@ -653,6 +666,12 @@ function Menus.mount(screen: ScreenGui)
 		BorderSizePixel = 0,
 		Parent = window,
 	})
+	window.InputBegan:Connect(function()
+		lastTouch = os.clock()
+	end)
+	body:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		lastTouch = os.clock()
+	end)
 end
 
 function Menus.start()

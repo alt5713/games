@@ -277,21 +277,29 @@ function Hud.start()
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
-			local seated = Flight.isSeated()
-			local state = Store.state
-			local ship = Flight.myShip()
-			local inLaunch = state ~= nil and not state.tutorial.done and state.tutorial.stepId == "launch"
-			refs.board.Visible = not seated and not inLaunch and ship ~= nil
-			local warping = ship and ship:GetAttribute("Warping")
-			refs.warp.Visible = type(warping) == "string"
-			if type(warping) == "string" then
-				refs.warp.Text = Strings.get("ui.warping") .. " → " .. Text.zoneName(warping)
-			end
-			if (Store :: any).raid then
-				Hud.renderRaid((Store :: any).raid)
+			local ok, err = pcall(Hud.tick :: any)
+			if not ok then
+				warn("[Hud] " .. tostring(err))
 			end
 		end
 	end)
+end
+
+-- 0.25초마다: 탑승 버튼·워프 표시·해적 막대
+function Hud.tick()
+	local seated = Flight.isSeated()
+	local state = Store.state
+	local ship = Flight.myShip()
+	local inLaunch = state ~= nil and not state.tutorial.done and state.tutorial.stepId == "launch"
+	refs.board.Visible = not seated and not inLaunch and ship ~= nil
+	local warping = ship and ship:GetAttribute("Warping")
+	refs.warp.Visible = type(warping) == "string"
+	if type(warping) == "string" then
+		refs.warp.Text = Strings.get("ui.warping") .. " → " .. Text.zoneName(warping)
+	end
+	if (Store :: any).raid then
+		Hud.renderRaid((Store :: any).raid)
+	end
 end
 
 return Hud

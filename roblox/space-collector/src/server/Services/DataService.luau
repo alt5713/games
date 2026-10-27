@@ -120,9 +120,10 @@ local function release(player: Player)
 	if session == nil then
 		return
 	end
+	-- 퇴장과 서버 종료가 겹쳐도 한 번만 저장·해제한다
+	sessions[player] = nil
 	Bus.playerLeaving:fire(player)
 	SessionStore.save(store, session, true)
-	sessions[player] = nil
 end
 
 function DataService.start()

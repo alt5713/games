@@ -14,7 +14,7 @@
 | 항목 | 상태 |
 |---|---|
 | `rojo build` | ✅ 성공 (`build/space-collector.rbxl`) |
-| Lune + TestEZ 헤드리스 테스트 | ✅ **183개 통과** (A 게임 152 + C 를 위해 추가한 엔진 확장 31: 시세·압력 채굴·워프·계약) |
+| Lune + TestEZ 헤드리스 테스트 | ✅ **184개 통과** (A 게임 152 + C 를 위해 추가한 엔진 확장 32: 시세·압력 채굴·워프·계약·연타 킥 완화) |
 | Lune 스모크(실제 Roblox API 덤프로 월드·배 5종·수집물 14종·거대 잔해·UI 조립) | ✅ 5개 검사 통과 |
 | Selene / StyLua / 컴파일 검사 | ✅ 오류·경고 0 |
 | **Roblox Studio 실제 플레이** | ⚠️ **아직 못 해 봄.** 이 작업 환경에 Studio가 없습니다. 물리 조종감, 네트워크, DataStore, 결제 창은 아래 4절 체크리스트로 직접 확인해야 합니다. |
@@ -122,7 +122,7 @@ roblox/space-collector/
    ├─ check_compile.luau       전체 소스 컴파일 검사
    ├─ lib/VirtualGame.luau     Rojo 규칙으로 가상 DataModel 마운트
    ├─ mocks/                   MockDataStore, MockMarketplace
-   ├─ specs/                   *.spec.luau (15개 파일, 183개 테스트)
+   ├─ specs/                   *.spec.luau (15개 파일, 184개 테스트)
    └─ vendor/testez            TestEZ 0.4.1 사본 (Apache-2.0, LICENSE 포함)
 ```
 

@@ -35,6 +35,8 @@ local guard = RemoteGuard.new({
 		warn(("[NetService] kicking %d after %d violations"):format(player.UserId, count))
 		player:Kick("비정상적인 요청이 너무 많아요. (Too many invalid requests.)")
 	end,
+	-- 연타(레이트 리밋에 걸린 요청)는 1분에 1,200번(초당 20번 꾸준히)을 넘을 때만 킥. 이상한 인자는 60번
+	rateAbuseThreshold = 1200,
 })
 
 function NetService.init()

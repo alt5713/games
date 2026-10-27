@@ -44,6 +44,16 @@ for _, className in { "TextButton", "ImageButton" } do
 		end)
 	end
 end
+for _, className in { "Frame", "ScrollingFrame" } do
+	for _, eventName in { "InputBegan", "InputEnded" } do
+		roblox.implementProperty(className, eventName, function()
+			return event()
+		end)
+	end
+	roblox.implementMethod(className, "GetPropertyChangedSignal", function()
+		return event()
+	end)
+end
 
 local playerGui = roblox.Instance.new("Folder")
 playerGui.Name = "PlayerGui"
