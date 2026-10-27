@@ -17,4 +17,9 @@ function PlotLayout.slotPosition(slot: number): Vector3
 	return Vector3.new(col * step - offsetX, 0, row * step)
 end
 
+-- 리더보드 보드 위치: 첫째 줄과 둘째 줄 플롯 사이 통로 가운데
+function PlotLayout.boardPosition(): Vector3
+	return Vector3.new(0, 9, PlotLayout.PLOT_SIZE / 2 + PlotLayout.GAP / 2)
+end
+
 return PlotLayout

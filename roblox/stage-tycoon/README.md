@@ -55,6 +55,7 @@ tests/vendor/testez                         TestEZ 0.4.1 사본 (Roblox/testez@2
 - [x] Phase 4 — 수익화: 게임 패스 캐시, ProcessReceipt 중복 방지, Premium 혜택·멤버십 변경
 - [x] Phase 5 — 연습생 NPC 수집·확률표(공개)·공연 이벤트
 - [x] Phase 6 — 클라이언트 UI: HUD·상점·연습생·출석·리버스·정보, 모바일 버튼, 세션 목표
+- [x] Phase 7 — 소셜: 합동 공연 보너스, 리더보드(OrderedDataStore), leaderstats
 
 ## 게임 구조
 
@@ -156,3 +157,9 @@ ProfileStore 의존성 대신 같은 원리의 최소 구현 `src/server/Lib/Ses
 - 접근성: 고대비 색, 등급은 색 + 글자 병기, 큰 글씨(`UITextSizeConstraint` 최소 12).
 - 뷰 모델(`UI/HudModel`, `Trainees/OddsView`)은 공유 모듈로 분리해 헤드리스 테스트.
 - 출석: UTC 자정 기준, 연속 출석 7일 주기(7일차 ×3). 세션 목표: 접속 후 5/15/30/60분에 자동 보너스 — Premium Payouts 체류 시간 확대용.
+
+### 소셜 (Phase 7)
+
+- **합동 공연**: 같은 서버의 친구가 30초 안에 공연했다면 친구 1명당 +10%(최대 3명, +30%). 친구 여부는 입장 시 `IsFriendsWith` 로 한 번 조회해 캐시. 친구가 공연하면 "30초 안에 공연하면 보너스" 알림, HUD 에 현재 보너스 표시.
+- **리더보드**: `LeaderboardTotalFans_v1` OrderedDataStore 에 누적 팬(`lifetimeFans`)을 2분마다·퇴장 시 기록(값이 바뀐 경우만). OrderedDataStore 는 정수만 받으므로 `floor(log10(팬) × 1e9) + 1` 로 인코딩(순서 보존, 1e308 까지). 플롯 사이 통로의 양면 보드에 상위 10명 표시.
+- **leaderstats**: 플레이어 목록에 팬(축약 문자열)·리버스 횟수.

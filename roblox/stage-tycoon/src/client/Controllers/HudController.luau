@@ -225,7 +225,9 @@ function HudController.build(screen: ScreenGui)
 			barText.Text = model.collectorText
 			collect.Visible = true
 		end
-		status.Text = model.construction or ""
+		local joint = snapshot.jointBonusPercent or 0
+		status.Text = model.construction
+			or (if joint > 0 then t("ui.joint_bonus", { percent = joint }) else "")
 		rebirthText.Text = model.rebirthText
 		Components.setEnabled(rebirthConfirm, model.rebirthReady)
 		rebirthButton.BackgroundColor3 = if model.rebirthReady then Theme.Warn else Theme.PanelLight

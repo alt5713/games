@@ -70,7 +70,31 @@ local function buildPlot(slot: number): Model
 	return model
 end
 
+local function buildGround()
+	local rows = math.ceil(PlotLayout.SLOT_COUNT / PlotLayout.COLUMNS)
+	local step = PlotLayout.PLOT_SIZE + PlotLayout.GAP
+	local ground = Instance.new("Part")
+	ground.Name = "Ground"
+	ground.Anchored = true
+	ground.Size = Vector3.new(PlotLayout.COLUMNS * step + 80, 1, rows * step + 80)
+	ground.Position = Vector3.new(0, -0.6, (rows - 1) * step / 2)
+	ground.Material = Enum.Material.Pavement
+	ground.Color = Color3.fromRGB(90, 85, 110)
+	ground.Parent = Workspace
+
+	-- 플롯 배정 전·실패 시를 위한 로비 스폰 (리더보드 앞 통로)
+	local lobby = Instance.new("SpawnLocation")
+	lobby.Name = "LobbySpawn"
+	lobby.Anchored = true
+	lobby.Neutral = true
+	lobby.Size = Vector3.new(8, 1, 8)
+	lobby.Position = PlotLayout.boardPosition() * Vector3.new(1, 0, 1) + Vector3.new(0, 0.5, 6)
+	lobby.Color = Color3.fromRGB(255, 120, 190)
+	lobby.Parent = Workspace
+end
+
 function PlotService.init()
+	buildGround()
 	plotFolder = Instance.new("Folder")
 	plotFolder.Name = "Plots"
 	plotFolder.Parent = Workspace
