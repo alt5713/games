@@ -11,13 +11,13 @@ local Items = require(script.Parent.Items)
 local Stations = require(script.Parent.Stations)
 
 local IMPACT = {
-	common = 0.006,
-	uncommon = 0.01,
-	rare = 0.025,
-	epic = 0.05,
-	legendary = 0.1,
+	common = 0.002,
+	uncommon = 0.004,
+	rare = 0.012,
+	epic = 0.03,
+	legendary = 0.06,
 }
-local GOOD_IMPACT = 0.012
+local GOOD_IMPACT = 0.008
 
 local items: { [string]: DynamicMarket.ItemRule } = {}
 for _, def in Items.list do

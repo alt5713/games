@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-LINT_PATHS=(src tests/specs)
+LINT_PATHS=(src tests/specs tests/balance)
 FORMAT_PATHS=(src tests)
 ENGINE_DIR=../space-collector
 
@@ -64,6 +64,10 @@ mkdir -p build
 
 echo "== Lune + TestEZ (C 게임 테스트)"
 lune run tests/run_tests.luau
+
+echo "== 밸런스 시뮬레이션 (첫 15분, 결과: build/balance.md)"
+lune run scripts/simulate.luau 25 15 > build/balance.md
+grep "두더지호" build/balance.md | head -1
 
 echo "== 공통 엔진 회귀 검사 (A 게임 + 엔진 확장: 포맷·린트·테스트·스모크·빌드)"
 "$ENGINE_DIR/scripts/ci.sh" > build/engine-ci.log 2>&1 || { cat build/engine-ci.log; exit 1; }

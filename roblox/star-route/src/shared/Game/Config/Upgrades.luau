@@ -11,12 +11,12 @@
 local Types = require(script.Parent.Parent.Parent.Engine.Types)
 
 local list: { Types.UpgradeAxis } = {
-	{ id = "power", nameKey = "upgrade.power", maxLevel = 25, baseCost = 90, growth = 1.33, perLevel = 0.2 },
+	{ id = "power", nameKey = "upgrade.power", maxLevel = 25, baseCost = 60, growth = 1.33, perLevel = 0.2 },
 	{
 		id = "capacity",
 		nameKey = "upgrade.capacity",
 		maxLevel = 25,
-		baseCost = 70,
+		baseCost = 50,
 		growth = 1.3,
 		perLevel = 6,
 	},
@@ -24,7 +24,7 @@ local list: { Types.UpgradeAxis } = {
 		id = "radius",
 		nameKey = "upgrade.radius",
 		maxLevel = 25,
-		baseCost = 50,
+		baseCost = 35,
 		growth = 1.27,
 		perLevel = 1.5,
 	},

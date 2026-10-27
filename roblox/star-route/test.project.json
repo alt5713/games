@@ -32,6 +32,9 @@
 				},
 				"Mocks": {
 					"$path": "../space-collector/tests/mocks"
+				},
+				"Balance": {
+					"$path": "tests/balance"
 				}
 			}
 		}

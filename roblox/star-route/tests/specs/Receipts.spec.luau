@@ -11,6 +11,7 @@ return function()
 	local Game = ReplicatedStorage.Shared.Game
 	local Actions = require(Game.Actions)
 	local Monetization = require(Game.Config.Monetization)
+	local Ships = require(Game.Config.Ships)
 	local H = require(ServerStorage.Tests.Specs.Helpers)
 
 	local IDS = { fuel_refill = 1001, credits_pack = 1002, market_intel = 1003 }
@@ -173,7 +174,7 @@ return function()
 			for _ = 1, 10 do
 				Actions.buyUpgrade(p, "power")
 			end
-			expect(p.upgrades.power).to.equal(5) -- sparrow cap
+			expect(p.upgrades.power).to.equal(Ships.byId.sparrow.upgradeCap)
 		end)
 	end)
 end
