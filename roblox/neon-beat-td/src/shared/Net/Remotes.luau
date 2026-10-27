@@ -22,7 +22,7 @@ Remotes.Events = {
 	"ClaimQuest", -- (questId: string)
 	"ClaimDaily", -- ()
 	"PromptPurchase", -- (kind: "pass"|"product"|"premium", key: string)
-	"SetLanguage", -- (lang: string)
+	"SetSetting", -- (key: "lang"|"reducedMotion"|"textScale", value)
 	-- 서버 → 클라이언트
 	"Snapshot", -- 매치 상태 (buffer)
 	"MatchEvent", -- 단발 이벤트 (웨이브 시작/종료, 결과)

@@ -1,0 +1,121 @@
+--!strict
+-- 유닛 선택 패널: 업그레이드(비용) / 판매(환급) / 타겟팅 전환. 내 유닛만 조작 가능(서버도 검증).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Targeting = require(ReplicatedStorage.Shared.Units.Targeting)
+local Theme = require(ReplicatedStorage.Shared.UI.Theme)
+local UnitDefs = require(ReplicatedStorage.Shared.Units.UnitDefs)
+local Make = require(script.Parent.Parent.UI.Make)
+local Net = require(script.Parent.Parent.Net)
+local Root = require(script.Parent.Parent.UI.Root)
+local Store = require(script.Parent.Parent.Store)
+local Placement = require(script.Parent.Placement)
+local UnitRenderer = require(script.Parent.UnitRenderer)
+
+local UnitPanel = {}
+
+local panel = Make.panel({
+	Name = "UnitPanel",
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -12, 1, -130),
+	Size = UDim2.fromOffset(260, 250),
+	Visible = false,
+	Parent = Root.gui,
+})
+Make.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = panel })
+local title = Make.label({ Size = UDim2.new(1, 0, 0, 30), Parent = panel })
+local upgradeBtn = Make.button({ Size = UDim2.new(1, 0, 0, 48), Parent = panel })
+local sellBtn = Make.button({ Size = UDim2.new(1, 0, 0, 48), Parent = panel })
+local targetBtn = Make.button({ Size = UDim2.new(1, 0, 0, 48), Parent = panel })
+local closeBtn = Make.button({ Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.panel, Parent = panel })
+
+local function selectedUnit()
+	local id = Store.get("selectedUnitId")
+	if not id then
+		return nil
+	end
+	for _, u in Store.get("units") do
+		if u.id == id then
+			return u
+		end
+	end
+	return nil
+end
+
+local function render()
+	local u = selectedUnit()
+	panel.Visible = u ~= nil
+	if not u then
+		return
+	end
+	local def = UnitDefs.byId[u.defId]
+	local lang = Store.get("lang")
+	local name = if u.evolved then def.evoName[lang] or def.evoName.en else def.name[lang] or def.name.en
+	title.Text = name .. " " .. Store.t("unit.level", { n = u.level })
+	title.TextColor3 = Theme.rarity[def.rarity]
+	local mine = u.ownerId == Players.LocalPlayer.UserId
+	local nextLevel = def.levels[u.level + 1]
+	upgradeBtn.Text = if nextLevel then "⬆ " .. Store.t("unit.upgrade", { cost = nextLevel.cost }) else Store.t("unit.maxLevel")
+	sellBtn.Text = "💰 " .. Store.t("unit.sell", { refund = UnitDefs.sellValue(def, u.level) })
+	targetBtn.Text = "🎯 " .. Store.t("target." .. u.targeting)
+	for _, b in { upgradeBtn, sellBtn, targetBtn } do
+		b.Visible = mine
+	end
+	upgradeBtn.Active = nextLevel ~= nil
+	closeBtn.Text = Store.t("menu.close")
+end
+
+function UnitPanel.init()
+	upgradeBtn.Activated:Connect(function()
+		local u = selectedUnit()
+		if u then
+			Net.fire("UpgradeUnit", u.id)
+		end
+	end)
+	sellBtn.Activated:Connect(function()
+		local u = selectedUnit()
+		if u then
+			Net.fire("SellUnit", u.id)
+			Store.set("selectedUnitId", nil)
+		end
+	end)
+	targetBtn.Activated:Connect(function()
+		local u = selectedUnit()
+		if u then
+			local i = table.find(Targeting.MODES, u.targeting) or 0
+			Net.fire("SetTargeting", u.id, Targeting.MODES[i % #Targeting.MODES + 1])
+		end
+	end)
+	closeBtn.Activated:Connect(function()
+		Store.set("selectedUnitId", nil)
+	end)
+	Store.on("units", render)
+	Store.on("selectedUnitId", render)
+	Store.on("lang", render)
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or Placement.isActive() or Store.get("match") == nil then
+			return
+		end
+		local t = input.UserInputType
+		if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
+			return
+		end
+		local camera = workspace.CurrentCamera
+		local ray = camera:ScreenPointToRay(input.Position.X, input.Position.Y)
+		params.FilterDescendantsInstances = { UnitRenderer.folder() }
+		local hit = workspace:Raycast(ray.Origin, ray.Direction * 600, params)
+		local model = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+		local id = model and model:GetAttribute("UnitId")
+		if id then
+			Store.set("selectedUnitId", id)
+		end
+	end)
+end
+
+return UnitPanel

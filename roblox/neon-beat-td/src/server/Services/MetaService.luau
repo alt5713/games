@@ -125,12 +125,13 @@ function MetaService.init(d: Deps)
 		MetaService.push(player)
 	end)
 
-	RemoteService.on("SetLanguage", function(player: Player, lang: any)
-		if Strings.isLang(lang) then
-			deps.data:update(player.UserId, function(data)
-				data.settings.lang = lang
-				return true
-			end)
+	RemoteService.on("SetSetting", function(player: Player, key: any, value: any)
+		local changed = false
+		deps.data:update(player.UserId, function(data)
+			changed = Profile.applySetting(data, key, value)
+			return changed
+		end)
+		if changed then
 			MetaService.push(player)
 		end
 	end)

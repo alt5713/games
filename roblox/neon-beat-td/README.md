@@ -14,7 +14,7 @@
 | 3 | 유닛 배치·사거리·타겟팅·업그레이드 (서버 권위) | ✅ |
 | 4 | 저장·인벤토리·소환(확률 공개)·진화 | ✅ |
 | 5 | 수익화: Game Pass / Developer Product / Premium | ✅ |
-| 6 | 클라이언트 UI: 배치 프리뷰, HUD, 상점, 모바일 | ⏳ |
+| 6 | 클라이언트 UI: 배치 프리뷰, HUD, 상점, 모바일 | ✅ |
 | 7 | 맵 3개, 하드·무한 모드, 일일 퀘스트 | ⏳ |
 | 8 | 보안·성능 (적 200체), 익스플로잇 점검 | ⏳ |
 | 9 | 셀프 리뷰 및 개선 | ⏳ |
@@ -153,6 +153,19 @@ roblox/neon-beat-td/
 - `server/Services/MonetizationService.luau`: `ProcessReceipt` **단일 등록**(두 번째 등록은 assert), `UserOwnsGamePassAsync` 결과 캐시(실패 시 재시도 후 미소유 처리), `PromptGamePassPurchaseFinished` 로 캐시 갱신, `PlayerMembershipChanged` 처리, `PromptPremiumPurchase` 버튼 지원, 구매 요청 검증.
 - 혜택: 2배속(매치 전체), 유닛 슬롯 +2, 2배 보석(매치 보상). **Premium: 보석 +10%** (전투력에 영향 없음).
 - Premium Payouts 대비: 무한 모드·일일 퀘스트·출석 보상·플레이 시간 퀘스트로 체류 시간을 늘린다 (Phase 7).
+
+### 클라이언트 UI (Phase 6, `src/client`)
+
+- 모든 UI 는 코드로 생성(ScreenGui + `UI/Make`), 문구는 `Strings` 키로만 → 설정에서 한국어/English 즉시 전환.
+- **배치 프리뷰** (`Controllers/Placement`): 반투명 유닛 + 사거리 원. 가능/불가를 색 + ✓/✕ 기호 + 사유 문구로 함께 표시(색각 이상 배려). 서버와 같은 `Placement.validate` 사용(`shared/Match/PlacementPreview`).
+  - PC: 숫자키로 슬롯 선택, 클릭 배치, Shift+클릭 연속 배치, 우클릭/Q/Esc 취소.
+  - 모바일: 탭으로 위치 선택 → 큰 "배치/취소" 버튼.
+- **웨이브 HUD** (`Controllers/Hud`): 웨이브 n/총, 라이프, 볼트, 몬스터 수, 다음 웨이브(조기 시작 보너스)/인터미션 카운트다운, 배속(패스 없으면 구매 안내), 부활 창(15초), 결과 화면.
+- **유닛 패널**: 업그레이드 비용·판매 환급액·타겟팅 전환. 남의 유닛은 정보만 표시.
+- **메뉴**: 상점(패스·상품·Premium 버튼, "가격은 예시 데이터" 안내) / 소환(**확률표 상시 표시**, 천장 남은 횟수) / 유닛(장착·진화 조건) / 퀘스트 / 설정(언어·움직임 줄이기·글자 크기, 비제휴 고지).
+- **렌더링**: 적은 서버가 보낸 경로상 거리로 클라이언트가 위치 계산 + 외삽 보간, 파트 풀 + `BulkMoveTo`. 보스만 HP 바.
+- **모바일 대응**: `shared/UI/Layout` — 1280×720 기준 UIScale(0.7~1.4, 글자 크기 설정 반영), 핫바는 터치 최소 48px 보장, 좁으면 2줄. 테스트로 검증.
+- **접근성**: `shared/UI/Theme` 텍스트/배경 대비 4.5:1 이상을 테스트로 검증, 움직임 줄이기 옵션.
 
 ## 가격표 (예시 데이터)
 

@@ -86,6 +86,28 @@ function Profile.recordPurchase(data: Data, purchaseId: string)
 	end
 end
 
+-- 클라이언트가 바꿀 수 있는 설정 (검증 포함). 반환: 변경 여부
+Profile.TEXT_SCALES = { 0.9, 1, 1.2, 1.4 }
+function Profile.applySetting(data: Data, key: any, value: any): boolean
+	if key == "lang" then
+		if value == "ko" or value == "en" then
+			data.settings.lang = value
+			return true
+		end
+	elseif key == "reducedMotion" then
+		if type(value) == "boolean" then
+			data.settings.reducedMotion = value
+			return true
+		end
+	elseif key == "textScale" then
+		if type(value) == "number" and table.find(Profile.TEXT_SCALES, value) then
+			data.settings.textScale = value
+			return true
+		end
+	end
+	return false
+end
+
 -- 클라이언트에 보낼 공개 사본 (영수증 기록 제외)
 function Profile.public(data: Data): { [string]: any }
 	return {
