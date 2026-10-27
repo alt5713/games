@@ -1,0 +1,104 @@
+import Phaser from 'phaser';
+import { app, applySettings } from '../app';
+import { sfx } from '../audio/sfx';
+import { CHAPTERS } from '../core/chapters';
+import { t, tk } from '../core/i18n';
+import { Button } from '../ui/button';
+import { COLORS, H, textStyle, W } from '../ui/theme';
+
+export class MenuScene extends Phaser.Scene {
+  constructor() {
+    super('Menu');
+  }
+
+  create(): void {
+    applySettings();
+    this.cameras.main.setBackgroundColor(COLORS.bg);
+    this.drawSky();
+    const title = this.add.text(W / 2, 150, t('app.title'), textStyle(56, '#ffffff', true)).setOrigin(0.5);
+    title.setStroke('#5b3cc4', 10);
+    if (title.width > W - 40) title.setScale((W - 40) / title.width);
+    this.tweens.add({ targets: title, y: 160, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    this.add.text(W / 2, 222, t('app.subtitle'), textStyle(20, COLORS.textDim)).setOrigin(0.5);
+    this.buildChapters(300);
+    this.buildFooterButtons();
+    this.add.text(W / 2, H - 58, t('app.disclaimer'), { ...textStyle(14, COLORS.textDim), wordWrap: { width: W - 60 }, align: 'center' }).setOrigin(0.5);
+    this.add.text(W / 2, H - 24, t('app.company'), textStyle(13, '#6f69a8')).setOrigin(0.5);
+  }
+
+  protected drawSky(): void {
+    const g = this.add.graphics();
+    g.fillGradientStyle(COLORS.bgDeep, COLORS.bgDeep, 0x2a1f6b, 0x2a1f6b, 1).fillRect(0, 0, W, H);
+    const rnd = new Phaser.Math.RandomDataGenerator(['menu']);
+    for (let i = 0; i < 70; i++) {
+      const s = this.add.image(rnd.between(0, W), rnd.between(0, H), 'twinkle').setAlpha(0.2 + rnd.frac() * 0.6).setScale(0.3 + rnd.frac() * 0.7);
+      this.tweens.add({ targets: s, alpha: 0.05, duration: 900 + rnd.between(0, 2000), yoyo: true, repeat: -1 });
+    }
+    // a winding star road across the title screen
+    const road = this.add.graphics();
+    road.lineStyle(26, COLORS.road, 0.9);
+    const curve = new Phaser.Curves.Spline([-20, 760, 140, 690, 300, 740, 420, 650, 560, 700]);
+    curve.draw(road, 64);
+    road.lineStyle(3, COLORS.roadGlow, 0.7);
+    curve.draw(road, 64);
+  }
+
+  /** Whether a chapter can be started. Phase 6 replaces this with saved progress. */
+  protected isUnlocked(_index: number): boolean {
+    return true;
+  }
+
+  protected chapterSubtitle(_index: number): string {
+    return '';
+  }
+
+  private buildChapters(y0: number): void {
+    CHAPTERS.forEach((ch, i) => {
+      const unlocked = this.isUnlocked(i);
+      const label = `${t('menu.chapter', { n: i + 1 })} · ${tk(`chapter.${ch.id}`)}`;
+      const b = new Button(this, W / 2, y0 + i * 108, 420, 88, unlocked ? label : `${label}  🔒`, () => this.startChapter(i), {
+        color: [0x6b4dff, 0xd94f8c, 0x2bb59a][i], fontSize: 24, name: `chapter-${i}`,
+      });
+      b.setEnabled(unlocked);
+      const sub = unlocked ? this.chapterSubtitle(i) : t('menu.locked');
+      if (sub) this.add.text(W / 2, y0 + i * 108 + 30, sub, textStyle(14, '#e8e4ff')).setOrigin(0.5);
+      if (sub) b.label.setY(-10);
+    });
+  }
+
+  protected buildFooterButtons(): void {
+    this.settingsRow(660);
+  }
+
+  protected settingsRow(y: number): void {
+    const lang = new Button(this, 110, y, 170, 56, t('settings.langName'), () => {
+      app.lang = app.lang === 'ko' ? 'en' : 'ko';
+      this.persist();
+      this.scene.restart();
+    }, { fontSize: 18, name: 'lang' });
+    const snd = new Button(this, 270, y, 140, 56, '', () => {
+      app.sound = !app.sound;
+      this.persist();
+      applySettings();
+      snd.setText(`${t('settings.sound')} ${app.sound ? '♪' : '×'}`);
+    }, { fontSize: 18, name: 'sound' });
+    snd.setText(`${t('settings.sound')} ${app.sound ? '♪' : '×'}`);
+    const mus = new Button(this, 430, y, 140, 56, '', () => {
+      app.music = !app.music;
+      this.persist();
+      applySettings();
+      sfx.unlock();
+      mus.setText(`${t('settings.music')} ${app.music ? '♪' : '×'}`);
+    }, { fontSize: 18, name: 'music' });
+    mus.setText(`${t('settings.music')} ${app.music ? '♪' : '×'}`);
+    void lang;
+  }
+
+  /** Persist settings (no-op until the save system exists). */
+  protected persist(): void {}
+
+  protected startChapter(i: number): void {
+    sfx.unlock();
+    this.scene.start('Game', { chapter: i });
+  }
+}
