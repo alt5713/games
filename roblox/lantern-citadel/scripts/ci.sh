@@ -3,6 +3,7 @@
 #   사용: ./scripts/ci.sh            (포맷 검사 + 금지어 + 비밀값 + 린트 + 컴파일 + 타입 검사 + 테스트 + 스모크 + 서버 흐름 + 빌드)
 #         ./scripts/ci.sh --fix      (StyLua 로 포맷을 고친 뒤 진행)
 set -euo pipefail
+export LC_ALL=C.UTF-8
 cd "$(dirname "$0")/.."
 
 LINT_PATHS=(src tests/mocks tests/*.spec.luau)
@@ -42,17 +43,22 @@ else
 	echo "== luau-analyze 없음: 타입 검사 건너뜀 (https://github.com/luau-lang/luau/releases)"
 fi
 
+mkdir -p build
 echo "== Lune + TestEZ (unit tests)"
-lune run tests/run_tests.luau
+lune run tests/run_tests.luau | tee build/unit.log
 
 echo "== Lune smoke (Roblox instance build)"
-lune run tests/smoke.luau
+lune run tests/smoke.luau | tee build/smoke.log
 
 echo "== Lune server flow (services + fake players)"
-lune run tests/server_flow.luau
+lune run tests/server_flow.luau | tee build/flow.log
 
 echo "== Rojo build"
 mkdir -p build
 rojo build default.project.json -o build/lantern-citadel.rbxl
 
+echo "== 요약"
+grep -E "^OK: [0-9]+ passed" build/unit.log || true
+grep -E "^smoke OK" build/smoke.log || true
+grep -E "^server flow OK" build/flow.log || true
 echo "== OK"
