@@ -2,6 +2,7 @@
 --[[
 	리더보드: 머리 위 leaderstats(크레딧) + 누적 획득 크레딧 전체 순위(OrderedDataStore).
 	구매로 받은 크레딧은 누적 획득에 들어가지 않는다.
+	게임 공용: 순위 값 필드와 저장소 이름은 Config.Tuning 으로 바꾼다(C 는 총 거래액).
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -22,7 +23,21 @@ local Tuning = require(Game.Config.Tuning)
 
 local LeaderboardService = {}
 
-LeaderboardService.STORE_NAME = "TotalCreditsBoard_v1"
+-- 게임마다 다른 순위표(Tuning.LEADERBOARD_STORE / LEADERBOARD_FIELD, 없으면 A 의 값)
+LeaderboardService.STORE_NAME = (Tuning :: any).LEADERBOARD_STORE or "TotalCreditsBoard_v1"
+LeaderboardService.FIELD = (Tuning :: any).LEADERBOARD_FIELD or "totalEarned"
+
+-- 순위 값: 프로필의 FIELD("a.b" 처럼 점으로 중첩 가능)
+local function scoreOf(profile: any): number
+	local value = profile
+	for part in string.gmatch(LeaderboardService.FIELD, "[^%.]+") do
+		if type(value) ~= "table" then
+			return 0
+		end
+		value = value[part]
+	end
+	return if type(value) == "number" then value else 0
+end
 
 local board: Leaderboard.Leaderboard
 local names: { [number]: string } = {}
@@ -56,7 +71,7 @@ local function refreshTop()
 	for _, player in Players:GetPlayers() do
 		local profile = DataService.get(player)
 		if profile then
-			Leaderboard.submit(board, player.UserId, profile.totalEarned)
+			Leaderboard.submit(board, player.UserId, scoreOf(profile))
 		end
 	end
 	local top = Leaderboard.top(board, Tuning.LEADERBOARD_SIZE)
@@ -108,7 +123,7 @@ function LeaderboardService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		local profile = DataService.get(player)
 		if profile then
-			Leaderboard.submit(board, player.UserId, profile.totalEarned)
+			Leaderboard.submit(board, player.UserId, scoreOf(profile))
 		end
 		Leaderboard.forget(board, player.UserId)
 	end)

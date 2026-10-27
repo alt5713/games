@@ -6,6 +6,8 @@
 	  - 퇴장·서버 종료(BindToClose): 저장 후 잠금 해제
 	  - 다른 서버가 잠금을 가져가면(lost) 이 서버는 더 이상 저장하지 않는다
 	Studio 에서 DataStore 를 못 쓰면 메모리 저장소로 대체하고 경고를 출력한다.
+	게임 공용: ReplicatedStorage.Shared.Game 의 Data.ProfileTemplate / Data.ProfileMigrations /
+	Config.Tuning 만 맞추면 다른 게임(C 별광맥 항로)도 이 파일을 그대로 쓴다.
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -25,7 +27,8 @@ local Tuning = require(Game.Config.Tuning)
 
 local DataService = {}
 
-DataService.STORE_NAME = "StardustProfiles_v1"
+-- 게임마다 다른 DataStore 이름을 쓴다(Tuning.PROFILE_STORE, 없으면 A 의 이름). 출시 후에는 바꾸지 않는다.
+DataService.STORE_NAME = (Tuning :: any).PROFILE_STORE or "StardustProfiles_v1"
 DataService.usingMemoryStore = false
 
 local store: SessionStore.SessionStore

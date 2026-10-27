@@ -1,0 +1,376 @@
+--!strict
+--[[
+	클라이언트 요청 처리(교역·급유·업그레이드·배·성계·워프·계약·보상·튜토리얼·꾸미기).
+	모든 규칙은 Game/Actions(테스트됨)에 있고, 여기서는 서버 컨텍스트를 만들고 결과를 알린다.
+	워프 도착, 플레이 시간 목표, 일일 의뢰 갱신 루프도 여기서 돈다.
+	(레이저 요청은 MiningService, 결제 요청은 재사용하는 A 의 MonetizationService 가 받는다)
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Bus = require(script.Parent.Parent.Bus)
+local DataService = require(script.Parent.DataService)
+local NetService = require(script.Parent.NetService)
+local PlayerContext = require(script.Parent.PlayerContext)
+local ShipService = require(script.Parent.ShipService)
+
+local Game = ReplicatedStorage.Shared.Game
+local Actions = require(Game.Actions)
+local Contracts = require(Game.Config.Contracts)
+
+local GameService = {}
+
+local PLAYTIME_TICK = 5
+local WARP_TICK = 0.2
+
+local function withProfile(fn: (Player, any, Actions.Context, ...any) -> ()): (Player, ...any) -> ()
+	return function(player: Player, ...: any)
+		local profile = DataService.get(player)
+		if profile == nil then
+			return
+		end
+		fn(player, profile, PlayerContext.build(player), ...)
+		Bus.dirty:fire(player)
+	end
+end
+
+local function fail(player: Player, reason: string)
+	NetService.notify(player, "err." .. reason)
+end
+
+local function completeWarp(player: Player, force: boolean)
+	local profile = DataService.get(player)
+	local state = ShipService.warpState(player)
+	if profile == nil or state.target == nil then
+		return
+	end
+	local now = if force then math.huge else os.clock()
+	local arrived = Actions.completeWarp(profile, state, now, PlayerContext.build(player))
+	if arrived then
+		ShipService.finishWarp(player, arrived)
+		NetService.notify(player, "msg.warped", { zoneId = arrived })
+		NetService.effect(player, "warp", nil, {})
+		Bus.dirty:fire(player)
+	end
+end
+
+function GameService.start()
+	NetService.on(
+		"Board",
+		withProfile(function(player, profile)
+			if not profile.tutorial.done and profile.tutorial.step == 1 then
+				Actions.tutorialClientEvent(profile, "launch")
+			end
+			ShipService.board(player)
+		end)
+	)
+
+	---------------------------------------------------------------- 교역
+	NetService.on(
+		"SellItem",
+		withProfile(function(player, profile, ctx, itemId: string, count: number)
+			local reason, sale = Actions.sellItem(profile, ctx, itemId, count)
+			if reason == "ok" and sale then
+				NetService.notify(
+					player,
+					"msg.sold",
+					{ itemId = itemId, count = sale.count, credits = sale.earned }
+				)
+				NetService.effect(player, "sell", ShipService.position(player), { credits = sale.earned })
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"SellAll",
+		withProfile(function(player, profile, ctx)
+			local reason, total = Actions.sellAll(profile, ctx)
+			if reason == "ok" and total then
+				NetService.notify(player, "msg.sold_all", { count = total.count, credits = total.earned })
+				NetService.effect(player, "sell", ShipService.position(player), { credits = total.earned })
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"BuyGood",
+		withProfile(function(player, profile, ctx, itemId: string, count: number)
+			local reason, bought, cost = Actions.buyGood(profile, ctx, itemId, count)
+			if reason == "ok" then
+				NetService.notify(player, "msg.bought", { itemId = itemId, count = bought, credits = cost })
+				NetService.effect(player, "buy", ShipService.position(player), {})
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"Refuel",
+		withProfile(function(player, profile, ctx)
+			local reason, units, cost = Actions.refuel(profile, ctx)
+			if reason == "ok" then
+				NetService.notify(player, "msg.refueled", { units = units, credits = cost })
+			elseif reason == "rescue" then
+				NetService.notify(player, "msg.rescue_fuel")
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	---------------------------------------------------------------- 성장
+	NetService.on(
+		"BuyUpgrade",
+		withProfile(function(player, profile, _ctx, axisId: string)
+			local reason, _cost, level = Actions.buyUpgrade(profile, axisId)
+			if reason == "ok" then
+				NetService.notify(player, "msg.upgraded", { axisId = axisId, level = level })
+				NetService.effect(player, "upgrade", ShipService.position(player), {})
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"BuyShip",
+		withProfile(function(player, profile, _ctx, shipId: string)
+			if ShipService.isWarping(player) then
+				fail(player, "warping")
+				return
+			end
+			local reason = Actions.buyShip(profile, shipId)
+			if reason == "ok" then
+				NetService.notify(player, "msg.ship_bought", { shipId = shipId })
+				ShipService.spawn(player)
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"EquipShip",
+		withProfile(function(player, profile, _ctx, shipId: string)
+			if profile.ships.equipped == shipId then
+				return
+			end
+			if ShipService.isWarping(player) then
+				fail(player, "warping")
+				return
+			end
+			local reason = Actions.equipShip(profile, shipId)
+			if reason == "ok" then
+				NetService.notify(player, "msg.ship_equipped", { shipId = shipId })
+				ShipService.spawn(player)
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"UnlockZone",
+		withProfile(function(player, profile, _ctx, zoneId: string)
+			local reason = Actions.unlockZone(profile, zoneId)
+			if reason == "ok" then
+				NetService.notify(player, "msg.zone_unlocked", { zoneId = zoneId })
+				NetService.effect(player, "upgrade", ShipService.position(player), {})
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"Warp",
+		withProfile(function(player, profile, _ctx, zoneId: string)
+			if not ShipService.isSeated(player) then
+				fail(player, "not_seated")
+				return
+			end
+			local state = ShipService.warpState(player)
+			local reason = Actions.beginWarp(profile, zoneId, os.clock(), state)
+			if reason == "ok" then
+				local seconds = math.max(0, state.completesAt - os.clock())
+				ShipService.beginWarp(player, zoneId, seconds)
+				NetService.notify(
+					player,
+					"msg.warp_charging",
+					{ zoneId = zoneId, seconds = math.ceil(seconds) }
+				)
+				NetService.effect(player, "warp_charge", nil, { seconds = seconds })
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	---------------------------------------------------------------- 운송 계약
+	NetService.on(
+		"AcceptContract",
+		withProfile(function(player, profile, ctx, contractId: string)
+			local reason = Actions.acceptContract(profile, contractId, ctx)
+			if reason == "ok" then
+				local def = Contracts.byId[contractId]
+				NetService.notify(player, "msg.contract_accepted", { stationId = def.to })
+				NetService.effect(player, "contract", ShipService.position(player), {})
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"DeliverContract",
+		withProfile(function(player, profile, ctx, contractId: string)
+			local reason, reward, fast = Actions.deliverContract(profile, contractId, ctx)
+			if reason == "ok" then
+				NetService.notify(player, "msg.contract_delivered", { credits = reward })
+				if fast then
+					NetService.notify(player, "msg.contract_fast")
+				end
+				NetService.effect(player, "sell", ShipService.position(player), { credits = reward })
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"AbandonContract",
+		withProfile(function(player, profile, _ctx, contractId: string)
+			local reason = Actions.abandonContract(profile, contractId)
+			if reason == "ok" then
+				NetService.notify(player, "msg.contract_abandoned")
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	---------------------------------------------------------------- 보상·튜토리얼·꾸미기
+	NetService.on(
+		"ClaimDaily",
+		withProfile(function(player, profile, ctx)
+			local reward, streak = Actions.claimDaily(profile, ctx)
+			if reward then
+				NetService.notify(player, "msg.daily", { streak = streak, credits = reward.credits })
+				NetService.effect(player, "daily", nil, {})
+			else
+				fail(player, "generic")
+			end
+		end)
+	)
+
+	NetService.on(
+		"ClaimQuest",
+		withProfile(function(player, profile, ctx, index: number)
+			local reward = Actions.claimQuest(profile, index, ctx)
+			if reward then
+				NetService.notify(player, "msg.quest_claimed", { credits = reward })
+				NetService.effect(player, "sell", nil, {})
+			else
+				fail(player, "generic")
+			end
+		end)
+	)
+
+	NetService.on(
+		"ClaimPlaytime",
+		withProfile(function(player, profile, ctx)
+			local reward = Actions.claimPlaytime(profile, ctx)
+			if reward then
+				NetService.notify(player, "msg.playtime", { credits = reward })
+				NetService.effect(player, "daily", nil, {})
+			else
+				fail(player, "generic")
+			end
+		end)
+	)
+
+	NetService.on(
+		"TutorialEvent",
+		withProfile(function(player, profile, _ctx, event: string)
+			local wasDone = profile.tutorial.done
+			Actions.tutorialClientEvent(profile, event)
+			if event == "launch" then
+				ShipService.board(player)
+			end
+			if not wasDone and profile.tutorial.done then
+				task.delay(4, function()
+					if player.Parent then
+						NetService.notify(player, "tut.pirate_tease")
+					end
+				end)
+			end
+		end)
+	)
+
+	NetService.on(
+		"SkipTutorial",
+		withProfile(function(player, profile)
+			Actions.skipTutorial(profile)
+			ShipService.board(player)
+		end)
+	)
+
+	NetService.on(
+		"SetTrail",
+		withProfile(function(player, profile, ctx, trailId: string)
+			if Actions.setTrail(profile, trailId, ctx) then
+				NetService.notify(player, "msg.trail")
+				ShipService.spawn(player)
+			else
+				fail(player, "not_vip")
+			end
+		end)
+	)
+
+	-- 퇴장 직전: 워프 중이면 바로 도착 처리(연료를 쓰고 도착 못 하는 일이 없게)
+	Bus.playerLeaving:connect(function(player: Player)
+		completeWarp(player, true)
+	end)
+
+	-- 워프 도착
+	task.spawn(function()
+		while true do
+			task.wait(WARP_TICK)
+			for _, player in Players:GetPlayers() do
+				if ShipService.isWarping(player) then
+					local ok, err = pcall(completeWarp, player, false)
+					if not ok then
+						warn("[GameService] warp " .. tostring(err))
+					end
+				end
+			end
+		end
+	end)
+
+	-- 플레이 시간 누적(오늘의 비행 10분) + 날짜가 바뀌면 의뢰 갱신
+	task.spawn(function()
+		while true do
+			task.wait(PLAYTIME_TICK)
+			for _, player in Players:GetPlayers() do
+				local profile = DataService.get(player)
+				if profile then
+					local ctx = PlayerContext.build(player)
+					local before = profile.playtime.seconds
+					Actions.tickPlaytime(profile, ctx, PLAYTIME_TICK)
+					Actions.refreshDaily(profile, ctx)
+					if math.floor(before / 60) ~= math.floor(profile.playtime.seconds / 60) then
+						Bus.dirty:fire(player)
+					end
+				end
+			end
+		end
+	end)
+end
+
+return GameService

@@ -11,6 +11,7 @@ export type PassEffect = {
 	capacityMultiplier: number?,
 	autoSell: boolean?,
 	vip: boolean?,
+	autoRoute: boolean?, -- C 확장(편의): 자동 항로. Benefits.compute 는 무시하고 게임이 직접 읽는다
 }
 
 export type BoostEffect = {
@@ -50,9 +51,33 @@ function Benefits.compute(
 	return mods
 end
 
--- 효과 표 검사: 알 수 없는 필드(예: 판매가·능력치 직접 판매)를 거부한다.
-function Benefits.validateEffects(passEffects: { [string]: any }): { string }
-	local allowed = { capacityMultiplier = true, autoSell = true, vip = true }
+-- 어떤 게임도 패스로 팔 수 없는 효과(판매가·전투/채굴 능력치·확률). extraAllowed 로도 풀 수 없다.
+Benefits.FORBIDDEN = table.freeze({
+	sellMultiplier = true,
+	power = true,
+	speed = true,
+	radius = true,
+	damage = true,
+	luck = true,
+	dropChance = true,
+	pullSpeedMultiplier = true,
+})
+
+--[[
+	효과 표 검사: 알 수 없는 필드(예: 판매가·능력치 직접 판매)를 거부한다.
+	extraAllowed(선택, C 확장): 게임이 직접 처리하는 편의·꾸미기 효과 이름(예: autoRoute).
+	FORBIDDEN 에 있는 이름은 extraAllowed 에 넣어도 거부한다.
+]]
+function Benefits.validateEffects(
+	passEffects: { [string]: any },
+	extraAllowed: { [string]: boolean }?
+): { string }
+	local allowed: { [string]: boolean } = { capacityMultiplier = true, autoSell = true, vip = true }
+	for field, ok in extraAllowed or {} do
+		if ok and not Benefits.FORBIDDEN[field] then
+			allowed[field] = true
+		end
+	end
 	local problems = {}
 	for passKey, effect in passEffects do
 		for field in effect do

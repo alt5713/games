@@ -69,4 +69,32 @@ function Seller.sellAll(
 	return result
 end
 
+--[[
+	[C 확장] 한 품목만 count 개 판다. 가격이 0(이 판매소에서 안 받는 품목)이면 화물을 건드리지 않는다.
+	sellAll 과 달리 다른 화물(예: 계약 화물)은 그대로 남는다.
+]]
+function Seller.sellItem(
+	holder: SellerHolder,
+	model: PriceModel.PriceModel,
+	context: PriceModel.PriceContext,
+	item: Types.ItemDef,
+	count: number
+): SaleResult
+	local result: SaleResult = { earned = 0, itemCount = 0, lines = {} }
+	local unit = model:unitPrice(item.id, context)
+	if unit <= 0 then
+		return result
+	end
+	local sold = Cargo.remove(holder.cargo, item, count)
+	if sold <= 0 then
+		return result
+	end
+	local total = unit * sold
+	result.earned = Wallet.earn(holder, total)
+	result.itemCount = sold
+	table.insert(result.lines, { itemId = item.id, count = sold, unitPrice = unit, total = total })
+	model:onSold(item.id, sold, context)
+	return result
+end
+
 return Seller

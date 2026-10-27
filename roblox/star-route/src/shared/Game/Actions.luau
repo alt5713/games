@@ -1,0 +1,740 @@
+--!strict
+--[[
+	별광맥 항로 게임 규칙 — 프로필을 바꾸는 모든 동작이 여기 모여 있다(순수 함수).
+	서버 서비스는 월드 판정(거리·노드·정박 여부)과 시세 상태(ctx.market)만 넘기고 결과를 알린다.
+	그래서 채굴·교역·워프·계약·보상·결제 지급 규칙 전체를 Lune 헤드리스 테스트로 검증할 수 있다.
+
+	ctx.now 는 서버 os.time(). ctx.dockedAt 은 서버가 배 위치로 판정한 정박 정거장 id.
+	클라이언트가 보낸 값은 여기 오기 전에 Net/Remotes 규칙으로 검증된 것만 들어온다.
+]]
+
+local Engine = script.Parent.Parent.Engine
+local Benefits = require(Engine.Monetization.Benefits)
+local Boosts = require(Engine.Monetization.Boosts)
+local Cargo = require(Engine.Cargo.Cargo)
+local ContractBook = require(Engine.Contracts.ContractBook)
+local DailyQuests = require(Engine.Rewards.DailyQuests)
+local DailyReward = require(Engine.Rewards.DailyReward)
+local Day = require(Engine.Util.Day)
+local Discovery = require(Engine.Collect.Discovery)
+local DynamicMarket = require(Engine.Economy.DynamicMarket)
+local Hash = require(Engine.Util.Hash)
+local NodeField = require(Engine.Mining.NodeField)
+local Playtime = require(Engine.Rewards.Playtime)
+local PressureBreaker = require(Engine.Mining.PressureBreaker)
+local Seller = require(Engine.Economy.Seller)
+local ShipStats = require(Engine.Ships.ShipStats)
+local Shipyard = require(Engine.Ships.Shipyard)
+local StepFlow = require(Engine.Tutorial.StepFlow)
+local Types = require(Engine.Types)
+local UpgradeTree = require(Engine.Upgrades.UpgradeTree)
+local Wallet = require(Engine.Economy.Wallet)
+local WarpRoute = require(Engine.Travel.WarpRoute)
+local ZoneRules = require(Engine.Zones.ZoneRules)
+
+local Config = script.Parent.Config
+local Contracts = require(Config.Contracts)
+local Daily = require(Config.Daily)
+local Items = require(Config.Items)
+local Market = require(Config.Market)
+local Monetization = require(Config.Monetization)
+local Nodes = require(Config.Nodes)
+local Ships = require(Config.Ships)
+local Sites = require(Config.Sites)
+local Stations = require(Config.Stations)
+local Systems = require(Config.Systems)
+local Tutorial = require(Config.Tutorial)
+local Upgrades = require(Config.Upgrades)
+
+local GameTypes = require(script.Parent.GameTypes)
+local ProfileTemplate = require(script.Parent.Data.ProfileTemplate)
+
+type Profile = ProfileTemplate.Profile
+
+export type Context = {
+	now: number,
+	passes: { [string]: boolean },
+	friendInServer: boolean?,
+	dockedAt: string?, -- 정박한 정거장 id(서버 판정)
+	market: DynamicMarket.Market?, -- 서버의 시세 상태
+}
+
+export type CollectResult = {
+	newDiscovery: boolean,
+	discoveryBonus: number,
+	cargoFull: boolean,
+	questsFinished: { number },
+}
+
+export type SaleSummary = { count: number, earned: number, unitPrice: number }
+
+local Actions = {}
+
+Actions.DISCOVERY_BONUS_MULTIPLIER = 5 -- 새 광석을 처음 캐면 기본가 × 5 보너스(예시 데이터)
+Actions.BREAKER = PressureBreaker.DEFAULT
+
+local SMALLEST_ORE_WEIGHT = (function(): number
+	local smallest = math.huge
+	for _, def in Items.ores do
+		smallest = math.min(smallest, def.weight)
+	end
+	return smallest
+end)()
+
+local function tutorialEvent(profile: Profile, event: string, amount: number?): boolean
+	return StepFlow.record(profile.tutorial, Tutorial.steps, event, amount, false)
+end
+
+local function tutorialStepId(profile: Profile): string?
+	local step = StepFlow.current(profile.tutorial, Tutorial.steps)
+	return if step then step.id else nil
+end
+
+---------------------------------------------------------------- 배·능력치
+
+function Actions.ship(profile: Profile): GameTypes.ShipDef
+	return Ships.byId[profile.ships.equipped] or Ships.byId[Ships.STARTER]
+end
+
+function Actions.modifiers(_profile: Profile, ctx: Context): Types.Modifiers
+	-- 능력치 부스트 상품은 없다(정보 부스트만). 패스 중 엔진 효과는 화물칸 배율과 VIP 뿐.
+	return Benefits.compute(ctx.passes, Monetization.passEffects, {}, Monetization.boostEffects)
+end
+
+function Actions.stats(profile: Profile, ctx: Context): Types.ShipStats
+	return ShipStats.compute(
+		Actions.ship(profile),
+		profile.upgrades,
+		Upgrades.byId,
+		Actions.modifiers(profile, ctx)
+	)
+end
+
+function Actions.fuelCapacity(profile: Profile): number
+	return Actions.ship(profile).fuelCapacity
+end
+
+function Actions.freeCapacity(profile: Profile, ctx: Context): number
+	return math.max(0, Actions.stats(profile, ctx).capacity - profile.cargo.used)
+end
+
+function Actions.hasAutoRoute(ctx: Context): boolean
+	for passKey, owned in ctx.passes do
+		local pass = Monetization.passByKey[passKey]
+		if owned and pass and pass.effect.autoRoute then
+			return true
+		end
+	end
+	return false
+end
+
+function Actions.intelActive(profile: Profile, now: number): boolean
+	return Boosts.isActive(profile.boosts, "intel", now)
+end
+
+function Actions.sellMultiplier(ctx: Context): number
+	return if ctx.friendInServer then Daily.FRIEND_BONUS else 1
+end
+
+---------------------------------------------------------------- 매일 바뀌는 것
+
+-- 오늘의 광맥: 희귀 노드가 많이 나오는 채굴 장소
+function Actions.featuredSite(day: number): string
+	local rng = Hash.rng(day * 104729 + Hash.string("featured_site"))
+	return Sites.list[Hash.int(rng, #Sites.list)].id
+end
+
+-- 오늘의 수요: 한 정거장의 한 광석 시세 +40%
+function Actions.dailyDemand(day: number): (string, string)
+	local rng = Hash.rng(day * 7727 + Hash.string("daily_demand"))
+	local station = Stations.list[Hash.int(rng, #Stations.list)].id
+	local itemId = Market.DEMAND_POOL[Hash.int(rng, #Market.DEMAND_POOL)]
+	return station, itemId
+end
+
+-- 장소의 노드 등장 가중치(오늘의 광맥이면 희귀 이상 ×3)
+function Actions.nodeWeights(siteId: string, day: number): { NodeField.Weight }
+	local site = Sites.byId[siteId]
+	local weights: { NodeField.Weight } = {}
+	if site == nil then
+		return weights
+	end
+	local featured = Actions.featuredSite(day) == siteId
+	local ids = {}
+	for nodeId in site.nodes do
+		table.insert(ids, nodeId)
+	end
+	table.sort(ids)
+	for _, nodeId in ids do
+		local node = Nodes.byId[nodeId]
+		local weight = site.nodes[nodeId]
+		if featured and node and node.rarity ~= "common" and node.rarity ~= "uncommon" then
+			weight *= Sites.FEATURED_RARE_BOOST
+		end
+		table.insert(weights, { nodeId = nodeId, weight = weight })
+	end
+	return weights
+end
+
+function Actions.refreshDaily(profile: Profile, ctx: Context)
+	DailyQuests.refresh(
+		profile.quests,
+		Day.index(ctx.now),
+		Daily.questPool,
+		Daily.QUESTS_PER_DAY,
+		"starroute"
+	)
+end
+
+local function recordQuest(
+	profile: Profile,
+	ctx: Context,
+	kind: DailyQuests.QuestKind,
+	amount: number,
+	itemId: string?
+): { number }
+	Actions.refreshDaily(profile, ctx)
+	return DailyQuests.record(profile.quests, Daily.questById, kind, amount, itemId)
+end
+
+---------------------------------------------------------------- 채굴
+
+-- 튜토리얼 첫 파쇄는 초록 칸을 넓혀 준다(성공 경험 우선)
+function Actions.effectiveNode(profile: Profile, node: GameTypes.NodeDef): GameTypes.NodeDef
+	if tutorialStepId(profile) ~= "first_break" then
+		return node
+	end
+	local copy = table.clone(node)
+	copy.pressureWindow = {
+		math.max(0.05, node.pressureWindow[1] - Tutorial.TUTORIAL_WINDOW_BONUS),
+		math.min(1, node.pressureWindow[2] + 0.05),
+	}
+	return copy
+end
+
+-- 클라이언트 게이지 표시용: 이 배로 이 노드를 깰 때 초록 칸
+function Actions.laserWindow(profile: Profile, nodeId: string, ctx: Context): (number, number, boolean)
+	local node = Nodes.byId[nodeId]
+	if node == nil then
+		return 0, 0, false
+	end
+	local power = Actions.stats(profile, ctx).power
+	local effective = Actions.effectiveNode(profile, node)
+	local lo, hi = PressureBreaker.window(effective, power, Actions.BREAKER)
+	return lo, hi, power + 1e-9 >= node.hardness
+end
+
+--[[
+	압력 게이지 판정. pressure 는 서버가 누른 시간으로 계산한 값이다.
+	반환: 판정, 성공 시 산출 { [itemId] = 개수 }
+]]
+function Actions.mine(
+	profile: Profile,
+	nodeId: string,
+	pressure: number,
+	ctx: Context,
+	roll: () -> number
+): (PressureBreaker.Verdict, { [string]: number })
+	local node = Nodes.byId[nodeId]
+	if node == nil then
+		return "too_hard", {}
+	end
+	local power = Actions.stats(profile, ctx).power
+	local effective = Actions.effectiveNode(profile, node)
+	local verdict = PressureBreaker.judge(effective, pressure, power, Actions.BREAKER)
+	if verdict ~= "ok" then
+		return verdict, {}
+	end
+	profile.stats.mined += 1
+	recordQuest(profile, ctx, "mine", 1)
+	tutorialEvent(profile, "break")
+	return verdict, PressureBreaker.rollYields(node, roll)
+end
+
+-- 서버가 수거(Suction) 완료로 판정한 조각 1개를 싣는다. 반환 nil = 실을 수 없음
+function Actions.collect(profile: Profile, itemId: string, ctx: Context): CollectResult?
+	local def = Items.byId[itemId]
+	if def == nil or def.kind ~= "ore" then
+		return nil
+	end
+	local stats = Actions.stats(profile, ctx)
+	if not Cargo.add(profile.cargo, def, stats.capacity) then
+		return nil
+	end
+	profile.stats.collected += 1
+	local result: CollectResult = {
+		newDiscovery = false,
+		discoveryBonus = 0,
+		cargoFull = false,
+		questsFinished = {},
+	}
+	if Discovery.record(profile.discovery, itemId) then
+		result.newDiscovery = true
+		result.discoveryBonus = Wallet.earn(profile, def.value * Actions.DISCOVERY_BONUS_MULTIPLIER)
+	end
+	for _, index in recordQuest(profile, ctx, "collect", 1) do
+		table.insert(result.questsFinished, index)
+	end
+	for _, index in recordQuest(profile, ctx, "collectItem", 1, itemId) do
+		table.insert(result.questsFinished, index)
+	end
+	tutorialEvent(profile, "collect")
+	result.cargoFull = Cargo.isFull(profile.cargo, stats.capacity, SMALLEST_ORE_WEIGHT)
+	return result
+end
+
+---------------------------------------------------------------- 교역
+
+-- 화물을 내리면서 교역품 원가 기록도 같은 비율로 줄인다. 반환: 내린 개수, 그만큼의 원가
+local function unloadItem(profile: Profile, def: GameTypes.ItemDef, count: number): (number, number)
+	local have = Cargo.count(profile.cargo, def.id)
+	local removed = Cargo.remove(profile.cargo, def, count)
+	if removed <= 0 then
+		return 0, 0
+	end
+	local cost = profile.cargoCost[def.id] or 0
+	local basis = if have > 0 then math.floor(cost * removed / have + 0.5) else 0
+	local left = cost - basis
+	profile.cargoCost[def.id] = if left > 0 and Cargo.count(profile.cargo, def.id) > 0 then left else nil
+	return removed, basis
+end
+
+-- 정거장 시세를 "마지막으로 본 시세"로 기록한다(정보 부스트 없이도 다른 정거장 비교용)
+function Actions.recordPrices(profile: Profile, stationId: string, market: DynamicMarket.Market, now: number)
+	local prices = {}
+	for itemId in market.config.items do
+		local price = DynamicMarket.sellPrice(market, stationId, itemId)
+		if price > 0 then
+			prices[itemId] = price
+		end
+	end
+	profile.lastPrices[stationId] = prices
+	profile.lastPricesAt[stationId] = now
+end
+
+export type TradeReason =
+	"ok"
+	| "not_docked"
+	| "unknown_item"
+	| "contract_cargo"
+	| "not_traded"
+	| "empty"
+	| "not_sold_here"
+	| "no_space"
+	| "no_credits"
+
+function Actions.sellItem(
+	profile: Profile,
+	ctx: Context,
+	itemId: string,
+	count: number
+): (TradeReason, SaleSummary?)
+	local stationId = ctx.dockedAt
+	local market = ctx.market
+	if stationId == nil or market == nil then
+		return "not_docked", nil
+	end
+	local def = Items.byId[itemId]
+	if def == nil then
+		return "unknown_item", nil
+	end
+	if def.kind == "contract" then
+		return "contract_cargo", nil
+	end
+	if not DynamicMarket.canTrade(market, stationId, itemId) then
+		return "not_traded", nil
+	end
+	local have = Cargo.count(profile.cargo, itemId)
+	if have <= 0 then
+		return "empty", nil
+	end
+	local n = math.clamp(math.floor(count), 1, have)
+	local cost = profile.cargoCost[itemId] or 0
+	local basis = math.floor(cost * n / have + 0.5)
+	local sale = Seller.sellItem(
+		profile,
+		DynamicMarket.priceModel(market),
+		{ marketId = stationId, multiplier = Actions.sellMultiplier(ctx) },
+		def,
+		n
+	)
+	if sale.itemCount <= 0 then
+		return "not_traded", nil
+	end
+	local left = cost - basis
+	profile.cargoCost[itemId] = if left > 0 and Cargo.count(profile.cargo, itemId) > 0 then left else nil
+	profile.stats.sold += sale.itemCount
+	profile.stats.tradeVolume += math.max(0, sale.earned - basis)
+	recordQuest(profile, ctx, "sell", 1)
+	recordQuest(profile, ctx, "earn", sale.earned)
+	tutorialEvent(profile, "sell")
+	Actions.recordPrices(profile, stationId, market, ctx.now)
+	return "ok", { count = sale.itemCount, earned = sale.earned, unitPrice = sale.lines[1].unitPrice }
+end
+
+-- 광석·교역품을 모두 판다(계약 화물은 남긴다). "판매" 퀘스트·튜토리얼은 한 번으로 센다
+function Actions.sellAll(profile: Profile, ctx: Context): (TradeReason, SaleSummary?)
+	if ctx.dockedAt == nil or ctx.market == nil then
+		return "not_docked", nil
+	end
+	local ids = {}
+	for itemId in profile.cargo.items do
+		local def = Items.byId[itemId]
+		if
+			def
+			and def.kind ~= "contract"
+			and DynamicMarket.canTrade(ctx.market :: any, ctx.dockedAt :: string, itemId)
+		then
+			table.insert(ids, itemId)
+		end
+	end
+	if #ids == 0 then
+		return "empty", nil
+	end
+	table.sort(ids)
+	local total: SaleSummary = { count = 0, earned = 0, unitPrice = 0 }
+	local questsBefore = table.clone(profile.quests.progress)
+	for _, itemId in ids do
+		local reason, sale = Actions.sellItem(profile, ctx, itemId, Cargo.count(profile.cargo, itemId))
+		if reason == "ok" and sale then
+			total.count += sale.count
+			total.earned += sale.earned
+		end
+	end
+	-- sellItem 이 품목마다 "판매 1번"을 셌으므로, 한 번 판 것으로 되돌린다
+	for index, questId in profile.quests.ids do
+		local quest = Daily.questById[questId]
+		if quest and quest.kind == "sell" and not profile.quests.claimed[index] then
+			profile.quests.progress[index] = math.min(quest.target, (questsBefore[index] or 0) + 1)
+		end
+	end
+	return if total.count > 0 then "ok" else "empty", total
+end
+
+-- 교역품 사기. 반환: 사유, 산 개수, 쓴 크레딧
+function Actions.buyGood(
+	profile: Profile,
+	ctx: Context,
+	itemId: string,
+	count: number
+): (TradeReason, number, number)
+	local stationId = ctx.dockedAt
+	local market = ctx.market
+	if stationId == nil or market == nil then
+		return "not_docked", 0, 0
+	end
+	local def = Items.byId[itemId]
+	if def == nil or def.kind ~= "good" then
+		return "unknown_item", 0, 0
+	end
+	if not DynamicMarket.canBuy(market, stationId, itemId) then
+		return "not_sold_here", 0, 0
+	end
+	local unit = DynamicMarket.buyPrice(market, stationId, itemId)
+	local fit = math.floor(Actions.freeCapacity(profile, ctx) / def.weight)
+	local want = math.max(1, math.floor(count))
+	local n = math.min(want, fit)
+	if n <= 0 then
+		return "no_space", 0, 0
+	end
+	n = math.min(n, if unit > 0 then math.floor(profile.credits / unit) else 0)
+	if n <= 0 then
+		return "no_credits", 0, 0
+	end
+	local cost = unit * n
+	if not Wallet.spend(profile, cost) then
+		return "no_credits", 0, 0
+	end
+	local capacity = Actions.stats(profile, ctx).capacity
+	if not Cargo.add(profile.cargo, def, capacity, n) then
+		Wallet.grant(profile, cost) -- 되돌리기(일어나지 않아야 함)
+		return "no_space", 0, 0
+	end
+	profile.cargoCost[itemId] = (profile.cargoCost[itemId] or 0) + cost
+	DynamicMarket.recordPurchase(market, stationId, itemId, n)
+	recordQuest(profile, ctx, "trade", 1)
+	Actions.recordPrices(profile, stationId, market, ctx.now)
+	return "ok", n, cost
+end
+
+---------------------------------------------------------------- 연료·워프
+
+export type FuelReason = "ok" | "rescue" | "not_docked" | "full" | "no_credits"
+
+function Actions.jumpFuel(profile: Profile, jumps: number): number
+	local ship = Actions.ship(profile)
+	return WarpRoute.fuelCost(jumps, Systems.WARP, ship.warpEfficiency)
+end
+
+-- 반환: 사유, 채운 양, 쓴 크레딧
+function Actions.refuel(profile: Profile, ctx: Context): (FuelReason, number, number)
+	local stationId = ctx.dockedAt
+	if stationId == nil then
+		return "not_docked", 0, 0
+	end
+	local station = Stations.byId[stationId]
+	local capacity = Actions.fuelCapacity(profile)
+	if profile.fuel >= capacity then
+		return "full", 0, 0
+	end
+	local units, cost = WarpRoute.refuel(profile, capacity, station.fuelPrice)
+	local rescued = WarpRoute.rescueFuel(profile, Actions.jumpFuel(profile, 1), station.fuelPrice)
+	if rescued > 0 then
+		return "rescue", units + rescued, cost
+	end
+	if units <= 0 then
+		return "no_credits", 0, 0
+	end
+	return "ok", units, cost
+end
+
+-- 반환: 점프 수, 연료, 초 (갈 수 없으면 nil)
+function Actions.warpCost(profile: Profile, zoneId: string): (number?, number, number)
+	local jumps = WarpRoute.jumps(Systems.links, profile.zones.current, zoneId)
+	if jumps == nil then
+		return nil, 0, 0
+	end
+	local ship = Actions.ship(profile)
+	return jumps,
+		WarpRoute.fuelCost(jumps, Systems.WARP, ship.warpEfficiency),
+		WarpRoute.duration(jumps, Systems.WARP, ship.warpSpeed)
+end
+
+export type WarpReason = ZoneRules.Reason | WarpRoute.Reason
+
+function Actions.beginWarp(profile: Profile, zoneId: string, now: number, state: WarpRoute.State): WarpReason
+	local zoneReason = ZoneRules.checkTravel(profile, Systems.byId[zoneId])
+	if zoneReason ~= "ok" then
+		return zoneReason
+	end
+	local jumps, fuel, seconds = Actions.warpCost(profile, zoneId)
+	if jumps == nil then
+		return "unknown_route"
+	end
+	return WarpRoute.begin(state, profile, zoneId, fuel, now, seconds)
+end
+
+-- 워프 도착 처리. 반환: 도착한 성계(아직이면 nil)
+function Actions.completeWarp(profile: Profile, state: WarpRoute.State, now: number, ctx: Context): string?
+	local target = WarpRoute.complete(state, now)
+	if target == nil then
+		return nil
+	end
+	if ZoneRules.travel(profile, Systems.byId[target]) ~= "ok" then
+		return nil
+	end
+	profile.stats.warps += 1
+	recordQuest(profile, ctx, "travel", 1)
+	return target
+end
+
+---------------------------------------------------------------- 업그레이드·배·성계
+
+function Actions.isUpgradeFree(profile: Profile, axisId: string): boolean
+	return tutorialStepId(profile) == Tutorial.FREE_UPGRADE_STEP and axisId == Tutorial.FREE_UPGRADE_AXIS
+end
+
+function Actions.buyUpgrade(profile: Profile, axisId: string): (UpgradeTree.Reason, number, number)
+	local reason, cost, level = UpgradeTree.buy(
+		profile,
+		Upgrades.byId[axisId],
+		Actions.ship(profile),
+		Actions.isUpgradeFree(profile, axisId)
+	)
+	if reason == "ok" then
+		tutorialEvent(profile, "upgrade_" .. axisId)
+	end
+	return reason, cost, level
+end
+
+-- 새 배는 연료를 가득 채워서 준다
+function Actions.buyShip(profile: Profile, shipId: string): Shipyard.Reason
+	local reason = Shipyard.buy(profile, Ships.byId[shipId])
+	if reason == "ok" then
+		profile.fuel = Actions.fuelCapacity(profile)
+	end
+	return reason
+end
+
+function Actions.equipShip(profile: Profile, shipId: string): Shipyard.Reason
+	local reason = Shipyard.equip(profile, Ships.byId[shipId])
+	if reason == "ok" then
+		profile.fuel = math.min(profile.fuel, Actions.fuelCapacity(profile))
+	end
+	return reason
+end
+
+function Actions.unlockZone(profile: Profile, zoneId: string): ZoneRules.Reason
+	return ZoneRules.unlock(profile, Systems.byId[zoneId], Shipyard.bestTier(profile, Ships.byId))
+end
+
+---------------------------------------------------------------- 운송 계약
+
+local function contractCtx(profile: Profile, ctx: Context): ContractBook.Context
+	return {
+		now = ctx.now,
+		stationId = ctx.dockedAt,
+		unlocked = profile.zones.unlocked,
+		maxActive = Contracts.MAX_ACTIVE,
+	}
+end
+
+function Actions.contractStatus(profile: Profile, contractId: string, ctx: Context): ContractBook.Reason
+	return ContractBook.check(profile.contracts, Contracts.byId[contractId], contractCtx(profile, ctx))
+end
+
+function Actions.acceptContract(profile: Profile, contractId: string, ctx: Context): ContractBook.Reason
+	local def = Contracts.byId[contractId]
+	local reason = ContractBook.accept(profile.contracts, def, contractCtx(profile, ctx), function()
+		local crate = def and Items.byId[def.itemId]
+		if crate == nil then
+			return false
+		end
+		return Cargo.add(profile.cargo, crate, Actions.stats(profile, ctx).capacity, def.amount)
+	end)
+	if reason == "ok" then
+		tutorialEvent(profile, "contract_accept")
+	end
+	return reason
+end
+
+-- 반환: 사유, 보상, 빠른 배달 보너스 여부
+function Actions.deliverContract(
+	profile: Profile,
+	contractId: string,
+	ctx: Context
+): (ContractBook.Reason, number, boolean)
+	local def = Contracts.byId[contractId]
+	local item = def and Items.byId[def.itemId]
+	local have = if item then Cargo.count(profile.cargo, item.id) else 0
+	local reason, reward, fast = ContractBook.deliver(
+		profile.contracts,
+		def,
+		ctx.dockedAt,
+		ctx.now,
+		have,
+		function()
+			if def and item then
+				unloadItem(profile, item, def.amount)
+			end
+		end
+	)
+	if reason == "ok" then
+		local paid = Wallet.earn(profile, reward)
+		profile.stats.contractsDone += 1
+		profile.stats.tradeVolume += paid
+		recordQuest(profile, ctx, "contract", 1)
+		return reason, paid, fast
+	end
+	return reason, 0, false
+end
+
+function Actions.abandonContract(profile: Profile, contractId: string): ContractBook.Reason
+	local def = Contracts.byId[contractId]
+	return ContractBook.abandon(profile.contracts, def, function()
+		local item = def and Items.byId[def.itemId]
+		if def and item then
+			unloadItem(profile, item, def.amount)
+		end
+	end)
+end
+
+---------------------------------------------------------------- 보상
+
+function Actions.claimDaily(profile: Profile, ctx: Context): (DailyReward.Reward?, number)
+	local reward, streak = DailyReward.claim(profile.daily, Day.index(ctx.now), Daily.loginRewards)
+	if reward then
+		Wallet.earn(profile, reward.credits)
+		if reward.boostMinutes then
+			Boosts.add(profile.boosts, Daily.LOGIN_BOOST_KIND, reward.boostMinutes * 60, ctx.now)
+		end
+	end
+	return reward, streak
+end
+
+function Actions.claimQuest(profile: Profile, index: number, ctx: Context): number?
+	Actions.refreshDaily(profile, ctx)
+	local reward = DailyQuests.claim(profile.quests, Daily.questById, index)
+	if reward then
+		Wallet.earn(profile, reward)
+	end
+	return reward
+end
+
+function Actions.tickPlaytime(profile: Profile, ctx: Context, dt: number)
+	Playtime.tick(profile.playtime, Day.index(ctx.now), dt)
+end
+
+function Actions.claimPlaytime(profile: Profile, ctx: Context): number?
+	if not Playtime.claim(profile.playtime, Day.index(ctx.now), Daily.PLAYTIME_GOAL_SECONDS) then
+		return nil
+	end
+	return Wallet.earn(profile, Daily.PLAYTIME_REWARD)
+end
+
+---------------------------------------------------------------- 해적 습격(PvE)
+
+function Actions.recordRaidHit(profile: Profile, amount: number, ctx: Context)
+	local whole = math.floor(amount)
+	if whole <= 0 then
+		return
+	end
+	profile.stats.raidHits += whole
+	recordQuest(profile, ctx, "raidHit", whole)
+end
+
+function Actions.grantRaidReward(profile: Profile, credits: number, won: boolean): number
+	if won then
+		profile.stats.raidsWon += 1
+	end
+	return Wallet.earn(profile, math.floor(credits))
+end
+
+---------------------------------------------------------------- 튜토리얼(클라이언트 확인 버튼)
+
+Actions.CLIENT_TUTORIAL_EVENTS = table.freeze({ launch = true, open_starmap = true })
+
+function Actions.tutorialClientEvent(profile: Profile, event: string): boolean
+	if not Actions.CLIENT_TUTORIAL_EVENTS[event] then
+		return false
+	end
+	return StepFlow.record(profile.tutorial, Tutorial.steps, event, 1, true)
+end
+
+function Actions.skipTutorial(profile: Profile)
+	StepFlow.skip(profile.tutorial)
+end
+
+---------------------------------------------------------------- 꾸미기·결제
+
+function Actions.setTrail(profile: Profile, trailId: string, ctx: Context): boolean
+	if Monetization.trails[trailId] == nil then
+		return false
+	end
+	if trailId ~= "default" and not Actions.modifiers(profile, ctx).vip then
+		return false
+	end
+	profile.cosmetics.trail = trailId
+	return true
+end
+
+-- 개발자 상품 지급(ReceiptProcessor 의 핸들러가 프로필 "사본"에 대해 부른다)
+function Actions.grantProduct(profile: Profile, productKey: string, now: number): boolean
+	local product = Monetization.productByKey[productKey]
+	if product == nil then
+		return false
+	end
+	if product.credits then
+		-- grant: 쓸 수는 있지만 누적 획득·총 거래액(순위)에는 들어가지 않는다
+		Wallet.grant(profile, product.credits)
+	end
+	if product.refillFuel then
+		profile.fuel = Actions.fuelCapacity(profile)
+	end
+	if product.boostKind and product.boostSeconds then
+		Boosts.add(profile.boosts, product.boostKind, product.boostSeconds, now)
+	end
+	return true
+end
+
+return Actions

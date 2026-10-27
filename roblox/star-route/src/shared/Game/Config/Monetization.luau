@@ -1,0 +1,131 @@
+--!strict
+--[[
+	수익화 설정 — 가격과 id 는 모두 예시 데이터다.
+	실제 id 는 Creator Hub 에서 만든 뒤 채운다(0 = 아직 없음 → 구매 버튼이 "준비 중").
+	(A 의 MonetizationService 를 그대로 재사용하므로 passes/products/passByKey/productByKey 모양을 맞춘다.)
+
+	게임 패스(영구)
+	  cargo_plus  화물칸 확장 ×1.5   — 시간 절약(PvE). 레이저·속도·판매가에는 영향 없음
+	  auto_route  자동 항로          — 목적지를 고르면 배가 알아서 날아감(편의). 속도는 같음
+	  vip         VIP 꾸미기         — 엔진 불꽃 색 3종 + VIP 이름표. 능력치 없음
+	개발자 상품(소모, ProcessReceipt 단일 콜백 + PurchaseId 중복 방지)
+	  fuel_refill  연료 충전          — 지금 배 연료를 가득(크레딧으로도 언제든 채울 수 있음)
+	  credits_pack 크레딧 팩          — 1,500 크레딧. 총 거래액(순위)·누적 획득에 안 들어감,
+	                                   배 트리·업그레이드 상한은 그대로라 단계를 건너뛸 수 없음
+	  market_intel 시세 정보 부스트   — 30분 동안 모든 정거장 실시간 시세·추세 보기(정보만, 가격은 같음)
+	원칙: 유료 랜덤 상자(가챠) 없음. 배·업그레이드·성계 해금·판매가는 로벅스로 팔지 않는다.
+]]
+
+local Benefits = require(script.Parent.Parent.Parent.Engine.Monetization.Benefits)
+
+export type PassDef = {
+	key: string,
+	id: number,
+	nameKey: string,
+	descKey: string,
+	examplePriceRobux: number,
+	effect: Benefits.PassEffect,
+}
+
+export type ProductDef = {
+	key: string,
+	id: number,
+	nameKey: string,
+	descKey: string,
+	examplePriceRobux: number,
+	credits: number?,
+	refillFuel: boolean?,
+	boostKind: string?,
+	boostSeconds: number?,
+}
+
+local passes: { PassDef } = {
+	{
+		key = "cargo_plus",
+		id = 0,
+		nameKey = "pass.cargo_plus",
+		descKey = "pass.cargo_plus.desc",
+		examplePriceRobux = 199,
+		effect = { capacityMultiplier = 1.5 },
+	},
+	{
+		key = "auto_route",
+		id = 0,
+		nameKey = "pass.auto_route",
+		descKey = "pass.auto_route.desc",
+		examplePriceRobux = 149,
+		effect = { autoRoute = true },
+	},
+	{
+		key = "vip",
+		id = 0,
+		nameKey = "pass.vip",
+		descKey = "pass.vip.desc",
+		examplePriceRobux = 99,
+		effect = { vip = true },
+	},
+}
+
+local products: { ProductDef } = {
+	{
+		key = "fuel_refill",
+		id = 0,
+		nameKey = "product.fuel_refill",
+		descKey = "product.fuel_refill.desc",
+		examplePriceRobux = 15,
+		refillFuel = true,
+	},
+	{
+		key = "credits_pack",
+		id = 0,
+		nameKey = "product.credits_pack",
+		descKey = "product.credits_pack.desc",
+		examplePriceRobux = 49,
+		credits = 1500,
+	},
+	{
+		key = "market_intel",
+		id = 0,
+		nameKey = "product.market_intel",
+		descKey = "product.market_intel.desc",
+		examplePriceRobux = 29,
+		boostKind = "intel",
+		boostSeconds = 30 * 60,
+	},
+}
+
+local passByKey: { [string]: PassDef } = {}
+local passEffects: { [string]: Benefits.PassEffect } = {}
+for _, pass in passes do
+	passByKey[pass.key] = table.freeze(pass)
+	passEffects[pass.key] = pass.effect
+end
+
+local productByKey: { [string]: ProductDef } = {}
+for _, product in products do
+	productByKey[product.key] = table.freeze(product)
+end
+
+-- 패스 효과 중 엔진이 모르고 게임이 직접 처리하는 편의 효과
+local EXTRA_EFFECTS = table.freeze({ autoRoute = true })
+
+-- VIP 꾸미기: 엔진 불꽃(꼬리 빛) 색(외형만)
+local trails = {
+	default = { 255, 255, 255 },
+	gold = { 255, 210, 90 },
+	aurora = { 120, 255, 200 },
+	rose = { 255, 140, 200 },
+}
+
+return table.freeze({
+	passes = table.freeze(passes),
+	products = table.freeze(products),
+	passByKey = table.freeze(passByKey),
+	productByKey = table.freeze(productByKey),
+	passEffects = table.freeze(passEffects),
+	EXTRA_EFFECTS = EXTRA_EFFECTS,
+	-- 시간제 부스트는 정보 부스트뿐(능력치 부스트를 팔지 않는다)
+	boostEffects = table.freeze({}),
+	trails = table.freeze(trails),
+	VIP_TRAILS = table.freeze({ "gold", "aurora", "rose" }),
+})
