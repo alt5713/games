@@ -25,7 +25,7 @@ function storage(): Storage | null {
   }
 }
 
-const app = new App(scene, document.getElementById('ui-root')!, storage());
+const app = new App(scene, document.getElementById('ui-root')!, storage(), import.meta.env);
 if (scene.ready) app.boot();
 else scene.onReady = () => app.boot();
 

@@ -19,6 +19,10 @@ import { Hud, banner } from './ui/hud';
 import { levelUpModal } from './ui/levelup';
 import { resultsModal } from './ui/results';
 import { Lobby, type IdleView } from './ui/lobby';
+import { shopView } from './ui/shop';
+import { mockAdPresenter, mockPurchasePresenter } from './ui/mockOverlays';
+import { createAdProvider, readAdConfig, shouldShowInterstitial, type AdPlacement, type AdProvider } from './services/ads';
+import { createPurchaseProvider, grantPurchase, type PurchaseProvider } from './services/purchases';
 
 const ONLINE_TICK_MS = 5000;
 const AUTOSAVE_MS = 30_000;
@@ -34,13 +38,21 @@ export class App {
   private monoAt = performance.now();
   private lastSave = 0;
   private imgCache = new Map<string, string>();
+  readonly ads: AdProvider;
+  readonly iap: PurchaseProvider;
 
   constructor(
     readonly scene: GameScene,
     readonly root: HTMLElement,
     readonly storage: StorageLike | null,
+    env: Record<string, string | boolean | undefined> = {},
     readonly now: () => number = () => Date.now(),
   ) {
+    const lang = () => this.lang;
+    this.ads = createAdProvider(readAdConfig(env), mockAdPresenter(root, lang));
+    this.iap = createPurchaseProvider(String(env.VITE_IAP_PROVIDER || 'mock'), storage, mockPurchasePresenter(root, lang));
+    void this.ads.init();
+    void this.iap.init();
     const res = loadSave(storage, now(), detectLang(typeof navigator !== 'undefined' ? navigator.language : undefined));
     this.save = res.data;
     if (res.status === 'corrupt') console.warn('[save] corrupt save backed up and reset');
@@ -126,7 +138,7 @@ export class App {
     return { level: s.level, stored: s.stored, rate: ratePerHour(s.level, best), cap: capAmount(s.level, best), capHours: capHours(s.level), upgradeCost: upgradeCost(s.level) };
   }
 
-  /** 연습실 보상 받기. double = 보상형 광고 2배 (Phase 7 에서 광고 연결) */
+  /** 연습실 보상 받기. double = 보상형 광고 2배 */
   async claimIdle(double: boolean): Promise<void> {
     this.onlineTick();
     if (Math.floor(this.save.idle.stored) < 1) return;
@@ -144,9 +156,40 @@ export class App {
     this.lobby?.render();
   }
 
-  /** 보상형 광고 시청 (Phase 7 에서 실제 Provider 연결). 보상을 받아도 되면 true */
-  protected async watchRewarded(_placement: string): Promise<boolean> {
-    return false;
+  /**
+   * 보상형 광고 시청. 보상을 받아도 되면 true.
+   * '광고 제거' 구매자는 시청 없이 바로 보상 (같은 횟수 제한 안에서).
+   */
+  async watchRewarded(placement: AdPlacement): Promise<boolean> {
+    if (this.save.ads.removed) return true;
+    if (!this.ads.isReady('rewarded')) {
+      this.toast(this.L('ad.unavailable'));
+      return false;
+    }
+    const r = await this.ads.showRewarded(placement);
+    if (r.error === 'unavailable') this.toast(this.L('ad.unavailable'));
+    return r.rewarded;
+  }
+
+  async buy(productId: string): Promise<void> {
+    const r = await this.iap.purchase(productId);
+    if (r.ok || r.error === 'already_owned') {
+      grantPurchase(this.save, productId);
+      this.sfx('coin');
+      this.persist();
+      this.toast(this.L('shop.thanks'));
+    } else if (r.error !== 'cancelled') this.toast(this.L('shop.failed'));
+    this.lobby?.render();
+  }
+
+  async restore(): Promise<void> {
+    const ids = await this.iap.restore();
+    let n = 0;
+    for (const id of ids) if (grantPurchase(this.save, id)) n++;
+    this.persist();
+    this.toast(this.L('shop.restored', { n: ids.length }));
+    if (n) this.sfx('coin');
+    this.lobby?.render();
   }
 
   // ------------------------------------------------------------ 로비
@@ -214,9 +257,8 @@ export class App {
     this.root.append(this.lobby.el);
   }
 
-  /** 상점 탭 (Phase 7 에서 결제 Provider 와 연결) */
-  protected renderShop(): HTMLElement {
-    return h('div', { class: 'shop' }, h('h3', {}, this.L('shop.title')), h('p', { class: 'muted' }, this.L('shop.note')));
+  private renderShop(): HTMLElement {
+    return shopView(this.lang, this.save, (id) => void this.buy(id), () => void this.restore());
   }
 
   private act(fn: () => boolean, sound: Sfx = 'click'): void {
@@ -244,7 +286,7 @@ export class App {
     this.sfx('click');
   }
 
-  protected showModal(el: HTMLElement | null): void {
+  private showModal(el: HTMLElement | null): void {
     this.modal?.remove();
     this.modal = el;
     if (el) this.root.append(el);
@@ -262,7 +304,7 @@ export class App {
     );
   }
 
-  protected gaveUp = false;
+  private gaveUp = false;
 
   private onFrame(w: World): void {
     this.hud?.update(w);
@@ -277,25 +319,57 @@ export class App {
     }
   }
 
-  /** 사망 처리 (Phase 7 에서 부활 광고 제안 추가) */
-  protected onDeath(w: World, _prev: string): void {
+  /** 사망: 런당 1회 부활(보상형 광고) 제안. 포기했거나 이미 부활했으면 바로 결과. */
+  private onDeath(w: World, _prev: string): void {
     this.sfx('lose');
-    this.finishRun(w);
+    const canOffer = !this.gaveUp && w.revives === 0 && (this.save.ads.removed || this.ads.isReady('rewarded'));
+    if (!canOffer) {
+      this.finishRun(w);
+      return;
+    }
+    const reviveBtn = h('button', {
+      class: 'btn pink wide', 'data-testid': 'revive',
+      onclick: async () => {
+        reviveBtn.disabled = true;
+        const ok = await this.watchRewarded('rewarded_revive');
+        if (ok && w.revive()) {
+          this.showModal(null);
+          this.lastState = w.state;
+          this.sfx('levelup');
+        } else {
+          reviveBtn.disabled = false;
+        }
+      },
+    }, this.L(this.save.ads.removed ? 'dead.reviveNoAds' : 'dead.revive'));
+    this.showModal(
+      h('div', { class: 'modal', 'data-testid': 'dead' },
+        h('h2', {}, this.L('dead.title')),
+        reviveBtn,
+        h('button', { class: 'btn wide', 'data-testid': 'giveup', onclick: () => this.finishRun(w) }, this.L('dead.giveup')),
+      ),
+    );
   }
 
-  protected finishRun(w: World): void {
+  private finishRun(w: World): void {
     const s = summarize(w);
     const r = computeReward(s, w.stats.goldMult);
     const { newBest } = applyRunResult(this.save, s, r);
     this.gaveUp = false;
     this.persist();
     this.showModal(
-      resultsModal(this.lang, s, r, newBest, () => this.afterResults(() => this.showLobby()), () => this.afterResults(() => this.startRun())),
+      resultsModal(this.lang, s, r, newBest, () => void this.afterResults(() => this.showLobby()), () => void this.afterResults(() => this.startRun())),
     );
   }
 
-  /** 결과 화면을 닫은 뒤 (Phase 7 에서 전면 광고 빈도 조절 추가) */
-  protected afterResults(next: () => void): void {
+  /** 결과 화면을 닫은 뒤: 정책에 맞으면 전면 광고 1회 (광고 제거 구매 시 없음) */
+  private async afterResults(next: () => void): Promise<void> {
+    const a = this.save.ads;
+    a.runsSinceInterstitial++;
+    if (shouldShowInterstitial(a.removed, this.save.stats.runs, a.runsSinceInterstitial) && this.ads.isReady('interstitial')) {
+      a.runsSinceInterstitial = 0;
+      this.persist();
+      await this.ads.showInterstitial('interstitial_results');
+    } else this.persist();
     next();
   }
 

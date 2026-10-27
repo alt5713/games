@@ -135,3 +135,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn.danger { margin-top: 16px; background: #5a1530; border-color: var(--danger); }
 .toast { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); background: #000c; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; z-index: 50; font-size: 14px; max-width: 90%; text-align: center; animation: fadein .2s ease; }
 .lobby .btn.wide { max-width: none; }
+.product { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+.product b { display: block; font-size: 17px; }
+.product small { color: var(--muted); font-size: 12px; line-height: 1.4; display: block; margin-top: 4px; }
+.product .btn { white-space: nowrap; }
+.mock-ad { z-index: 60; background: #000e; }
+.ad-box { width: 240px; height: 140px; border-radius: 16px; border: 2px dashed var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; background: repeating-linear-gradient(45deg, #1d1840, #1d1840 12px, #241d52 12px, #241d52 24px); }
+.ad-box b { font-size: 26px; color: var(--gold); }
+#ui-root > .modal[data-testid=mock-iap] { z-index: 60; }

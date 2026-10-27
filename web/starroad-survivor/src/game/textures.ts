@@ -244,9 +244,13 @@ export function bakeTextures(scene: Phaser.Scene): void {
   bake(scene, 'stars_bg2', 512, 512, (g) => {
     let s = 999;
     const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    // 타일 경계에서 잘리지 않도록 가장자리를 넘는 원은 반대편에도 그린다 (이음매 없는 타일)
     for (let i = 0; i < 18; i++) {
       g.fillStyle([0x7c4dff, 0xff4081, 0x18ffff][i % 3], 0.025);
-      g.fillCircle(rnd() * 512, rnd() * 512, 30 + rnd() * 70);
+      const x = rnd() * 512;
+      const y = rnd() * 512;
+      const r = 30 + rnd() * 70;
+      for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) g.fillCircle(x + ox, y + oy, r);
     }
     for (let i = 0; i < 26; i++) {
       g.fillStyle(0xfff9c4, 0.4 + rnd() * 0.4);
