@@ -530,7 +530,8 @@ local function purchaseButton(r: Frame, key: string, price: number, owned: boole
 		return
 	end
 	if not ready then
-		rowButton(r, Strings.get("shop.not_ready"), Theme.DISABLED, nil)
+		-- Creator Hub 에서 아직 안 만든 상품: 예시 가격만 보여 주고 누를 수 없다
+		rowButton(r, Strings.format("shop.not_ready_price", { price = price }), Theme.DISABLED, nil)
 		return
 	end
 	rowButton(r, Strings.format("shop.example_price", { price = price }), Theme.PAY, function()
@@ -551,12 +552,20 @@ renderers.shop = function(state)
 	note(Strings.get("ui.example_note"))
 	for _, pass in Monetization.passes do
 		local r = row(70)
-		rowText(r, Strings.get(pass.nameKey), Strings.get(pass.descKey))
+		rowText(
+			r,
+			Strings.get(pass.nameKey),
+			Strings.get("shop.kind." .. pass.kind) .. " · " .. Strings.get(pass.descKey)
+		)
 		purchaseButton(r, pass.key, pass.examplePriceRobux, state.passes[pass.key] == true, pass.id > 0)
 	end
 	for _, product in Monetization.products do
 		local r = row(70)
-		rowText(r, Strings.get(product.nameKey), Strings.get(product.descKey))
+		rowText(
+			r,
+			Strings.get(product.nameKey),
+			Strings.get("shop.kind." .. product.kind) .. " · " .. Strings.get(product.descKey)
+		)
 		purchaseButton(r, product.key, product.examplePriceRobux, false, product.id > 0)
 	end
 	header(Strings.get("ui.trail"))

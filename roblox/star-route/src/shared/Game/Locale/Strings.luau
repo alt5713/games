@@ -94,6 +94,10 @@ local ko: { [string]: string } = {
 	["product.market_intel.desc"] = "30분 동안 모든 정거장의 실시간 시세와 오르내림을 봐요.",
 	["shop.example_price"] = "R$ {price} (예시 가격)",
 	["shop.not_ready"] = "준비 중",
+	["shop.not_ready_price"] = "준비 중 (예시 R$ {price})",
+	["shop.kind.cosmetic"] = "외형",
+	["shop.kind.convenience"] = "편의",
+	["shop.kind.timesaver"] = "시간 절약",
 	["shop.confirm"] = "정말 살까요? 한 번 더 누르면 결제 창이 열려요.",
 	["shop.owned"] = "보유 중",
 

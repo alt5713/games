@@ -1,7 +1,11 @@
 --!strict
 --[[
-	수익화 설정 — 가격과 id 는 모두 예시 데이터다.
+	수익화 설정 — 가격·구성·id 는 모두 예시 데이터다(★ 아직 결정 안 됨: 제환님 결정 전까지 그대로 둔다).
+	바꿀 후보(크레딧 팩 유지 여부·크기, 화물칸 패스 배율, 시세 정보 부스트 유지 여부 등)는
+	README "제환님 결정이 필요한 질문"에만 적는다.
 	실제 id 는 Creator Hub 에서 만든 뒤 채운다(0 = 아직 없음 → 구매 버튼이 "준비 중").
+	kind(정책 검사용): cosmetic = 외형만 / convenience = 손이 덜 가게 / timesaver = 같은 결과를 더 빨리(상한·순서 그대로).
+	결제 버튼은 비행 HUD 에 두지 않고 상점 창에서만, 두 번 눌러야 Roblox 결제 창을 띄운다.
 	(A 의 MonetizationService 를 그대로 재사용하므로 passes/products/passByKey/productByKey 모양을 맞춘다.)
 
 	게임 패스(영구)
@@ -19,8 +23,12 @@
 
 local Benefits = require(script.Parent.Parent.Parent.Engine.Monetization.Benefits)
 
+export type Kind = "cosmetic" | "convenience" | "timesaver"
+
 export type PassDef = {
 	key: string,
+	kind: Kind,
+	example: boolean, -- true = 예시 데이터(가격·구성 미정)
 	id: number,
 	nameKey: string,
 	descKey: string,
@@ -30,6 +38,8 @@ export type PassDef = {
 
 export type ProductDef = {
 	key: string,
+	kind: Kind,
+	example: boolean,
 	id: number,
 	nameKey: string,
 	descKey: string,
@@ -43,6 +53,8 @@ export type ProductDef = {
 local passes: { PassDef } = {
 	{
 		key = "cargo_plus",
+		kind = "timesaver",
+		example = true,
 		id = 0,
 		nameKey = "pass.cargo_plus",
 		descKey = "pass.cargo_plus.desc",
@@ -51,6 +63,8 @@ local passes: { PassDef } = {
 	},
 	{
 		key = "auto_route",
+		kind = "convenience",
+		example = true,
 		id = 0,
 		nameKey = "pass.auto_route",
 		descKey = "pass.auto_route.desc",
@@ -59,6 +73,8 @@ local passes: { PassDef } = {
 	},
 	{
 		key = "vip",
+		kind = "cosmetic",
+		example = true,
 		id = 0,
 		nameKey = "pass.vip",
 		descKey = "pass.vip.desc",
@@ -70,6 +86,8 @@ local passes: { PassDef } = {
 local products: { ProductDef } = {
 	{
 		key = "fuel_refill",
+		kind = "convenience",
+		example = true,
 		id = 0,
 		nameKey = "product.fuel_refill",
 		descKey = "product.fuel_refill.desc",
@@ -78,6 +96,8 @@ local products: { ProductDef } = {
 	},
 	{
 		key = "credits_pack",
+		kind = "timesaver",
+		example = true,
 		id = 0,
 		nameKey = "product.credits_pack",
 		descKey = "product.credits_pack.desc",
@@ -86,6 +106,8 @@ local products: { ProductDef } = {
 	},
 	{
 		key = "market_intel",
+		kind = "convenience",
+		example = true,
 		id = 0,
 		nameKey = "product.market_intel",
 		descKey = "product.market_intel.desc",
@@ -121,6 +143,8 @@ local trails = {
 }
 
 return table.freeze({
+	-- 가격·구성이 아직 예시 데이터인지(상점 화면에 "예시 가격" 표시). 확정하면 false 로 바꾸고 각 example 도 지운다
+	PRICES_ARE_EXAMPLES = true,
 	passes = table.freeze(passes),
 	products = table.freeze(products),
 	passByKey = table.freeze(passByKey),
