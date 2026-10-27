@@ -70,6 +70,13 @@ describe('daily reward', () => {
     expect(dailyState(s, '2027-01-01')).toEqual({ canClaim: true, day: 2, streakBroken: false });
     expect(dailyState(s, '2027-01-02')).toEqual({ canClaim: true, day: 1, streakBroken: true });
   });
+  it('cannot be re-claimed by moving the clock backwards', () => {
+    const s = defaultSave();
+    claimDaily(s, '2026-10-28');
+    expect(dailyState(s, '2026-10-27').canClaim).toBe(false);
+    expect(claimDaily(s, '2026-10-27')).toBeNull();
+    expect(s.daily.lastClaim).toBe('2026-10-28');
+  });
   it('formats local dates', () => {
     expect(localDateString(new Date(2026, 0, 5))).toBe('2026-01-05');
   });

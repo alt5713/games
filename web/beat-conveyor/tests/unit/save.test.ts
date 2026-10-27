@@ -17,6 +17,7 @@ describe('save migration', () => {
     expect(s.settings.sfx).toBe(false);
     expect(s.settings.music).toBe(false);
     expect(migrate({ v: 1, level: 'bad' }).unlocked).toBe(0);
+    expect(migrate({ v: 1, level: 1e12 }).cleared.length).toBeLessThanOrEqual(1000);
   });
 
   it('normalizes partial / tampered v2 data', () => {

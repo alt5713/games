@@ -78,6 +78,7 @@ export class GameScene extends Phaser.Scene {
   private lightPhase = 0;
   private reveal: { t: number; order: number[] } | null = null;
   private ended = false;
+  private loseTimer: Phaser.Time.TimerEvent | null = null;
   private nowMs = 0;
 
   constructor() {
@@ -133,6 +134,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   clearLevel(): void {
+    this.loseTimer?.remove();
+    this.loseTimer = null;
+    this.reveal = null;
+    this.pending = null;
     this.blockLayer.removeAll(true);
     this.robotLayer.removeAll(true);
     for (const t of this.laneMore) t.destroy();
@@ -168,6 +173,7 @@ export class GameScene extends Phaser.Scene {
     if (!e || this.ended) return false;
     const ok = e.useBooster(kind);
     if (ok) {
+      this.pending = null; // 리믹스 등으로 줄이 바뀌면 예약된 출발은 취소
       sound.booster();
       if (kind === 'extraSlot') this.relayout();
       this.sync(false);
@@ -559,7 +565,11 @@ export class GameScene extends Phaser.Scene {
     this.ended = true;
     sound.lose();
     this.cameras.main.shake(240, 0.008);
-    this.time.delayedCall(650, () => this.hooks?.onLose(this.engine!));
+    const e = this.engine;
+    this.loseTimer = this.time.delayedCall(650, () => {
+      this.loseTimer = null;
+      if (e && this.engine === e) this.hooks?.onLose(e);
+    });
   }
 
   private updateRobots(dt: number): void {

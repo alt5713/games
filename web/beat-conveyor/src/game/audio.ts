@@ -47,6 +47,13 @@ export class SoundFx {
     if (this.musicOn) this.startMusic();
   }
 
+  /** 탭이 숨겨지면 오디오 전체 정지, 돌아오면 재개 */
+  setSuspended(hidden: boolean) {
+    if (!this.ctx) return;
+    if (hidden) void this.ctx.suspend();
+    else void this.ctx.resume();
+  }
+
   setSfx(on: boolean) {
     this.sfxOn = on;
   }
@@ -161,6 +168,8 @@ export class SoundFx {
     const ctx = this.ctx;
     if (!ctx || !this.musicGain) return;
     const eighth = 60 / this.bpm / 2;
+    // 타이머가 밀렸으면 놓친 박자를 한꺼번에 울리지 않고 현재 시각에 다시 맞춘다
+    if (this.nextBeatTime < ctx.currentTime) this.nextBeatTime = ctx.currentTime + 0.05;
     while (this.nextBeatTime < ctx.currentTime + 0.15) {
       const i = this.beatIndex;
       const when = this.nextBeatTime - ctx.currentTime;

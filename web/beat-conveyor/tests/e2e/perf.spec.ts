@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { autoplay } from './helpers';
+import { autoplay, seedSave } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -18,6 +18,7 @@ test('static bundle stays under 3MB', async ({ browserName: _b }, info) => {
 });
 
 test('largest level keeps per-frame CPU cost within the 60fps budget', async ({ page }, info) => {
+  await seedSave(page, { unlocked: 39 });
   await page.goto('/?level=40');
   await page.waitForFunction(() => window.__beat?.ready);
   await page.click('[data-action="play"]');

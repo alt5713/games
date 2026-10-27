@@ -55,7 +55,7 @@ const intList = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x) => 
 /** v1 → v2 */
 export function migrateV1(raw: { level?: unknown; coins?: unknown; sound?: unknown }): SaveData {
   const s = defaultSave();
-  const next = num(raw.level, 1, 1);
+  const next = num(raw.level, 1, 1, 1000);
   s.unlocked = next - 1;
   s.cleared = Array.from({ length: next - 1 }, (_, i) => i);
   s.stars = num(raw.coins, s.stars);

@@ -87,6 +87,11 @@ export class App {
 
   async boot(): Promise<void> {
     this.save = loadSave(this.storage);
+    // 레벨 수가 바뀌어도 진행이 범위를 벗어나지 않도록
+    const n = this.levels.length;
+    this.save.unlocked = Math.min(this.save.unlocked, n - 1);
+    this.save.cleared = this.save.cleared.filter((i) => i < n);
+    this.save.perfect = this.save.perfect.filter((i) => i < n);
     setLang(this.save.settings.lang ?? detectLang(navigator.language));
     document.documentElement.lang = getLang();
     sound.setSfx(this.save.settings.sfx);
@@ -118,8 +123,11 @@ export class App {
     });
     this.installDebugHook();
     const q = new URLSearchParams(location.search).get('level');
-    if (q && Number(q) >= 1 && Number(q) <= this.levels.length) this.levelIndex = Number(q) - 1;
+    // ?level=N: 개발 빌드에서는 아무 레벨, 배포 빌드에서는 이미 열린 레벨만
+    const qi = Number(q) - 1;
+    if (q && qi >= 0 && qi < this.levels.length && (import.meta.env.DEV || qi <= this.save.unlocked)) this.levelIndex = qi;
     document.addEventListener('visibilitychange', () => {
+      sound.setSuspended(document.hidden);
       if (document.hidden && this.screen === 'game' && !this.scene.isBusy()) this.openPause();
     });
     this.showTitle();
@@ -364,7 +372,7 @@ export class App {
       h('div', {}, t('settings.resetConfirm')),
       h('div', { class: 'row' },
         h('button', { class: 'btn', onclick: () => m.remove() }, t('common.cancel')),
-        h('button', { class: 'btn pink', onclick: () => { const lang = this.save.settings.lang; this.save = defaultSave(); this.save.settings.lang = lang; this.levelIndex = 0; this.persist(); m.remove(); this.showTitle(); } }, t('common.ok')),
+        h('button', { class: 'btn pink', onclick: () => { const lang = this.save.settings.lang; this.save = defaultSave(); this.save.settings.lang = lang; this.levelIndex = 0; sound.setSfx(this.save.settings.sfx); sound.setMusic(this.save.settings.music); this.persist(); m.remove(); this.showTitle(); } }, t('common.ok')),
       ),
     );
   }
@@ -399,7 +407,9 @@ export class App {
     const level = this.levels[index];
     this.save.stats.plays++;
     this.persist();
-    this.setScreen('game', this.buildHud(level));
+    const hud = this.buildHud(level);
+    this.setScreen('game', hud);
+    this.hud = hud;
     this.scene.startLevel(
       level,
       {
@@ -433,7 +443,6 @@ export class App {
       h('div', { class: 'slots-label' }, t('hud.slots')),
       boosters,
     );
-    this.hud = hud;
     return hud;
   }
 
@@ -516,7 +525,8 @@ export class App {
   }
 
   private openPause(): void {
-    if (this.ui.querySelector('.modal-bg')) return;
+    // 이미 끝난 판(승리 연출/패배 대기 중)에는 일시정지를 열지 않는다: 보상 누락·모달 겹침 방지
+    if (this.ui.querySelector('.modal-bg') || this.scene.isBusy()) return;
     this.scene.setPaused(true);
     const m = this.modal(
       h('h3', {}, t('pause.title')),

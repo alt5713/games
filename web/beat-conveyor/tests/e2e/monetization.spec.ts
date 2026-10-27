@@ -57,4 +57,5 @@ test('rewarded ad grants a booster when none are left', async ({ page }) => {
   await page.waitForTimeout(3200);
   await page.click('[data-ad-close]');
   await expect.poll(async () => (await page.evaluate(() => window.__beat!.save())).boosters.extraSlot).toBe(1);
+  await expect(page.locator('[data-booster="extraSlot"] .count')).toHaveText('1');
 });

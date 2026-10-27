@@ -10,6 +10,8 @@ test('boots to title and auto-clears the first level by tapping', async ({ page 
   await expect(page.getByText('특정 기획사·아티스트와 무관한 팬메이드 오리지널 작품').or(page.getByText('not affiliated with any agency'))).toBeVisible();
   await page.click('[data-action="play"]');
   await page.waitForFunction(() => window.__beat?.status()?.status === 'playing');
+  // 부스터 버튼에 보유 수량이 보여야 한다 (기본 1개씩)
+  await expect(page.locator('[data-booster="remix"] .count')).toHaveText('1');
   const st = await autoplay(page);
   expect(st?.status).toBe('won');
   await expect(page.locator('[data-result="won"]')).toBeVisible({ timeout: 5000 });

@@ -90,6 +90,8 @@ export interface DailyState {
 export function dailyState(save: SaveData, today: string): DailyState {
   const last = save.daily.lastClaim;
   if (last === today) return { canClaim: false, day: save.daily.streak, streakBroken: false };
+  // 기기 시계를 과거로 돌린 경우: 다시 받을 수 없음
+  if (last !== null && dayNumber(today) < dayNumber(last)) return { canClaim: false, day: save.daily.streak, streakBroken: false };
   const consecutive = last !== null && dayNumber(today) - dayNumber(last) === 1;
   const day = consecutive ? (save.daily.streak % 7) + 1 : 1;
   return { canClaim: true, day, streakBroken: last !== null && !consecutive };

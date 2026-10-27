@@ -24,7 +24,7 @@ export interface Layout {
   lanes: Rect[];
 }
 
-const BOARD_AREA: Rect = { x: 24, y: 112, w: 672, h: 650 };
+const BOARD_AREA: Rect = { x: 24, y: 108, w: 672, h: 640 };
 const SLOT_Y = 790;
 const LANES_Y = 900;
 const LANES_BOTTOM = 1176;
