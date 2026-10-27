@@ -2,6 +2,7 @@
 
 > StarRoad 게임개발센터 · 별광맥 항로(가칭) · 작성일 2026-10-27
 > **이 문서는 설계만 담습니다. 현재 게임에는 플레이어끼리 싸우거나 화물을 빼앗는 기능이 전혀 없습니다.**
+> (폴리싱 2단계에서 NPC 해적 드론이 광석을 조금 "슬쩍"하는 PvE 규칙이 생겼지만 플레이어끼리는 여전히 아무것도 빼앗을 수 없습니다. 상한·신규 보호·안전 구역·막으면 반환 — README 5-7절)
 > 엔진의 약탈 훅(`roblox/space-collector/src/shared/Engine/Extensions/RaidHooks.luau`)은 기본 정책 `DISABLED`로 모든 요청을 거부하고, 성계 설정 검사(`ZoneRules.validateCatalog`)는 `pvp = true` 구역을 오류로 봅니다. 아래 내용을 구현하려면 **제환님 승인 → 안전 검토 → 별도 작업**이 필요합니다.
 > 숫자는 모두 **예시 데이터**입니다. 근거: 브랜치 `feat/roblox-research-3`의 `roblox/research/concept-space-miner.md` 5절.
 
