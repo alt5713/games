@@ -240,6 +240,16 @@ return function()
 			expect(p.onboarding.funnel.sell).to.equal(nil)
 		end)
 
+		it("a v2 player who skipped the tutorial is not reported as skipping again", function()
+			local v2 = ProfileTemplate.new() :: any
+			v2.version = 2
+			v2.onboarding = nil
+			v2.tutorial = { step = 2, progress = 0, done = true }
+			local p = ProfileMigrations.prepare(v2)
+			expect(p.onboarding.funnel.skipped).to.equal(true)
+			expect(p.onboarding.funnel.launch).to.equal(true)
+		end)
+
 		it("drops unknown unlocked trails on load", function()
 			local p = ProfileTemplate.new() :: any
 			p.cosmetics.unlocked.hacked = true

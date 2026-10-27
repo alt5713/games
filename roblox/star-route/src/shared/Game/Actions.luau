@@ -324,6 +324,34 @@ function Actions.recordPrices(profile: Profile, stationId: string, market: Dynam
 	profile.lastPricesAt[stationId] = now
 end
 
+--[[
+	시세 확인 기준. 화면 값(quoted)뿐 아니라 서버가 이 플레이어에게 마지막으로 보여 준 값(lastPrices:
+	자기 거래 직후·정박 중 동기화 때 기록)도 인정한다. 그래서 자기 자신의 연속 거래로 움직인 값은
+	"price_moved" 가 되지 않고(메뉴가 다시 그려지기 전에 빠르게 연타), 다른 사람 거래로 움직인 값만 걸린다.
+]]
+function Actions.quoteFloor(profile: Profile, stationId: string, itemId: string, quoted: number): number
+	local seen = profile.lastPrices[stationId] and profile.lastPrices[stationId][itemId]
+	local reference = if seen then math.min(quoted, seen) else quoted
+	return reference * (1 - Actions.QUOTE_TOLERANCE)
+end
+
+function Actions.quoteCeiling(
+	profile: Profile,
+	stationId: string,
+	itemId: string,
+	quoted: number,
+	market: DynamicMarket.Market
+): number
+	local seen = profile.lastPrices[stationId] and profile.lastPrices[stationId][itemId]
+	local reference = quoted
+	if seen then
+		-- lastPrices 는 파는 값이므로 사는 값으로 바꾼다(DynamicMarket.buyPrice 와 같은 식)
+		local spread = market.config.buySpread
+		reference = math.max(quoted, math.max(seen + 1, math.ceil(seen * (1 + spread))))
+	end
+	return reference * (1 + Actions.QUOTE_TOLERANCE)
+end
+
 export type TradeReason =
 	"ok"
 	| "not_docked"
@@ -369,7 +397,7 @@ function Actions.sellItem(
 		return "empty", nil
 	end
 	local current = DynamicMarket.sellPrice(market, stationId, itemId)
-	if quotedUnit and current < quotedUnit * (1 - Actions.QUOTE_TOLERANCE) then
+	if quotedUnit and current < Actions.quoteFloor(profile, stationId, itemId, quotedUnit) then
 		return "price_moved", nil
 	end
 	local n = math.clamp(math.floor(count), 1, have)
@@ -469,7 +497,7 @@ function Actions.buyGood(
 		return "not_sold_here", 0, 0
 	end
 	local first = DynamicMarket.buyPrice(market, stationId, itemId)
-	if quotedUnit and first > quotedUnit * (1 + Actions.QUOTE_TOLERANCE) then
+	if quotedUnit and first > Actions.quoteCeiling(profile, stationId, itemId, quotedUnit, market) then
 		return "price_moved", 0, 0
 	end
 	local fit = math.floor(Actions.freeCapacity(profile, ctx) / def.weight)

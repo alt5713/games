@@ -223,6 +223,30 @@ return function()
 			expect((Actions.buyGood(buyer, c, "supply_tea", 1, quoted))).to.equal("ok")
 		end)
 
+		it(
+			"my own quick repeated taps with a stale quote still trade (only others' moves are refused)",
+			function()
+				local c = H.docked()
+				local p = H.veteran()
+				p.ships.owned.whale = true
+				p.ships.equipped = "whale"
+				p.cargo.items.void_pearl = 6
+				p.cargo.used = 6 * Items.byId.void_pearl.weight
+				local quoted = DynamicMarket.sellPrice(c.market, "anchor_station", "void_pearl")
+				for _ = 1, 6 do
+					expect((Actions.sellItem(p, c, "void_pearl", 1, quoted))).to.equal("ok")
+				end
+				local buyer = H.veteran()
+				buyer.credits = 10 ^ 6
+				buyer.ships.owned.whale = true
+				buyer.ships.equipped = "whale"
+				local buyQuote = DynamicMarket.buyPrice(c.market, "anchor_station", "supply_tea")
+				for _ = 1, 6 do
+					expect((Actions.buyGood(buyer, c, "supply_tea", 5, buyQuote))).to.equal("ok")
+				end
+			end
+		)
+
 		it("selling in one batch pays exactly the same as selling one by one", function()
 			local a, b = H.veteran(), H.veteran()
 			local ca, cb = H.docked(), H.docked()

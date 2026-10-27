@@ -402,8 +402,8 @@ function RaidService.start()
 			task.defer(broadcast)
 		end
 	end)
-	-- 퇴장(저장 전): 쌓인 기여는 의뢰에 바로 세고, 습격 중 빼앗긴 광석은 그대로 돌려준다
-	-- (나갔다 들어오기로 손해·이득이 생기지 않게. 보상은 기여 기록(UserId)이 남아 재접속하면 받는다)
+	-- 퇴장(저장 전): 쌓인 기여는 의뢰에 바로 센다. 빼앗긴 광석 장부는 UserId 로 남겨 두었다가
+	-- 습격이 끝날 때 정산한다(막아 냈고 그때 다시 들어와 있으면 돌려받음). 나가기로 약탈을 피할 수 없다.
 	Bus.playerLeaving:connect(function(player: Player)
 		local userId = player.UserId
 		local profile = DataService.get(player)
@@ -415,11 +415,6 @@ function RaidService.start()
 			pendingHits[userId] = nil
 			Actions.recordRaidHit(profile, hits, PlayerContext.build(player))
 		end
-		local ledger = ledgers[userId]
-		if ledger and ledger.units > 0 then
-			Actions.returnPlunder(profile, ledger, PlayerContext.build(player))
-		end
-		ledgers[userId] = nil
 	end)
 end
 

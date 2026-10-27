@@ -427,7 +427,7 @@ local function placeCharacterOnDeck(player: Player)
 	end
 end
 
-function ShipService.spawn(player: Player)
+function ShipService.spawn(player: Player, startCFrame: CFrame?)
 	local profile = DataService.get(player)
 	if profile == nil then
 		return
@@ -450,7 +450,7 @@ function ShipService.spawn(player: Player)
 	local record = buildModel(player, profile.ships.equipped, profile.cosmetics.trail, vip)
 	records[player] = record
 	record.model.Parent = workspace:FindFirstChild("Ships")
-	placeAt(record, oldCFrame or WorldService.spawnCFrame(profile.zones.current))
+	placeAt(record, oldCFrame or startCFrame or WorldService.spawnCFrame(profile.zones.current))
 	if ShipService.isWarping(player) then
 		record.model:SetAttribute("Warping", warping)
 	end
@@ -553,7 +553,8 @@ local function ensureAlive(player: Player, record: Record): boolean
 	pcall(function()
 		record.model:Destroy()
 	end)
-	ShipService.spawn(player)
+	-- 마지막으로 검증된 위치에서 다시 만든다(성계 밖이면 다음 이동 검사가 정박 자리로 돌려보냄)
+	ShipService.spawn(player, record.lastGood)
 	return true
 end
 

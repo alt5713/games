@@ -73,6 +73,9 @@ local steps: { [number]: Migrations.Step } = {
 				rewarded["s" .. stage] = true
 			end
 		end
+		if tutorial.done == true and (tonumber(tutorial.step) or 1) <= #Tutorial.steps then
+			funnel.skipped = true -- 이미 건너뛴 사람: tutorial_skip 을 업데이트 직후 다시 보내지 않게
+		end
 		if type(data.onboarding) ~= "table" then
 			data.onboarding = { funnel = funnel, stagesRewarded = rewarded }
 		end
