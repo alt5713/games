@@ -1,6 +1,7 @@
 --!strict
 --[[
-	수익화 설정 — 가격과 id 는 모두 예시 데이터다.
+	수익화 설정 — 가격·구성·id 는 모두 예시 데이터다(★ 아직 결정 안 됨: 제환님 결정 전까지 그대로 둔다).
+	바꿀 후보(크레딧 팩 크기, 탱크 배수 패스 유지 여부 등)는 README "제환님 결정이 필요한 질문"에만 적는다.
 	실제 id 는 Creator Hub 에서 만든 뒤 채운다(0 = 아직 없음 → 구매 버튼이 "준비 중"으로 보임).
 
 	원칙
@@ -13,8 +14,14 @@
 
 local Benefits = require(script.Parent.Parent.Parent.Engine.Monetization.Benefits)
 
+-- kind: 무엇을 파는지(정책 검사용). 능력치·확률은 팔지 않는다.
+--   cosmetic = 외형만 / convenience = 손이 덜 가게 / timesaver = 같은 결과를 더 빨리(상한·순서는 그대로)
+export type Kind = "cosmetic" | "convenience" | "timesaver"
+
 export type PassDef = {
 	key: string,
+	kind: Kind,
+	example: boolean, -- true = 예시 데이터(가격·구성 미정)
 	id: number,
 	nameKey: string,
 	descKey: string,
@@ -24,6 +31,8 @@ export type PassDef = {
 
 export type ProductDef = {
 	key: string,
+	kind: Kind,
+	example: boolean,
 	id: number,
 	nameKey: string,
 	descKey: string,
@@ -36,6 +45,8 @@ export type ProductDef = {
 local passes: { PassDef } = {
 	{
 		key = "auto_sell",
+		kind = "convenience",
+		example = true,
 		id = 0,
 		nameKey = "pass.auto_sell",
 		descKey = "pass.auto_sell.desc",
@@ -44,6 +55,8 @@ local passes: { PassDef } = {
 	},
 	{
 		key = "double_tank",
+		kind = "timesaver",
+		example = true,
 		id = 0,
 		nameKey = "pass.double_tank",
 		descKey = "pass.double_tank.desc",
@@ -52,6 +65,8 @@ local passes: { PassDef } = {
 	},
 	{
 		key = "vip",
+		kind = "cosmetic",
+		example = true,
 		id = 0,
 		nameKey = "pass.vip",
 		descKey = "pass.vip.desc",
@@ -63,6 +78,8 @@ local passes: { PassDef } = {
 local products: { ProductDef } = {
 	{
 		key = "boost_suction_30m",
+		kind = "timesaver",
+		example = true,
 		id = 0,
 		nameKey = "product.boost",
 		descKey = "product.boost.desc",
@@ -72,6 +89,8 @@ local products: { ProductDef } = {
 	},
 	{
 		key = "credits_small",
+		kind = "timesaver",
+		example = true,
 		id = 0,
 		nameKey = "product.credits_small",
 		descKey = "product.credits_small.desc",
@@ -80,6 +99,8 @@ local products: { ProductDef } = {
 	},
 	{
 		key = "credits_large",
+		kind = "timesaver",
+		example = true,
 		id = 0,
 		nameKey = "product.credits_large",
 		descKey = "product.credits_large.desc",
@@ -116,6 +137,8 @@ local trails = {
 }
 
 return table.freeze({
+	-- 가격·구성이 아직 예시 데이터인지(상점 화면에 "예시 가격" 표시). 확정하면 false 로 바꾸고 각 example 도 지운다
+	PRICES_ARE_EXAMPLES = true,
 	passes = table.freeze(passes),
 	products = table.freeze(products),
 	passByKey = table.freeze(passByKey),

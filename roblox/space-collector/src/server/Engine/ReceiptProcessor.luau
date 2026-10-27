@@ -136,4 +136,44 @@ function ReceiptProcessor.process(self: ReceiptProcessor, receipt: ReceiptInfo):
 	return decision :: Decision
 end
 
+export type ProductEntry = { key: string, id: number }
+
+export type ProductOptions = {
+	products: { ProductEntry },
+	-- grant(프로필 사본, 상품 key) → 지급 성공 여부. 게임 규칙(Actions.grantProduct 등)
+	grant: (profileCopy: any, productKey: string) -> boolean,
+	getProfile: (userId: number) -> any,
+	save: (userId: number) -> boolean,
+	maxReceipts: number?,
+	log: ((string) -> ())?,
+}
+
+--[[
+	상품 표로 영수증 처리기를 만든다(MonetizationService 가 쓰는 배선을 테스트할 수 있게 엔진으로 뺌).
+	id 가 0 이하(아직 Creator Hub 에서 안 만듦)인 상품은 id 표에 넣지 않는다.
+]]
+function ReceiptProcessor.forProducts(options: ProductOptions): ReceiptProcessor
+	local keyById: { [number]: string } = {}
+	local handlers: { [string]: Handler } = {}
+	for _, product in options.products do
+		if product.id > 0 then
+			keyById[product.id] = product.key
+		end
+		local key = product.key
+		handlers[key] = function(profileCopy, _receipt)
+			return options.grant(profileCopy, key) == true, nil
+		end
+	end
+	return ReceiptProcessor.new({
+		getProfile = options.getProfile,
+		save = options.save,
+		productKeyForId = function(productId)
+			return keyById[productId]
+		end,
+		handlers = handlers,
+		maxReceipts = options.maxReceipts,
+		log = options.log,
+	})
+end
+
 return ReceiptProcessor

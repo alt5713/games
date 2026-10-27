@@ -31,13 +31,6 @@ local passCache =
 local owned: { [Player]: { [string]: boolean } } = {}
 local processor: ReceiptProcessor.ReceiptProcessor
 
-local productKeyById: { [number]: string } = {}
-for _, product in Monetization.products do
-	if product.id > 0 then
-		productKeyById[product.id] = product.key
-	end
-end
-
 local function debugPasses(): { [string]: boolean }
 	local result = {}
 	if not RunService:IsStudio() then
@@ -75,15 +68,11 @@ local function findPlayer(userId: number): Player?
 end
 
 function MonetizationService.init()
-	local handlers: { [string]: ReceiptProcessor.Handler } = {}
-	for _, product in Monetization.products do
-		local key = product.key
-		handlers[key] = function(profileCopy, _receipt)
-			local granted = Actions.grantProduct(profileCopy, key, os.time())
-			return granted, nil
-		end
-	end
-	processor = ReceiptProcessor.new({
+	processor = ReceiptProcessor.forProducts({
+		products = Monetization.products :: any,
+		grant = function(profileCopy, key)
+			return Actions.grantProduct(profileCopy, key, os.time())
+		end,
 		getProfile = function(userId)
 			local player = findPlayer(userId)
 			return if player then DataService.get(player) else nil
@@ -92,10 +81,6 @@ function MonetizationService.init()
 			local player = findPlayer(userId)
 			return player ~= nil and DataService.save(player)
 		end,
-		productKeyForId = function(productId)
-			return productKeyById[productId]
-		end,
-		handlers = handlers,
 		log = function(message)
 			warn("[Receipt] " .. message)
 		end,
