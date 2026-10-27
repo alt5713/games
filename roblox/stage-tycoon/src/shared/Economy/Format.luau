@@ -30,6 +30,18 @@ function Format.short(value: number): string
 	return sign .. text .. SUFFIXES[tier + 1]
 end
 
+-- 초당 수치처럼 작은 소수가 의미 있는 값: 100 미만이면 소수 한 자리까지
+function Format.rate(value: number): string
+	if value ~= value then
+		return "0"
+	end
+	if math.abs(value) < 100 then
+		local text = string.format("%.1f", math.floor(value * 10) / 10):gsub("%.0$", "")
+		return text
+	end
+	return Format.short(value)
+end
+
 function Format.duration(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
 	local h = seconds // 3600

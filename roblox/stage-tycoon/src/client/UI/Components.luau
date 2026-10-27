@@ -1,0 +1,195 @@
+--!strict
+--[[
+	간단한 UI 생성 도우미. 모든 UI 는 코드로 만든다(외부 에셋 없음).
+]]
+
+local Theme = require(script.Parent.Theme)
+
+local Components = {}
+
+function Components.create(className: string, props: { [string]: any }, children: { Instance }?): any
+	local instance = Instance.new(className)
+	for key, value in props do
+		if key ~= "Parent" then
+			(instance :: any)[key] = value
+		end
+	end
+	if children then
+		for _, child in children do
+			child.Parent = instance
+		end
+	end
+	if props.Parent then
+		instance.Parent = props.Parent
+	end
+	return instance
+end
+
+function Components.corner(radius: UDim?): UICorner
+	return Components.create("UICorner", { CornerRadius = radius or Theme.Corner })
+end
+
+function Components.padding(px: number): UIPadding
+	return Components.create("UIPadding", {
+		PaddingTop = UDim.new(0, px),
+		PaddingBottom = UDim.new(0, px),
+		PaddingLeft = UDim.new(0, px),
+		PaddingRight = UDim.new(0, px),
+	})
+end
+
+function Components.label(props: { [string]: any }): TextLabel
+	local defaults: { [string]: any } = {
+		BackgroundTransparency = 1,
+		Font = Theme.Font,
+		TextColor3 = Theme.Text,
+		TextScaled = true,
+		TextWrapped = true,
+		Size = UDim2.new(1, 0, 0, 28),
+	}
+	for key, value in props do
+		defaults[key] = value
+	end
+	-- MaxTextSize 는 TextLabel 속성이 아니라 UITextSizeConstraint 로 옮긴다.
+	local maxTextSize = defaults.MaxTextSize or 28
+	defaults.MaxTextSize = nil
+	local label = Components.create("TextLabel", defaults)
+	Components.create("UITextSizeConstraint", { MaxTextSize = maxTextSize, MinTextSize = 12, Parent = label })
+	return label
+end
+
+function Components.button(text: string, onClick: () -> (), props: { [string]: any }?): TextButton
+	local defaults: { [string]: any } = {
+		Text = text,
+		Font = Theme.Font,
+		TextColor3 = Theme.Text,
+		TextScaled = true,
+		BackgroundColor3 = Theme.Accent,
+		AutoButtonColor = true,
+		Size = UDim2.fromOffset(Theme.TouchSize * 2, Theme.TouchSize),
+	}
+	for key, value in props or {} do
+		defaults[key] = value
+	end
+	local button = Components.create("TextButton", defaults, {
+		Components.corner(),
+		Components.padding(6),
+	})
+	Components.create("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 12, Parent = button })
+	button.Activated:Connect(onClick)
+	return button
+end
+
+function Components.setEnabled(button: TextButton, enabled: boolean, color: Color3?)
+	button.Active = enabled
+	button.AutoButtonColor = enabled
+	button.BackgroundColor3 = if enabled then (color or Theme.Accent) else Theme.Disabled
+end
+
+export type Panel = {
+	frame: Frame,
+	content: ScrollingFrame,
+	title: TextLabel,
+	open: () -> (),
+	close: () -> (),
+	isOpen: () -> boolean,
+}
+
+local openPanel: Panel? = nil
+
+-- 화면 중앙의 모달 패널. 한 번에 하나만 열린다.
+function Components.panel(parent: Instance, titleText: string, closeText: string): Panel
+	local frame = Components.create("Frame", {
+		Name = "Panel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.47),
+		Size = UDim2.fromScale(0.9, 0.78),
+		BackgroundColor3 = Theme.Panel,
+		Visible = false,
+		ZIndex = 10,
+		Parent = parent,
+	}, {
+		Components.corner(),
+		Components.create("UISizeConstraint", { MaxSize = Vector2.new(720, 560) }),
+		Components.create("UIStroke", { Color = Theme.Accent, Thickness = 2 }),
+	})
+	local title = Components.label({
+		Name = "Title",
+		Text = titleText,
+		Size = UDim2.new(1, -140, 0, 44),
+		Position = UDim2.fromOffset(16, 8),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 11,
+		Parent = frame,
+	})
+	local panel: Panel
+	local closeButton = Components.button(closeText, function()
+		panel.close()
+	end, {
+		Size = UDim2.fromOffset(110, 48),
+		Position = UDim2.new(1, -122, 0, 6),
+		BackgroundColor3 = Theme.PanelLight,
+		ZIndex = 11,
+	})
+	closeButton.Parent = frame
+	local content = Components.create("ScrollingFrame", {
+		Name = "Content",
+		Position = UDim2.fromOffset(12, 60),
+		Size = UDim2.new(1, -24, 1, -72),
+		BackgroundTransparency = 1,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 8,
+		ZIndex = 11,
+		Parent = frame,
+	}, {
+		Components.create("UIListLayout", {
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+
+	panel = {
+		frame = frame,
+		content = content,
+		title = title,
+		open = function()
+			if openPanel and openPanel ~= panel then
+				openPanel.close()
+			end
+			openPanel = panel
+			frame.Visible = true
+		end,
+		close = function()
+			frame.Visible = false
+			if openPanel == panel then
+				openPanel = nil
+			end
+		end,
+		isOpen = function()
+			return frame.Visible
+		end,
+	}
+	return panel
+end
+
+function Components.clear(container: Instance)
+	for _, child in container:GetChildren() do
+		if not child:IsA("UIListLayout") and not child:IsA("UIGridLayout") and not child:IsA("UIPadding") then
+			child:Destroy()
+		end
+	end
+end
+
+-- 패널 내용 한 줄 (가로 배치 Frame)
+function Components.row(parent: Instance, height: number, order: number): Frame
+	return Components.create("Frame", {
+		Size = UDim2.new(1, -8, 0, height),
+		BackgroundColor3 = Theme.PanelLight,
+		LayoutOrder = order,
+		ZIndex = 11,
+		Parent = parent,
+	}, { Components.corner(UDim.new(0, 8)) })
+end
+
+return Components

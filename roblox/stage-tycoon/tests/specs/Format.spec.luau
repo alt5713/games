@@ -14,6 +14,13 @@ return function()
 			expect(Format.short(-1500)).to.equal("-1.5K")
 		end)
 
+		it("keeps one decimal for small rates", function()
+			expect(Format.rate(0.5)).to.equal("0.5")
+			expect(Format.rate(2)).to.equal("2")
+			expect(Format.rate(12.34)).to.equal("12.3")
+			expect(Format.rate(1500)).to.equal("1.5K")
+		end)
+
 		it("formats durations", function()
 			expect(Format.duration(65)).to.equal("1:05")
 			expect(Format.duration(3725)).to.equal("1:02:05")
