@@ -8,6 +8,7 @@
 	  - 연습생이 없고 다음 건물을 바로 못 사면 팬 뽑기 1회(첫 연습생 = 일반 등급으로 가정).
 	  - 라인업이 있으면 쿨다운마다 공연한다.
 	  - 1일차 출석 보상을 접속 직후 받는다. 세션 목표(5/15/30/60분)는 자동 지급.
+	  - 튜토리얼 3단계(건설 → 수집 → 공연) 보상을 받는다.
 	  - 게임 패스·Premium·리버스·합동 공연 없음(배수 1).
 ]]
 
@@ -22,6 +23,7 @@ local Catalog = require(Shared.Trainees.Catalog)
 local SessionGoals = require(Shared.Rewards.SessionGoals)
 local DailyLogin = require(Shared.Rewards.DailyLogin)
 local ProfileTemplate = require(Shared.Data.ProfileTemplate)
+local Tutorial = require(Shared.Onboarding.Tutorial)
 
 local BalanceSim = {}
 
@@ -45,7 +47,7 @@ function BalanceSim.run(options: Options?)
 	local START = 1_000_000 -- 임의의 시작 시각(UTC 자정 이후)
 	local purchases: { Purchase } = {}
 	local minutes = {}
-	local sources = { income = 0, shows = 0, goals = 0, daily = 0 }
+	local sources = { income = 0, shows = 0, goals = 0, daily = 0, tutorial = 0 }
 	local firstShowAt: number? = nil
 	local firstDrawAt: number? = nil
 	local claimedGoals = {}
@@ -54,6 +56,13 @@ function BalanceSim.run(options: Options?)
 		profile.fans += amount
 		profile.lifetimeFans += amount
 		sources[source] += amount
+	end
+
+	local function tutorial(event: string)
+		local advanced, reward = Tutorial.advance(profile.tutorial, event)
+		if advanced then
+			bank(reward, "tutorial")
+		end
 	end
 
 	if claimDaily then
@@ -68,9 +77,10 @@ function BalanceSim.run(options: Options?)
 		local perSecond = Income.perSecond(profile.owned)
 		profile.pending =
 			Income.addToCollector(profile.pending, result.earned, Income.collectorCap(perSecond))
-		if t % collectEvery == 0 then
+		if t % collectEvery == 0 and profile.pending > 0 then
 			bank(profile.pending, "income")
 			profile.pending = 0
+			tutorial("collect")
 		end
 
 		for _, index in SessionGoals.due(t, claimedGoals) do
@@ -92,6 +102,7 @@ function BalanceSim.run(options: Options?)
 						perSecondAfter = Income.perSecond(profile.owned),
 					})
 					bought = true
+					tutorial("build")
 					break
 				end
 			end
@@ -114,6 +125,7 @@ function BalanceSim.run(options: Options?)
 			profile.lastShowAt = now
 			bank(reward, "shows")
 			firstShowAt = firstShowAt or t
+			tutorial("show")
 		end
 
 		if t % 60 == 0 then

@@ -71,14 +71,15 @@ for tier = 2, 5 do
 end
 print(("\n무대 완공 시각(%d초 시뮬레이션): %s"):format(seconds, table.concat(tiers, ", ")))
 print(
-	("첫 구매 %s · 첫 연습생 %s · 첫 공연 %s · 10분 수입 비중: 생산 %s / 공연 %s / 세션 목표 %s / 출석 %s"):format(
+	("첫 구매 %s · 첫 연습생 %s · 첫 공연 %s · 10분 수입 비중: 생산 %s / 공연 %s / 세션 목표 %s / 출석 %s / 튜토리얼 %s"):format(
 		clock(run.purchases[1] and run.purchases[1].t),
 		clock(run.firstDrawAt),
 		clock(run.firstShowAt),
 		Format.short(run.sources.income),
 		Format.short(run.sources.shows),
 		Format.short(run.sources.goals),
-		Format.short(run.sources.daily)
+		Format.short(run.sources.daily),
+		Format.short(run.sources.tutorial)
 	)
 )
 

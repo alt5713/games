@@ -6,6 +6,7 @@
 ]]
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
+local CosmeticCatalog = require(script.Parent.Parent.Cosmetics.Catalog)
 local Catalog = require(script.Parent.Parent.Trainees.Catalog)
 local Show = require(script.Parent.Parent.Performance.Show)
 local Validate = require(script.Parent.Parent.Security.Validate)
@@ -23,6 +24,7 @@ Remotes.ToServer = table.freeze({
 	PerformShow = "PerformShow",
 	ClaimDaily = "ClaimDaily",
 	RequestSync = "RequestSync",
+	EquipCosmetic = "EquipCosmetic",
 })
 
 Remotes.ToClient = table.freeze({
@@ -55,6 +57,7 @@ Remotes.Rules = table.freeze({
 	PerformShow = { args = {}, capacity = 2, refill = 0.5 },
 	ClaimDaily = { args = {}, capacity = 2, refill = 0.2 },
 	RequestSync = { args = {}, capacity = 3, refill = 0.5 },
+	EquipCosmetic = { args = { Validate.oneOf(CosmeticCatalog.byId) }, capacity = 3, refill = 0.5 },
 } :: { [string]: Rule })
 
 return table.freeze(Remotes)

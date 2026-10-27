@@ -19,6 +19,12 @@ local TycoonService = require(script.Parent.TycoonService)
 local RewardService = {}
 
 local joinedAt: { [Player]: number } = {}
+local claimedListeners: { (Player, number) -> () } = {}
+
+-- 출석 수령 알림(분석용). day = 주기 안 일차
+function RewardService.onDailyClaimed(callback: (Player, number) -> ())
+	table.insert(claimedListeners, callback)
+end
 local goalsClaimed: { [Player]: { [number]: boolean } } = {}
 
 local function perSecond(player: Player, profile: any): number
@@ -30,10 +36,13 @@ function RewardService.claimDaily(player: Player): boolean
 	if profile == nil then
 		return false
 	end
-	local ok, _, reward = DailyLogin.claim(profile.daily, os.time(), perSecond(player, profile))
+	local ok, day, reward = DailyLogin.claim(profile.daily, os.time(), perSecond(player, profile))
 	if not ok then
 		NetService.notify(player, "err.already_claimed")
 		return false
+	end
+	for _, callback in claimedListeners do
+		task.spawn(callback, player, day)
 	end
 	TycoonService.bank(profile, reward)
 	NetService.notify(player, "msg.daily_claimed", { amount = Format.short(reward) })

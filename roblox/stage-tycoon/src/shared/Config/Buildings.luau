@@ -47,7 +47,7 @@ local raw: { any } = {
 	{ id = "upgrade_sound", kind = "upgrade", tier = 2, cost = 18000, requires = "dropper_ticket", multiplier = 1.75, nameKey = "b.upgrade_sound", position = { x = 0, z = 20 } },
 	{ id = "dropper_banner", kind = "dropper", tier = 2, cost = 32000, requires = "upgrade_sound", value = 150, interval = 2, nameKey = "b.dropper_banner", position = { x = -40, z = -20 } },
 	-- Tier 3 · 콘서트홀
-	{ id = "stage_concert_hall", kind = "stage", tier = 3, cost = 120000, buildSeconds = 120, requires = "dropper_banner", nameKey = "b.stage_concert_hall", position = { x = 0, z = -40 } },
+	{ id = "stage_concert_hall", kind = "stage", tier = 3, cost = 80000, buildSeconds = 120, requires = "dropper_banner", nameKey = "b.stage_concert_hall", position = { x = 0, z = -40 } },
 	{ id = "dropper_fanclub", kind = "dropper", tier = 3, cost = 300000, requires = "stage_concert_hall", value = 600, interval = 2, nameKey = "b.dropper_fanclub", position = { x = 40, z = 10 } },
 	{ id = "conveyor_moving", kind = "conveyor", tier = 3, cost = 750000, requires = "dropper_fanclub", multiplier = 1.75, nameKey = "b.conveyor_moving", position = { x = 20, z = 10 } },
 	{ id = "dropper_broadcast", kind = "dropper", tier = 3, cost = 2000000, requires = "conveyor_moving", value = 2500, interval = 2, nameKey = "b.dropper_broadcast", position = { x = -40, z = 20 } },

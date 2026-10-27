@@ -15,6 +15,7 @@ local order: { any } = {
 	require(Services.ShowService),
 	require(Services.RewardService),
 	require(Services.SocialService),
+	require(Services.EngagementService),
 }
 
 for _, service in order do

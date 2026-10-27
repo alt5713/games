@@ -26,6 +26,8 @@ export type Profile = {
 	firstJoinAt: number,
 	tutorial: { step: number, done: boolean },
 	playtime: { sessions: number, seconds: number, lastSessionDay: number, activeDays: number },
+	cosmetics: { owned: { [string]: boolean }, equipped: string },
+	referredBy: number,
 }
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
@@ -33,7 +35,7 @@ local Buildings = require(script.Parent.Parent.Config.Buildings)
 local ProfileTemplate = {}
 
 -- v1: 최초 스키마
--- v2: 튜토리얼·첫 접속 시각·플레이 시간 지표 (기존 진행 유저는 튜토리얼 완료로 이관)
+-- v2: 튜토리얼·첫 접속 시각·플레이 시간 지표·꾸미기·초대 (기존 진행 유저는 튜토리얼 완료로 이관)
 ProfileTemplate.VERSION = 2
 
 function ProfileTemplate.new(): Profile
@@ -60,6 +62,8 @@ function ProfileTemplate.new(): Profile
 		firstJoinAt = 0,
 		tutorial = { step = 0, done = false },
 		playtime = { sessions = 0, seconds = 0, lastSessionDay = -1, activeDays = 0 },
+		cosmetics = { owned = {}, equipped = "default" },
+		referredBy = 0,
 	}
 end
 

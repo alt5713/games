@@ -45,6 +45,24 @@ local multiplierProviders: { (Player, Profile) -> number } = {}
 local autoCollectProviders: { (Player, Profile) -> boolean } = {}
 local snapshotContributors: { (Player, Profile, { [string]: any }) -> () } = {}
 local lastDrops: { [Player]: { [string]: number } } = {}
+local actionListeners: { (Player, string, any) -> () } = {}
+local accentProvider: ((Player, Profile) -> Color3?)? = nil
+
+-- 행동 알림(튜토리얼·분석용): action = "purchase" (detail = 건물 id) | "collect" (detail = 금액)
+function TycoonService.onAction(callback: (Player, string, any) -> ())
+	table.insert(actionListeners, callback)
+end
+
+local function emit(player: Player, action: string, detail: any)
+	for _, callback in actionListeners do
+		task.spawn(callback, player, action, detail)
+	end
+end
+
+-- 무대 조명 색(꾸미기). 없으면 단계 색을 쓴다.
+function TycoonService.setAccentProvider(provider: (Player, Profile) -> Color3?)
+	accentProvider = provider
+end
 
 function TycoonService.addMultiplierProvider(provider: (Player, Profile) -> number)
 	table.insert(multiplierProviders, provider)
@@ -128,7 +146,8 @@ local function buildModel(
 	building: Buildings.Building,
 	origin: Vector3,
 	constructing: boolean,
-	vip: boolean?
+	vip: boolean?,
+	accent: Color3?
 ): Model
 	local model = Instance.new("Model")
 	model.Name = building.id
@@ -155,9 +174,11 @@ local function buildModel(
 			"Backdrop",
 			Vector3.new(width, 8 + building.tier * 3, 1),
 			at + Vector3.new(0, height + (8 + building.tier * 3) / 2, -9),
-			color:Lerp(Color3.new(0, 0, 0), 0.4)
+			if accent then accent else color:Lerp(Color3.new(0, 0, 0), 0.4)
 		)
-		wall.Material = if building.tier >= 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		wall.Material = if building.tier >= 3 or accent
+			then Enum.Material.Neon
+			else Enum.Material.SmoothPlastic
 		addLabel(floor, Strings.get(building.nameKey, "ko"), height + 10 + building.tier * 3)
 		model.PrimaryPart = floor
 	elseif building.kind == "dropper" then
@@ -302,9 +323,11 @@ function TycoonService.render(player: Player)
 
 	-- 같은 자리의 무대는 가장 높은 단계 하나만 보인다.
 	local topTier = BuildRules.stageTier(profile.owned)
+	local accent = if accentProvider then accentProvider(player, profile) else nil
 	for _, building in Buildings.list do
 		if profile.owned[building.id] and not (building.kind == "stage" and building.tier ~= topTier) then
-			buildModel(building, origin, false, player:GetAttribute("VipSkin") == true).Parent = folder
+			buildModel(building, origin, false, player:GetAttribute("VipSkin") == true, accent).Parent =
+				folder
 		end
 	end
 	local construction = profile.construction
@@ -377,6 +400,7 @@ function TycoonService.purchase(player: Player, id: string): boolean
 	end
 	TycoonService.render(player)
 	TycoonService.sync(player)
+	emit(player, "purchase", id)
 	return true
 end
 
@@ -390,6 +414,7 @@ function TycoonService.collect(player: Player): number
 	profile.stats.collects += 1
 	TycoonService.bank(profile, amount)
 	TycoonService.sync(player)
+	emit(player, "collect", amount)
 	return amount
 end
 

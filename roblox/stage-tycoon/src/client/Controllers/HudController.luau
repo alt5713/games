@@ -26,6 +26,13 @@ function HudController.registerPanel(name: string, opener: Opener)
 	openers[name] = opener
 end
 
+function HudController.open(name: string)
+	local opener = openers[name]
+	if opener and not opener.isOpen() then
+		opener.open()
+	end
+end
+
 local function toggle(name: string)
 	local opener = openers[name]
 	if opener == nil then
@@ -166,7 +173,10 @@ function HudController.build(screen: ScreenGui)
 	local rebirthButton = barButton(5, "ui.rebirth", function()
 		toggle("rebirth")
 	end, Theme.PanelLight)
-	barButton(6, "ui.info", function()
+	barButton(6, "ui.friends", function()
+		toggle("friends")
+	end)
+	barButton(7, "ui.info", function()
 		toggle("info")
 	end, Theme.PanelLight)
 
