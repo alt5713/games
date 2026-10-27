@@ -1,0 +1,621 @@
+/**
+ * 런 시뮬레이션 (렌더링과 분리된 순수 로직).
+ * 고정 간격으로 step(dt) 을 호출하며, 렌더러는 이 상태를 읽어 그리기만 한다.
+ * 적/투사체/보석은 모두 오브젝트 풀에서 꺼내 쓰므로 런 도중 할당이 거의 없다.
+ */
+import { Rng } from './rng';
+import { Pool } from './pool';
+import { SpatialGrid } from './spatial';
+import { baseStats, xpToNext, type PlayerStats } from './stats';
+import { ENEMIES, ENEMY_KINDS, type EnemyKind } from '../data/enemies';
+import { BOSS_EVENTS, RUN_DURATION, SWARMS, hpScale, segmentAt } from '../data/waves';
+
+export const MAX_ENEMIES = 400;
+export const MAX_PROJECTILES = 300;
+export const MAX_GEMS = 400;
+export const MAX_ENEMY_SHOTS = 160;
+export const WEAPON_SLOTS = 8;
+/** 화면(540x960) 반 대각선보다 조금 바깥 */
+export const SPAWN_RADIUS = 620;
+export const DESPAWN_RADIUS = 950;
+
+export type RunState = 'playing' | 'levelup' | 'dead' | 'won';
+
+export interface Enemy {
+  poolIndex: number;
+  uid: number;
+  kind: EnemyKind;
+  kindIndex: number;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  radius: number;
+  damage: number;
+  xp: number;
+  weight: number;
+  boss: boolean;
+  /** 피격 번쩍임 남은 시간 */
+  flash: number;
+  kx: number;
+  ky: number;
+  /** 무기 종류별 재피격 대기 시간 */
+  immune: Float32Array;
+  /** 보스 AI 용 */
+  aiTimer: number;
+  aiState: number;
+  aiX: number;
+  aiY: number;
+}
+
+export type ProjectileKind = 'bolt' | 'orbit' | 'ring' | 'comet' | 'beam' | 'ribbon' | 'aura';
+
+export interface Projectile {
+  poolIndex: number;
+  kind: ProjectileKind;
+  /** 무기 슬롯이 아닌 무기 종류 인덱스 (immune 배열 인덱스) */
+  weapon: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  damage: number;
+  pierce: number;
+  life: number;
+  age: number;
+  knock: number;
+  /** 종류별 보조 값 (궤도 각도, 링 최대 반경 등) */
+  a: number;
+  b: number;
+  hits: Int32Array;
+  hitN: number;
+}
+
+export type GemKind = 'xp' | 'heal' | 'magnet' | 'chest';
+
+export interface Gem {
+  poolIndex: number;
+  kind: GemKind;
+  x: number;
+  y: number;
+  value: number;
+  flying: boolean;
+  speed: number;
+}
+
+export interface EnemyShot {
+  poolIndex: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  damage: number;
+  life: number;
+}
+
+export type GameEventType =
+  | 'hit'
+  | 'kill'
+  | 'pickup'
+  | 'heal'
+  | 'levelup'
+  | 'hurt'
+  | 'bossSpawn'
+  | 'bossKill'
+  | 'zap'
+  | 'boom'
+  | 'swarm'
+  | 'chest'
+  | 'revive';
+
+export interface GameEvent {
+  type: GameEventType;
+  x: number;
+  y: number;
+  x2?: number;
+  y2?: number;
+  v?: number;
+}
+
+export interface Player {
+  x: number;
+  y: number;
+  hp: number;
+  radius: number;
+  invuln: number;
+  faceX: number;
+  faceY: number;
+  moving: boolean;
+}
+
+export interface WorldOptions {
+  seed?: number;
+  stats?: PlayerStats;
+}
+
+const MAX_EVENTS_PER_FRAME = 96;
+
+export class World {
+  readonly rng: Rng;
+  time = 0;
+  state: RunState = 'playing';
+  readonly player: Player;
+  stats: PlayerStats;
+  /** 메타·캐릭터까지 반영된 런 시작 능력치 (패시브 재계산 기준) */
+  readonly baseStats: PlayerStats;
+  readonly enemies: Pool<Enemy>;
+  readonly projectiles: Pool<Projectile>;
+  readonly gems: Pool<Gem>;
+  readonly shots: Pool<EnemyShot>;
+  readonly grid: SpatialGrid<Enemy>;
+  input = { x: 0, y: 0 };
+  events: GameEvent[] = [];
+  level = 1;
+  xp = 0;
+  xpNext = xpToNext(1);
+  pendingLevels = 0;
+  kills = 0;
+  bossesSpawned = 0;
+  bossesDefeated = 0;
+  chestsOpened = 0;
+  damageTaken = 0;
+  revives = 0;
+  private uidSeq = 1;
+  private spawnAcc = 0;
+  private swarmIdx = 0;
+  private bossIdx = 0;
+  /** 디버그/성능 테스트용: 웨이브 스폰 끄기 */
+  spawningEnabled = true;
+  /** 디버그용 무적 */
+  god = false;
+
+  constructor(opts: WorldOptions = {}) {
+    this.rng = new Rng(opts.seed ?? 1);
+    this.baseStats = { ...(opts.stats ?? baseStats()) };
+    this.stats = { ...this.baseStats };
+    this.player = { x: 0, y: 0, hp: this.stats.maxHp, radius: 14, invuln: 0, faceX: 1, faceY: 0, moving: false };
+    this.enemies = new Pool<Enemy>(MAX_ENEMIES, () => ({
+      poolIndex: -1, uid: 0, kind: 'drop', kindIndex: 0, x: 0, y: 0, hp: 0, maxHp: 0, speed: 0, radius: 0, damage: 0, xp: 0,
+      weight: 0, boss: false, flash: 0, kx: 0, ky: 0, immune: new Float32Array(WEAPON_SLOTS), aiTimer: 0, aiState: 0, aiX: 0, aiY: 0,
+    }));
+    this.projectiles = new Pool<Projectile>(MAX_PROJECTILES, () => ({
+      poolIndex: -1, kind: 'bolt', weapon: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, damage: 0, pierce: 0, life: 0, age: 0, knock: 0,
+      a: 0, b: 0, hits: new Int32Array(16), hitN: 0,
+    }));
+    this.gems = new Pool<Gem>(MAX_GEMS, () => ({ poolIndex: -1, kind: 'xp', x: 0, y: 0, value: 0, flying: false, speed: 0 }));
+    this.shots = new Pool<EnemyShot>(MAX_ENEMY_SHOTS, () => ({ poolIndex: -1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, damage: 0, life: 0 }));
+    this.grid = new SpatialGrid<Enemy>(64, MAX_ENEMIES);
+  }
+
+  get remaining(): number {
+    return Math.max(0, RUN_DURATION - this.time);
+  }
+
+  emit(type: GameEventType, x: number, y: number, v?: number, x2?: number, y2?: number): void {
+    if (this.events.length >= MAX_EVENTS_PER_FRAME && (type === 'hit' || type === 'kill' || type === 'pickup')) return;
+    this.events.push({ type, x, y, v, x2, y2 });
+  }
+
+  /** 렌더러가 매 프레임 가져가고 비운다 */
+  drainEvents(): GameEvent[] {
+    const e = this.events;
+    this.events = [];
+    return e;
+  }
+
+  // ---------------------------------------------------------------- 스텝
+
+  step(dt: number): void {
+    if (this.state !== 'playing') return;
+    this.time += dt;
+    this.updatePlayer(dt);
+    this.updateDirector(dt);
+    this.grid.rebuild(this.enemies.items, this.enemies.count);
+    this.updateEnemies(dt);
+    this.onWeapons(dt);
+    this.updateProjectiles(dt);
+    this.updateShots(dt);
+    this.updateGems(dt);
+    this.processLevelUps();
+    if (this.player.hp <= 0 && !this.god) {
+      this.player.hp = 0;
+      this.state = 'dead';
+    } else if (this.time >= RUN_DURATION && this.state === 'playing') {
+      this.time = RUN_DURATION;
+      this.state = 'won';
+    }
+  }
+
+  /** 무기 시스템이 끼어드는 자리 (Phase 3 에서 연결) */
+  protected onWeapons(_dt: number): void {}
+
+  private updatePlayer(dt: number): void {
+    const p = this.player;
+    let ix = this.input.x;
+    let iy = this.input.y;
+    const m = Math.sqrt(ix * ix + iy * iy);
+    if (m > 1) {
+      ix /= m;
+      iy /= m;
+    }
+    p.moving = m > 0.01;
+    if (p.moving) {
+      p.x += ix * this.stats.speed * dt;
+      p.y += iy * this.stats.speed * dt;
+      const fm = Math.sqrt(ix * ix + iy * iy);
+      p.faceX = ix / fm;
+      p.faceY = iy / fm;
+    }
+    if (p.invuln > 0) p.invuln -= dt;
+    if (this.stats.regen > 0 && p.hp > 0) p.hp = Math.min(this.stats.maxHp, p.hp + this.stats.regen * dt);
+  }
+
+  // ---------------------------------------------------------------- 스폰
+
+  private updateDirector(dt: number): void {
+    // 보스는 스폰 토글과 무관하게 정해진 시각에 등장
+    while (this.bossIdx < BOSS_EVENTS.length && this.time >= BOSS_EVENTS[this.bossIdx].at) {
+      const b = BOSS_EVENTS[this.bossIdx++];
+      const a = this.rng.next() * Math.PI * 2;
+      const e = this.spawnEnemy(b.kind, this.player.x + Math.cos(a) * 420, this.player.y + Math.sin(a) * 420);
+      if (e) {
+        this.bossesSpawned++;
+        this.emit('bossSpawn', e.x, e.y, ENEMY_KINDS.indexOf(b.kind));
+      }
+    }
+    if (!this.spawningEnabled) return;
+    while (this.swarmIdx < SWARMS.length && this.time >= SWARMS[this.swarmIdx].at) {
+      const s = SWARMS[this.swarmIdx++];
+      for (let i = 0; i < s.count; i++) {
+        const a = (i / s.count) * Math.PI * 2;
+        this.spawnEnemy(s.kind, this.player.x + Math.cos(a) * 520, this.player.y + Math.sin(a) * 520);
+      }
+      this.emit('swarm', this.player.x, this.player.y, s.count);
+    }
+    const seg = segmentAt(this.time);
+    this.spawnAcc += seg.rate * dt;
+    const kinds = Object.keys(seg.weights) as EnemyKind[];
+    const weights = kinds.map((k) => seg.weights[k] ?? 0);
+    while (this.spawnAcc >= 1) {
+      this.spawnAcc -= 1;
+      if (this.enemies.count >= seg.maxAlive) continue;
+      const k = kinds[this.rng.weighted(weights)];
+      const pos = this.spawnPoint();
+      this.spawnEnemy(k, pos.x, pos.y);
+    }
+  }
+
+  /** 화면 밖 원 위의 한 점. 이동 중이면 진행 방향 쪽에 더 자주 생긴다. */
+  spawnPoint(): { x: number; y: number } {
+    const p = this.player;
+    let a = this.rng.next() * Math.PI * 2;
+    if (p.moving && this.rng.next() < 0.5) a = Math.atan2(p.faceY, p.faceX) + this.rng.range(-1, 1);
+    const r = SPAWN_RADIUS + this.rng.range(0, 60);
+    return { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
+  }
+
+  spawnEnemy(kind: EnemyKind, x: number, y: number): Enemy | null {
+    const def = ENEMIES[kind];
+    const e = this.enemies.acquire();
+    if (!e) return null;
+    const scale = def.boss ? 1 : hpScale(this.time);
+    e.uid = this.uidSeq++;
+    e.kind = kind;
+    e.kindIndex = ENEMY_KINDS.indexOf(kind);
+    e.x = x;
+    e.y = y;
+    e.maxHp = e.hp = def.hp * scale;
+    e.speed = def.speed * (def.boss ? 1 : 1 + Math.min(0.25, this.time / 1200));
+    e.radius = def.radius;
+    e.damage = def.damage * (def.boss ? 1 : 1 + this.time / 400);
+    e.xp = def.xp;
+    e.weight = def.weight;
+    e.boss = !!def.boss;
+    e.flash = 0;
+    e.kx = e.ky = 0;
+    e.immune.fill(0);
+    e.aiTimer = 2;
+    e.aiState = 0;
+    e.aiX = e.aiY = 0;
+    return e;
+  }
+
+  // ---------------------------------------------------------------- 적
+
+  private updateEnemies(dt: number): void {
+    const p = this.player;
+    const items = this.enemies.items;
+    const n = this.enemies.count;
+    for (let i = 0; i < n; i++) {
+      const e = items[i];
+      if (e.flash > 0) e.flash -= dt;
+      for (let w = 0; w < WEAPON_SLOTS; w++) if (e.immune[w] > 0) e.immune[w] -= dt;
+      let dx = p.x - e.x;
+      let dy = p.y - e.y;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (!e.boss && d > DESPAWN_RADIUS) {
+        // 너무 멀어진 잡몹은 플레이어 앞쪽으로 재배치 (풀 재사용)
+        const sp = this.spawnPoint();
+        e.x = sp.x;
+        e.y = sp.y;
+        continue;
+      }
+      dx /= d;
+      dy /= d;
+      let speed = e.speed;
+      if (e.boss) speed = this.bossAi(e, dt, dx, dy);
+      if (e.boss && e.aiState === 2) {
+        e.x += e.aiX * dt;
+        e.y += e.aiY * dt;
+      } else {
+        e.x += dx * speed * dt;
+        e.y += dy * speed * dt;
+      }
+      // 넉백 감쇠
+      if (e.kx !== 0 || e.ky !== 0) {
+        e.x += e.kx * dt;
+        e.y += e.ky * dt;
+        e.kx *= 0.85;
+        e.ky *= 0.85;
+        if (Math.abs(e.kx) + Math.abs(e.ky) < 2) e.kx = e.ky = 0;
+      }
+    }
+    // 겹침 밀어내기 (격자 이웃만)
+    for (let i = 0; i < n; i++) {
+      const e = items[i];
+      const er = e.radius;
+      this.grid.query(e.x, e.y, er + 24, (o) => {
+        if (o === e) return;
+        const ox = e.x - o.x;
+        const oy = e.y - o.y;
+        const min = er + o.radius;
+        const d2 = ox * ox + oy * oy;
+        if (d2 >= min * min || d2 === 0) return;
+        const d = Math.sqrt(d2);
+        const push = ((min - d) / d) * 0.25;
+        // 무거운 쪽은 덜 밀린다
+        const we = e.boss ? 0 : 1 - e.weight * 0.5;
+        const wo = o.boss ? 0 : 1 - o.weight * 0.5;
+        e.x += ox * push * we;
+        e.y += oy * push * we;
+        o.x -= ox * push * wo;
+        o.y -= oy * push * wo;
+      });
+    }
+    // 접촉 피해
+    if (p.invuln <= 0) {
+      let hitBy: Enemy | null = null;
+      this.grid.query(p.x, p.y, p.radius + 50, (e) => {
+        const min = p.radius + e.radius * 0.85;
+        const ddx = e.x - p.x;
+        const ddy = e.y - p.y;
+        if (ddx * ddx + ddy * ddy < min * min) {
+          if (!hitBy || e.damage > hitBy.damage) hitBy = e;
+        }
+      });
+      if (hitBy) this.hurtPlayer((hitBy as Enemy).damage);
+    }
+  }
+
+  /** 보스 행동 (Phase 4 에서 확장). 이번 프레임 이동 속도를 반환. */
+  protected bossAi(e: Enemy, _dt: number, _dx: number, _dy: number): number {
+    return e.speed;
+  }
+
+  hurtPlayer(amount: number): void {
+    const p = this.player;
+    if (p.invuln > 0 || this.god) return;
+    const dmg = Math.max(1, amount - this.stats.armor);
+    p.hp -= dmg;
+    p.invuln = 0.5;
+    this.damageTaken += dmg;
+    this.emit('hurt', p.x, p.y, dmg);
+  }
+
+  /** 적에게 피해. 죽였으면 true. */
+  damageEnemy(e: Enemy, amount: number, knock = 0, fromX = this.player.x, fromY = this.player.y): boolean {
+    if (e.hp <= 0) return false;
+    e.hp -= amount;
+    e.flash = 0.08;
+    if (knock > 0 && e.weight < 1) {
+      const dx = e.x - fromX;
+      const dy = e.y - fromY;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const k = knock * (1 - e.weight);
+      e.kx += (dx / d) * k;
+      e.ky += (dy / d) * k;
+    }
+    this.emit('hit', e.x, e.y, amount);
+    if (e.hp <= 0) {
+      this.killEnemy(e);
+      return true;
+    }
+    return false;
+  }
+
+  private killEnemy(e: Enemy): void {
+    this.kills++;
+    if (e.boss) {
+      this.bossesDefeated++;
+      this.emit('bossKill', e.x, e.y, e.kindIndex);
+      this.dropGem('chest', e.x, e.y, 1);
+      for (let i = 0; i < 12; i++) this.dropGem('xp', e.x + this.rng.range(-50, 50), e.y + this.rng.range(-50, 50), Math.ceil(e.xp / 12));
+    } else {
+      this.emit('kill', e.x, e.y, e.kindIndex);
+      const r = this.rng.next();
+      if (r < 0.006) this.dropGem('heal', e.x, e.y, 25);
+      else if (r < 0.009) this.dropGem('magnet', e.x, e.y, 0);
+      else this.dropGem('xp', e.x, e.y, e.xp);
+    }
+    this.enemies.release(e);
+  }
+
+  // ---------------------------------------------------------------- 투사체
+
+  private updateProjectiles(dt: number): void {
+    const items = this.projectiles.items;
+    for (let i = this.projectiles.count - 1; i >= 0; i--) {
+      const pr = items[i];
+      pr.age += dt;
+      if (this.moveProjectile(pr, dt) === false || pr.age >= pr.life) {
+        this.projectiles.release(pr);
+      }
+    }
+  }
+
+  /** 무기별 투사체 이동·충돌 (Phase 3 에서 확장). false 를 반환하면 제거. */
+  protected moveProjectile(pr: Projectile, dt: number): boolean {
+    pr.x += pr.vx * dt;
+    pr.y += pr.vy * dt;
+    return true;
+  }
+
+  // ---------------------------------------------------------------- 적 탄
+
+  private updateShots(dt: number): void {
+    const p = this.player;
+    const items = this.shots.items;
+    for (let i = this.shots.count - 1; i >= 0; i--) {
+      const s = items[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      const dx = s.x - p.x;
+      const dy = s.y - p.y;
+      const min = s.radius + p.radius * 0.8;
+      if (dx * dx + dy * dy < min * min) {
+        this.hurtPlayer(s.damage);
+        this.shots.release(s);
+      } else if (s.life <= 0) this.shots.release(s);
+    }
+  }
+
+  fireShot(x: number, y: number, vx: number, vy: number, damage: number, radius = 8, life = 5): void {
+    const s = this.shots.acquire();
+    if (!s) return;
+    s.x = x;
+    s.y = y;
+    s.vx = vx;
+    s.vy = vy;
+    s.damage = damage;
+    s.radius = radius;
+    s.life = life;
+  }
+
+  // ---------------------------------------------------------------- 보석/아이템
+
+  dropGem(kind: GemKind, x: number, y: number, value: number): void {
+    let g = this.gems.acquire();
+    if (!g) {
+      // 풀이 가득 차면 경험치를 기존 보석에 합친다 (손실 없음)
+      if (kind === 'xp') {
+        const other = this.gems.items[this.rng.int(0, this.gems.count - 1)];
+        if (other.kind === 'xp') {
+          other.value += value;
+          return;
+        }
+      }
+      // 아이템은 가장 오래된 보석 하나를 흡수시킨 뒤 자리를 빼앗는다
+      const victim = this.gems.items[0];
+      if (victim.kind === 'xp') this.addXp(victim.value);
+      this.gems.release(victim);
+      g = this.gems.acquire();
+      if (!g) return;
+    }
+    g.kind = kind;
+    g.x = x;
+    g.y = y;
+    g.value = value;
+    g.flying = false;
+    g.speed = 0;
+  }
+
+  private updateGems(dt: number): void {
+    const p = this.player;
+    const mag = this.stats.magnet;
+    const mag2 = mag * mag;
+    const pick = p.radius + 8;
+    const items = this.gems.items;
+    for (let i = this.gems.count - 1; i >= 0; i--) {
+      const g = items[i];
+      const dx = p.x - g.x;
+      const dy = p.y - g.y;
+      const d2 = dx * dx + dy * dy;
+      if (!g.flying && d2 < mag2) g.flying = true;
+      if (g.flying) {
+        g.speed = Math.min(900, g.speed + 1400 * dt);
+        const d = Math.sqrt(d2) || 1;
+        const step = Math.min(d, g.speed * dt);
+        g.x += (dx / d) * step;
+        g.y += (dy / d) * step;
+      }
+      const ndx = p.x - g.x;
+      const ndy = p.y - g.y;
+      if (ndx * ndx + ndy * ndy <= pick * pick) this.collectGem(g);
+    }
+  }
+
+  private collectGem(g: Gem): void {
+    const p = this.player;
+    switch (g.kind) {
+      case 'xp':
+        this.addXp(g.value);
+        this.emit('pickup', g.x, g.y, g.value);
+        break;
+      case 'heal':
+        p.hp = Math.min(this.stats.maxHp, p.hp + g.value);
+        this.emit('heal', g.x, g.y, g.value);
+        break;
+      case 'magnet':
+        for (let i = 0; i < this.gems.count; i++) if (this.gems.items[i].kind === 'xp') this.gems.items[i].flying = true;
+        this.emit('pickup', g.x, g.y, 0);
+        break;
+      case 'chest':
+        this.chestsOpened++;
+        this.pendingLevels++;
+        this.emit('chest', g.x, g.y);
+        break;
+    }
+    this.gems.release(g);
+  }
+
+  addXp(v: number): void {
+    this.xp += v * this.stats.xpMult;
+    while (this.xp >= this.xpNext) {
+      this.xp -= this.xpNext;
+      this.level++;
+      this.xpNext = xpToNext(this.level);
+      this.pendingLevels++;
+      this.emit('levelup', this.player.x, this.player.y, this.level);
+    }
+  }
+
+  /** 대기 중인 레벨업이 있으면 선택 상태로 (Phase 3 에서 선택지 연결) */
+  protected processLevelUps(): void {
+    this.pendingLevels = 0;
+  }
+
+  // ---------------------------------------------------------------- 질의
+
+  /** 가장 가까운 적 (최대 반경 maxR). 없으면 null. */
+  nearestEnemy(x: number, y: number, maxR = 700, exclude?: (e: Enemy) => boolean): Enemy | null {
+    let best: Enemy | null = null;
+    let bestD = maxR * maxR;
+    const items = this.enemies.items;
+    for (let i = 0; i < this.enemies.count; i++) {
+      const e = items[i];
+      if (exclude && exclude(e)) continue;
+      const dx = e.x - x;
+      const dy = e.y - y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD) {
+        bestD = d2;
+        best = e;
+      }
+    }
+    return best;
+  }
+}
