@@ -12,6 +12,7 @@ import { UNITS } from '../core/units';
 import { services } from '../platform/services';
 import { playAd } from '../ui/adModal';
 import { Button, onTap } from '../ui/button';
+import { cellToPx, pxToCell, simToPx } from '../ui/layout';
 import { BOARD_X, BOARD_Y, CELL, COLORS, H, RARITY_COLOR, textStyle, TIER_COLOR, W } from '../ui/theme';
 
 export interface GameData {
@@ -40,8 +41,6 @@ interface Drag {
   moved: boolean;
 }
 
-export const cellToPx = (col: number, row: number) => ({ x: BOARD_X + (col + 0.5) * CELL, y: BOARD_Y + (row + 0.5) * CELL });
-export const pxToCell = (x: number, y: number): Cell => ({ col: Math.floor((x - BOARD_X) / CELL), row: Math.floor((y - BOARD_Y) / CELL) });
 
 export class GameScene extends Phaser.Scene {
   sim!: GameSim;
@@ -544,7 +543,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private toPx(x: number, y: number) {
-    return { x: BOARD_X + x * CELL, y: BOARD_Y + y * CELL };
+    return simToPx(x, y);
   }
 
   private unitView(u: Unit): UnitView {
