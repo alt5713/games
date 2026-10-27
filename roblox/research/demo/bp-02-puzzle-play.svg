@@ -6,7 +6,7 @@
 <rect x="540" y="60" width="200" height="46" rx="8" class="g"/><text x="556" y="90" class="t">남은 조각 4</text>
 <rect x="1100" y="60" width="156" height="46" rx="8" class="g"/><text x="1116" y="90" class="t">⏸ 일시정지</text>
 <rect x="300" y="130" width="680" height="400" rx="8" fill="#f4f4f4" stroke="#999"/>
-<text x="640" y="158" text-anchor="middle" class="s">목표 실루엣(점선)에 블록을 채우기 — 3D 쿼터뷰, 회전 가능</text>
+<text x="640" y="152" text-anchor="middle" class="s">목표 실루엣(점선)에 블록을 채우기 — 3D 쿼터뷰, 회전 가능</text>
 <rect x="460" y="200" width="60" height="60" fill="none" stroke="#888" stroke-dasharray="5 4"/>
 <rect x="520" y="200" width="60" height="60" fill="none" stroke="#888" stroke-dasharray="5 4"/>
 <rect x="580" y="200" width="60" height="60" fill="none" stroke="#888" stroke-dasharray="5 4"/>
@@ -33,6 +33,7 @@
 <rect x="760" y="380" width="60" height="60" fill="none" stroke="#888" stroke-dasharray="5 4"/>
 <g fill="#9bd" stroke="#333" stroke-width="2"><rect x="460" y="380" width="60" height="60"/><rect x="520" y="380" width="60" height="60"/><rect x="580" y="380" width="60" height="60"/><rect x="460" y="320" width="60" height="60"/></g>
 <g fill="#fc9" stroke="#333" stroke-width="2"><rect x="700" y="380" width="60" height="60"/><rect x="760" y="380" width="60" height="60"/><rect x="760" y="320" width="60" height="60"/></g>
+<rect x="640" y="320" width="60" height="60" fill="#9bd" fill-opacity=".35" stroke="#36a" stroke-width="2" stroke-dasharray="4 3"/><ellipse cx="670" cy="440" rx="30" ry="6" fill="#000" opacity=".15"/><line x1="670" y1="192" x2="670" y2="316" stroke="#36a" stroke-width="2"/><text x="670" y="186" text-anchor="middle" class="s" fill="#36a">고스트 미리보기 (붙을 자리 + 그림자) ↓</text>
 <text x="640" y="505" text-anchor="middle" class="s">조각 = 단순 정육면체 조합(돌기 없음) · 색 + 무늬로 구분(색약 대응)</text>
 <rect x="24" y="560" width="1000" height="130" rx="10" class="f"/><text x="40" y="584" class="s">조각 트레이 (드래그해서 놓기)</text>
 <rect x="60" y="598" width="200" height="80" rx="8" class="g"/><text x="160" y="645" text-anchor="middle" class="s">조각 1</text>
