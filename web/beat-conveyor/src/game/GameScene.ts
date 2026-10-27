@@ -1,0 +1,625 @@
+import Phaser from 'phaser';
+import { pathPoint } from '../core/conveyor';
+import { GameEngine, type BoosterKind, type GameEvent, type LaunchResult, type LaunchSource, type Robot } from '../core/engine';
+import type { StringKey } from '../core/i18n';
+import type { LevelData } from '../core/level';
+import { PALETTE } from '../core/palette';
+import { suggestLaunch } from '../core/solver';
+import { sound } from './audio';
+import { computeLayout, laneSlot, pathToScreen, type Layout, type Rect, VIEW_H, VIEW_W } from './layout';
+import { buildTextures } from './textures';
+
+export interface SceneHooks {
+  onWin(engine: GameEngine): void;
+  onLose(engine: GameEngine): void;
+  onChange(engine: GameEngine): void;
+  onToast(key: StringKey): void;
+}
+
+export interface StartOptions {
+  hint: boolean;
+  colorGlyphs: boolean;
+}
+
+type Mode = 'lane' | 'slot' | 'belt';
+
+interface RobotView {
+  id: number;
+  c: number;
+  mode: Mode;
+  box: Phaser.GameObjects.Container;
+  label: Phaser.GameObjects.Text;
+  tx: number;
+  ty: number;
+  tr: number;
+  r: number;
+  launchAt: number;
+  fromX: number;
+  fromY: number;
+}
+
+interface Beam {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: number;
+  life: number;
+}
+
+const BG = 0x14112b;
+const LAUNCH_BLEND_MS = 140;
+
+export class GameScene extends Phaser.Scene {
+  engine: GameEngine | null = null;
+  private hooks: SceneHooks | null = null;
+  private opts: StartOptions = { hint: false, colorGlyphs: false };
+  private layout!: Layout;
+  private root!: Phaser.GameObjects.Container;
+  private blockLayer!: Phaser.GameObjects.Container;
+  private robotLayer!: Phaser.GameObjects.Container;
+  private blocks: (Phaser.GameObjects.Image | null)[] = [];
+  private views = new Map<number, RobotView>();
+  private gStatic!: Phaser.GameObjects.Graphics;
+  private gSlots!: Phaser.GameObjects.Graphics;
+  private gLights!: Phaser.GameObjects.Graphics;
+  private gBeams!: Phaser.GameObjects.Graphics;
+  private gHint!: Phaser.GameObjects.Graphics;
+  private laneMore: Phaser.GameObjects.Text[] = [];
+  private emitter!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private beams: Beam[] = [];
+  private acc = 0;
+  private paused = false;
+  private pending: LaunchSource | null = null;
+  private idleMs = 0;
+  private beatFlash = 0;
+  private lightPhase = 0;
+  private reveal: { t: number; order: number[] } | null = null;
+  private ended = false;
+  private nowMs = 0;
+
+  constructor() {
+    super('game');
+  }
+
+  create(): void {
+    buildTextures(this);
+    this.cameras.main.setBackgroundColor(BG);
+    this.root = this.add.container(0, 0);
+    this.gStatic = this.add.graphics();
+    this.gSlots = this.add.graphics();
+    this.blockLayer = this.add.container(0, 0);
+    this.gLights = this.add.graphics();
+    this.robotLayer = this.add.container(0, 0);
+    this.gBeams = this.add.graphics();
+    this.gHint = this.add.graphics();
+    this.root.add([this.gStatic, this.gSlots, this.blockLayer, this.gLights, this.robotLayer, this.gBeams, this.gHint]);
+    this.emitter = this.add.particles(0, 0, 'spark', {
+      speed: { min: 80, max: 260 },
+      lifespan: { min: 250, max: 520 },
+      scale: { start: 0.55, end: 0 },
+      alpha: { start: 1, end: 0 },
+      gravityY: 380,
+      blendMode: Phaser.BlendModes.ADD,
+      emitting: false,
+    });
+    this.emitter.setDepth(10);
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onPointer(p.x, p.y));
+    sound.onBeat = () => {
+      this.beatFlash = 1;
+    };
+    this.game.events.emit('scene-ready', this);
+  }
+
+  // ---------------------------------------------------------------- level lifecycle
+
+  startLevel(level: LevelData, hooks: SceneHooks, opts: StartOptions): void {
+    this.clearLevel();
+    this.engine = new GameEngine(level);
+    this.hooks = hooks;
+    this.opts = opts;
+    this.acc = 0;
+    this.paused = false;
+    this.pending = null;
+    this.idleMs = 0;
+    this.reveal = null;
+    this.ended = false;
+    this.relayout();
+    this.buildBlocks();
+    this.sync(true);
+    hooks.onChange(this.engine);
+  }
+
+  clearLevel(): void {
+    this.blockLayer.removeAll(true);
+    this.robotLayer.removeAll(true);
+    for (const t of this.laneMore) t.destroy();
+    this.laneMore = [];
+    this.blocks = [];
+    this.views.clear();
+    this.beams = [];
+    this.gBeams.clear();
+    this.gHint.clear();
+    this.gLights.clear();
+    this.gSlots.clear();
+    this.gStatic.clear();
+    this.engine = null;
+  }
+
+  setPaused(p: boolean): void {
+    this.paused = p;
+  }
+
+  isBusy(): boolean {
+    return !this.engine || this.ended || this.paused;
+  }
+
+  useBooster(kind: BoosterKind): boolean {
+    const e = this.engine;
+    if (!e || this.ended) return false;
+    const ok = e.useBooster(kind);
+    if (ok) {
+      sound.booster();
+      if (kind === 'extraSlot') this.relayout();
+      this.sync(false);
+      this.hooks?.onChange(e);
+    }
+    return ok;
+  }
+
+  continueGame(): boolean {
+    const e = this.engine;
+    if (!e || !e.continueGame()) return false;
+    this.ended = false;
+    this.relayout();
+    e.drainEvents();
+    this.sync(false);
+    this.hooks?.onChange(e);
+    return true;
+  }
+
+  // ---------------------------------------------------------------- layout & static drawing
+
+  private relayout(): void {
+    const e = this.engine!;
+    const lvl = e.level;
+    this.layout = computeLayout(lvl.width, lvl.height, e.lanes.length, e.slots.length);
+    const L = this.layout;
+    const g = this.gStatic;
+    g.clear();
+    // 컨베이어 링
+    g.fillStyle(0x0c0a1c, 1);
+    g.fillRoundedRect(L.belt.x - 6, L.belt.y - 6, L.belt.w + 12, L.belt.h + 12, 26);
+    g.fillStyle(0x2b2557, 1);
+    g.fillRoundedRect(L.belt.x, L.belt.y, L.belt.w, L.belt.h, 22);
+    g.lineStyle(2, 0x5a4fa8, 1);
+    g.strokeRoundedRect(L.belt.x + 4, L.belt.y + 4, L.belt.w - 8, L.belt.h - 8, 18);
+    // 보드 바탕 + 은은한 격자
+    g.fillStyle(0x191535, 1);
+    g.fillRect(L.bx - 2, L.by - 2, L.boardW + 4, L.boardH + 4);
+    g.lineStyle(1, 0x241f48, 1);
+    for (let x = 1; x < lvl.width; x++) g.lineBetween(L.bx + x * L.cell, L.by, L.bx + x * L.cell, L.by + L.boardH);
+    for (let y = 1; y < lvl.height; y++) g.lineBetween(L.bx, L.by + y * L.cell, L.bx + L.boardW, L.by + y * L.cell);
+    // 투입구 표시
+    const entry = this.pathXY(0);
+    g.fillStyle(0xffd93d, 0.9);
+    g.fillTriangle(entry.x - 10, entry.y + L.ring / 2 + 16, entry.x + 10, entry.y + L.ring / 2 + 16, entry.x, entry.y + L.ring / 2 + 4);
+    // 레인 바탕
+    for (const lane of L.lanes) {
+      g.fillStyle(0x221d45, 1);
+      g.fillRoundedRect(lane.x, lane.y, lane.w, lane.h, 18);
+      g.fillStyle(0x2f2860, 1);
+      g.fillRoundedRect(lane.x + 6, lane.y + 6, lane.w - 12, 100, 14);
+    }
+    for (const t of this.laneMore) t.destroy();
+    this.laneMore = L.lanes.map((lane) =>
+      this.add
+        .text(lane.x + lane.w / 2, lane.y + lane.h - 16, '', { fontFamily: 'sans-serif', fontSize: '20px', color: '#a9a3d9', fontStyle: 'bold' })
+        .setOrigin(0.5)
+        .setResolution(2),
+    );
+    this.root.add(this.laneMore);
+    this.drawSlots();
+  }
+
+  private drawSlots(): void {
+    const e = this.engine!;
+    const g = this.gSlots;
+    g.clear();
+    const danger = e.slotsUsed >= e.slots.length - 1;
+    this.layout.slots.forEach((s, i) => {
+      const filled = !!e.slots[i];
+      g.fillStyle(filled ? 0x2f2860 : 0x1d1940, 1);
+      g.fillRoundedRect(s.x, s.y, s.w, s.h, 14);
+      g.lineStyle(3, danger ? 0xff5a6e : 0x4a418f, danger ? 0.95 : 0.8);
+      g.strokeRoundedRect(s.x, s.y, s.w, s.h, 14);
+    });
+  }
+
+  private buildBlocks(): void {
+    const e = this.engine!;
+    const L = this.layout;
+    const { width, height } = e.board;
+    const scale = (L.cell - 1) / 64;
+    this.blocks = new Array(width * height).fill(null);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const c = e.board.get(x, y);
+        if (c < 0) continue;
+        const img = this.add.image(L.bx + x * L.cell + L.cell / 2, L.by + y * L.cell + L.cell / 2, 'block').setScale(scale).setTint(PALETTE[c].hex);
+        this.blockLayer.add(img);
+        this.blocks[y * width + x] = img;
+      }
+    }
+  }
+
+  private pathXY(i: number): { x: number; y: number } {
+    const e = this.engine!;
+    const { width, height } = e.board;
+    const p = pathPoint(((i % e.pathLen) + e.pathLen) % e.pathLen, width, height);
+    return pathToScreen(this.layout, p.x, p.y, width, height);
+  }
+
+  // ---------------------------------------------------------------- robots
+
+  private makeView(r: Robot): RobotView {
+    const body = this.add.image(0, 0, 'robot').setTint(PALETTE[r.c].hex);
+    const face = this.add.image(0, 0, 'face');
+    const label = this.add
+      .text(0, 16, this.ammoText(r), { fontFamily: 'sans-serif', fontSize: '22px', color: '#ffffff', fontStyle: 'bold', stroke: '#1b1733', strokeThickness: 5 })
+      .setOrigin(0.5)
+      .setResolution(2);
+    const box = this.add.container(0, 0, [body, face, label]);
+    this.robotLayer.add(box);
+    return { id: r.id, c: r.c, mode: 'lane', box, label, tx: 0, ty: 0, tr: 20, r: 0, launchAt: 0, fromX: 0, fromY: 0 };
+  }
+
+  private ammoText(r: Robot): string {
+    return this.opts.colorGlyphs ? `${PALETTE[r.c].glyph}${r.ammo}` : String(r.ammo);
+  }
+
+  /** 엔진 상태에 맞춰 로봇 뷰의 목표 위치를 다시 잡는다. */
+  private sync(snap: boolean): void {
+    const e = this.engine!;
+    const L = this.layout;
+    const alive = new Set<number>();
+    const place = (r: Robot, mode: Mode, x: number, y: number, rad: number, visible: boolean) => {
+      alive.add(r.id);
+      let v = this.views.get(r.id);
+      let jump = snap;
+      if (!v) {
+        v = this.makeView(r);
+        this.views.set(r.id, v);
+        jump = true;
+      }
+      v.mode = mode;
+      v.tx = x;
+      v.ty = y;
+      v.tr = rad;
+      v.box.setVisible(visible);
+      v.label.setText(this.ammoText(r));
+      if (jump) {
+        v.box.setPosition(x, y);
+        v.r = rad;
+      }
+    };
+    e.lanes.forEach((lane, li) => {
+      lane.forEach((r, depth) => {
+        const s = laneSlot(L.lanes[li], depth);
+        place(r, 'lane', s.x, s.y, s.r, s.visible);
+      });
+      const hidden = lane.length - 4;
+      this.laneMore[li]?.setText(hidden > 0 ? `+${hidden}` : '');
+    });
+    e.slots.forEach((r, i) => {
+      if (!r) return;
+      const s = L.slots[i];
+      place(r, 'slot', s.x + s.w / 2, s.y + s.h / 2, Math.min(34, s.w * 0.42), true);
+    });
+    for (const r of e.belt) {
+      alive.add(r.id);
+      const v = this.views.get(r.id);
+      if (v) {
+        if (v.mode !== 'belt') {
+          v.mode = 'belt';
+          v.launchAt = this.nowMs;
+          v.fromX = v.box.x;
+          v.fromY = v.box.y;
+        }
+        v.tr = L.robotR;
+        v.label.setText(this.ammoText(r));
+      }
+    }
+    for (const [id, v] of this.views) {
+      if (!alive.has(id)) {
+        v.box.destroy();
+        this.views.delete(id);
+      }
+    }
+    this.drawSlots();
+  }
+
+  // ---------------------------------------------------------------- input
+
+  private onPointer(x: number, y: number): void {
+    sound.unlock();
+    const e = this.engine;
+    if (!e || this.ended || this.paused || e.status !== 'playing') return;
+    this.idleMs = 0;
+    this.gHint.clear();
+    const L = this.layout;
+    const inside = (r: Rect, pad = 6) => x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
+    const slot = L.slots.findIndex((s) => inside(s));
+    if (slot >= 0) {
+      if (e.slots[slot]) this.tryLaunch({ kind: 'slot', slot });
+      return;
+    }
+    const lane = L.lanes.findIndex((l) => inside(l));
+    if (lane < 0) return;
+    let depth = 0;
+    if (e.scoutArmed) {
+      let best = Infinity;
+      e.lanes[lane].forEach((_, d) => {
+        const s = laneSlot(L.lanes[lane], d);
+        const dist = Math.abs(s.y - y);
+        if (s.visible && dist < best) {
+          best = dist;
+          depth = d;
+        }
+      });
+    }
+    this.tryLaunch({ kind: 'lane', lane, depth });
+  }
+
+  tryLaunch(from: LaunchSource): LaunchResult {
+    const e = this.engine!;
+    const res = e.launch(from);
+    if (res === 'ok') {
+      sound.launch();
+      this.afterEngineChange();
+    } else if (res === 'entryBusy') {
+      this.pending = from; // 다음 칸 이동 후 자동 출발
+    } else if (res === 'beltFull') {
+      sound.error();
+      this.hooks?.onToast('hud.beltFull');
+      this.cameras.main.shake(90, 0.004);
+    } else if (res === 'locked') {
+      sound.error();
+      this.hooks?.onToast('hud.locked');
+    }
+    return res;
+  }
+
+  private afterEngineChange(): void {
+    const e = this.engine!;
+    this.handleEvents(e.drainEvents());
+    this.sync(false);
+    this.hooks?.onChange(e);
+  }
+
+  // ---------------------------------------------------------------- simulation & effects
+
+  override update(_time: number, delta: number): void {
+    this.nowMs += delta;
+    const e = this.engine;
+    if (!e) return;
+    const dt = Math.min(delta, 100);
+
+    if (this.reveal) this.updateReveal(dt);
+    if (!this.paused && !this.ended && e.status === 'playing') {
+      this.acc += dt;
+      this.idleMs += dt;
+      const step = e.level.stepMs;
+      while (this.acc >= step && e.status === 'playing') {
+        this.acc -= step;
+        e.tick();
+        if (this.pending) {
+          const p = this.pending;
+          this.pending = null;
+          if (e.launch(p) === 'ok') sound.launch();
+        }
+        this.afterEngineChange();
+      }
+    }
+    this.updateRobots(dt);
+    this.drawLights(dt);
+    this.drawBeams(dt);
+    if (this.opts.hint) this.drawHint();
+  }
+
+  private handleEvents(events: GameEvent[]): void {
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'shot': {
+          const L = this.layout;
+          const e = this.engine!;
+          const img = this.blocks[ev.y * e.board.width + ev.x];
+          const bx = L.bx + ev.x * L.cell + L.cell / 2;
+          const by = L.by + ev.y * L.cell + L.cell / 2;
+          if (img) {
+            img.setVisible(false);
+          }
+          const v = this.views.get(ev.robotId);
+          if (v) this.beams.push({ x1: v.box.x, y1: v.box.y, x2: bx, y2: by, color: PALETTE[ev.color].hex, life: 1 });
+          this.emitter.setParticleTint(PALETTE[ev.color].hex);
+          this.emitter.explode(6, bx, by);
+          sound.shot(ev.color);
+          break;
+        }
+        case 'depleted': {
+          const v = this.views.get(ev.robotId);
+          if (v) {
+            this.views.delete(ev.robotId);
+            this.emitter.setParticleTint(PALETTE[v.c].hex);
+            this.emitter.explode(10, v.box.x, v.box.y);
+            this.tweens.add({ targets: v.box, scale: v.box.scale * 1.6, alpha: 0, duration: 220, onComplete: () => v.box.destroy() });
+          }
+          sound.depleted();
+          break;
+        }
+        case 'toSlot':
+          sound.toSlot();
+          break;
+        case 'won':
+          this.onWon();
+          break;
+        case 'lost':
+          this.onLost();
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  private onWon(): void {
+    this.ended = true;
+    sound.win();
+    for (const v of this.views.values()) {
+      if (v.mode === 'belt') this.tweens.add({ targets: v.box, alpha: 0, scale: 0, duration: 300 });
+    }
+    // 원본 픽셀아트를 중앙부터 퍼지듯 다시 채워 '완성' 연출
+    const e = this.engine!;
+    const { width, height } = e.board;
+    const cx = (width - 1) / 2;
+    const cy = (height - 1) / 2;
+    const order = this.blocks
+      .map((img, i) => ({ img, i }))
+      .filter((o) => o.img)
+      .sort((a, b) => {
+        const da = Math.hypot((a.i % width) - cx, Math.floor(a.i / width) - cy);
+        const db = Math.hypot((b.i % width) - cx, Math.floor(b.i / width) - cy);
+        return da - db;
+      })
+      .map((o) => o.i);
+    this.reveal = { t: 0, order };
+    void height;
+  }
+
+  private updateReveal(dt: number): void {
+    const r = this.reveal!;
+    const DURATION = 900;
+    const prev = Math.floor((r.t / DURATION) * r.order.length);
+    r.t += dt;
+    const now = Math.min(r.order.length, Math.floor((r.t / DURATION) * r.order.length));
+    const L = this.layout;
+    const w = this.engine!.board.width;
+    for (let k = prev; k < now; k++) {
+      const i = r.order[k];
+      const img = this.blocks[i];
+      if (!img) continue;
+      img.setVisible(true).setAlpha(0.2);
+      this.tweens.add({ targets: img, alpha: 1, duration: 200 });
+      if (k % 7 === 0) {
+        this.emitter.setParticleTint(0xffffff);
+        this.emitter.explode(2, L.bx + (i % w) * L.cell + L.cell / 2, L.by + Math.floor(i / w) * L.cell + L.cell / 2);
+      }
+    }
+    if (r.t >= DURATION + 500) {
+      this.reveal = null;
+      this.hooks?.onWin(this.engine!);
+    }
+  }
+
+  private onLost(): void {
+    this.ended = true;
+    sound.lose();
+    this.cameras.main.shake(240, 0.008);
+    this.time.delayedCall(650, () => this.hooks?.onLose(this.engine!));
+  }
+
+  private updateRobots(dt: number): void {
+    const e = this.engine!;
+    const k = Math.min(1, dt * 0.018);
+    const t = Math.min(1, this.acc / e.level.stepMs);
+    const beltById = new Map(e.belt.map((r) => [r.id, r]));
+    for (const v of this.views.values()) {
+      const br = beltById.get(v.id);
+      if (br && v.mode === 'belt') {
+        let x: number;
+        let y: number;
+        if (br.pos === 0) {
+          const p = this.pathXY(0);
+          const lt = Math.min(1, (this.nowMs - v.launchAt) / LAUNCH_BLEND_MS);
+          x = v.fromX + (p.x - v.fromX) * lt;
+          y = v.fromY + (p.y - v.fromY) * lt;
+        } else {
+          const a = this.pathXY(br.pos - 1);
+          const b = this.pathXY(br.pos);
+          x = a.x + (b.x - a.x) * t;
+          y = a.y + (b.y - a.y) * t;
+        }
+        v.box.setPosition(x, y);
+      } else {
+        v.box.x += (v.tx - v.box.x) * k;
+        v.box.y += (v.ty - v.box.y) * k;
+      }
+      v.r += (v.tr - v.r) * Math.min(1, dt * 0.02);
+      v.box.setScale(v.r / 32);
+    }
+  }
+
+  private drawLights(dt: number): void {
+    const e = this.engine!;
+    const g = this.gLights;
+    g.clear();
+    this.beatFlash = Math.max(0, this.beatFlash - dt * 0.004);
+    this.lightPhase += dt * 0.012;
+    const n = e.pathLen;
+    const r = Math.max(2, this.layout.ring * 0.07);
+    for (let i = 0; i < n; i++) {
+      const p = this.pathXY(i);
+      const wave = (Math.sin((i - this.lightPhase) * 0.8) + 1) / 2;
+      g.fillStyle(0xffd93d, 0.12 + wave * 0.25 + this.beatFlash * 0.3);
+      g.fillCircle(p.x, p.y, r);
+    }
+  }
+
+  private drawBeams(dt: number): void {
+    const g = this.gBeams;
+    g.clear();
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const b = this.beams[i];
+      b.life -= dt / 140;
+      if (b.life <= 0) {
+        this.beams.splice(i, 1);
+        continue;
+      }
+      g.lineStyle(6 * b.life, b.color, 0.5 * b.life);
+      g.lineBetween(b.x1, b.y1, b.x2, b.y2);
+      g.lineStyle(2, 0xffffff, 0.9 * b.life);
+      g.lineBetween(b.x1, b.y1, b.x2, b.y2);
+    }
+  }
+
+  private drawHint(): void {
+    const g = this.gHint;
+    g.clear();
+    const e = this.engine!;
+    if (this.idleMs < 2200 || this.ended || this.paused || e.status !== 'playing') return;
+    const pos = this.suggestedPoint();
+    if (!pos) return;
+    const pulse = (Math.sin(this.nowMs * 0.008) + 1) / 2;
+    g.lineStyle(5, 0xffffff, 0.5 + pulse * 0.5);
+    g.strokeCircle(pos.x, pos.y, 52 + pulse * 8);
+  }
+
+  /** 솔버가 추천하는 탭 위치 (힌트 & 자동 플레이용). */
+  suggestedPoint(): { x: number; y: number } | null {
+    const e = this.engine;
+    if (!e) return null;
+    const s = suggestLaunch(e, true);
+    if (!s) return null;
+    if (s.from.kind === 'slot') {
+      const r = this.layout.slots[s.from.slot];
+      return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    }
+    const p = laneSlot(this.layout.lanes[s.from.lane], 0);
+    return { x: p.x, y: p.y };
+  }
+
+  /** 디버그/스모크 테스트용 캔버스 좌표 → 페이지 좌표 변환 정보 */
+  get viewSize(): { w: number; h: number } {
+    return { w: VIEW_W, h: VIEW_H };
+  }
+}

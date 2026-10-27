@@ -1,0 +1,53 @@
+import Phaser from 'phaser';
+
+/** 모든 텍스처를 코드로 생성한다 (외부 이미지 없음). 흰색 바탕 → tint 로 색칠. */
+export function buildTextures(scene: Phaser.Scene): void {
+  if (scene.textures.exists('block')) return;
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+
+  // 픽셀 블록: 둥근 사각 타일 + 아래/오른쪽 음영 (돌기 없는 평평한 타일)
+  g.clear();
+  g.fillStyle(0xa8a8a8, 1);
+  g.fillRoundedRect(0, 0, 64, 64, 12);
+  g.fillStyle(0xffffff, 1);
+  g.fillRoundedRect(0, 0, 60, 58, 11);
+  g.fillStyle(0xe2e2e2, 1);
+  g.fillRoundedRect(8, 30, 46, 22, 8);
+  g.generateTexture('block', 64, 64);
+
+  // 음표 로봇 몸통 (tint 대상)
+  g.clear();
+  g.fillStyle(0xffffff, 1);
+  g.fillRect(41, 2, 5, 18); // 음표 기둥 안테나
+  g.fillEllipse(37, 18, 14, 10); // 음표 머리
+  g.fillTriangle(46, 2, 56, 8, 46, 11); // 음표 꼬리
+  g.fillStyle(0xbdbdbd, 1);
+  g.fillRoundedRect(6, 20, 52, 42, 14);
+  g.fillStyle(0xffffff, 1);
+  g.fillRoundedRect(6, 18, 52, 40, 14);
+  g.generateTexture('robot', 64, 64);
+
+  // 얼굴 (tint 하지 않음)
+  g.clear();
+  g.fillStyle(0x1b1733, 0.92);
+  g.fillRoundedRect(13, 24, 38, 18, 8);
+  g.fillStyle(0xffffff, 1);
+  g.fillCircle(24, 33, 4.5);
+  g.fillCircle(40, 33, 4.5);
+  g.fillStyle(0x1b1733, 1);
+  g.fillCircle(25, 34, 2);
+  g.fillCircle(41, 34, 2);
+  g.generateTexture('face', 64, 64);
+
+  // 파티클
+  g.clear();
+  g.fillStyle(0xffffff, 1);
+  g.fillCircle(8, 8, 8);
+  g.generateTexture('spark', 16, 16);
+  g.clear();
+  g.fillStyle(0xffffff, 1);
+  g.fillRect(0, 0, 8, 8);
+  g.generateTexture('pixel', 8, 8);
+
+  g.destroy();
+}

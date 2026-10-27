@@ -1,10 +1,5 @@
-import Phaser from 'phaser';
+import './ui/style.css';
+import { App } from './app';
 
-new Phaser.Game({
-  type: Phaser.AUTO,
-  parent: 'game-root',
-  width: 720,
-  height: 1280,
-  backgroundColor: '#14112b',
-  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-});
+const app = new App(document.getElementById('app')!);
+void app.boot();
