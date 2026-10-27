@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Build = require(script.Parent.Parent.Render.Build)
+local DataService = require(script.Parent.DataService)
 local NetService = require(script.Parent.NetService)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -570,6 +571,14 @@ function WorldService.start()
 		end
 		local ok, reason = WorldService.tryOpenShortcut(rootPart.CFrame.Position.Z)
 		if ok then
+			-- 기록용(누가 지름길을 열었는지). 문 상태 자체는 서버 공용
+			local profile = DataService.get(player)
+			if profile then
+				local slot = profile.slots[profile.activeSlot]
+				if slot then
+					slot.shortcutOpened = true
+				end
+			end
 			NetService.notify(player, "msg.shortcut_opened")
 		elseif reason == "wrong_side" then
 			NetService.notify(player, "err.shortcut_wrong_side")

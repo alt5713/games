@@ -554,6 +554,7 @@ check("the shortcut gate opens only from the inside, the clock door opens", func
 	place(A, gate.x, gate.z + 4, gate.x, gate.z)
 	prompt("shortcut").fire(A)
 	assert(S.WorldService.isShortcutOpen(), "opened from inside")
+	assert(slot(A).shortcutOpened, "recorded on the slot")
 	prompt("door").fire(A)
 	assert(S.WorldService.isDoorOpen(), "door open")
 end)
