@@ -1,0 +1,351 @@
+--!nonstrict
+--[[
+	클라이언트 스모크 테스트: Main.client 를 Lune 의 Roblox 인스턴스(@lune/roblox, 실제 API 덤프로 속성·열거형
+	이름을 검사함)로 실행하고, 서버가 보내는 원격(StateSync·CombatFx·BossCue 등)을 흉내 내어 모든 화면을 그려 본다.
+	물리·카메라·입력 장치는 없으므로 동작 검증이 아니라 "잘못된 속성/열거형/nil 접근" 검사용이다.
+	사용: lune run tests/smoke.luau
+]]
+
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local task = require("@lune/task")
+
+local VirtualGame = require("./lib/VirtualGame")
+
+local real = roblox.Instance.new("DataModel")
+local realWorkspace = real:GetService("Workspace")
+
+local function signal()
+	local callbacks = {}
+	return {
+		Connect = function(_self, fn)
+			table.insert(callbacks, fn)
+			return { Disconnect = function() end }
+		end,
+		Wait = function() end,
+		fire = function(...)
+			for _, fn in callbacks do
+				fn(...)
+			end
+		end,
+	}
+end
+
+for _, className in { "TextButton", "ImageButton" } do
+	for _, eventName in { "Activated", "MouseButton1Click" } do
+		roblox.implementProperty(className, eventName, function()
+			return signal()
+		end)
+	end
+end
+roblox.implementMethod("Instance", "WaitForChild", function(self, name)
+	local child = self:FindFirstChild(name)
+	if child == nil then
+		error("no child " .. tostring(name) .. " in " .. self.Name)
+	end
+	return child
+end)
+roblox.implementMethod("Instance", "GetAttributeChangedSignal", function()
+	return signal()
+end)
+
+local playerGui = roblox.Instance.new("Folder")
+playerGui.Name = "PlayerGui"
+local attributes = {
+	LC_HP = 90,
+	LC_MaxHP = 120,
+	LC_Stamina = 60,
+	LC_MaxStamina = 100,
+	LC_Flasks = 3,
+	LC_MaxFlasks = 4,
+	LC_State = "idle",
+}
+local localPlayer = {
+	UserId = 1,
+	Name = "Tester",
+	DisplayName = "Tester",
+	Character = nil,
+	CharacterAdded = signal(),
+	GetAttribute = function(_self, key)
+		return attributes[key]
+	end,
+	WaitForChild = function(_self, name)
+		if name == "PlayerGui" then
+			return playerGui
+		end
+		error("no child " .. name)
+	end,
+}
+
+local bound = {}
+local stubs = {
+	Players = {
+		LocalPlayer = localPlayer,
+		PlayerAdded = signal(),
+		GetPlayers = function()
+			return { localPlayer }
+		end,
+	},
+	RunService = {
+		Heartbeat = signal(),
+		RenderStepped = signal(),
+		BindToRenderStep = function(_self, name, _priority, fn)
+			bound[name] = fn
+		end,
+	},
+	ContextActionService = {
+		BindAction = function(_self, name, fn)
+			bound[name] = fn
+		end,
+		SetTitle = function() end,
+	},
+	TweenService = {
+		Create = function()
+			return { Play = function() end, Completed = signal() }
+		end,
+	},
+}
+
+local virtualGame, virtualRequire
+local gameProxy = {
+	GetService = function(_self, name)
+		if name == "Workspace" then
+			return realWorkspace
+		elseif stubs[name] then
+			return stubs[name]
+		end
+		return virtualGame:GetService(name)
+	end,
+}
+
+virtualGame, virtualRequire = VirtualGame.create(process.cwd, "default.project.json", {
+	game = gameProxy,
+	workspace = realWorkspace,
+	Instance = roblox.Instance,
+	Vector3 = roblox.Vector3,
+	Vector2 = roblox.Vector2,
+	CFrame = roblox.CFrame,
+	Color3 = roblox.Color3,
+	UDim = roblox.UDim,
+	UDim2 = roblox.UDim2,
+	Enum = roblox.Enum,
+	TweenInfo = roblox.TweenInfo,
+	task = task,
+	typeof = typeof,
+	warn = function(...)
+		print("[warn]", ...)
+	end,
+})
+
+-- 서버가 만드는 Remotes 폴더 자리
+local remotesFolder = VirtualGame._newNode("Remotes", "Folder", virtualGame:GetService("ReplicatedStorage"))
+local Shared = virtualGame:GetService("ReplicatedStorage").Shared
+local Remotes = virtualRequire(Shared.Game.Net.Remotes)
+local sent = {}
+local clientHandlers = {}
+for _, group in { Remotes.ToServer, Remotes.ToClient } do
+	for name in group do
+		local node = VirtualGame._newNode(name, "RemoteEvent", remotesFolder)
+		rawset(node, "FireServer", function(_self, ...)
+			table.insert(sent, { name = name, args = table.pack(...) })
+		end)
+		rawset(node, "OnClientEvent", {
+			Connect = function(_self, fn)
+				clientHandlers[name] = fn
+				return { Disconnect = function() end }
+			end,
+		})
+	end
+end
+
+local checks = 0
+local function check(name, fn)
+	local ok, err = pcall(fn)
+	checks += 1
+	if not ok then
+		print("SMOKE FAIL " .. name .. ": " .. tostring(err))
+		process.exit(1)
+	end
+	print("ok  " .. name)
+end
+
+local function serverSends(name, ...)
+	local handler = clientHandlers[name]
+	assert(handler, "client does not listen to " .. name)
+	handler(...)
+	task.wait()
+end
+
+local function find(root, name)
+	for _, d in root:GetDescendants() do
+		if d.Name == name then
+			return d
+		end
+	end
+	return nil
+end
+
+check("Main.client mounts the HUD and listens to every ToClient remote", function()
+	local main = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client.Main
+	rawset(main, "ClassName", "ModuleScript")
+	virtualRequire(main)
+	assert(playerGui:FindFirstChild("CitadelHud"), "screen gui")
+	for name in Remotes.ToClient do
+		assert(clientHandlers[name], "no client handler for " .. name)
+	end
+	assert(sent[#sent].name == "RequestSync", "requests a sync")
+	for _, action in { "LC_Light", "LC_Heavy", "LC_Roll", "LC_Guard", "LC_Parry", "LC_Flask", "LC_Lock" } do
+		assert(bound[action], "input bound: " .. action)
+	end
+end)
+
+check("HUD bars and boss bar draw", function()
+	stubs.RunService.Heartbeat.fire(1 / 60)
+	local hud = playerGui.CitadelHud
+	assert(find(hud, "Stats"), "stats")
+	assert(find(hud, "BossBar"), "boss bar")
+end)
+
+local function snapshot(inFight)
+	local Snapshot = virtualRequire(Shared.Game.Snapshot)
+	local ProfileTemplate = virtualRequire(Shared.Game.Data.ProfileTemplate)
+	local profile = ProfileTemplate.new()
+	profile.slots[1].embers = 120
+	profile.slots[1].shadow = { amount = 30, x = 0, y = 0, z = 50, droppedAt = 0 }
+	return Snapshot.build(profile, {
+		passes = { weapon_skin_pack = true },
+		party = { { userId = 1, name = "Tester", host = true }, { userId = 2, name = "Bom", host = false } },
+		inFight = inFight,
+		now = 1800000000,
+	})
+end
+
+check("StateSync, lantern menu tabs (main · co-op · slots · looks · shop · ranking)", function()
+	serverSends("StateSync", snapshot(false))
+	serverSends("Signs", { { userId = 2, name = "Bom" } })
+	serverSends(
+		"Ranking",
+		{ day = 1, modifier = "steady", rows = { { rank = 1, name = "Ari", time = 61.2 } } }
+	)
+	serverSends("LanternMenu", { open = true })
+	local LanternMenu = virtualRequire(
+		virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.LanternMenu
+	)
+	for _, tab in { "main", "signs", "slots", "looks", "shop", "ranking" } do
+		LanternMenu.show(tab)
+	end
+	local menu = find(playerGui, "LanternMenu")
+	assert(menu and menu.Visible, "menu visible")
+end)
+
+check("combat feedback, notifications and boss cues all render", function()
+	for _, kind in
+		{
+			"dealt",
+			"crit",
+			"embers",
+			"recovered",
+			"healed",
+			"hit",
+			"dead",
+			"guard",
+			"dodge",
+			"parry",
+			"guardBreak",
+			"immune",
+			"no_stamina",
+			"no_flask",
+		}
+	do
+		serverSends("CombatFx", kind, { amount = 12, damage = 7 })
+	end
+	serverSends("CombatFx", "died", { dropped = 40, respawnIn = 0.01 })
+	for _, key in { "msg.rested", "err.need_lantern", "msg.daily_best", "msg.summoned_helper" } do
+		serverSends("Notify", key, { time = 61.2, name = "Bom" })
+	end
+	serverSends("StateSync", snapshot(true))
+	for _, cue in
+		{
+			{ kind = "start", modifier = "quick_gears" },
+			{ kind = "intro", duration = 0.01 },
+			{ kind = "telegraph", pattern = "gear_slam", color = "red", duration = 0.01 },
+			{ kind = "telegraph", pattern = "needle_jabs", color = "yellow", duration = 0.01 },
+			{ kind = "opening" },
+			{ kind = "stagger" },
+			{ kind = "parried" },
+			{ kind = "transition", duration = 0.01 },
+			{ kind = "phase2" },
+			{ kind = "victory", time = 61.2 },
+			{ kind = "reset" },
+		}
+	do
+		serverSends("BossCue", cue)
+	end
+	stubs.RunService.Heartbeat.fire(1 / 60)
+	task.wait(0.05)
+end)
+
+check("every string key the server can send has a Korean text", function()
+	local Strings = virtualRequire(Shared.Game.Locale.Strings)
+	local fs = require("@lune/fs")
+	local missing = {}
+	local function scan(dir)
+		for _, entry in fs.readDir(dir) do
+			local path = dir .. "/" .. entry
+			if fs.isDir(path) then
+				scan(path)
+			elseif entry:match("%.luau$") then
+				local text = fs.readFile(path)
+				for key in text:gmatch('notify%([%w_:]+, "([%w_%.]+)"[,%)]') do
+					if not Strings.has(key) then
+						table.insert(missing, key)
+					end
+				end
+			end
+		end
+	end
+	scan("src/server")
+	-- 동적으로 만드는 키(err.boss_*, err.party_* 등)는 가능한 값을 모두 확인한다
+	for _, key in
+		{
+			"err.boss_busy",
+			"err.boss_resetting",
+			"err.boss_dead",
+			"err.party_in_party",
+			"err.party_hosting",
+			"err.party_self",
+			"err.party_no_sign",
+			"err.party_full",
+			"err.party_host_is_helper",
+			"err.rest_dead",
+			"err.rest_boss",
+			"err.rest_combat",
+			"err.level_max",
+			"err.level_embers",
+			"err.slot_locked",
+			"err.slot_range",
+			"err.cosmetic_unknown",
+			"err.cosmetic_not_owned",
+		}
+	do
+		if not Strings.has(key) then
+			table.insert(missing, key)
+		end
+	end
+	local BossDefs = virtualRequire(Shared.Enemies.BossDefs)
+	for _, p in BossDefs.patterns do
+		if not Strings.has("pattern." .. p.key) then
+			table.insert(missing, "pattern." .. p.key)
+		end
+	end
+	local TimeAttack = virtualRequire(Shared.Game.TimeAttack)
+	for _, m in TimeAttack.modifiers do
+		if not Strings.has("mod." .. m.key) then
+			table.insert(missing, "mod." .. m.key)
+		end
+	end
+	assert(#missing == 0, "missing strings: " .. table.concat(missing, ", "))
+end)
+
+print(("\nsmoke OK: %d checks"):format(checks))
+process.exit(0)

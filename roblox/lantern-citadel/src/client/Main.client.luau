@@ -1,0 +1,135 @@
+--!strict
+--[[
+	클라이언트 진입점: 화면을 만들고 컨트롤러를 띄운다.
+	StarRoad 게임개발센터 · 등불 성채(가칭)
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Controllers = script.Parent.Controllers
+local Net = require(script.Parent.Net)
+local Store = require(script.Parent.Store)
+local Theme = require(script.Parent.UI.Theme)
+
+local Animator = require(Controllers.Animator)
+local Hud = require(Controllers.Hud)
+local Input = require(Controllers.Input)
+local LanternMenu = require(Controllers.LanternMenu)
+local LockOn = require(Controllers.LockOn)
+local ShadowMarker = require(Controllers.ShadowMarker)
+local Toast = require(Controllers.Toast)
+
+local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
+
+local player = Players.LocalPlayer
+
+local screen = Instance.new("ScreenGui")
+screen.Name = "CitadelHud"
+screen.ResetOnSpawn = false
+screen.IgnoreGuiInset = false
+screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screen.Parent = player:WaitForChild("PlayerGui")
+
+Hud.mount(screen)
+LanternMenu.mount(screen)
+Toast.mount(screen)
+
+local FX_COLORS: { [string]: Color3 } = {
+	dodge = Color3.fromRGB(230, 230, 255),
+	parry = Theme.BLUE,
+	guard = Theme.SUB,
+	guardBreak = Theme.BAD,
+	crit = Theme.ACCENT,
+	immune = Theme.SUB,
+	no_stamina = Theme.STAMINA,
+	no_flask = Theme.SUB,
+}
+
+Net.on("StateSync", function(state)
+	Store.set("state", state)
+end)
+Net.on("Signs", function(list)
+	Store.set("signs", list or {})
+end)
+Net.on("Ranking", function(ranking)
+	Store.set("ranking", ranking)
+end)
+Net.on("LanternMenu", function(_data)
+	LanternMenu.show("main")
+end)
+Net.on("Notify", function(key: string, args: { [string]: any }?)
+	local color = if key:sub(1, 4) == "err." then Theme.BAD else nil
+	Toast.show(Strings.format(key, args), color)
+end)
+
+Net.on("CombatFx", function(kind: string, data: { [string]: any })
+	if kind == "died" then
+		LanternMenu.hide()
+		Hud.asleep(data.dropped or 0, data.respawnIn or 3)
+	elseif kind == "dealt" then
+		Hud.fx(tostring(data.amount or 0), if data.broke then Theme.ACCENT else Theme.TEXT)
+	elseif kind == "crit" then
+		Hud.fx(Strings.get("fx.crit") .. " " .. tostring(data.amount or 0), Theme.ACCENT)
+	elseif kind == "embers" or kind == "recovered" then
+		Hud.fx(Strings.format("fx.embers", data), Theme.ACCENT)
+	elseif kind == "healed" then
+		Hud.fx("+" .. tostring(data.amount or 0), Theme.STAMINA)
+	elseif kind == "hit" or kind == "dead" then
+		Hud.fx("-" .. tostring(data.damage or 0), Theme.HP)
+	elseif kind == "guard" then
+		Hud.fx(Strings.get("fx.guard") .. " -" .. tostring(data.damage or 0), FX_COLORS.guard)
+	else
+		if kind == "parry" then
+			Input.clearBusy()
+		end
+		local key = "fx." .. kind
+		if Strings.has(key) then
+			Hud.fx(Strings.get(key), FX_COLORS[kind])
+		end
+	end
+end)
+
+Net.on("BossCue", function(cue: { [string]: any })
+	local kind = cue.kind
+	if kind == "telegraph" then
+		local color = if cue.color == "red" then Theme.RED else Theme.YELLOW
+		Hud.banner(
+			Strings.get("pattern." .. tostring(cue.pattern)),
+			Strings.get("hint." .. tostring(cue.color)),
+			color,
+			(cue.duration or 1) + 0.2
+		)
+	elseif kind == "start" then
+		Hud.banner(
+			Strings.get("cue.start"),
+			Strings.format("ui.today_mod", { mod = Strings.get("mod." .. tostring(cue.modifier)) }),
+			Theme.ACCENT,
+			2.2
+		)
+	elseif kind == "intro" then
+		Hud.banner(Strings.get("boss.name"), nil, Theme.BOSS, cue.duration or 2)
+	elseif kind == "transition" then
+		Hud.banner(Strings.get("cue.transition"), Strings.get("hint.yellow"), Theme.RED, cue.duration or 3)
+		Hud.shake(cue.duration or 3)
+	elseif kind == "victory" then
+		local sub = if cue.time then Strings.format("msg.run_time", { time = cue.time }) else nil
+		Hud.banner(Strings.get("cue.victory"), sub, Theme.ACCENT, 4)
+	else
+		local key = "cue." .. tostring(kind)
+		if Strings.has(key) then
+			Hud.banner(Strings.get(key), nil, if kind == "phase2" then Theme.RED else Theme.BLUE, 1.4)
+		end
+	end
+end)
+
+Input.onLockToggle(LockOn.toggle)
+
+Hud.start()
+LanternMenu.start()
+Input.start()
+LockOn.start()
+Animator.start()
+ShadowMarker.start()
+
+Net.send("RequestSync")

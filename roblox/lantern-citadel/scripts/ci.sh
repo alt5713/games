@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# 로컬/CI 공용 검사 스크립트. 업로드·publish 는 하지 않는다.
+#   사용: ./scripts/ci.sh            (포맷 검사 + 금지어 + 비밀값 + 린트 + 컴파일 + 타입 검사 + 테스트 + 스모크 + 서버 흐름 + 빌드)
+#         ./scripts/ci.sh --fix      (StyLua 로 포맷을 고친 뒤 진행)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+LINT_PATHS=(src tests/mocks tests/*.spec.luau)
+FORMAT_PATHS=(src tests scripts)
+
+if [[ "${1:-}" == "--fix" ]]; then
+	stylua "${FORMAT_PATHS[@]}" --glob '**/*.luau' --glob '!tests/vendor/**'
+fi
+
+echo "== StyLua (format check)"
+stylua --check "${FORMAT_PATHS[@]}" --glob '**/*.luau' --glob '!tests/vendor/**'
+
+echo "== 금지어 검사 (레퍼런스 IP·고유 용어·금지 단어)"
+# 금지어를 이 스크립트에 그대로 쓰지 않도록 조각으로 이어 붙인다.
+BANNED_PATTERN="offi""cial|공""식|dark ?so""uls|eld""en|ring of sacri""fice|sek""iro|hollow kni""ght|bloodb""orne|fromsoft""ware|bon""fire|화톳""불|에스""트|est""us|e""rdtree|tarni""shed|grace 축""복|혼""백|영""혼|so""uls?like|소울라""이크|다크소""울|엘든""링|미야""자키"
+if grep -rniIE "$BANNED_PATTERN" --exclude-dir=vendor --exclude-dir=build --exclude-dir=Packages --exclude-dir=DevPackages --exclude=ci.sh src tests scripts README.md docs ; then
+	echo "금지어가 발견되었습니다." >&2
+	exit 1
+fi
+
+echo "== 비밀값 검사"
+if grep -rniIE "(api[_-]?key|secret|password|token)[[:space:]]*=[[:space:]]*\"[^\"]+\"" src tests/*.spec.luau ; then
+	echo "코드에 비밀값처럼 보이는 문자열이 있습니다." >&2
+	exit 1
+fi
+
+echo "== Selene (lint)"
+selene "${LINT_PATHS[@]}"
+
+echo "== Luau compile check"
+lune run tests/check_compile.luau
+
+if command -v luau-analyze >/dev/null 2>&1; then
+	echo "== luau-analyze (--!strict 타입 검사: src/shared 공용 모듈)"
+	lune run scripts/typecheck.luau
+else
+	echo "== luau-analyze 없음: 타입 검사 건너뜀 (https://github.com/luau-lang/luau/releases)"
+fi
+
+echo "== Lune + TestEZ (unit tests)"
+lune run tests/run_tests.luau
+
+echo "== Lune smoke (Roblox instance build)"
+lune run tests/smoke.luau
+
+echo "== Lune server flow (services + fake players)"
+lune run tests/server_flow.luau
+
+echo "== Rojo build"
+mkdir -p build
+rojo build default.project.json -o build/lantern-citadel.rbxl
+
+echo "== OK"

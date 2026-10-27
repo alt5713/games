@@ -1,0 +1,40 @@
+{
+	"name": "LanternCitadel",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": {
+				"$path": "src/shared"
+			}
+		},
+		"ServerScriptService": {
+			"Server": {
+				"$path": "src/server"
+			}
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"EnableMouseLockOption": false,
+				"CharacterJumpHeight": 0,
+				"CharacterUseJumpPower": false
+			},
+			"StarterPlayerScripts": {
+				"Client": {
+					"$path": "src/client"
+				},
+				"$className": "StarterPlayerScripts"
+			},
+			"StarterCharacterScripts": {
+				"$className": "StarterCharacterScripts",
+				"Health": {
+					"$path": "src/character/Health.server.luau"
+				}
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"Gravity": 196.2
+			}
+		}
+	}
+}
