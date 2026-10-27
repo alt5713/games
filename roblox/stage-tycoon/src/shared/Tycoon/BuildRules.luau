@@ -59,7 +59,7 @@ end
 	반환: 성공 여부, 실패 사유, 즉시 완공 여부
 ]]
 function BuildRules.purchase(state: BuildState, id: string, now: number): (boolean, Reason?, boolean)
-	local ok, reason = BuildRules.check(state, id)
+	local ok: boolean, reason: Reason? = BuildRules.check(state, id)
 	if not ok then
 		return false, reason, false
 	end

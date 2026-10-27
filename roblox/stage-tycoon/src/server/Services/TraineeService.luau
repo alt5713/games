@@ -129,9 +129,10 @@ function TraineeService.renderLineup(player: Player)
 	end
 	local folder = plot:FindFirstChild("Lineup")
 	if folder == nil then
-		folder = Instance.new("Folder")
-		folder.Name = "Lineup"
-		(folder :: Folder).Parent = plot
+		local created = Instance.new("Folder")
+		created.Name = "Lineup"
+		created.Parent = plot
+		folder = created
 	end
 	(folder :: Folder):ClearAllChildren()
 

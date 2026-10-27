@@ -31,13 +31,13 @@ export type OddsRow = { id: string, rarity: string, probability: number }
 function Gacha.oddsTable(poolName: string): { OddsRow }
 	local pool = Gacha.POOLS[poolName]
 	assert(pool, "unknown pool " .. poolName)
-	local rows = {}
+	local rows: { OddsRow } = {}
 	for _, trainee in Catalog.list do
 		local rarityChance = pool[trainee.rarity] or 0
 		if rarityChance > 0 then
 			table.insert(rows, {
 				id = trainee.id,
-				rarity = trainee.rarity,
+				rarity = trainee.rarity :: string,
 				probability = rarityChance / #Catalog.byRarity[trainee.rarity],
 			})
 		end

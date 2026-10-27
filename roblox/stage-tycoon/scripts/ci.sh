@@ -27,6 +27,9 @@ echo "== Selene (lint)"
 # roblox_lite.yml 은 저장소에 포함된 대체 std 다(README Open questions 참고).
 selene "${LINT_PATHS[@]}"
 
+echo "== luau-lsp (strict type check)"
+./scripts/typecheck.sh
+
 echo "== Lune + TestEZ (unit tests)"
 lune run tests/run_tests.luau
 

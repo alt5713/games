@@ -97,7 +97,7 @@ local function saveSession(player: Player, release: boolean): boolean
 		return false
 	end
 	for _, callback in beforeSaveListeners do
-		local ok, err = pcall(callback, player, profile)
+		local ok, err = pcall(callback :: any, player, profile)
 		if not ok then
 			warn("[PlayerDataService] beforeSave failed", err)
 		end

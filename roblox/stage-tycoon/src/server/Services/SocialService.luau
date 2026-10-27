@@ -47,7 +47,7 @@ local function cacheFriendships(player: Player)
 	for _, other in Players:GetPlayers() do
 		if other ~= player and friendCache[pairKey(player.UserId, other.UserId)] == nil then
 			local ok, result = pcall(function()
-				return player:IsFriendsWith(other.UserId)
+				return player:IsFriendsWithAsync(other.UserId)
 			end)
 			if ok then
 				friendCache[pairKey(player.UserId, other.UserId)] = result == true

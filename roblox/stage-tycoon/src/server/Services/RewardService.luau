@@ -97,7 +97,7 @@ function RewardService.start()
 		while true do
 			task.wait(15)
 			for player in joinedAt do
-				local ok, err = pcall(checkGoals, player)
+				local ok, err = pcall(checkGoals :: any, player)
 				if not ok then
 					warn("[RewardService] goal check failed", err)
 				end

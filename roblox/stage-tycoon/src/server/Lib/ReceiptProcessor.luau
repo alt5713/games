@@ -120,7 +120,7 @@ function ReceiptProcessor.process(self: ReceiptProcessor, receipt: ReceiptInfo):
 		recordReceipt(working, purchaseId, self.maxReceipts)
 		commit(profile, working)
 		if afterCommit then
-			local callbackOk, callbackErr = pcall(afterCommit)
+			local callbackOk, callbackErr = pcall(afterCommit :: any)
 			if not callbackOk then
 				self.log("afterCommit error: " .. tostring(callbackErr))
 			end
@@ -133,7 +133,7 @@ function ReceiptProcessor.process(self: ReceiptProcessor, receipt: ReceiptInfo):
 		self.log("receipt processing error: " .. tostring(decision))
 		return "NotProcessedYet"
 	end
-	return decision
+	return decision :: Decision
 end
 
 return ReceiptProcessor

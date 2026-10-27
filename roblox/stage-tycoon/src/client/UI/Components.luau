@@ -7,7 +7,7 @@ local Theme = require(script.Parent.Theme)
 
 local Components = {}
 
-function Components.create(className: string, props: { [string]: any }, children: { Instance }?): any
+function Components.create(className: string, props: { [string]: any }, children: { any }?): any
 	local instance = Instance.new(className)
 	for key, value in props do
 		if key ~= "Parent" then
@@ -25,11 +25,11 @@ function Components.create(className: string, props: { [string]: any }, children
 	return instance
 end
 
-function Components.corner(radius: UDim?): UICorner
+function Components.corner(radius: UDim?): Instance
 	return Components.create("UICorner", { CornerRadius = radius or Theme.Corner })
 end
 
-function Components.padding(px: number): UIPadding
+function Components.padding(px: number): Instance
 	return Components.create("UIPadding", {
 		PaddingTop = UDim.new(0, px),
 		PaddingBottom = UDim.new(0, px),
@@ -68,7 +68,7 @@ function Components.button(text: string, onClick: () -> (), props: { [string]: a
 		AutoButtonColor = true,
 		Size = UDim2.fromOffset(Theme.TouchSize * 2, Theme.TouchSize),
 	}
-	for key, value in props or {} do
+	for key, value in props or ({} :: { [string]: any }) do
 		defaults[key] = value
 	end
 	local button = Components.create("TextButton", defaults, {

@@ -21,6 +21,16 @@ local folder: Folder
 local events: { [string]: RemoteEvent } = {}
 local lastRateNotice: { [Player]: number } = {}
 
+function NetService.fire(player: Player, name: string, ...: any)
+	local remote = events[name]
+	assert(remote and Remotes.ToClient[name], "unknown ToClient remote " .. name)
+	remote:FireClient(player, ...)
+end
+
+function NetService.notify(player: Player, messageKey: string, args: { [string]: any }?)
+	NetService.fire(player, Remotes.ToClient.Notify, messageKey, args or {})
+end
+
 local guard = RemoteGuard.new({
 	now = os.clock,
 	onViolation = function(player, remote, kind)
@@ -43,15 +53,19 @@ local guard = RemoteGuard.new({
 function NetService.init()
 	folder = Instance.new("Folder")
 	folder.Name = Remotes.FOLDER_NAME
-	for _, group in { Remotes.ToServer, Remotes.ToClient } do
-		for _, name in group do
-			local remote = Instance.new("RemoteEvent")
-			remote.Name = name
-			remote.Parent = folder
-			events[name] = remote
-		end
+	local function create(name: string)
+		local remote = Instance.new("RemoteEvent")
+		remote.Name = name
+		remote.Parent = folder
+		events[name] = remote
 	end
-	for _, name in Remotes.ToClient do
+	for _, name in Remotes.ToServer :: { [string]: string } do
+		create(name)
+	end
+	for _, name in Remotes.ToClient :: { [string]: string } do
+		create(name)
+	end
+	for _, name in Remotes.ToClient :: { [string]: string } do
 		events[name].OnServerEvent:Connect(function(player)
 			RemoteGuard.report(guard, player, name, "unexpected")
 		end)
@@ -75,20 +89,10 @@ function NetService.on(name: string, handler: (Player, ...any) -> ())
 	remote.OnServerEvent:Connect(RemoteGuard.wrap(guard, name, rule, handler))
 end
 
-function NetService.fire(player: Player, name: string, ...: any)
-	local remote = events[name]
-	assert(remote and Remotes.ToClient[name], "unknown ToClient remote " .. name)
-	remote:FireClient(player, ...)
-end
-
 function NetService.fireAll(name: string, ...: any)
 	local remote = events[name]
 	assert(remote and Remotes.ToClient[name], "unknown ToClient remote " .. name)
 	remote:FireAllClients(...)
-end
-
-function NetService.notify(player: Player, messageKey: string, args: { [string]: any }?)
-	NetService.fire(player, Remotes.ToClient.Notify, messageKey, args or {})
 end
 
 return NetService

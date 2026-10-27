@@ -8,6 +8,7 @@
 ]]
 
 local process = require("@lune/process")
+local roblox = require("@lune/roblox")
 local VirtualGame = require("./lib/VirtualGame")
 
 local root = process.cwd
@@ -26,6 +27,13 @@ local game, virtualRequire = VirtualGame.create(root, "test.project.json", {
 	tick = function()
 		return os.clock() - startClock
 	end,
+	-- 순수 계산 모듈이 쓰는 Roblox 데이터 타입(Lune 구현)
+	Vector3 = roblox.Vector3,
+	CFrame = roblox.CFrame,
+	Color3 = roblox.Color3,
+	UDim = roblox.UDim,
+	UDim2 = roblox.UDim2,
+	Enum = roblox.Enum,
 })
 -- TestEZ TextReporter 가 쓰는 TestService 의 최소 대체
 local testService = game:GetService("TestService")

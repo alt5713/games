@@ -31,7 +31,7 @@ export type Building = {
 local Buildings = {}
 
 -- stylua: ignore
-local list: { Building } = {
+local raw: { any } = {
 	-- Tier 1 · 연습실
 	{ id = "stage_practice", kind = "stage", tier = 1, cost = 0, buildSeconds = 0, nameKey = "b.stage_practice", position = { x = 0, z = -40 } },
 	{ id = "dropper_mic", kind = "dropper", tier = 1, cost = 0, requires = "stage_practice", value = 1, interval = 2, nameKey = "b.dropper_mic", position = { x = -40, z = -10 } },
@@ -61,7 +61,8 @@ local list: { Building } = {
 	{ id = "stage_dome", kind = "stage", tier = 5, cost = 2500000000, buildSeconds = 600, requires = "upgrade_fireworks", nameKey = "b.stage_dome", position = { x = 0, z = -40 } },
 	{ id = "dropper_dome_screen", kind = "dropper", tier = 5, cost = 6000000000, requires = "stage_dome", value = 2000000, interval = 2, nameKey = "b.dropper_dome_screen", position = { x = 40, z = 30 } },
 	{ id = "upgrade_encore", kind = "upgrade", tier = 5, cost = 20000000000, requires = "dropper_dome_screen", multiplier = 3, nameKey = "b.upgrade_encore", position = { x = 0, z = 40 } },
-} :: any
+}
+local list: { Building } = raw
 
 local byId: { [string]: Building } = {}
 for index, building in list do

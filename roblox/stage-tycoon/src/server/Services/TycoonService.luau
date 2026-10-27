@@ -217,9 +217,10 @@ end
 local function renderButtons(player: Player, profile: Profile, plot: Model, origin: Vector3)
 	local folder = plot:FindFirstChild("Buttons")
 	if folder == nil then
-		folder = Instance.new("Folder")
-		folder.Name = "Buttons"
-		(folder :: Folder).Parent = plot
+		local created = Instance.new("Folder")
+		created.Name = "Buttons"
+		created.Parent = plot
+		folder = created
 	end
 	(folder :: Folder):ClearAllChildren()
 
@@ -500,7 +501,7 @@ function TycoonService.start()
 			last = now
 			for player, profile in PlayerDataService.players() do
 				if PlotService.getPlot(player) then
-					local ok, err = pcall(tickPlayer, player, profile, dt)
+					local ok, err = pcall(tickPlayer :: any, player, profile, dt)
 					if not ok then
 						warn("[TycoonService] tick failed", player.UserId, err)
 					end
