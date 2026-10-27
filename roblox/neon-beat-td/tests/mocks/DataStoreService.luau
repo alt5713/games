@@ -2,6 +2,19 @@
 -- DataStoreService 모킹: GetAsync/SetAsync/UpdateAsync/RemoveAsync + 실패 주입
 local DataStoreService = {}
 
+-- 실제 DataStore 는 값을 직렬화해 저장하므로 서버 메모리와 저장본이 공유되지 않는다 → 깊은 복사
+local function deepCopy(v: any): any
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = deepCopy(x)
+	end
+	return out
+end
+DataStoreService.deepCopy = deepCopy
+
 function DataStoreService.new()
 	local svc = {
 		stores = {} :: { [string]: any },
@@ -24,21 +37,19 @@ function DataStoreService.new()
 		local store = { data = {} :: { [string]: any } }
 		function store.GetAsync(s, k: string)
 			maybeFail()
-			local v = s.data[k]
-			return if type(v) == "table" then table.clone(v) else v
+			return deepCopy(s.data[k])
 		end
 		function store.SetAsync(s, k: string, v: any)
 			maybeFail()
-			s.data[k] = v
+			s.data[k] = deepCopy(v)
 		end
 		function store.UpdateAsync(s, k: string, fn: (any, any) -> any)
 			maybeFail()
-			local old = s.data[k]
-			local new = fn(if type(old) == "table" then table.clone(old) else old, nil)
+			local new = fn(deepCopy(s.data[k]), nil)
 			if new ~= nil then
-				s.data[k] = new
+				s.data[k] = deepCopy(new)
 			end
-			return new
+			return deepCopy(new)
 		end
 		function store.RemoveAsync(s, k: string)
 			maybeFail()

@@ -9,7 +9,8 @@ Remotes.FOLDER = "Remotes"
 Remotes.Events = {
 	"JoinQueue", -- (padId: string)
 	"LeaveQueue", -- ()
-	"PlaceUnit", -- (slot: number, x: number, z: number)
+	"PlaceUnit", -- (slot: number, x: number, z: number, req: number?) → MatchEvent placeResult
+	"BeatTap", -- (beat: number) 박자 입력 → 하이프 게이지
 	"UpgradeUnit", -- (unitId: number)
 	"SellUnit", -- (unitId: number)
 	"SetTargeting", -- (unitId: number, mode: string)

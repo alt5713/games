@@ -3,6 +3,7 @@
 -- 모든 명령은 (ok, reason) 을 반환하며, 클라이언트 입력은 여기서 최종 검증된다.
 -- Roblox API 를 쓰지 않으므로 Lune 에서 그대로 테스트한다.
 
+local BeatClock = require(script.Parent.Parent.Beat.BeatClock)
 local ModeDefs = require(script.Parent.Parent.Sim.ModeDefs)
 local Placement = require(script.Parent.Parent.Units.Placement)
 local Targeting = require(script.Parent.Parent.Units.Targeting)
@@ -18,6 +19,7 @@ MatchState.MAX_VOLTS = 9_999_999
 MatchState.REVIVE_WINDOW = 15
 MatchState.STEP = 1 / 20
 MatchState.ENDLESS_MILESTONE_GEMS = 25
+MatchState.DEFAULT_BPM = 120
 
 export type LoadoutEntry = { defId: string, evolved: boolean }
 export type PlayerInit = { userId: number, loadout: { LoadoutEntry } }
@@ -43,6 +45,9 @@ export type PlayerState = {
 	kills: number,
 	placed: number,
 	connected: boolean,
+	gemsGranted: number, -- 이탈 시 먼저 지급한 보석 (끝날 때 차감해 중복 지급 방지)
+	lastTapBeat: number, -- 마지막으로 인정된 박 입력 (박당 1회)
+	taps: { perfect: number, good: number, miss: number },
 }
 
 export type Status = "playing" | "reviveWindow" | "victory" | "defeat"
@@ -53,6 +58,7 @@ export type Options = {
 	players: { PlayerInit },
 	intermission: number?,
 	maxEnemies: number?,
+	bpm: number?,
 }
 
 type Fields = {
@@ -71,6 +77,9 @@ type Fields = {
 	elapsed: number,
 	_acc: number,
 	_events: { any },
+	bpm: number,
+	beatSteps: number, -- 진행 중(playing) 고정 스텝 수 → 비트 시계
+	hype: { meter: number, beatsLeft: number },
 }
 
 export type MatchState = typeof(setmetatable({} :: Fields, MatchState))
@@ -98,6 +107,9 @@ function MatchState.new(opts: Options): MatchState
 		elapsed = 0,
 		_acc = 0,
 		_events = {},
+		bpm = opts.bpm or MatchState.DEFAULT_BPM,
+		beatSteps = 0,
+		hype = { meter = 0, beatsLeft = 0 },
 	}
 	local self = setmetatable(fields, MatchState)
 	local startVolts = ModeDefs[opts.modeId].startVolts
@@ -119,7 +131,26 @@ function MatchState.addPlayer(self: MatchState, userId: number, loadout: { Loado
 		kills = 0,
 		placed = 0,
 		connected = true,
+		gemsGranted = 0,
+		lastTapBeat = -1,
+		taps = { perfect = 0, good = 0, miss = 0 },
 	}
+end
+
+-- 재접속 가능 여부: 이 매치에 참가했다가 연결이 끊긴 유저이고 매치가 아직 진행 중
+function MatchState.canRejoin(self: MatchState, userId: number): boolean
+	local p = self.players[userId]
+	return p ~= nil and not p.connected and not self:isOver()
+end
+
+-- 재접속: 볼트·유닛·통계를 그대로 이어받는다
+function MatchState.rejoin(self: MatchState, userId: number): boolean
+	if not self:canRejoin(userId) then
+		return false
+	end
+	self.players[userId].connected = true
+	self:_emit({ type = "playerRejoined", userId = userId })
+	return true
 end
 
 function MatchState.removePlayer(self: MatchState, userId: number)
@@ -337,6 +368,7 @@ end
 function MatchState._unitsStep(self: MatchState, dt: number)
 	local sim = self.sim
 	local enemies = sim.enemies
+	local mult = self:damageMultiplier()
 	for _, unit in self.units do
 		local s = unit.stats
 		if s.damage <= 0 then
@@ -360,7 +392,7 @@ function MatchState._unitsStep(self: MatchState, dt: number)
 			if s.slow > 0 then
 				sim:applySlow(enemy, s.slow, s.slowDuration)
 			end
-			local dealt, killed = sim:damage(enemy, s.damage)
+			local dealt, killed = sim:damage(enemy, s.damage * mult)
 			unit.damageDealt += dealt
 			if killed and owner then
 				self:_addVolts(owner, enemy.def.reward)
@@ -397,6 +429,10 @@ function MatchState._fixedStep(self: MatchState, dt: number)
 	self.elapsed += dt
 	if self.status ~= "playing" then
 		return
+	end
+	self.beatSteps += 1
+	if BeatClock.isBeatStart(self.beatSteps, self.bpm) then
+		self:_onBeat(self:beatIndex())
 	end
 	local events = self.sim:step(dt)
 	self:_updateEnemyPositions()
@@ -445,10 +481,11 @@ function MatchState.tick(self: MatchState, realDt: number): { any }
 end
 
 -- 매치 결과 보상 (보석). Premium/패스 배율은 서버 서비스에서 곱한다.
-function MatchState.resultGems(self: MatchState): number
+-- includeWin=false 면 승리 보너스 제외 (중간 이탈 정산용)
+function MatchState.resultGems(self: MatchState, includeWin: boolean?): number
 	local mode = ModeDefs[self.modeId]
 	local gems = self.wavesCleared * mode.gemsPerWave
-	if self.status == "victory" then
+	if self.status == "victory" and includeWin ~= false then
 		gems += mode.gemsOnWin
 	end
 	if mode.totalWaves == nil then
@@ -456,6 +493,82 @@ function MatchState.resultGems(self: MatchState): number
 		gems += (self.wavesCleared // 10) * MatchState.ENDLESS_MILESTONE_GEMS
 	end
 	return gems
+end
+
+-- 유저별 남은 보상: 전체 보상 - 이미 지급한 보석. 지급한 만큼 기록한다.
+-- partial=true 는 중간 이탈 정산(승리 보너스 제외).
+function MatchState.claimGems(self: MatchState, userId: number, partial: boolean?): number
+	local p = self.players[userId]
+	if not p then
+		return 0
+	end
+	local total = self:resultGems(not partial)
+	local due = math.max(0, total - p.gemsGranted)
+	p.gemsGranted += due
+	return due
+end
+
+-- 비트 ----------------------------------------------------------------------
+
+function MatchState.beatIndex(self: MatchState): number
+	return BeatClock.beatIndex(self.beatSteps, self.bpm)
+end
+
+function MatchState.beatPosition(self: MatchState): number
+	return BeatClock.beatPosition(self.beatSteps, self.bpm)
+end
+
+function MatchState.damageMultiplier(self: MatchState): number
+	local mult = 1
+	if BeatClock.isDrop(self:beatIndex()) then
+		mult *= BeatClock.DROP_DAMAGE_MULT
+	end
+	if self.hype.beatsLeft > 0 then
+		mult *= BeatClock.HYPE_DAMAGE_MULT
+	end
+	return mult
+end
+
+function MatchState._onBeat(self: MatchState, _beat: number)
+	if self.hype.beatsLeft > 0 then
+		self.hype.beatsLeft -= 1
+	end
+end
+
+-- 박 입력 (하이프 게이지). claimedBeat: 클라이언트가 노린 박, latency: 서버가 추정한 단방향 지연(초)
+function MatchState.beatTap(
+	self: MatchState,
+	userId: number,
+	claimedBeat: any,
+	latency: number
+): (boolean, any)
+	local p = self.players[userId]
+	if not p or not p.connected then
+		return false, "no_player"
+	end
+	if self.status ~= "playing" then
+		return false, "not_playing"
+	end
+	if type(claimedBeat) ~= "number" or claimedBeat ~= math.floor(claimedBeat) then
+		return false, "bad_beat"
+	end
+	local current = self:beatIndex()
+	if claimedBeat <= p.lastTapBeat or claimedBeat < current - 2 or claimedBeat > current + 1 then
+		return false, "bad_beat" -- 같은 박 중복·과거/미래 박 거부
+	end
+	p.lastTapBeat = claimedBeat
+	local judgement = BeatClock.judge(claimedBeat, self:beatPosition(), self.bpm, self.speed, latency)
+	p.taps[judgement] += 1
+	if judgement ~= "miss" and self.hype.beatsLeft == 0 then
+		self.hype.meter =
+			math.min(BeatClock.HYPE_MAX, self.hype.meter + (if judgement == "perfect" then 2 else 1))
+		if self.hype.meter >= BeatClock.HYPE_MAX then
+			self.hype.meter = 0
+			self.hype.beatsLeft = BeatClock.HYPE_BEATS
+			self:_emit({ type = "hype", beats = BeatClock.HYPE_BEATS })
+		end
+	end
+	return true, judgement
 end
 
 return MatchState

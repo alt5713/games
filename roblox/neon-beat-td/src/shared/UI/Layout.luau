@@ -5,6 +5,7 @@
 local Layout = {}
 
 Layout.MIN_TOUCH = 48
+Layout.TAP_BUTTON = 96 -- 비트 탭 버튼 (자주 누르는 버튼이라 크게)
 Layout.REFERENCE = Vector2.new(1280, 720)
 Layout.MIN_SCALE = 0.7
 Layout.MAX_SCALE = 1.4

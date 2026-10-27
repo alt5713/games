@@ -22,6 +22,8 @@ export type Deps = {
 	ownsPass: ((Player, string) -> boolean)?,
 	inMatch: ((Player) -> boolean)?,
 	onLoaded: ((Player, Profile.Data) -> ())?,
+	-- 퇴장 시 프로필을 해제하기 "전에" 호출 (매치 중간 보상 지급 등). 순서 보장을 위해 여기서 부른다.
+	beforeRelease: ((Player) -> ())?,
 }
 
 local deps: Deps
@@ -73,9 +75,18 @@ local function onPlayerAdded(player: Player)
 	local data, err = deps.data:load(player.UserId)
 	if not data then
 		warn("[MetaService] load failed", player.UserId, err)
-		player:Kick(
-			"데이터를 불러오지 못했어요. 잠시 후 다시 접속해 주세요. / Couldn't load your data, please rejoin."
-		)
+		if player.Parent == nil then
+			return
+		end
+		if err == "newer_version" then
+			player:Kick(
+				"게임이 업데이트되었어요. 새 서버로 다시 접속해 주세요. / The game was updated, please rejoin."
+			)
+		else
+			player:Kick(
+				"데이터를 불러오지 못했어요. 잠시 후 다시 접속해 주세요. / Couldn't load your data, please rejoin."
+			)
+		end
 		return
 	end
 	if player.Parent == nil then
@@ -172,10 +183,18 @@ function MetaService.init(d: Deps)
 		task.spawn(onPlayerAdded, player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
+		if deps.beforeRelease then
+			local ok, e = pcall(deps.beforeRelease :: (...any) -> ...any, player)
+			if not ok then
+				warn("[MetaService] beforeRelease", e)
+			end
+		end
 		deps.data:release(player.UserId)
 	end)
 	game:BindToClose(function()
-		deps.data:releaseAll()
+		deps.data:releaseAll(function(fn)
+			task.spawn(fn)
+		end)
 	end)
 	task.spawn(function()
 		while true do

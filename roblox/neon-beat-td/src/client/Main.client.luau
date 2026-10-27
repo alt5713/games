@@ -12,6 +12,7 @@ local Net = require(script.Parent.Net)
 local Root = require(script.Parent.UI.Root)
 local Store = require(script.Parent.Store)
 
+local BeatController = require(Controllers.BeatController)
 local EnemyRenderer = require(Controllers.EnemyRenderer)
 local Hotbar = require(Controllers.Hotbar)
 local Hud = require(Controllers.Hud)
@@ -61,6 +62,7 @@ Hud.init()
 Hotbar.init()
 UnitPanel.init()
 Menu.init()
+BeatController.init()
 
 Net.on("ProfileUpdate", applyProfile)
 Net.on("Snapshot", function(buf, volts)
@@ -84,7 +86,15 @@ Net.on("MatchEvent", function(e)
 			origin = Vector3.new(e.origin[1], 0, e.origin[2]),
 			totalWaves = e.totalWaves,
 			loadout = e.loadout,
+			bpm = e.bpm,
 		})
+		if e.rejoined then
+			Toast.show("match.rejoined")
+		end
+	elseif e.type == "tap" then
+		BeatController.onTapResult(e)
+	elseif e.type == "hype" then
+		Toast.show("beat.hype")
 	elseif e.type == "units" then
 		Store.set("units", e.units)
 	elseif e.type == "result" then

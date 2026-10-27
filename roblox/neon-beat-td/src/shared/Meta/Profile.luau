@@ -1,9 +1,11 @@
 --!strict
--- 플레이어 저장 데이터 스키마 + 기본값 + 마이그레이션(누락 필드 보정).
+-- 플레이어 저장 데이터 스키마 + 기본값 + 버전 마이그레이션.
+-- 버전 규칙: 스키마를 바꾸면 VERSION 을 올리고 MIGRATIONS[이전 버전] 에 변환 함수를 추가한다.
+-- 로드 순서: isNewer 검사(새 버전 데이터는 거부) → MIGRATIONS 순차 적용 → reconcile(누락 필드 보정).
 
 local Profile = {}
 
-Profile.VERSION = 1
+Profile.VERSION = 2
 Profile.STARTING_GEMS = 300
 Profile.PURCHASE_HISTORY_LIMIT = 100
 
@@ -30,6 +32,9 @@ export type Data = {
 	purchaseHistory: { string }, -- 지급 완료한 PurchaseId (중복 지급 방지)
 	settings: { lang: string?, reducedMotion: boolean, textScale: number },
 	createdAt: number,
+	-- v2: 첫 세션 리텐션 / 세션 지표
+	tutorial: { step: number, done: boolean },
+	sessions: { count: number, lastDay: number, totalSeconds: number },
 }
 
 function Profile.default(now: number?): Data
@@ -51,7 +56,41 @@ function Profile.default(now: number?): Data
 		purchaseHistory = {},
 		settings = { lang = nil, reducedMotion = false, textScale = 1 },
 		createdAt = now or 0,
+		tutorial = { step = 0, done = false },
+		sessions = { count = 0, lastDay = 0, totalSeconds = 0 },
 	}
+end
+
+-- 버전별 변환: MIGRATIONS[n] 은 버전 n 데이터를 n+1 로 바꾼다 (제자리 수정).
+Profile.MIGRATIONS = {
+	-- v1 → v2: 튜토리얼·세션 필드 추가. 이미 매치를 해 본 유저는 튜토리얼 완료로 본다.
+	[1] = function(data: any, _now: number)
+		local played = type(data.stats) == "table" and (tonumber(data.stats.matches) or 0) > 0
+		data.tutorial = { step = if played then 3 else 0, done = played }
+		local playSeconds = if type(data.stats) == "table" then tonumber(data.stats.playSeconds) or 0 else 0
+		data.sessions = { count = if played then 1 else 0, lastDay = 0, totalSeconds = playSeconds }
+	end,
+} :: { [number]: (any, number) -> () }
+
+-- 이 서버가 모르는 더 새 버전인지 (구버전 서버가 새 데이터를 덮어쓰지 않도록)
+function Profile.isNewer(data: any): boolean
+	return type(data) == "table" and type(data.version) == "number" and data.version > Profile.VERSION
+end
+
+-- 저장 데이터 → 현재 버전. 버전 필드가 없으면 v1 로 본다.
+function Profile.migrate(data: any, now: number?): Data
+	if type(data) ~= "table" then
+		return Profile.default(now)
+	end
+	local v = if type(data.version) == "number" then math.floor(data.version) else 1
+	while v < Profile.VERSION do
+		local step = Profile.MIGRATIONS[v]
+		assert(step, "missing migration from v" .. v)
+		step(data, now or 0)
+		v += 1
+		data.version = v
+	end
+	return Profile.reconcile(data, now)
 end
 
 -- 저장된 데이터에 누락된 필드를 기본값으로 채운다 (재귀, 기존 값 보존).

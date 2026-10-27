@@ -32,6 +32,13 @@ local data = DataService.new({
 	jobId = if game.JobId ~= "" then game.JobId else "studio",
 	now = os.time,
 	wait = task.wait,
+	onLockLost = function(userId)
+		-- 다른 서버가 이 유저의 데이터를 가져갔다: 이 서버에서는 더 이상 저장할 수 없으므로 내보낸다
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			player:Kick("다른 서버에서 접속되었어요. / You joined from another server.")
+		end
+	end,
 })
 
 -- 매치 Place: 첫 플레이어의 TeleportData(재검증)로 파티 구성을 정하고,
@@ -111,9 +118,16 @@ MetaService.init({
 		return MatchService.getMatch(player) ~= nil
 	end,
 	onLoaded = function(player, _profile)
+		-- 같은 서버로 재접속했으면 진행 중이던 매치에 다시 합류
+		if MatchService.tryRejoin(player) then
+			return
+		end
 		if role == "match" then
 			onMatchPlayerReady(player)
 		end
+	end,
+	beforeRelease = function(player)
+		MatchService.handleLeave(player) -- 중간 정산(보석)은 프로필이 아직 로드된 상태에서
 	end,
 })
 monetization:start()
@@ -153,6 +167,17 @@ MatchService.init({
 	applyGemBonuses = function(player, gems)
 		return monetization:applyGemBonuses(player, gems)
 	end,
+	grantGems = function(player, gems, _reason)
+		local granted = monetization:applyGemBonuses(player, gems)
+		if granted <= 0 then
+			return 0
+		end
+		local ok = data:update(player.UserId, function(profile)
+			profile.gems += granted
+			return true
+		end)
+		return if ok then granted else 0
+	end,
 	onStat = function(player, stat, amount)
 		if stat == "endlessWave" then
 			QuestService.record(player, "endless", amount)
@@ -169,7 +194,6 @@ MatchService.init({
 				QuestService.record(r.player, "win", 1)
 			end
 			data:update(r.player.UserId, function(profile)
-				profile.gems += monetization:applyGemBonuses(r.player, r.gems)
 				profile.stats.matches += 1
 				if r.victory then
 					profile.stats.wins += 1

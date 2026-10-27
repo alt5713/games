@@ -38,6 +38,7 @@ function MatchFactory.create(
 		players = players,
 		intermission = o.intermission,
 		maxEnemies = o.maxEnemies,
+		bpm = MapDefs[mapId].bpm,
 	})
 end
 

@@ -56,7 +56,8 @@ end
 Validate.SCHEMAS = {
 	JoinQueue = { "string:40" },
 	LeaveQueue = {},
-	PlaceUnit = { "int:1:10", "number", "number" },
+	PlaceUnit = { "int:1:10", "number", "number", "int?:0:65535" }, -- 마지막: 요청 번호(결과 응답 매칭)
+	BeatTap = { "int:0:10000000" },
 	UpgradeUnit = { "int:1" },
 	SellUnit = { "int:1" },
 	SetTargeting = { "int:1", "string:16" },

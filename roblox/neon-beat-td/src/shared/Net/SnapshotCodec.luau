@@ -1,12 +1,13 @@
 --!strict
 -- 매치 스냅샷 직렬화 (buffer). 테이블 대비 네트워크·GC 부담을 크게 줄인다.
--- 헤더 16바이트 + 적 1체당 10바이트 → 200체 ≈ 2KB, 10Hz 기준 ≈ 20KB/s.
+-- 헤더 30바이트 + 적 1체당 10바이트 → 200체 ≈ 2KB, 10Hz 기준 ≈ 20KB/s.
+-- v2: 비트 동기화용 beatSteps(u32) + 서버 전송 시각(f64, GetServerTimeNow) + 하이프 게이지.
 -- 플레이어별 값(볼트)은 버퍼에 넣지 않고 별도 인자로 보낸다 → 버퍼는 매치당 1회만 인코딩.
 
 local SnapshotCodec = {}
 
-SnapshotCodec.VERSION = 1
-SnapshotCodec.HEADER = 16
+SnapshotCodec.VERSION = 2
+SnapshotCodec.HEADER = 30
 SnapshotCodec.PER_ENEMY = 10
 
 local STATUS = { "playing", "reviveWindow", "victory", "defeat" }
@@ -24,11 +25,16 @@ export type Snapshot = {
 	simState: string,
 	timer: number,
 	speed: number,
+	beatSteps: number,
+	serverTime: number,
+	hypeMeter: number,
+	hypeBeats: number,
 	enemies: { { number } }, -- { id, defIndex, distance, hpFrac }
 }
 
 -- state: MatchState
-function SnapshotCodec.encode(state: any): buffer
+-- serverTime: workspace:GetServerTimeNow() (클라이언트가 전송 지연을 보정)
+function SnapshotCodec.encode(state: any, serverTime: number?): buffer
 	local sim = state.sim
 	local enemies = sim.enemies
 	local n = math.min(#enemies, 65535)
@@ -44,6 +50,11 @@ function SnapshotCodec.encode(state: any): buffer
 	local timer = if state.status == "reviveWindow" then state.reviveTimer else sim.timer
 	buffer.writef32(b, 10, math.max(timer, 0))
 	buffer.writeu16(b, 14, n)
+	buffer.writeu32(b, 16, math.clamp(state.beatSteps or 0, 0, 4294967295))
+	buffer.writef64(b, 20, serverTime or 0)
+	local hype = state.hype or { meter = 0, beatsLeft = 0 }
+	buffer.writeu8(b, 28, math.clamp(hype.meter, 0, 255))
+	buffer.writeu8(b, 29, math.clamp(hype.beatsLeft, 0, 255))
 	local o = SnapshotCodec.HEADER
 	for i = 1, n do
 		local e = enemies[i]
@@ -88,6 +99,10 @@ function SnapshotCodec.decode(b: any): Snapshot?
 		totalWaves = if total == 0 then nil else total,
 		lives = buffer.readu16(b, 8),
 		timer = buffer.readf32(b, 10),
+		beatSteps = buffer.readu32(b, 16),
+		serverTime = buffer.readf64(b, 20),
+		hypeMeter = buffer.readu8(b, 28),
+		hypeBeats = buffer.readu8(b, 29),
 		enemies = enemies,
 	}
 end

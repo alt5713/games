@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local MatchFactory = require(ReplicatedStorage.Shared.Match.MatchFactory)
+local ServerTime = require(ReplicatedStorage.Shared.Util.ServerTime)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local RemoteService = require(script.Parent.RemoteService)
 
@@ -17,10 +18,13 @@ export type Deps = {
 	getLoadout: (Player) -> { { defId: string, evolved: boolean } },
 	hasSpeedPass: (Player) -> boolean,
 	consumeRevive: (Player) -> boolean,
+	-- 매치 종료 시 남아 있는 플레이어 결과. gems 는 이미 이탈 정산분을 뺀 "이번에 줄 보석"
 	onMatchEnd: (
 		match: any,
 		results: { { player: Player, gems: number, victory: boolean, kills: number } }
 	) -> (),
+	-- 보석 지급 (보너스 반영 후 실제 지급량 반환). 이탈 정산과 종료 정산이 같은 경로를 쓴다.
+	grantGems: ((player: Player, gems: number, reason: string) -> number)?,
 	onStat: ((player: Player, stat: string, amount: number) -> ())?,
 	buildMap: ((mapId: string, origin: Vector3) -> Instance)?,
 	applyGemBonuses: ((player: Player, gems: number) -> number)?,
@@ -34,6 +38,7 @@ local freeSlots: { number } = {}
 local nextSlot = 1
 
 local MATCH_SPACING = 400
+MatchService.REJOIN_GRACE = 90 -- 초: 이 안에 같은 서버로 돌아오면 매치에 다시 합류
 
 local function toLocal(match: any, x: any, z: any): (any, any)
 	if type(x) ~= "number" or type(z) ~= "number" then
@@ -78,7 +83,7 @@ end
 
 local function sendSnapshot(match: any)
 	-- 공통 상태는 매치당 1회 인코딩, 플레이어별 볼트만 따로 보낸다
-	local buf = SnapshotCodec.encode(match.state)
+	local buf = SnapshotCodec.encode(match.state, ServerTime.now())
 	for _, player in match.players do
 		if player.Parent then
 			local p = match.state.players[player.UserId]
@@ -94,11 +99,12 @@ local function endMatch(match: any)
 	match.ended = true
 	sendSnapshot(match) -- 마지막 상태(패배/승리)를 확실히 전달
 	local victory = match.state.status == "victory"
-	local gems = match.state:resultGems()
 	local results = {}
 	local lobby = deps.lobbySpawn or Vector3.new(0, 6, 28)
 	for _, player in match.players do
 		local ps = match.state.players[player.UserId]
+		-- 중간에 나갔다 돌아온 경우 이미 받은 보석은 빼고 정산
+		local gems = match.state:claimGems(player.UserId)
 		table.insert(
 			results,
 			{ player = player, gems = gems, victory = victory, kills = if ps then ps.kills else 0 }
@@ -106,7 +112,10 @@ local function endMatch(match: any)
 		playerMatch[player] = nil
 		if player.Parent then
 			-- 실제 지급량(2배 보석·Premium 반영)을 결과 화면에 표시
-			local granted = if deps.applyGemBonuses then deps.applyGemBonuses(player, gems) else gems
+			local granted = if deps.grantGems
+				then deps.grantGems(player, gems, "match_end")
+				elseif deps.applyGemBonuses then deps.applyGemBonuses(player, gems)
+				else gems
 			RemoteService.fire(
 				"MatchEvent",
 				player,
@@ -126,6 +135,19 @@ local function endMatch(match: any)
 		end
 		table.insert(freeSlots, match.slot) -- 원점 재사용 (좌표가 무한히 커지지 않게)
 	end)
+end
+
+local function sendStart(match: any, player: Player, loadout: any, rejoined: boolean)
+	RemoteService.fire("MatchEvent", player, {
+		type = "start",
+		mapId = match.mapId,
+		modeId = match.modeId,
+		origin = { match.origin.X, match.origin.Z },
+		totalWaves = match.state.sim.mode.totalWaves,
+		loadout = loadout,
+		bpm = match.state.bpm,
+		rejoined = rejoined,
+	})
 end
 
 function MatchService.start(players: { Player }, data: { mapId: string, modeId: string, party: { number } })
@@ -148,6 +170,7 @@ function MatchService.start(players: { Player }, data: { mapId: string, modeId: 
 	assert(slot, "slot")
 	local origin = Vector3.new(slot * MATCH_SPACING, 0, 0)
 	local match: any = {
+		leftAt = {} :: { [number]: number },
 		state = MatchFactory.create(data.mapId, data.modeId, inits, { maxEnemies = GameConfig.MAX_ENEMIES }),
 		mapId = data.mapId,
 		modeId = data.modeId,
@@ -181,20 +204,87 @@ function MatchService.start(players: { Player }, data: { mapId: string, modeId: 
 			end)
 		)
 		-- 로드아웃은 매치 시작 시점으로 고정 → 클라이언트 핫바도 이 목록을 쓴다
-		RemoteService.fire("MatchEvent", player, {
-			type = "start",
-			mapId = data.mapId,
-			modeId = data.modeId,
-			origin = { origin.X, origin.Z },
-			totalWaves = match.state.sim.mode.totalWaves,
-			loadout = inits[i].loadout,
-		})
+		sendStart(match, player, inits[i].loadout, false)
 	end
 	return match
 end
 
+-- 재접속: 같은 서버로 REJOIN_GRACE 안에 돌아온 플레이어를 원래 매치에 다시 넣는다.
+-- 볼트·유닛·킬 수는 MatchState 에 그대로 남아 있다. 반환: 합류한 매치 또는 nil
+function MatchService.tryRejoin(player: Player): any
+	if playerMatch[player] then
+		return playerMatch[player]
+	end
+	local uid = player.UserId
+	for match in matches do
+		local left = match.leftAt[uid]
+		if
+			not match.ended
+			and left
+			and os.clock() - left <= MatchService.REJOIN_GRACE
+			and match.state:rejoin(uid)
+		then
+			match.leftAt[uid] = nil
+			table.insert(match.players, player)
+			playerMatch[player] = match
+			local spawn = match.origin + Vector3.new(0, 8, 0)
+			moveCharacter(player, spawn)
+			table.insert(
+				match.connections,
+				player.CharacterAdded:Connect(function(character)
+					if playerMatch[player] == match then
+						local root = character:WaitForChild("HumanoidRootPart", 5) :: BasePart?
+						if root then
+							root.CFrame = CFrame.new(spawn)
+						end
+					end
+				end)
+			)
+			sendStart(match, player, match.state.players[uid].loadout, true)
+			match.unitsDirty = true
+			return match
+		end
+	end
+	return nil
+end
+
+-- 퇴장 처리 (프로필 해제 "전에" 호출됨): 지금까지 클리어한 웨이브 보석을 먼저 지급하고,
+-- 유닛은 팀을 위해 남긴다. 모두 나가면 재접속 유예 동안 매치를 멈춰 둔다.
+function MatchService.handleLeave(player: Player)
+	local match = playerMatch[player]
+	if not match then
+		return
+	end
+	playerMatch[player] = nil
+	local uid = player.UserId
+	match.state:removePlayer(uid)
+	local i = table.find(match.players, player)
+	if i then
+		table.remove(match.players, i)
+	end
+	if not match.ended then
+		local due = match.state:claimGems(uid, true)
+		if due > 0 and deps.grantGems then
+			deps.grantGems(player, due, "match_leave")
+		end
+		match.leftAt[uid] = os.clock()
+		if #match.players == 0 then
+			match.pausedAt = os.clock()
+		end
+	end
+end
+
 local function step(dt: number)
 	for match in matches do
+		if #match.players == 0 then
+			-- 전원 이탈: 유예 시간 동안 멈춰 두고(재접속 대기), 지나면 종료
+			if os.clock() - (match.pausedAt or 0) > MatchService.REJOIN_GRACE then
+				match.state.status = "defeat"
+				endMatch(match)
+			end
+			continue
+		end
+		match.pausedAt = nil
 		local events = match.state:tick(dt)
 		for _, e in events do
 			local t = e.type
@@ -207,7 +297,7 @@ local function step(dt: number)
 						deps.onStat(player, "endlessWave", e.wave)
 					end
 				end
-			elseif t == "waveStarted" or t == "revived" or t == "defeat" then
+			elseif t == "waveStarted" or t == "revived" or t == "defeat" or t == "hype" then
 				broadcast(match, "MatchEvent", e)
 			end
 		end
@@ -238,7 +328,10 @@ end
 local function notifyFail(player: Player, reason: any)
 	if reason == "not_enough" then
 		RemoteService.fire("Notify", player, "notify.notEnough")
-	elseif reason == "on_path" or reason == "overlap" or reason == "out_of_bounds" or reason == "blocked" then
+	elseif reason == "overlap" then
+		-- 프리뷰는 통과했는데 서버에서 겹침 = 같은 순간 다른 플레이어가 먼저 배치 (동시 배치 경합)
+		RemoteService.fire("Notify", player, "unit.contested")
+	elseif reason == "on_path" or reason == "out_of_bounds" or reason == "blocked" then
 		RemoteService.fire("Notify", player, "unit.invalid")
 	elseif reason == "unit_cap" or reason == "placement_limit" then
 		RemoteService.fire("Notify", player, "notify.slotsFull")
@@ -249,10 +342,19 @@ function MatchService.init(d: Deps)
 	deps = d
 	RemoteService.on(
 		"PlaceUnit",
-		withMatch(function(player, match, slot, x, z)
+		withMatch(function(player, match, slot, x, z, req)
 			local lx, lz = toLocal(match, x, z)
 			local ok, result = match.state:place(player.UserId, slot, lx, lz)
+			-- 클라이언트 프리뷰를 정리할 수 있게 결과를 항상 돌려준다 (동시 배치 경합에서 진 쪽도 즉시 알 수 있음)
+			RemoteService.fire("MatchEvent", player, {
+				type = "placeResult",
+				req = req,
+				ok = ok,
+				reason = if ok then nil else result,
+				unitId = if ok then result.id else nil,
+			})
 			if ok then
+				match.unitsDirty = true
 				if deps.onStat then
 					deps.onStat(player, "place", 1)
 				end
@@ -303,6 +405,25 @@ function MatchService.init(d: Deps)
 		end)
 	)
 	RemoteService.on(
+		"BeatTap",
+		withMatch(function(player, match, beat)
+			-- GetNetworkPing 은 왕복 시간(초) → 단방향은 절반
+			local okPing, ping = pcall(function()
+				return player:GetNetworkPing()
+			end)
+			local latency = if okPing and type(ping) == "number" then ping / 2 else 0.05
+			local ok, judgement = match.state:beatTap(player.UserId, beat, latency)
+			if ok then
+				RemoteService.fire("MatchEvent", player, {
+					type = "tap",
+					beat = beat,
+					judgement = judgement,
+					hype = match.state.hype.meter,
+				})
+			end
+		end)
+	)
+	RemoteService.on(
 		"UseRevive",
 		withMatch(function(player, match)
 			if match.state:canRevive() and deps.consumeRevive(player) then
@@ -310,19 +431,11 @@ function MatchService.init(d: Deps)
 			end
 		end)
 	)
+	-- 퇴장은 MetaService 가 프로필 해제 전에 MatchService.handleLeave 를 호출한다(정산 순서 보장).
+	-- 혹시 연결되지 않은 구성에서도 매치가 남지 않도록 마지막 안전망을 둔다.
 	Players.PlayerRemoving:Connect(function(player)
-		local match = playerMatch[player]
-		if match then
-			match.state:removePlayer(player.UserId)
-			playerMatch[player] = nil
-			local i = table.find(match.players, player)
-			if i then
-				table.remove(match.players, i)
-			end
-			if #match.players == 0 then
-				match.state.status = "defeat"
-				endMatch(match)
-			end
+		if playerMatch[player] then
+			MatchService.handleLeave(player)
 		end
 	end)
 	RunService.Heartbeat:Connect(step)

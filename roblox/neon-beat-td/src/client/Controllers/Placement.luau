@@ -80,6 +80,7 @@ local cancelBtn = Make.button({ Size = UDim2.fromOffset(160, 60), Parent = touch
 
 local current: { slot: number, defId: string, evolved: boolean }? = nil
 local pointer: Vector2? = nil
+local placeRequest = 0
 local pointerIsScreen = false
 local lastResult: PlacementPreview.Result? = nil
 local lastWorld: Vector3? = nil
@@ -126,7 +127,8 @@ function Placement.confirm(): boolean
 	if not result.ok then
 		return false
 	end
-	Net.fire("PlaceUnit", current.slot, lastWorld.X, lastWorld.Z)
+	placeRequest = (placeRequest % 65535) + 1 -- 서버가 placeResult 로 같은 번호를 돌려준다
+	Net.fire("PlaceUnit", current.slot, lastWorld.X, lastWorld.Z, placeRequest)
 	return true
 end
 

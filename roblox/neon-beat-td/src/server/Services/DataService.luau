@@ -1,8 +1,11 @@
 --!strict
 -- DataStore 래퍼 (ProfileStore 대신 직접 구현).
--- - 세션 락: 다른 서버가 쓰는 중인 데이터는 덮어쓰지 않는다 (로비↔매치 이동 시 이중 저장 방지)
--- - 재시도: DataStore 호출 실패 시 지수 백오프로 재시도
--- - 자동 저장 + 퇴장/종료(BindToClose) 시 저장·락 해제
+-- - 세션 락: 로드할 때 {jobId, session} 락을 걸고, 저장은 "내 세션 락이 그대로 있을 때만" 한다.
+--   락이 없어졌거나(다른 서버가 오래된 락을 인수 후 해제) 다른 세션이면 덮어쓰지 않고 lock_lost.
+-- - 재시도: DataStore 호출 실패 시 지수 백오프(+지터, 상한)로 재시도. 예산 초과 시 오류 반환.
+-- - 데이터 버전: Profile.migrate 로 구버전을 올린다. 이 서버보다 새 버전 데이터는 로드 거부(다운그레이드 손실 방지).
+-- - 동시성: 같은 유저의 load 는 한 번만 진행(나머지는 결과를 기다림), save 는 직렬화(진행 중이면 1회로 합침).
+-- - 자동 저장 + 퇴장/종료(BindToClose) 시 저장·락 해제.
 -- 의존성(DataStoreService, 시계, 대기 함수)을 주입받아 Lune 에서 테스트한다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +19,8 @@ DataService.STORE_NAME = "NBT_Profiles_v1"
 DataService.LOCK_TIMEOUT = 30 * 60 -- 이보다 오래된 락은 끊긴 서버로 보고 가져온다
 DataService.LOAD_ATTEMPTS = 5
 DataService.AUTOSAVE_INTERVAL = 120
+DataService.BACKOFF_BASE = 1
+DataService.BACKOFF_MAX = 8
 
 export type Options = {
 	dataStoreService: any,
@@ -24,28 +29,64 @@ export type Options = {
 	wait: ((number) -> ())?,
 	retries: number?,
 	storeName: string?,
+	random: (() -> number)?, -- 0~1, 백오프 지터 (테스트에서 고정)
+	onLockLost: ((userId: number) -> ())?,
 }
 
-type Record = { data: any, lock: { jobId: string, time: number }? }
+type Lock = { jobId: string, session: string?, time: number }
+type Record = { data: any, lock: Lock? }
 
-function DataService.new(opts: Options)
-	local self = setmetatable({}, DataService)
-	self.store = opts.dataStoreService:GetDataStore(opts.storeName or DataService.STORE_NAME)
-	self.jobId = opts.jobId
-	self.now = opts.now
-	self.wait = opts.wait or function(_s: number) end
-	self.retries = opts.retries or 3
-	self.profiles = {} :: { [number]: Profile.Data }
-	self.dirty = {} :: { [number]: boolean }
-	return self
+type Fields = {
+	store: any,
+	jobId: string,
+	now: () -> number,
+	wait: (number) -> (),
+	random: () -> number,
+	retries: number,
+	onLockLost: ((userId: number) -> ())?,
+	profiles: { [number]: Profile.Data },
+	sessions: { [number]: string },
+	dirty: { [number]: boolean },
+	loading: { [number]: { done: boolean, data: Profile.Data?, err: string? } },
+	saving: { [number]: { pending: boolean, release: boolean } },
+	sessionCounter: number,
+	stats: { retries: number, lockLost: number, saves: number },
+}
+
+export type DataService = typeof(setmetatable({} :: Fields, DataService))
+
+function DataService.new(opts: Options): DataService
+	local fields: Fields = {
+		store = opts.dataStoreService:GetDataStore(opts.storeName or DataService.STORE_NAME),
+		jobId = opts.jobId,
+		now = opts.now,
+		wait = opts.wait or function(_s: number) end,
+		random = opts.random or math.random,
+		retries = opts.retries or 4,
+		onLockLost = opts.onLockLost,
+		profiles = {},
+		sessions = {},
+		dirty = {},
+		loading = {},
+		saving = {},
+		sessionCounter = 0,
+		stats = { retries = 0, lockLost = 0, saves = 0 },
+	}
+	return setmetatable(fields, DataService)
 end
 
 local function key(userId: number): string
 	return "u_" .. userId
 end
 
+-- 지수 백오프 대기 시간: base·2^(n-1) 에 ±25% 지터, 상한 BACKOFF_MAX
+function DataService.backoff(self: DataService, attempt: number): number
+	local base = math.min(DataService.BACKOFF_MAX, DataService.BACKOFF_BASE * 2 ^ (attempt - 1))
+	return base * (0.75 + 0.5 * self.random())
+end
+
 -- DataStore 호출 재시도 래퍼
-function DataService:_retry<T>(fn: () -> T): (boolean, T | string)
+function DataService._retry<T>(self: DataService, fn: () -> T): (boolean, any)
 	local lastErr: any = nil
 	for attempt = 1, self.retries do
 		local ok, result = pcall(fn)
@@ -54,99 +95,180 @@ function DataService:_retry<T>(fn: () -> T): (boolean, T | string)
 		end
 		lastErr = result
 		if attempt < self.retries then
-			self.wait(2 ^ (attempt - 1))
+			self.stats.retries += 1
+			self.wait(self:backoff(attempt))
 		end
 	end
 	return false, tostring(lastErr)
 end
 
 -- 로드 + 세션 락 획득. 반환: (profile?, err?)
-function DataService:load(userId: number): (Profile.Data?, string?)
-	if self.profiles[userId] then
-		return self.profiles[userId], nil
+-- err: "datastore_error: …" | "session_locked" | "newer_version"
+function DataService.load(self: DataService, userId: number): (Profile.Data?, string?)
+	local existing = self.profiles[userId]
+	if existing then
+		return existing, nil
 	end
+	-- 같은 유저의 로드가 이미 진행 중이면 그 결과를 기다린다 (중복 락 획득 방지)
+	local inflight = self.loading[userId]
+	if inflight then
+		while not inflight.done do
+			self.wait(0.1)
+		end
+		return inflight.data, inflight.err
+	end
+	local entry: { done: boolean, data: Profile.Data?, err: string? } =
+		{ done = false, data = nil, err = nil }
+	self.loading[userId] = entry
+	local data, err = self:_load(userId)
+	entry.data, entry.err, entry.done = data, err, true
+	self.loading[userId] = nil
+	return data, err
+end
+
+function DataService._load(self: DataService, userId: number): (Profile.Data?, string?)
+	self.sessionCounter += 1
+	local session = self.jobId .. "#" .. self.sessionCounter
 	for attempt = 1, DataService.LOAD_ATTEMPTS do
 		local lockedByOther = false
+		local tooNew = false
 		local loaded: any = nil
 		local ok, err = self:_retry(function()
-			return self.store:UpdateAsync(key(userId), function(old: Record?)
+			return self.store:UpdateAsync(key(userId), function(old: any): any
 				-- UpdateAsync 콜백은 여러 번 호출될 수 있으므로 매번 초기화
-				lockedByOther = false
-				loaded = nil
+				lockedByOther, tooNew, loaded = false, false, nil
 				local now: number = self.now()
 				local record: Record = if type(old) == "table" then old else { data = nil, lock = nil }
 				local lock = record.lock
-				if lock and lock.jobId ~= self.jobId and now - lock.time < DataService.LOCK_TIMEOUT then
+				if lock and lock.session ~= session and now - lock.time < DataService.LOCK_TIMEOUT then
 					lockedByOther = true
-					return nil :: any -- 변경 취소
+					return nil -- 변경 취소
 				end
-				record.data = Profile.reconcile(record.data, now)
-				record.lock = { jobId = self.jobId, time = now }
+				if Profile.isNewer(record.data) then
+					tooNew = true
+					return nil
+				end
+				record.data = Profile.migrate(record.data, now)
+				record.lock = { jobId = self.jobId, session = session, time = now }
 				loaded = record.data
-				return record :: any
+				return record
 			end)
 		end)
 		if not ok then
 			return nil, "datastore_error: " .. tostring(err)
 		end
+		if tooNew then
+			return nil, "newer_version"
+		end
 		if not lockedByOther and loaded then
 			self.profiles[userId] = loaded
+			self.sessions[userId] = session
 			return loaded, nil
 		end
 		if attempt < DataService.LOAD_ATTEMPTS then
-			self.wait(2)
+			self.wait(self:backoff(attempt) + 1)
 		end
 	end
 	return nil, "session_locked"
 end
 
-function DataService:get(userId: number): Profile.Data?
+function DataService.get(self: DataService, userId: number): Profile.Data?
 	return self.profiles[userId]
 end
 
-function DataService:markDirty(userId: number)
+function DataService.markDirty(self: DataService, userId: number)
 	self.dirty[userId] = true
 end
 
--- 저장. release=true 면 락 해제(퇴장 시). 다른 서버가 락을 가져갔으면 덮어쓰지 않는다.
-function DataService:save(userId: number, release: boolean?): (boolean, string?)
-	local data = self.profiles[userId]
-	if not data then
+-- 락을 잃었을 때: 메모리 프로필을 버리고(더 이상 저장 불가) 알린다
+function DataService._lockLost(self: DataService, userId: number)
+	self.stats.lockLost += 1
+	self.profiles[userId] = nil
+	self.sessions[userId] = nil
+	self.dirty[userId] = nil
+	if self.onLockLost then
+		self.onLockLost(userId)
+	end
+end
+
+-- 저장. release=true 면 락 해제(퇴장 시). 내 세션 락이 아니면 덮어쓰지 않는다.
+-- 같은 유저의 저장이 진행 중이면 끝난 뒤 한 번 더 저장하도록 합친다(순서 보장).
+function DataService.save(self: DataService, userId: number, release: boolean?): (boolean, string?)
+	if not self.profiles[userId] then
 		return false, "not_loaded"
 	end
-	local stolen = false
+	local inflight = self.saving[userId]
+	if inflight then
+		inflight.pending = true
+		inflight.release = inflight.release or release == true
+		while self.saving[userId] == inflight do
+			self.wait(0.1)
+		end
+		if self.profiles[userId] == nil then
+			return release == true, nil -- 합쳐진 저장이 처리(또는 해제)함
+		end
+		return true, nil
+	end
+	local state = { pending = false, release = release == true }
+	self.saving[userId] = state
+	local ok, err
+	repeat
+		state.pending = false
+		local rel = state.release
+		ok, err = self:_saveOnce(userId, rel)
+		if not ok or rel then
+			break
+		end
+	until not state.pending
+	self.saving[userId] = nil
+	return ok, err
+end
+
+function DataService._saveOnce(self: DataService, userId: number, release: boolean): (boolean, string?)
+	local data = self.profiles[userId]
+	local session = self.sessions[userId]
+	if not data or not session then
+		return false, "not_loaded"
+	end
+	local lost = false
 	local ok, err = self:_retry(function()
-		return self.store:UpdateAsync(key(userId), function(old: Record?)
-			stolen = false
+		return self.store:UpdateAsync(key(userId), function(old: any): any
+			lost = false
 			local record: Record = if type(old) == "table" then old else { data = nil, lock = nil }
-			if record.lock and record.lock.jobId ~= self.jobId then
-				stolen = true
-				return nil :: any
+			local lock = record.lock
+			if lock == nil or lock.session ~= session then
+				lost = true
+				return nil
 			end
 			record.data = data
-			record.lock = if release then nil else { jobId = self.jobId, time = self.now() }
-			return record :: any
+			record.lock = if release
+				then nil
+				else { jobId = self.jobId, session = session, time = self.now() }
+			return record
 		end)
 	end)
 	if not ok then
 		return false, "datastore_error: " .. tostring(err)
 	end
-	if stolen then
+	if lost then
+		self:_lockLost(userId)
 		return false, "lock_lost"
 	end
+	self.stats.saves += 1
 	self.dirty[userId] = nil
 	return true, nil
 end
 
-function DataService:release(userId: number): (boolean, string?)
+function DataService.release(self: DataService, userId: number): (boolean, string?)
 	local ok, err = self:save(userId, true)
 	self.profiles[userId] = nil
+	self.sessions[userId] = nil
 	self.dirty[userId] = nil
 	return ok, err
 end
 
 -- 프로필 변경 헬퍼: fn 이 false 를 반환하면 변경 없음으로 본다
-function DataService:update(userId: number, fn: (Profile.Data) -> boolean?): boolean
+function DataService.update(self: DataService, userId: number, fn: (Profile.Data) -> boolean?): boolean
 	local data = self.profiles[userId]
 	if not data then
 		return false
@@ -158,19 +280,39 @@ function DataService:update(userId: number, fn: (Profile.Data) -> boolean?): boo
 	return true
 end
 
-function DataService:autosave()
-	for userId in self.profiles do
-		self:save(userId, false) -- 락 갱신 겸 저장
-	end
-end
-
-function DataService:releaseAll()
+function DataService.autosave(self: DataService)
 	local ids = {}
 	for userId in self.profiles do
 		table.insert(ids, userId)
 	end
 	for _, userId in ids do
-		self:release(userId)
+		self:save(userId, false) -- 락 갱신 겸 저장
+	end
+end
+
+-- 종료 시: 모두 병렬로 저장·해제 (BindToClose 30초 제한 안에 끝나도록)
+function DataService.releaseAll(self: DataService, spawn: ((() -> ()) -> ())?)
+	local ids = {}
+	for userId in self.profiles do
+		table.insert(ids, userId)
+	end
+	if not spawn then
+		for _, userId in ids do
+			self:release(userId)
+		end
+		return
+	end
+	local remaining = #ids
+	for _, userId in ids do
+		spawn(function()
+			self:release(userId)
+			remaining -= 1
+		end)
+	end
+	local waited = 0
+	while remaining > 0 and waited < 25 do
+		self.wait(0.1)
+		waited += 0.1
 	end
 end
 

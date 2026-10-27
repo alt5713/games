@@ -10,6 +10,7 @@ export type MapDef = {
 	theme: Theme,
 	blocked: { { center: Vector3, radius: number } },
 	seed: number, -- 장식 배치용 시드
+	bpm: number, -- 맵 배경 비트 템포 (프로시저럴 비트, 예시 데이터)
 }
 
 local function v(x: number, z: number): Vector3
@@ -39,6 +40,7 @@ local MapDefs: { [string]: MapDef } = {
 		},
 		blocked = { { center = v(0, 5), radius = 5 } },
 		seed = 101,
+		bpm = 120,
 	},
 	subway_echo = {
 		id = "subway_echo",
@@ -57,6 +59,7 @@ local MapDefs: { [string]: MapDef } = {
 			{ center = v(-20, 18), radius = 3 },
 		},
 		seed = 202,
+		bpm = 100,
 	},
 	rooftop_fest = {
 		id = "rooftop_fest",
@@ -82,6 +85,7 @@ local MapDefs: { [string]: MapDef } = {
 		},
 		blocked = { { center = v(-52, 0), radius = 4 }, { center = v(52, 0), radius = 4 } },
 		seed = 303,
+		bpm = 128,
 	},
 }
 
