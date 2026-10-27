@@ -54,3 +54,4 @@ starroad.codex.new_find=New star shard discovered!
 starroad.codex.found=You found a star shard:
 starroad.codex.complete_title=Codex complete!
 starroad.codex.complete_subtitle=You found all five star shards. You are a Star Keeper!
+starroad.vacuum.busy=The vacuum is busy, try again in a moment.

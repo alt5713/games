@@ -1,22 +1,37 @@
 import { system, world, type Player } from "@minecraft/server";
 import { ITEM, VACUUM_COOLDOWN_CATEGORY } from "./core/ids";
+import { TickQueue } from "./core/queue";
 import { blockRadiusFor, radiusFor } from "./core/upgrades";
 import { VACUUM_LIMITS, isGreenBlock } from "./core/vacuum";
 import { maybeFindShard, openCodex } from "./game/codex";
 import { useEffects } from "./game/fx";
 import { openMainMenu, registerMenuEntry } from "./game/menu";
 import { backpackSink, forget, load } from "./game/store";
-import { runVacuum } from "./game/vacuum";
+import { vacuumSteps, type VacuumReport } from "./game/vacuum";
+
+/**
+ * Global work budget: at most 24 entities/blocks handled per game tick across
+ * all players. A full-range use (~32 items + 9 blocks) finishes in 2 ticks
+ * for one player and degrades gracefully with many players.
+ */
+const queue = new TickQueue({
+  budget: 24,
+  maxJobs: 32,
+  onError: (owner, e) => console.warn(`[star-vacuum] job for ${owner} failed: ${e}`),
+});
+system.runInterval(() => queue.tick(), 1);
 
 function useVacuum(player: Player): void {
-  if (player.getItemCooldown(VACUUM_COOLDOWN_CATEGORY) > 0) return;
+  if (player.getItemCooldown(VACUUM_COOLDOWN_CATEGORY) > 0 || queue.isBusy(player.id)) return;
   player.startItemCooldown(VACUUM_COOLDOWN_CATEGORY, VACUUM_LIMITS.cooldownTicks);
+
   const { range } = load(player).upgrades;
   const sink = backpackSink(player);
+  const fx = useEffects(player);
+  const report: VacuumReport = { items: 0, blocks: 0, full: false };
   let absorbed = 0;
   let absorbedGreen = false;
-  const fx = useEffects(player);
-  const report = runVacuum(
+  const steps = vacuumSteps(
     player,
     { radius: radiusFor(range), blockRadius: blockRadiusFor(range) },
     sink,
@@ -25,22 +40,31 @@ function useVacuum(player: Player): void {
       fx.absorbed(e.location);
       if (e.kind === "block" && isGreenBlock(e.typeId)) absorbedGreen = true;
     },
+    report,
   );
-  sink.flush();
-  fx.finish();
-  maybeFindShard(player, absorbed, absorbedGreen);
-  if (report.full) {
-    player.onScreenDisplay.setActionBar({ translate: "starroad.vacuum.full" });
-    player.playSound("note.bass");
-  } else if (report.items + report.blocks > 0) {
-    player.onScreenDisplay.setActionBar({
-      translate: "starroad.vacuum.collected",
-      with: [String(report.items), String(report.blocks)],
-    });
-  }
+  const accepted = queue.enqueue(player.id, steps, () => {
+    if (!player.isValid) return;
+    fx.finish();
+    maybeFindShard(player, absorbed, absorbedGreen);
+    if (report.full) {
+      player.onScreenDisplay.setActionBar({ translate: "starroad.vacuum.full" });
+      player.playSound("note.bass");
+    } else if (report.items + report.blocks > 0) {
+      player.onScreenDisplay.setActionBar({
+        translate: "starroad.vacuum.collected",
+        with: [String(report.items), String(report.blocks)],
+      });
+    }
+  });
+  if (!accepted) player.onScreenDisplay.setActionBar({ translate: "starroad.vacuum.busy" });
 }
 
+const menuOpenTick = new Map<string, number>();
+
 function openMenu(player: Player): void {
+  // Both use events can fire for one tap; open the menu once.
+  if (menuOpenTick.get(player.id) === system.currentTick) return;
+  menuOpenTick.set(player.id, system.currentTick);
   // Defer to the next tick so the form opens after the use action has finished.
   system.run(() => void openMainMenu(player).catch((e) => console.warn(`[star-vacuum] ${e}`)));
 }
@@ -51,13 +75,24 @@ registerMenuEntry({
   open: openCodex,
 });
 
-world.afterEvents.itemUse.subscribe(({ itemStack, source }) => {
-  if (itemStack.typeId === ITEM.vacuum) {
-    if (source.isSneaking) openMenu(source);
-    else useVacuum(source);
-  } else if (itemStack.typeId === ITEM.backpack) {
-    openMenu(source);
+function onUse(player: Player, typeId: string | undefined): void {
+  if (typeId === ITEM.vacuum) {
+    if (player.isSneaking) openMenu(player);
+    else useVacuum(player);
+  } else if (typeId === ITEM.backpack) {
+    openMenu(player);
   }
+}
+
+world.afterEvents.itemUse.subscribe(({ itemStack, source }) => onUse(source, itemStack.typeId));
+// Tapping a block (common on touch screens) is a block interaction, not an item use.
+// Cooldown and the one-job-per-player rule stop a double trigger when both fire.
+world.afterEvents.playerInteractWithBlock.subscribe(({ itemStack, player, isFirstEvent }) => {
+  if (isFirstEvent) onUse(player, itemStack?.typeId);
 });
 
-world.afterEvents.playerLeave.subscribe(({ playerId }) => forget(playerId));
+world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+  queue.cancel(playerId);
+  menuOpenTick.delete(playerId);
+  forget(playerId);
+});

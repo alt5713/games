@@ -63,22 +63,16 @@ export function effectiveCapacity(player: Player): number {
 }
 
 /**
- * Sink into the star backpack. Changes are batched in memory and written by
- * `flush()` once per vacuum use, not once per item entity.
+ * Sink into the star backpack. Writes through on every add: a vacuum use is
+ * spread over ticks and the player may leave mid-use, so nothing may sit only
+ * in memory. The per-tick work budget bounds how many writes happen per tick.
  */
-export function backpackSink(player: Player): VacuumSink & { flush(): void } {
+export function backpackSink(player: Player): VacuumSink {
   const capacity = effectiveCapacity(player);
-  let backpack = load(player).backpack;
-  let dirty = false;
   return {
-    free: (typeId) => freeFor(backpack, typeId, capacity),
+    free: (typeId) => freeFor(load(player).backpack, typeId, capacity),
     add(typeId, amount) {
-      backpack = add(backpack, typeId, amount, capacity).backpack;
-      dirty = true;
-    },
-    flush() {
-      if (dirty) saveBackpack(player, backpack);
-      dirty = false;
+      saveBackpack(player, add(load(player).backpack, typeId, amount, capacity).backpack);
     },
   };
 }

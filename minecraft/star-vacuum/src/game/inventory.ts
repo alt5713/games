@@ -5,7 +5,14 @@ function containerOf(player: Player): Container | undefined {
   return player.getComponent(EntityComponentTypes.Inventory)?.container;
 }
 
-const maxStackOf = (typeId: string): number => new ItemStack(typeId).maxAmount;
+/** Max stack size, or 0 when the item type no longer exists (e.g. removed by a game update). */
+function maxStackOf(typeId: string): number {
+  try {
+    return new ItemStack(typeId).maxAmount;
+  } catch {
+    return 0;
+  }
+}
 
 /** Room for `typeId` in the player's inventory (empty slots + partial stacks). */
 export function inventoryFree(player: Player, typeId: string): number {
@@ -26,6 +33,7 @@ export function inventoryFree(player: Player, typeId: string): number {
 export function giveItems(player: Player, typeId: string, amount: number): void {
   const container = containerOf(player);
   const max = maxStackOf(typeId);
+  if (max === 0) return;
   for (let left = amount; left > 0; left -= max) {
     const stack = new ItemStack(typeId, Math.min(max, left));
     const rest = container ? container.addItem(stack) : stack;

@@ -75,14 +75,14 @@ function center(block: Block): Vec3 {
   return { x: block.location.x + 0.5, y: block.location.y + 0.5, z: block.location.z + 0.5 };
 }
 
-/** Collects dropped items around the player. */
-function vacuumItems(
+/** Collects dropped items around the player; yields once per entity. */
+function* vacuumItems(
   player: Player,
   settings: VacuumSettings,
   sink: VacuumSink,
   onAbsorb: (e: AbsorbEvent) => void,
   report: VacuumReport,
-): void {
+): Generator<void> {
   const entities = player.dimension.getEntities({
     type: "minecraft:item",
     location: player.location,
@@ -94,8 +94,11 @@ function vacuumItems(
     settings.radius,
     VACUUM_LIMITS.maxItemsPerUse,
   );
+  yield; // the query itself is one unit of work
   for (const entity of targets) {
-    if (!entity.isValid) continue;
+    yield;
+    // Work is spread over ticks: the player or the item may be gone by now.
+    if (!player.isValid || !entity.isValid) continue;
     const stack = entity.getComponent(EntityComponentTypes.Item)?.itemStack;
     if (!stack || rejectItem(itemInfo(stack))) continue;
     const { take, leave } = splitIntake(stack.amount, sink.free(stack.typeId));
@@ -117,15 +120,16 @@ function vacuumItems(
   }
 }
 
-/** Pulls allow-listed blocks around the block the player is looking at. */
-function vacuumBlocks(
+/** Pulls allow-listed blocks around the block the player is looking at; yields once per block. */
+function* vacuumBlocks(
   player: Player,
   settings: VacuumSettings,
   sink: VacuumSink,
   withDrops: boolean,
   onAbsorb: (e: AbsorbEvent) => void,
   report: VacuumReport,
-): void {
+): Generator<void> {
+  if (!player.isValid) return;
   const hit = player.getBlockFromViewDirection({
     maxDistance: VACUUM_LIMITS.blockReach,
     includeLiquidBlocks: false,
@@ -133,12 +137,15 @@ function vacuumBlocks(
   });
   if (!hit) return;
   const base = hit.block.location;
+  const dimension = player.dimension;
   // Top-down so plants go before the ground they stand on.
   const offsets = sphereOffsets(settings.blockRadius).sort((a, b) => b.y - a.y);
   let removed = 0;
   for (const o of offsets) {
     if (removed >= VACUUM_LIMITS.maxBlocksPerUse) break;
-    const block = player.dimension.getBlock({ x: base.x + o.x, y: base.y + o.y, z: base.z + o.z });
+    yield;
+    if (!player.isValid) return;
+    const block = dimension.getBlock({ x: base.x + o.x, y: base.y + o.y, z: base.z + o.z });
     if (!block?.isValid) continue;
     const drop = blockDrop(block.typeId);
     if (drop === undefined) continue;
@@ -158,16 +165,18 @@ function vacuumBlocks(
   }
 }
 
-/** One vacuum use. Applies the game-mode rules; never throws for unloaded chunks. */
-export function runVacuum(
+/**
+ * One vacuum use as resumable work: each step handles one entity or block, so
+ * the tick queue can cap how much runs per tick. `report` fills in as it goes.
+ */
+export function* vacuumSteps(
   player: Player,
   settings: VacuumSettings,
   sink: VacuumSink,
-  onAbsorb: (e: AbsorbEvent) => void = () => {},
-): VacuumReport {
+  onAbsorb: (e: AbsorbEvent) => void,
+  report: VacuumReport,
+): Generator<void> {
   const rules = rulesFor(gameModeKind(player.getGameMode()));
-  const report: VacuumReport = { items: 0, blocks: 0, full: false };
-  if (rules.items) vacuumItems(player, settings, sink, onAbsorb, report);
-  if (rules.blocks) vacuumBlocks(player, settings, sink, rules.blockDrops, onAbsorb, report);
-  return report;
+  if (rules.items) yield* vacuumItems(player, settings, sink, onAbsorb, report);
+  if (rules.blocks) yield* vacuumBlocks(player, settings, sink, rules.blockDrops, onAbsorb, report);
 }
