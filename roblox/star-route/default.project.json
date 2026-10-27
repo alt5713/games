@@ -65,6 +65,15 @@
 					},
 					"LeaderboardService": {
 						"$path": "../space-collector/src/server/Services/LeaderboardService.luau"
+					},
+					"MetricsService": {
+						"$path": "../space-collector/src/server/Services/MetricsService.luau"
+					},
+					"InviteService": {
+						"$path": "../space-collector/src/server/Services/InviteService.luau"
+					},
+					"Progress": {
+						"$path": "../space-collector/src/server/Services/Progress.luau"
 					}
 				}
 			}

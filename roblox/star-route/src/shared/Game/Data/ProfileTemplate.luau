@@ -62,18 +62,24 @@ export type Profile = {
 	playtime: Playtime.State,
 	tutorial: StepFlow.State,
 	boosts: { [string]: number },
-	cosmetics: { trail: string },
+	cosmetics: { trail: string, unlocked: { [string]: boolean } },
 	receipts: { string },
 	stats: Stats,
 	-- v2: 접속 기록(재방문·분석) + 해적 습격 보호·보상 상한
 	sessions: Sessions,
 	raid: RaidState,
+	-- v3: 첫 세션 리텐션(튜토리얼 묶음 보상·온보딩 퍼널)·친구 초대(꾸미기만)
+	onboarding: {
+		funnel: { [string]: boolean }, -- 이미 보낸 온보딩 퍼널 단계(재접속해도 한 번만)
+		stagesRewarded: { [string]: boolean }, -- "s1".."s3": 튜토리얼 묶음 보상 받음
+	},
+	invites: { count: number, rewardedFrom: { [string]: boolean } },
 }
 
 local ProfileTemplate = {}
 
--- v1: 첫 MVP 모양 / v2: sessions, raid 추가(ProfileMigrations steps[1])
-ProfileTemplate.VERSION = 2
+-- v1: 첫 MVP 모양 / v2: sessions, raid 추가(steps[1]) / v3: cosmetics.unlocked, onboarding, invites 추가(steps[2])
+ProfileTemplate.VERSION = 3
 ProfileTemplate.START_FUEL = 90
 ProfileTemplate.NEW_PLAYER_PROTECTION = 20 * 60 -- 신규 유저 해적 보호(플레이 시간 초, 예시 데이터)
 
@@ -113,7 +119,7 @@ function ProfileTemplate.new(): Profile
 		playtime = Playtime.newState(),
 		tutorial = StepFlow.newState(),
 		boosts = {},
-		cosmetics = { trail = "default" },
+		cosmetics = { trail = "default", unlocked = { default = true } },
 		receipts = {},
 		stats = {
 			mined = 0,
@@ -127,6 +133,8 @@ function ProfileTemplate.new(): Profile
 		},
 		sessions = ProfileTemplate.newSessions(),
 		raid = ProfileTemplate.newRaid(ProfileTemplate.NEW_PLAYER_PROTECTION),
+		onboarding = { funnel = {}, stagesRewarded = {} },
+		invites = { count = 0, rewardedFrom = {} },
 	}
 end
 

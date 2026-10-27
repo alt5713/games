@@ -176,7 +176,16 @@ end
 local function objectiveText(state: any): string
 	local tut = state.tutorial
 	if not tut.done and tut.textKey then
-		return Text.format(tut.textKey, { progress = tut.progress, count = tut.count })
+		-- "1/3 단계 · 첫 채굴 — 목표" (묶음 보상은 메뉴·알림에서 안내)
+		local stage = Strings.format("tut.stage_label", {
+			stage = tut.stage,
+			stages = tut.stages,
+			name = Strings.get(tut.stageNameKey or "tut.stage1"),
+		})
+		return stage .. " — " .. Text.format(tut.textKey, { progress = tut.progress, count = tut.count })
+	end
+	if state.raidProtection and state.raidProtection > 0 and state.safety == "yellow" then
+		return Text.format("ui.protected", { minutes = math.max(1, math.ceil(state.raidProtection / 60)) })
 	end
 	if state.cargo.used >= state.cargo.capacity then
 		return Strings.get("msg.cargo_full")

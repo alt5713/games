@@ -75,6 +75,9 @@ function Text.format(key: string, args: { [string]: any }?): string
 	swap("siteId", "site", Text.siteName)
 	swap("from", "from", Text.stationName)
 	swap("to", "to", Text.stationName)
+	if type(resolved.trailId) == "string" then
+		resolved.trail = Strings.get("trail." .. resolved.trailId)
+	end
 	return Strings.format(key, resolved)
 end
 

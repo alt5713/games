@@ -5,6 +5,9 @@
 	  0 → 1: 버전 필드가 없던 데이터(빈/옛 데이터) → fillDefaults 가 나머지를 채운다
 	  1 → 2: sessions(접속 기록)·raid(해적 보호·보상 상한) 추가. 이미 튜토리얼을 마친 기존 유저는
 	         신규 유저 보호를 받지 않는다(보호 0). 튜토리얼 중이던 유저는 보호를 그대로 받는다.
+	  2 → 3: cosmetics.unlocked·onboarding·invites 추가. 이미 튜토리얼을 마친 유저는 온보딩 퍼널을 다시 보내지
+	         않도록 모든 단계를 "보냄"으로, 묶음 보상은 "받음"으로 표시한다(업데이트 직후 퍼널·크레딧이 부풀지 않게).
+	         진행 중이던 유저는 이미 지난 묶음만 같은 방식으로 표시한다(단계 번호는 v2 와 같아서 옮기지 않음).
 	단계를 마친 뒤 Migrations.repair 가 템플릿과 타입이 다른 값(손상)·NaN·무한대를 기본값으로 되돌린다
 	(손상된 필드 하나 때문에 로드가 매번 실패해 계정을 못 쓰게 되는 일 방지).
 	저장된 버전이 코드보다 새로우면 엔진이 오류를 내고, SessionStore 가 잠금을 풀고 로드를 거부한다.
@@ -14,12 +17,15 @@ local Engine = script.Parent.Parent.Parent.Engine
 local Cargo = require(Engine.Cargo.Cargo)
 local ContractBook = require(Engine.Contracts.ContractBook)
 local Migrations = require(Engine.Data.Migrations)
+local StepFlow = require(Engine.Tutorial.StepFlow)
 
 local Config = script.Parent.Parent.Config
 local Contracts = require(Config.Contracts)
 local Items = require(Config.Items)
+local Monetization = require(Config.Monetization)
 local Ships = require(Config.Ships)
 local Systems = require(Config.Systems)
+local Tutorial = require(Config.Tutorial)
 local Upgrades = require(Config.Upgrades)
 
 local ProfileTemplate = require(script.Parent.ProfileTemplate)
@@ -38,6 +44,40 @@ local steps: { [number]: Migrations.Step } = {
 		end
 		if type(data.raid) ~= "table" then
 			data.raid = ProfileTemplate.newRaid(if veteran then 0 else ProfileTemplate.NEW_PLAYER_PROTECTION)
+		end
+	end,
+	[2] = function(data)
+		if type(data.cosmetics) ~= "table" then
+			data.cosmetics = { trail = "default" }
+		end
+		if type(data.cosmetics.unlocked) ~= "table" then
+			data.cosmetics.unlocked = { default = true }
+		end
+		local funnel: { [string]: boolean } = { joined = true }
+		local rewarded: { [string]: boolean } = {}
+		local tutorial = if type(data.tutorial) == "table" then data.tutorial else { step = 1, done = false }
+		local reached = if tutorial.done == true then #Tutorial.steps + 1 else tonumber(tutorial.step) or 1
+		for index, step in Tutorial.steps do
+			if index < reached then
+				funnel[step.id] = true
+			end
+		end
+		for stage = 1, StepFlow.stageCount(Tutorial.steps) do
+			local last = 0
+			for index, step in Tutorial.steps do
+				if (step.stage or 1) == stage then
+					last = index
+				end
+			end
+			if reached > last then
+				rewarded["s" .. stage] = true
+			end
+		end
+		if type(data.onboarding) ~= "table" then
+			data.onboarding = { funnel = funnel, stagesRewarded = rewarded }
+		end
+		if type(data.invites) ~= "table" then
+			data.invites = { count = 0, rewardedFrom = {} }
 		end
 	end,
 }
@@ -101,6 +141,17 @@ function ProfileMigrations.prepare(data: any): ProfileTemplate.Profile
 	for key, value in data.sessions do
 		data.sessions[key] = if key == "lastDay" then math.floor(value) else sanitizeNumber(value, 0)
 	end
+	-- 꾸미기: 알 수 없는 꼬리 빛 제거, 지금 고른 빛이 없으면 기본(VIP 빛은 패스가 확인될 때 다시 고름)
+	for trailId in data.cosmetics.unlocked do
+		if not table.find(Monetization.UNLOCK_TRAILS, trailId) and trailId ~= "default" then
+			data.cosmetics.unlocked[trailId] = nil
+		end
+	end
+	data.cosmetics.unlocked.default = true
+	if Monetization.trails[data.cosmetics.trail] == nil then
+		data.cosmetics.trail = "default"
+	end
+	data.invites.count = sanitizeNumber(data.invites.count, 0)
 	local raid = data.raid
 	raid.protectionLeft =
 		math.min(sanitizeNumber(raid.protectionLeft, 0), ProfileTemplate.NEW_PLAYER_PROTECTION)

@@ -23,6 +23,7 @@ local TweenService = game:GetService("TweenService")
 local Bus = require(script.Parent.Parent.Bus)
 local DataService = require(script.Parent.DataService)
 local MarketService = require(script.Parent.MarketService)
+local MetricsService = require(script.Parent.MetricsService)
 local MiningService = require(script.Parent.MiningService)
 local NetService = require(script.Parent.NetService)
 local PlayerContext = require(script.Parent.PlayerContext)
@@ -166,7 +167,12 @@ local function finish()
 				NetService.notify(player, "msg.raid_reward_capped")
 			else
 				NetService.notify(player, "msg.raid_reward", { credits = paid })
+				MetricsService.economy(player, true, paid, "Gameplay", "raid_reward")
 			end
+			MetricsService.custom(player, "raid_result", math.floor(payout.share * 100), {
+				if defeated then "won" else "lost",
+				if capped then "capped" else "paid",
+			})
 			Bus.dirty:fire(player)
 		end
 	end

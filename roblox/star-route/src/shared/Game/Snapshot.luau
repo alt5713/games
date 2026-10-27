@@ -186,6 +186,12 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 	local demandStation, demandItem = Actions.dailyDemand(today)
 	local cargoItems = table.clone(profile.cargo.items)
 
+	local stageInfo = StepFlow.stageInfo(profile.tutorial, Tutorial.steps)
+	local trails = {}
+	for trailId: string in Monetization.trails :: any do
+		trails[trailId] = Actions.canUseTrail(profile, trailId, ctx)
+	end
+
 	return {
 		credits = profile.credits,
 		tradeVolume = profile.stats.tradeVolume,
@@ -220,6 +226,13 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 			nextStreak = DailyReward.nextStreak(profile.daily, today),
 			reward = DailyReward.rewardFor(DailyReward.nextStreak(profile.daily, today), Daily.loginRewards),
 			secondsUntilReset = Day.secondsUntilNext(now),
+			-- 오늘 받았으면 내일 받을 보상(재방문 예고). 받기 전에는 nil
+			tomorrow = if DailyReward.canClaim(profile.daily, today)
+				then nil
+				else DailyReward.rewardFor(
+					DailyReward.nextStreak(profile.daily, today + 1),
+					Daily.loginRewards
+				),
 		},
 		quests = quests,
 		playtime = {
@@ -237,11 +250,21 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 			count = if step then step.count else 0,
 			index = profile.tutorial.step,
 			total = #Tutorial.steps,
+			stage = stageInfo.stage,
+			stages = stageInfo.stages,
+			stepInStage = stageInfo.stepInStage,
+			stepsInStage = stageInfo.stepsInStage,
+			stageNameKey = Tutorial.stageNameKeys[stageInfo.stage],
+			stageReward = Tutorial.stageRewards[stageInfo.stage],
 		},
 		passes = passes,
 		autoRoute = Actions.hasAutoRoute(ctx),
 		vip = mods.vip,
 		trail = profile.cosmetics.trail,
+		trails = trails, -- 꼬리 빛 id → 지금 쓸 수 있는지
+		invites = profile.invites.count,
+		newPlayer = profile.sessions.count <= 1,
+		raidProtection = if profile.tutorial.done then math.ceil(profile.raid.protectionLeft) else -1,
 		friendBonus = ctx.friendInServer == true,
 	}
 end

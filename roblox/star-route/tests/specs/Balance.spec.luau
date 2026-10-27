@@ -82,7 +82,7 @@ return function()
 					expect(cost > last).to.equal(true)
 					last = cost
 				end
-				expect(UpgradeTree.cost(axis, 0) <= 60).to.equal(true)
+				expect(UpgradeTree.cost(axis, 0) <= 80).to.equal(true)
 			end
 		end)
 

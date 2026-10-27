@@ -861,14 +861,70 @@ end
 
 ---------------------------------------------------------------- 꾸미기·결제
 
-function Actions.setTrail(profile: Profile, trailId: string, ctx: Context): boolean
+-- 꼬리 빛: 기본·해금한 빛(튜토리얼·초대)은 누구나, VIP 빛은 VIP 패스가 있을 때
+function Actions.canUseTrail(profile: Profile, trailId: string, ctx: Context): boolean
 	if Monetization.trails[trailId] == nil then
 		return false
 	end
-	if trailId ~= "default" and not Actions.modifiers(profile, ctx).vip then
+	if trailId == "default" or profile.cosmetics.unlocked[trailId] == true then
+		return true
+	end
+	return table.find(Monetization.VIP_TRAILS, trailId) ~= nil and Actions.modifiers(profile, ctx).vip
+end
+
+function Actions.setTrail(profile: Profile, trailId: string, ctx: Context): boolean
+	if not Actions.canUseTrail(profile, trailId, ctx) then
 		return false
 	end
 	profile.cosmetics.trail = trailId
+	return true
+end
+
+---------------------------------------------------------------- 첫 세션 리텐션(튜토리얼 묶음 보상·초대)
+
+export type StageGrant = { stage: number, credits: number, trail: string? }
+
+--[[
+	튜토리얼 묶음(1~3단계)을 직접 끝낼 때마다 한 번 보상한다(건너뛰기로 끝낸 묶음은 보상 없음).
+	반환: 이번에 준 보상 목록
+]]
+function Actions.claimStageRewards(profile: Profile): { StageGrant }
+	local granted: { StageGrant } = {}
+	for _, stage in StepFlow.completedStages(profile.tutorial, Tutorial.steps) do
+		local key = "s" .. stage
+		local reward = Tutorial.stageRewards[stage]
+		if reward and not profile.onboarding.stagesRewarded[key] then
+			profile.onboarding.stagesRewarded[key] = true
+			local credits = Wallet.earn(profile, reward.credits)
+			if reward.trail then
+				profile.cosmetics.unlocked[reward.trail] = true
+			end
+			table.insert(granted, { stage = stage, credits = credits, trail = reward.trail })
+		end
+	end
+	return granted
+end
+
+--[[
+	친구 초대(ReferredByPlayerId)로 함께 들어왔을 때: "친구" 꼬리 빛을 연다. 꾸미기만 주고 크레딧은 없다
+	(초대 수로 이득을 보는 구조를 만들지 않음). 같은 상대에게서는 한 번만 센다.
+	반환: 꼬리 빛을 이번에 처음 열었는지 (재사용하는 A 의 InviteService 가 부른다)
+]]
+Actions.INVITE_TRAIL = "friend"
+
+function Actions.recordInvite(profile: Profile, otherUserId: number): boolean
+	if type(otherUserId) ~= "number" or otherUserId <= 0 or otherUserId % 1 ~= 0 then
+		return false
+	end
+	local key = tostring(otherUserId)
+	if not profile.invites.rewardedFrom[key] then
+		profile.invites.rewardedFrom[key] = true
+		profile.invites.count += 1
+	end
+	if profile.cosmetics.unlocked[Actions.INVITE_TRAIL] then
+		return false
+	end
+	profile.cosmetics.unlocked[Actions.INVITE_TRAIL] = true
 	return true
 end
 

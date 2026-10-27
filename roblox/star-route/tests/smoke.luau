@@ -413,6 +413,27 @@ check("a lost ship is dropped and respawned", function()
 	localPlayer.Parent = nil
 end)
 
+-- 폴리싱 4단계: 재사용하는 분석·초대 서비스가 C 프로필로 AnalyticsService 없이도(헤드리스) 오류 없이 돈다
+check("metrics, invite and progress services run on this game's profile", function()
+	local MetricsService = virtualRequire(Server.Services.MetricsService)
+	local InviteService = virtualRequire(Server.Services.InviteService)
+	local Progress = virtualRequire(Server.Services.Progress)
+	local ProfileTemplate = virtualRequire(Shared.Game.Data.ProfileTemplate)
+	MetricsService.init()
+	local profile = ProfileTemplate.new()
+	MetricsService.syncOnboarding(localPlayer, profile)
+	MetricsService.custom(localPlayer, "smoke", 1, { "a" })
+	assert(profile.onboarding.funnel.joined == true, "onboarding funnel not recorded")
+	Progress.after(localPlayer, profile)
+	local fake = {
+		UserId = 5,
+		GetJoinData = function()
+			return { ReferredByPlayerId = 7 }
+		end,
+	}
+	assert(InviteService.referrerOf(fake) == 7, "referrer not read")
+end)
+
 -- 회귀: Net.luau 에서 assert 다음 줄이 "(" 로 시작해 호출로 이어 붙던 버그(모든 원격 전송 실패)
 check("client Net sends to the server and listens to it", function()
 	local Client = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client

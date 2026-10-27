@@ -106,6 +106,10 @@ local ko: { [string]: string } = {
 	["tut.contract"] = "정거장 '계약 게시판'에서 운송 계약을 하나 받아요!",
 	["tut.starmap"] = "성계 지도를 열어 다음 성계를 확인해요!",
 	["tut.done"] = "견습 광부 수료! 오늘의 의뢰도 확인해 봐요.",
+	["tut.stage1"] = "첫 채굴",
+	["tut.stage2"] = "첫 거래",
+	["tut.stage3"] = "선장 되기",
+	["tut.stage_label"] = "{stage}/{stages}단계 · {name}",
 	["tut.pirate_tease"] = "멀리 노을 성계에서 붉은 해적 드론이 반짝였어요… 준비가 되면 가 봐요!",
 
 	-- 의뢰
@@ -287,6 +291,19 @@ local ko: { [string]: string } = {
 	["trail.gold"] = "황금빛",
 	["trail.aurora"] = "오로라빛",
 	["trail.rose"] = "장밋빛",
+	["trail.comet"] = "혜성빛",
+	["trail.friend"] = "우정빛",
+	["trail.comet.how"] = "튜토리얼 3단계를 직접 끝내면 열려요(무료)",
+	["trail.friend.how"] = "친구를 초대해 함께 들어오면 둘 다 열려요(무료)",
+	["msg.stage_reward"] = "튜토리얼 {stage}단계 완료! +{credits} 크레딧",
+	["msg.trail_unlocked"] = "새 엔진 불꽃 '{trail}'을(를) 얻었어요! 상점에서 바꿀 수 있어요.",
+	["msg.invite_joined"] = "친구 초대로 왔어요! 엔진 불꽃 '{trail}'을(를) 얻었어요.",
+	["msg.invite_thanks"] = "초대한 친구가 왔어요! 엔진 불꽃 '{trail}'을(를) 얻었어요.",
+	["ui.tomorrow"] = "내일 다시 오면: {credits} 크레딧",
+	["ui.invite_desc"] = "함께 들어오면 둘 다 '우정빛' 엔진 불꽃(꾸미기)",
+	["ui.invite_count"] = "함께 온 친구 {n}명",
+	["ui.invite_button"] = "초대하기",
+	["ui.protected"] = "새 선장 보호 중: 해적이 화물을 가져가지 않아요 (약 {minutes}분 남음)",
 }
 
 local Strings = {}

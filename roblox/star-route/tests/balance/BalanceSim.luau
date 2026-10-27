@@ -16,6 +16,7 @@
 	    업그레이드(튜토리얼 무료 레이저 → 화물칸 → 레이저 → 수거 범위 순, 가장 싼 것) → 모두 배 상한이면 두더지호 저축
 	  - 10분 비행 상자는 10:00 이 되는 순간 받는다(HUD 버튼). 성계 지도(튜토리얼 마지막)는 계약을 받은 뒤 바로 연다
 	  - 노랑 성계로 가지 않으므로 해적 습격은 없다. 오늘의 광맥·수요는 날짜에 따라 다르다(시드마다 다른 날)
+	  - 튜토리얼 3단계 묶음 보상(50·100·150)은 진행이 바뀐 직후 받는다
 	  - 게임 패스·부스트·친구 보너스 없음
 ]]
 
@@ -118,6 +119,10 @@ function BalanceSim.run(options: Options?)
 		market:tick(step)
 		Actions.tickPlaytime(profile, ctx(false), step)
 		Actions.tickProtection(profile, step)
+		-- 튜토리얼 묶음 보상(서버 Progress.after 와 같은 규칙)
+		for _, grant in Actions.claimStageRewards(profile) do
+			earn("tutorial", grant.credits)
+		end
 		-- 10분 비행 상자는 어디서나 받을 수 있다(HUD 버튼)
 		if t >= Daily.PLAYTIME_GOAL_SECONDS and report.milestones.playtimeBox == nil then
 			local box = Actions.claimPlaytime(profile, ctx(false))

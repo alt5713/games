@@ -8,6 +8,7 @@
 	  cargo_plus  화물칸 확장 ×1.5   — 시간 절약(PvE). 레이저·속도·판매가에는 영향 없음
 	  auto_route  자동 항로          — 목적지를 고르면 배가 알아서 날아감(편의). 속도는 같음
 	  vip         VIP 꾸미기         — 엔진 불꽃 색 3종 + VIP 이름표. 능력치 없음
+	무료 꾸미기(로벅스 아님): "혜성" 불꽃 = 튜토리얼 3단계 수료, "친구" 불꽃 = 친구 초대로 함께 입장
 	개발자 상품(소모, ProcessReceipt 단일 콜백 + PurchaseId 중복 방지)
 	  fuel_refill  연료 충전          — 지금 배 연료를 가득(크레딧으로도 언제든 채울 수 있음)
 	  credits_pack 크레딧 팩          — 1,500 크레딧. 총 거래액(순위)·누적 획득에 안 들어감,
@@ -115,6 +116,8 @@ local trails = {
 	gold = { 255, 210, 90 },
 	aurora = { 120, 255, 200 },
 	rose = { 255, 140, 200 },
+	comet = { 150, 200, 255 }, -- 튜토리얼 3단계 수료
+	friend = { 255, 190, 120 }, -- 친구 초대로 함께 입장(초대한 쪽·받은 쪽 모두)
 }
 
 return table.freeze({
@@ -128,4 +131,5 @@ return table.freeze({
 	boostEffects = table.freeze({}),
 	trails = table.freeze(trails),
 	VIP_TRAILS = table.freeze({ "gold", "aurora", "rose" }),
+	UNLOCK_TRAILS = table.freeze({ "comet", "friend" }),
 })

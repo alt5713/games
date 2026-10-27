@@ -20,6 +20,7 @@ local Bus = require(script.Parent.Parent.Bus)
 local DataService = require(script.Parent.DataService)
 local NetService = require(script.Parent.NetService)
 local PlayerContext = require(script.Parent.PlayerContext)
+local Progress = require(script.Parent.Progress)
 local ShipService = require(script.Parent.ShipService)
 local WorldService = require(script.Parent.WorldService)
 
@@ -286,6 +287,7 @@ local function resolveNode(player: Player, laser: Laser, forcedVerdict: Pressure
 		removeNode(laser.key, node.respawnSeconds)
 		burst(site.system, center, yields, player.UserId)
 		NetService.effect(player, "crack", center, { nodeId = node.id })
+		Progress.after(player, profile)
 		Bus.dirty:fire(player)
 	elseif verdict == "too_strong" then
 		cooldowns[player] = os.clock() + Tuning.LASER_COOLDOWN
@@ -452,6 +454,7 @@ local function scoopTick(player: Player, dt: number)
 		hint(player, "msg.cargo_full", 6)
 	end
 	if changed then
+		Progress.after(player, profile)
 		Bus.dirty:fire(player)
 	end
 end

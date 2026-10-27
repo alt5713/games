@@ -4,6 +4,8 @@
 	모든 규칙은 Game/Actions(테스트됨)에 있고, 여기서는 서버 컨텍스트를 만들고 결과를 알린다.
 	워프 도착, 플레이 시간 목표, 일일 의뢰 갱신 루프도 여기서 돈다.
 	(레이저 요청은 MiningService, 결제 요청은 재사용하는 A 의 MonetizationService 가 받는다)
+	분석: 크레딧 획득·사용은 MetricsService.economy, 주요 행동은 MetricsService.custom 으로 남긴다.
+	요청마다 Progress.after 가 튜토리얼 묶음 보상·온보딩 퍼널을 처리한다(진행이 바뀌었을 때만 실제로 무언가 함).
 ]]
 
 local Players = game:GetService("Players")
@@ -11,13 +13,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bus = require(script.Parent.Parent.Bus)
 local DataService = require(script.Parent.DataService)
+local MetricsService = require(script.Parent.MetricsService)
 local NetService = require(script.Parent.NetService)
 local PlayerContext = require(script.Parent.PlayerContext)
+local Progress = require(script.Parent.Progress)
 local ShipService = require(script.Parent.ShipService)
 
 local Game = ReplicatedStorage.Shared.Game
 local Actions = require(Game.Actions)
 local Contracts = require(Game.Config.Contracts)
+local Ships = require(Game.Config.Ships)
+local Systems = require(Game.Config.Systems)
 local Text = require(Game.Locale.Text)
 
 local GameService = {}
@@ -32,6 +38,7 @@ local function withProfile(fn: (Player, any, Actions.Context, ...any) -> ()): (P
 			return
 		end
 		fn(player, profile, PlayerContext.build(player), ...)
+		Progress.after(player, profile)
 		Bus.dirty:fire(player)
 	end
 end
@@ -56,6 +63,7 @@ local function completeWarp(player: Player, force: boolean)
 	if arrived then
 		ShipService.finishWarp(player, arrived)
 		NetService.notify(player, "msg.warped", { zoneId = arrived })
+		MetricsService.custom(player, "warp_arrive", profile.stats.warps, { arrived })
 		NetService.effect(player, "warp", nil, {})
 		Bus.dirty:fire(player)
 	elseif wasTarget ~= nil and state.target == nil then
@@ -87,6 +95,7 @@ function GameService.start()
 					"msg.sold",
 					{ itemId = itemId, count = sale.count, credits = sale.earned }
 				)
+				MetricsService.economy(player, true, sale.earned, "Gameplay", "sell_" .. itemId)
 				NetService.effect(player, "sell", ShipService.position(player), { credits = sale.earned })
 			else
 				fail(player, reason)
@@ -100,6 +109,7 @@ function GameService.start()
 			local reason, total = Actions.sellAll(profile, ctx)
 			if reason == "ok" and total then
 				NetService.notify(player, "msg.sold_all", { count = total.count, credits = total.earned })
+				MetricsService.economy(player, true, total.earned, "Gameplay", "sell_all")
 				NetService.effect(player, "sell", ShipService.position(player), { credits = total.earned })
 			else
 				fail(player, reason)
@@ -113,6 +123,7 @@ function GameService.start()
 			local reason, bought, cost = Actions.buyGood(profile, ctx, itemId, count, quoted)
 			if reason == "ok" then
 				NetService.notify(player, "msg.bought", { itemId = itemId, count = bought, credits = cost })
+				MetricsService.economy(player, false, cost, "Gameplay", "buy_" .. itemId)
 				NetService.effect(player, "buy", ShipService.position(player), {})
 			else
 				fail(player, reason)
@@ -126,6 +137,7 @@ function GameService.start()
 			local reason, units, cost = Actions.refuel(profile, ctx)
 			if reason == "ok" then
 				NetService.notify(player, "msg.refueled", { units = units, credits = cost })
+				MetricsService.economy(player, false, cost, "Gameplay", "fuel")
 			elseif reason == "rescue" then
 				NetService.notify(player, "msg.rescue_fuel")
 			else
@@ -138,8 +150,9 @@ function GameService.start()
 	NetService.on(
 		"BuyUpgrade",
 		withProfile(function(player, profile, _ctx, axisId: string)
-			local reason, _cost, level = Actions.buyUpgrade(profile, axisId)
+			local reason, cost, level = Actions.buyUpgrade(profile, axisId)
 			if reason == "ok" then
+				MetricsService.economy(player, false, cost, "Shop", "upgrade_" .. axisId)
 				NetService.notify(player, "msg.upgraded", { axisId = axisId, level = level })
 				NetService.effect(player, "upgrade", ShipService.position(player), {})
 			else
@@ -158,6 +171,7 @@ function GameService.start()
 			local reason = Actions.buyShip(profile, shipId)
 			if reason == "ok" then
 				NetService.notify(player, "msg.ship_bought", { shipId = shipId })
+				MetricsService.economy(player, false, Ships.byId[shipId].price, "Shop", "ship_" .. shipId)
 				ShipService.spawn(player)
 			else
 				fail(player, reason)
@@ -191,6 +205,13 @@ function GameService.start()
 			local reason = Actions.unlockZone(profile, zoneId)
 			if reason == "ok" then
 				NetService.notify(player, "msg.zone_unlocked", { zoneId = zoneId })
+				MetricsService.economy(
+					player,
+					false,
+					Systems.byId[zoneId].unlockCost,
+					"Shop",
+					"zone_" .. zoneId
+				)
 				NetService.effect(player, "upgrade", ShipService.position(player), {})
 			else
 				fail(player, reason)
@@ -243,6 +264,8 @@ function GameService.start()
 			local reason, reward, fast = Actions.deliverContract(profile, contractId, ctx)
 			if reason == "ok" then
 				NetService.notify(player, "msg.contract_delivered", { credits = reward })
+				MetricsService.economy(player, true, reward, "Gameplay", "contract_" .. contractId)
+				MetricsService.custom(player, "contract_done", profile.stats.contractsDone, { contractId })
 				if fast then
 					NetService.notify(player, "msg.contract_fast")
 				end
@@ -272,6 +295,8 @@ function GameService.start()
 			local reward, streak = Actions.claimDaily(profile, ctx)
 			if reward then
 				NetService.notify(player, "msg.daily", { streak = streak, credits = reward.credits })
+				MetricsService.economy(player, true, reward.credits, "TimedReward", "daily_login")
+				MetricsService.custom(player, "daily_claim", streak)
 				NetService.effect(player, "daily", nil, {})
 			else
 				fail(player, "generic")
@@ -285,6 +310,7 @@ function GameService.start()
 			local reward = Actions.claimQuest(profile, index, ctx)
 			if reward then
 				NetService.notify(player, "msg.quest_claimed", { credits = reward })
+				MetricsService.economy(player, true, reward, "TimedReward", "daily_quest")
 				NetService.effect(player, "sell", nil, {})
 			else
 				fail(player, "generic")
@@ -298,6 +324,7 @@ function GameService.start()
 			local reward = Actions.claimPlaytime(profile, ctx)
 			if reward then
 				NetService.notify(player, "msg.playtime", { credits = reward })
+				MetricsService.economy(player, true, reward, "TimedReward", "playtime_box")
 				NetService.effect(player, "daily", nil, {})
 			else
 				fail(player, "generic")

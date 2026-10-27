@@ -419,6 +419,17 @@ renderers.starmap = function(state)
 	end
 end
 
+function Menus.invite()
+	local ok, canSend = pcall(function()
+		return SocialService:CanSendGameInviteAsync(player)
+	end)
+	if ok and canSend then
+		pcall(function()
+			SocialService:PromptGameInvite(player)
+		end)
+	end
+end
+
 renderers.daily = function(state)
 	header(Strings.get("ui.daily_login"))
 	local login = row()
@@ -435,6 +446,10 @@ renderers.daily = function(state)
 		end)
 	else
 		rowButton(login, Strings.get("ui.claimed"), Theme.DISABLED, nil)
+	end
+	if state.daily.tomorrow then
+		-- 재방문 예고: 내일 받을 보상
+		note(Text.format("ui.tomorrow", { credits = state.daily.tomorrow.credits }))
 	end
 
 	header(Strings.get("ui.daily_quests"))
@@ -485,6 +500,13 @@ renderers.daily = function(state)
 		rowText(r, ("%d. %s"):format(entry.rank, entry.name))
 		rowButton(r, Text.number(entry.value), Theme.ROW, nil)
 	end
+	-- 친구 초대(꾸미기 보상만: 함께 들어오면 둘 다 "친구" 불꽃)
+	header(Strings.get("ui.invite"))
+	local invite = row(60)
+	rowText(invite, Strings.get("ui.invite_desc"), Text.format("ui.invite_count", { n = state.invites or 0 }))
+	rowButton(invite, Strings.get("ui.invite_button"), Theme.BLUE, function()
+		Menus.invite()
+	end)
 end
 
 renderers.book = function(state)
@@ -541,11 +563,21 @@ renderers.shop = function(state)
 	if not state.vip then
 		note(Strings.get("ui.vip_only"))
 	end
-	for _, trailId in { "default", table.unpack(Monetization.VIP_TRAILS) } do
+	local trailIds = { "default" }
+	for _, trailId in Monetization.UNLOCK_TRAILS do
+		table.insert(trailIds, trailId)
+	end
+	for _, trailId in Monetization.VIP_TRAILS do
+		table.insert(trailIds, trailId)
+	end
+	for _, trailId in trailIds do
 		local c = Monetization.trails[trailId]
 		local r = row(48)
-		rowText(r, Strings.get("trail." .. trailId))
-		local usable = trailId == "default" or state.vip
+		local how = if table.find(Monetization.UNLOCK_TRAILS, trailId)
+			then Strings.get("trail." .. trailId .. ".how")
+			else nil
+		rowText(r, Strings.get("trail." .. trailId), how)
+		local usable = state.trails ~= nil and state.trails[trailId] == true
 		if state.trail == trailId then
 			rowButton(r, Strings.get("ui.equipped"), Theme.DISABLED, nil)
 		else
@@ -619,17 +651,6 @@ end
 
 function Menus.isOpen(name: string): boolean
 	return current == name
-end
-
-function Menus.invite()
-	local ok, canSend = pcall(function()
-		return SocialService:CanSendGameInviteAsync(player)
-	end)
-	if ok and canSend then
-		pcall(function()
-			SocialService:PromptGameInvite(player)
-		end)
-	end
 end
 
 function Menus.mount(screen: ScreenGui)

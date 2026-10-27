@@ -110,7 +110,7 @@ print(
 		t(medianOf(slow, Sim.longestPurchaseGap))
 	)
 )
-local sources = { "sell", "contract", "quest", "daily", "discovery", "playtime" }
+local sources = { "sell", "contract", "quest", "daily", "tutorial", "discovery", "playtime" }
 local parts = {}
 for _, source in sources do
 	table.insert(
