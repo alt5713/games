@@ -35,3 +35,10 @@ declare global {
   }
 }
 window.__app = app;
+
+// PWA: 배포 빌드에서만 서비스 워커 등록 (개발 서버 캐시 꼬임 방지)
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !navigator.webdriver) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('[sw] register failed', e));
+  });
+}
