@@ -94,6 +94,7 @@ function MatchState.new(opts: Options): MatchState
 			modeId = opts.modeId,
 			intermission = opts.intermission,
 			maxEnemies = opts.maxEnemies,
+			partySize = #opts.players,
 		}),
 		players = {},
 		units = {},
@@ -361,7 +362,8 @@ end
 function MatchState._updateEnemyPositions(self: MatchState)
 	local path = self.sim.path
 	for _, e in self.sim.enemies do
-		(e :: any).pos = path:positionAt(e.distance)
+		local en = e :: any
+		en.px, en.pz = path:xzAt(e.distance)
 	end
 end
 
@@ -385,7 +387,7 @@ function MatchState._unitsStep(self: MatchState, dt: number)
 		end
 		unit.cooldownLeft = s.cooldown
 		local victims: { WaveSimulator.Enemy } = if s.splash > 0
-			then Targeting.within(enemies, (target :: any).pos, s.splash)
+			then Targeting.within(enemies, Vector3.new((target :: any).px, 0, (target :: any).pz), s.splash)
 			else { target }
 		local owner = self.players[unit.ownerId]
 		for _, enemy in victims do

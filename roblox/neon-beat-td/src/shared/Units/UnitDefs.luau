@@ -97,7 +97,7 @@ local list: { UnitDef } = {
 		radius = 1.5,
 		placementLimit = 6,
 		defaultTargeting = "first",
-		levels = buildLevels({ cost = 450, damage = 10, range = 16, cooldown = 1.4, splash = 5 }),
+		levels = buildLevels({ cost = 450, damage = 10, range = 16, cooldown = 1.2, splash = 5 }),
 	},
 	{
 		id = "bass_golem",
@@ -111,7 +111,7 @@ local list: { UnitDef } = {
 		defaultTargeting = "first",
 		levels = buildLevels({
 			cost = 400,
-			damage = 4,
+			damage = 7,
 			range = 11,
 			cooldown = 1.0,
 			splash = 4,
@@ -141,7 +141,7 @@ local list: { UnitDef } = {
 		radius = 1.5,
 		placementLimit = 3,
 		defaultTargeting = "first",
-		levels = buildLevels({ cost = 600, damage = 0, range = 0, cooldown = 1, income = 60 }),
+		levels = buildLevels({ cost = 600, damage = 0, range = 0, cooldown = 1, income = 80 }),
 	},
 	{
 		id = "prism_diva",

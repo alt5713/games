@@ -6,7 +6,7 @@ local Path = {}
 Path.__index = Path
 
 export type Path = typeof(setmetatable(
-	{} :: { points: { Vector3 }, cumulative: { number }, length: number },
+	{} :: { points: { Vector3 }, cumulative: { number }, length: number, xs: { number }, zs: { number } },
 	Path
 ))
 
@@ -18,7 +18,12 @@ function Path.new(points: { Vector3 }): Path
 		total += (points[i] - points[i - 1]).Magnitude
 		cumulative[i] = total
 	end
-	return setmetatable({ points = points, cumulative = cumulative, length = total }, Path)
+	-- XZ 좌표를 숫자 배열로도 보관 (서버 틱마다 Vector3 를 만들지 않도록)
+	local xs, zs = {}, {}
+	for i, p in points do
+		xs[i], zs[i] = p.X, p.Z
+	end
+	return setmetatable({ points = points, cumulative = cumulative, length = total, xs = xs, zs = zs }, Path)
 end
 
 -- 거리 d 를 포함하는 구간 인덱스 i (points[i] → points[i+1]) — 이진 탐색
@@ -46,6 +51,21 @@ function Path.positionAt(self: Path, d: number): Vector3
 	local segLen = self.cumulative[i + 1] - self.cumulative[i]
 	local t = if segLen > 0 then (d - self.cumulative[i]) / segLen else 0
 	return a:Lerp(b, t)
+end
+
+-- positionAt 의 XZ 만 숫자로 (할당 없음, 서버 핫패스용)
+function Path.xzAt(self: Path, d: number): (number, number)
+	local xs, zs = self.xs, self.zs
+	if d <= 0 then
+		return xs[1], zs[1]
+	elseif d >= self.length then
+		return xs[#xs], zs[#zs]
+	end
+	local i = segmentIndex(self, d)
+	local c0 = self.cumulative[i]
+	local segLen = self.cumulative[i + 1] - c0
+	local t = if segLen > 0 then (d - c0) / segLen else 0
+	return xs[i] + (xs[i + 1] - xs[i]) * t, zs[i] + (zs[i + 1] - zs[i]) * t
 end
 
 -- 점과 경로(폴리라인) 사이 최소 XZ 거리 — 배치 가능 판정용

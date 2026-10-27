@@ -41,9 +41,12 @@ export type Options = {
 	intermission: number?,
 	autoStart: boolean?,
 	maxEnemies: number?,
+	firstWaveDelay: number?, -- 첫 웨이브 자동 시작까지 준비 시간 (autoStart 일 때)
+	partySize: number?, -- 협동 인원 (적 HP 보정)
 }
 
 local MIN_SLOW = 0.3 -- 최대 70% 감속까지만
+WaveSimulator.FIRST_WAVE_DELAY = 20
 
 type SpawnEntry = { t: number, enemy: string, hpMult: number, speedMult: number, wave: number }
 
@@ -54,6 +57,7 @@ type Fields = {
 	intermission: number,
 	autoStart: boolean,
 	maxEnemies: number,
+	partyHpMult: number,
 	wave: number,
 	lastClearedWave: number,
 	lives: number,
@@ -76,19 +80,22 @@ export type WaveSimulator = typeof(setmetatable({} :: Fields, WaveSimulator))
 
 function WaveSimulator.new(opts: Options): WaveSimulator
 	local mode = assert(ModeDefs[opts.modeId], "unknown mode " .. tostring(opts.modeId))
+	local autoStart = if opts.autoStart == nil then true else opts.autoStart
 	local fields: Fields = {
 		path = opts.path,
 		modeId = opts.modeId,
 		mode = mode,
 		intermission = opts.intermission or 8,
-		autoStart = if opts.autoStart == nil then true else opts.autoStart,
+		autoStart = autoStart,
 		maxEnemies = opts.maxEnemies or 300,
+		partyHpMult = Waves.partyHpMultiplier(opts.partySize or 1),
 		wave = 0,
 		lastClearedWave = 0,
 		lives = mode.lives,
 		maxLives = mode.lives,
-		state = "idle",
-		timer = 0,
+		-- 아무도 시작 버튼을 누르지 않아도 준비 시간 후 첫 웨이브가 시작된다 (방치된 매치가 영원히 남지 않게)
+		state = if autoStart then "intermission" else "idle",
+		timer = if autoStart then opts.firstWaveDelay or WaveSimulator.FIRST_WAVE_DELAY else 0,
 		waveTime = 0,
 		enemies = {},
 		byId = {},
@@ -134,7 +141,7 @@ function WaveSimulator.startNextWave(self: WaveSimulator): (boolean, boolean)
 			table.insert(queue, {
 				t = g.delay + i * g.interval,
 				enemy = g.enemy,
-				hpMult = wave.hpMult,
+				hpMult = wave.hpMult * self.partyHpMult,
 				speedMult = wave.speedMult,
 				wave = self.wave,
 			})

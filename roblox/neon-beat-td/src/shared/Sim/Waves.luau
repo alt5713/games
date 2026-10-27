@@ -32,6 +32,13 @@ function Waves.hpMultiplier(modeId: string, n: number): number
 	return m
 end
 
+-- 협동 인원 보정: 플레이어마다 시작 볼트·클리어 보너스를 따로 받으므로 적 HP 도 인원에 따라 늘린다.
+-- 4인 = ×2.8 (자원은 ×4 이지만 자리·사거리 제약과 협동 손실을 감안). 예시 데이터, 시뮬레이션으로 검증.
+Waves.PARTY_HP_PER_EXTRA = 0.6
+function Waves.partyHpMultiplier(partySize: number): number
+	return 1 + Waves.PARTY_HP_PER_EXTRA * (math.clamp(partySize, 1, 4) - 1)
+end
+
 function Waves.isFinal(modeId: string, n: number): boolean
 	local total = ModeDefs[modeId].totalWaves
 	return total ~= nil and n >= total

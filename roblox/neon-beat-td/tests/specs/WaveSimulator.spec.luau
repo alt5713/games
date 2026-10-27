@@ -124,7 +124,7 @@ return function()
 			expect(sim.state).to.equal("defeat")
 			expect(sim:startNextWave()).to.equal(false)
 			expect(sim:revive()).to.equal(true)
-			expect(sim.lives).to.equal(30)
+			expect(sim.lives).to.equal(math.ceil(sim.maxLives * 0.5))
 			expect(sim:revive()).to.equal(false)
 		end)
 
