@@ -27,6 +27,12 @@ export interface DebugHook {
   /** 솔버 추천 탭 위치 (페이지 좌표) */
   suggestTap(): { x: number; y: number } | null;
   fps(): number;
+  /** 최근 프레임들의 평균 CPU 시간(ms): Phaser step 시작~렌더 제출 */
+  frameCost(): { avgMs: number; maxMs: number; frames: number; updateAvgMs: number; updateMaxMs: number };
+  /** 씬의 전체 게임 오브젝트 수 (컨테이너 포함, 누수 점검용) */
+  objectCount(): number;
+  /** 테스트 가속: 컨베이어 진행 속도 배율 */
+  setSpeed(mult: number): void;
   save(): SaveData;
 }
 
@@ -124,6 +130,17 @@ export class App {
   }
 
   private installDebugHook(): void {
+    let t0 = 0;
+    let sum = 0;
+    let max = 0;
+    let n = 0;
+    this.game.events.on(Phaser.Core.Events.PRE_STEP, () => (t0 = performance.now()));
+    this.game.events.on(Phaser.Core.Events.POST_RENDER, () => {
+      const d = performance.now() - t0;
+      sum += d;
+      max = Math.max(max, d);
+      n++;
+    });
     window.__beat = {
       ready: true,
       screen: this.screen,
@@ -139,6 +156,19 @@ export class App {
         return { x: r.left + (p.x / VIEW_W) * r.width, y: r.top + (p.y / VIEW_H) * r.height };
       },
       fps: () => this.game.loop.actualFps,
+      frameCost: () => {
+        const u = this.scene.updateCost;
+        const r = { avgMs: n ? sum / n : 0, maxMs: max, frames: n, updateAvgMs: u.n ? u.sum / u.n : 0, updateMaxMs: u.max };
+        sum = max = n = 0;
+        u.sum = u.max = u.n = 0;
+        return r;
+      },
+      objectCount: () => {
+        const count = (list: Phaser.GameObjects.GameObject[]): number =>
+          list.reduce((n, o) => n + 1 + (o instanceof Phaser.GameObjects.Container ? count(o.list) : 0), 0);
+        return count(this.scene.children.list);
+      },
+      setSpeed: (m: number) => this.scene.setSpeed(m),
       save: () => structuredClone(this.save),
     };
   }
@@ -529,7 +559,7 @@ export class App {
       h('div', { class: 'reward' }, t('win.reward', { n: res.stars }), res.perfectBonus ? h('div', { style: 'font-size:.7em' }, t('win.perfect', { n: res.perfectBonus })) : ''),
       isLast ? h('div', {}, t('win.allClear')) : '',
       h('div', { class: 'row' },
-        h('button', { class: 'btn', onclick: () => { m.remove(); this.afterWin(this.levelIndex, () => this.play(this.levelIndex)); } }, t('win.replay')),
+        h('button', { class: 'btn', 'data-action': 'replay', onclick: () => { m.remove(); this.afterWin(this.levelIndex, () => this.play(this.levelIndex)); } }, t('win.replay')),
         h('button', { class: 'btn primary', 'data-action': 'next', onclick: goNext }, isLast ? t('menu.gallery') : t('win.next')),
       ),
     );

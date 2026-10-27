@@ -62,7 +62,9 @@ export class GameScene extends Phaser.Scene {
   private views = new Map<number, RobotView>();
   private gStatic!: Phaser.GameObjects.Graphics;
   private gSlots!: Phaser.GameObjects.Graphics;
-  private gLights!: Phaser.GameObjects.Graphics;
+  private lightLayer!: Phaser.GameObjects.Container;
+  private beltLights: Phaser.GameObjects.Image[] = [];
+  private pathPts: { x: number; y: number }[] = [];
   private gBeams!: Phaser.GameObjects.Graphics;
   private gHint!: Phaser.GameObjects.Graphics;
   private laneMore: Phaser.GameObjects.Text[] = [];
@@ -89,11 +91,11 @@ export class GameScene extends Phaser.Scene {
     this.gStatic = this.add.graphics();
     this.gSlots = this.add.graphics();
     this.blockLayer = this.add.container(0, 0);
-    this.gLights = this.add.graphics();
+    this.lightLayer = this.add.container(0, 0);
     this.robotLayer = this.add.container(0, 0);
     this.gBeams = this.add.graphics();
     this.gHint = this.add.graphics();
-    this.root.add([this.gStatic, this.gSlots, this.blockLayer, this.gLights, this.robotLayer, this.gBeams, this.gHint]);
+    this.root.add([this.gStatic, this.gSlots, this.blockLayer, this.lightLayer, this.robotLayer, this.gBeams, this.gHint]);
     this.emitter = this.add.particles(0, 0, 'spark', {
       speed: { min: 80, max: 260 },
       lifespan: { min: 250, max: 520 },
@@ -140,10 +142,17 @@ export class GameScene extends Phaser.Scene {
     this.beams = [];
     this.gBeams.clear();
     this.gHint.clear();
-    this.gLights.clear();
+    this.lightLayer.removeAll(true);
+    this.beltLights = [];
     this.gSlots.clear();
     this.gStatic.clear();
     this.engine = null;
+  }
+
+  private speed = 1;
+
+  setSpeed(mult: number): void {
+    this.speed = Math.max(0.25, Math.min(8, mult));
   }
 
   setPaused(p: boolean): void {
@@ -184,6 +193,7 @@ export class GameScene extends Phaser.Scene {
     const e = this.engine!;
     const lvl = e.level;
     this.layout = computeLayout(lvl.width, lvl.height, e.lanes.length, e.slots.length);
+    this.buildPath();
     const L = this.layout;
     const g = this.gStatic;
     g.clear();
@@ -254,10 +264,22 @@ export class GameScene extends Phaser.Scene {
   }
 
   private pathXY(i: number): { x: number; y: number } {
+    const n = this.pathPts.length;
+    return this.pathPts[((i % n) + n) % n];
+  }
+
+  /** 레이아웃이 바뀔 때마다 경로 화면 좌표와 조명 스프라이트를 다시 만든다. */
+  private buildPath(): void {
     const e = this.engine!;
     const { width, height } = e.board;
-    const p = pathPoint(((i % e.pathLen) + e.pathLen) % e.pathLen, width, height);
-    return pathToScreen(this.layout, p.x, p.y, width, height);
+    this.pathPts = Array.from({ length: e.pathLen }, (_, i) => {
+      const p = pathPoint(i, width, height);
+      return pathToScreen(this.layout, p.x, p.y, width, height);
+    });
+    this.lightLayer.removeAll(true);
+    const scale = Math.max(2, this.layout.ring * 0.07) / 8;
+    this.beltLights = this.pathPts.map((p) => this.add.image(p.x, p.y, 'spark').setScale(scale).setTint(0xffd93d));
+    this.lightLayer.add(this.beltLights);
   }
 
   // ---------------------------------------------------------------- robots
@@ -399,7 +421,19 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- simulation & effects
 
-  override update(_time: number, delta: number): void {
+  /** 게임 로직+연출 갱신에 쓴 시간 누적 (성능 테스트용) */
+  readonly updateCost = { sum: 0, max: 0, n: 0 };
+
+  override update(time: number, delta: number): void {
+    const t0 = performance.now();
+    this.step(time, delta);
+    const d = performance.now() - t0;
+    this.updateCost.sum += d;
+    this.updateCost.max = Math.max(this.updateCost.max, d);
+    this.updateCost.n++;
+  }
+
+  private step(_time: number, delta: number): void {
     this.nowMs += delta;
     const e = this.engine;
     if (!e) return;
@@ -407,7 +441,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.reveal) this.updateReveal(dt);
     if (!this.paused && !this.ended && e.status === 'playing') {
-      this.acc += dt;
+      this.acc += dt * this.speed;
       this.idleMs += dt;
       const step = e.level.stepMs;
       while (this.acc >= step && e.status === 'playing') {
@@ -560,18 +594,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawLights(dt: number): void {
-    const e = this.engine!;
-    const g = this.gLights;
-    g.clear();
     this.beatFlash = Math.max(0, this.beatFlash - dt * 0.004);
     this.lightPhase += dt * 0.012;
-    const n = e.pathLen;
-    const r = Math.max(2, this.layout.ring * 0.07);
-    for (let i = 0; i < n; i++) {
-      const p = this.pathXY(i);
+    const base = 0.12 + this.beatFlash * 0.3;
+    for (let i = 0; i < this.beltLights.length; i++) {
       const wave = (Math.sin((i - this.lightPhase) * 0.8) + 1) / 2;
-      g.fillStyle(0xffd93d, 0.12 + wave * 0.25 + this.beatFlash * 0.3);
-      g.fillCircle(p.x, p.y, r);
+      this.beltLights[i].setAlpha(base + wave * 0.25);
     }
   }
 
