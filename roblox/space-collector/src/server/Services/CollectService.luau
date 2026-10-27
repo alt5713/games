@@ -132,7 +132,7 @@ end
 
 local function suctionTick(player: Player, dt: number)
 	local profile = DataService.get(player)
-	local position = ShipService.position(player)
+	local position = ShipService.trustedPosition(player)
 	if profile == nil or position == nil or not ShipService.isSucking(player) then
 		suctionStates[player] = nil
 		return

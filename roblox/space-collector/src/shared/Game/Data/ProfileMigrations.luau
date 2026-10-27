@@ -13,6 +13,9 @@ local Zones = require(script.Parent.Parent.Config.Zones)
 
 local ProfileMigrations = {}
 
+-- 마지막 prepare 에서 고친 필드 목록(테스트·로그용)
+ProfileMigrations.lastRepaired = {} :: { string }
+
 local steps: { [number]: Migrations.Step } = {
 	[0] = function(_data)
 		-- 버전 0: 버전 필드가 없던 데이터. fillDefaults 가 나머지를 채운다.
@@ -28,7 +31,10 @@ end
 
 function ProfileMigrations.prepare(data: any): ProfileTemplate.Profile
 	assert(type(data) == "table", "profile must be a table")
-	Migrations.run(data, steps, ProfileTemplate.VERSION, ProfileTemplate.new() :: any)
+	local template = ProfileTemplate.new() :: any
+	Migrations.run(data, steps, ProfileTemplate.VERSION, template)
+	-- 손상된 필드(타입이 다르거나 NaN)는 기본값으로 되돌려 로드가 계속 실패하지 않게 한다
+	ProfileMigrations.lastRepaired = Migrations.repair(data, template)
 	data.credits = sanitizeNumber(data.credits, 0)
 	data.totalEarned = sanitizeNumber(data.totalEarned, 0)
 	-- 배·구역 무결성: 알 수 없는 장착 배·현재 구역은 시작값으로

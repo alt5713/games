@@ -267,6 +267,69 @@ check("movement guard catches teleport-then-rest", function()
 	assert((record.hull.CFrame.Position - start.Position).Magnitude < 1, "teleport was not reverted")
 end)
 
+-- 회귀(Phase 2): 검사 사이에 순간이동한 위치는 판매·흡입 판정에 쓰지 않는다
+check("trusted position ignores a teleport between movement checks", function()
+	local ShipService = virtualRequire(Server.Services.ShipService)
+	local Ships = virtualRequire(Shared.Game.Config.Ships)
+	local record = ShipService._buildModel(localPlayer, Ships.STARTER, "default", false)
+	record.model.Parent = realWorkspace
+	local start = virtualRequire(Server.Services.WorldService).spawnCFrame("meadow")
+	record.hull.CFrame = start
+	record.hull.Position = start.Position
+	record.hull.Anchored = false
+	record.lastPos = start.Position
+	record.lastCheck = os.clock()
+	ShipService._records[localPlayer] = record
+	local near = start.Position + roblox.Vector3.new(5, 0, 0)
+	record.hull.Position = near
+	assert((ShipService.trustedPosition(localPlayer) - near).Magnitude < 0.01, "normal move must be trusted")
+	record.hull.Position = start.Position + roblox.Vector3.new(400, 0, 0)
+	local trusted = ShipService.trustedPosition(localPlayer)
+	assert((trusted - start.Position).Magnitude < 0.01, "teleported position must not be trusted")
+	ShipService._records[localPlayer] = nil
+	record.model:Destroy()
+end)
+
+-- 회귀(Phase 2): 이미 조종 중일 때 Board 를 반복해도 유예가 늘지 않는다(유예 이어 붙이기 순간이동)
+check("re-boarding does not extend the movement grace", function()
+	local ShipService = virtualRequire(Server.Services.ShipService)
+	local Ships = virtualRequire(Shared.Game.Config.Ships)
+	roblox.implementMethod("VehicleSeat", "Sit", function() end)
+	local character = roblox.Instance.new("Model")
+	local humanoid = roblox.Instance.new("Humanoid")
+	humanoid.Health = 100
+	humanoid.Parent = character
+	localPlayer.Character = character
+	local record = ShipService._buildModel(localPlayer, Ships.STARTER, "default", false)
+	record.model.Parent = realWorkspace
+	ShipService._records[localPlayer] = record
+	record.hull.Position = record.hull.CFrame.Position
+	record.hull.Anchored = true
+	assert(ShipService.board(localPlayer), "board failed")
+	assert(record.tracker.graceUntil > os.clock(), "first boarding grants grace")
+	record.tracker.graceUntil = 0
+	assert(ShipService.board(localPlayer), "second board failed")
+	assert(record.tracker.graceUntil == 0, "re-boarding must not grant grace again")
+	ShipService._records[localPlayer] = nil
+	localPlayer.Character = nil
+	record.model:Destroy()
+end)
+
+-- 회귀(Phase 2): 배가 월드에서 사라지면 대장에서 빼고 다시 만든다(예전에는 영영 배 없이 남음)
+check("a lost ship is dropped and respawned", function()
+	local ShipService = virtualRequire(Server.Services.ShipService)
+	local Ships = virtualRequire(Shared.Game.Config.Ships)
+	local record = ShipService._buildModel(localPlayer, Ships.STARTER, "default", false)
+	record.model.Parent = realWorkspace
+	ShipService._records[localPlayer] = record
+	localPlayer.Parent = realWorkspace
+	assert(ShipService._ensureAlive(localPlayer, record) == false, "alive ship must be kept")
+	record.model.Parent = nil
+	assert(ShipService._ensureAlive(localPlayer, record) == true, "lost ship not detected")
+	assert(ShipService._records[localPlayer] == nil, "lost ship record not cleared")
+	localPlayer.Parent = nil
+end)
+
 -- 회귀: Net.luau 에서 assert 다음 줄이 "(" 로 시작해 호출로 이어 붙던 버그(모든 원격 전송 실패)
 check("client Net sends to the server and listens to it", function()
 	local Client = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client

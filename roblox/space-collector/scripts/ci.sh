@@ -2,7 +2,7 @@
 # 로컬/CI 공용 검사 스크립트. 업로드·publish 는 하지 않는다.
 #   사용: ./scripts/ci.sh            (포맷 + 금지어 + 린트 + 타입 + 컴파일 + 테스트 + 스모크 + 빌드 + 빌드 결과 검사)
 #         ./scripts/ci.sh --fix      (StyLua 로 포맷을 고친 뒤 진행)
-# 공통 엔진을 쓰는 C(별광맥 항로)가 같은 작업 트리에 있으면(../star-route) 그 검사도 함께 돌린다.
+# 공통 엔진을 쓰는 C(별광맥 항로)도 검사하려면 WITH_STAR_ROUTE=1 (같은 작업 트리에 ../star-route 가 있을 때).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -71,9 +71,11 @@ rojo build default.project.json -o build/space-collector.rbxl
 echo "== Project check (모든 소스가 빌드 결과에 들어갔는지)"
 lune run tests/check_project.luau build/space-collector.rbxl
 
-if [[ -x ../star-route/scripts/ci.sh && "${SKIP_STAR_ROUTE:-}" != "1" ]]; then
+# 공통 엔진을 고쳤다면 C 도 검사한다: WITH_STAR_ROUTE=1 ./scripts/ci.sh (같은 작업 트리에 ../star-route 가 있을 때)
+# (C 의 ci.sh 는 이 스크립트를 엔진 회귀로 부르므로 기본으로 켜 두면 서로 무한히 부른다)
+if [[ "${WITH_STAR_ROUTE:-}" == "1" ]]; then
 	echo "== 공통 엔진 사용처: C 별광맥 항로 검사"
-	../star-route/scripts/ci.sh
+	WITH_STAR_ROUTE=0 ../star-route/scripts/ci.sh
 fi
 
 echo "== OK"
