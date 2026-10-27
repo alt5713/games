@@ -1,3 +1,4 @@
+import { CARD_BY_ID, offerCards } from './cards';
 import { ENEMIES, type EnemyId } from './enemies';
 import { cellKey, positionAt, type Cell, type Layout } from './grid';
 import { defaultMods, type RunMods } from './mods';
@@ -11,7 +12,7 @@ export const DT = 1 / TICK_RATE;
 export const SUMMON_BASE = 10;
 export const SUMMON_STEP = 3;
 
-export type Phase = 'prep' | 'wave' | 'won' | 'lost';
+export type Phase = 'prep' | 'wave' | 'cardPick' | 'won' | 'lost';
 
 export interface Enemy {
   id: number;
@@ -65,6 +66,9 @@ export type SimEvent =
   | { type: 'chain'; fromX: number; fromY: number; toX: number; toY: number }
   | { type: 'kill'; enemyId: number; x: number; y: number; gold: number; boss: boolean }
   | { type: 'bossAbility'; enemyId: number; kind: string }
+  | { type: 'cards'; offers: string[] }
+  | { type: 'cardPicked'; id: string }
+  | { type: 'revive' }
   | { type: 'won' }
   | { type: 'lost' };
 
@@ -105,6 +109,15 @@ export class GameSim {
   projectiles: Projectile[] = [];
   events: SimEvent[] = [];
   stats: RunStats = { kills: 0, leaks: 0, summons: 0, merges: 0, maxTier: 0, damage: 0, goldEarned: 0 };
+  /** Cards taken this run, by id -> stack count. */
+  cards: Record<string, number> = {};
+  offers: string[] = [];
+  /** Number of choices offered after each wave. */
+  cardChoices = 3;
+  rerolls = 0;
+  revives = 0;
+  lastWaveBonus = 0;
+  bonusDoubled = false;
   private schedule: SpawnEvent[] = [];
   private nextSpawn = 0;
   private nextId = 1;
@@ -445,13 +458,73 @@ export class GameSim {
     const bonus = wave.bonus + this.mods.waveGold;
     this.addGold(bonus);
     this.events.push({ type: 'waveClear', wave: this.waveIndex + 1, bonus });
+    this.lastWaveBonus = bonus;
+    this.bonusDoubled = false;
     this.waveIndex++;
     if (this.waveIndex >= this.waves.length) {
       this.phase = 'won';
       this.events.push({ type: 'won' });
     } else {
-      this.phase = 'prep';
+      this.offers = offerCards(this.rng, this.cards, this.cardChoices);
+      if (this.offers.length === 0) {
+        this.phase = 'prep';
+      } else {
+        this.phase = 'cardPick';
+        this.events.push({ type: 'cards', offers: [...this.offers] });
+      }
     }
+  }
+
+  // ---------------------------------------------------------------- roguelite
+
+  chooseCard(id: string): boolean {
+    if (this.phase !== 'cardPick' || !this.offers.includes(id)) return false;
+    this.applyCard(id);
+    this.offers = [];
+    this.phase = 'prep';
+    this.events.push({ type: 'cardPicked', id });
+    return true;
+  }
+
+  /** Apply a card's effect immediately (also used by tests/tools). */
+  applyCard(id: string): void {
+    const card = CARD_BY_ID[id];
+    if (!card) throw new Error(`unknown card ${id}`);
+    const t = { mods: this.mods, gold: this.gold, lives: this.lives, maxLives: this.maxLives };
+    card.apply(t);
+    if (t.gold > this.gold) this.addGold(t.gold - this.gold);
+    this.lives = t.lives;
+    this.maxLives = t.maxLives;
+    this.cards[id] = (this.cards[id] ?? 0) + 1;
+    this.refreshStats();
+  }
+
+  /** Spend a reroll (granted by meta upgrades or a rewarded ad) to re-draw offers. */
+  rerollCards(): boolean {
+    if (this.phase !== 'cardPick' || this.rerolls <= 0) return false;
+    this.rerolls--;
+    this.offers = offerCards(this.rng, this.cards, this.cardChoices);
+    this.events.push({ type: 'cards', offers: [...this.offers] });
+    return true;
+  }
+
+  /** Continue after losing: restore lives and push enemies back. One use per run. */
+  revive(): boolean {
+    if (this.phase !== 'lost' || this.revives > 0) return false;
+    this.revives++;
+    this.lives = Math.max(1, Math.min(this.maxLives, 10));
+    for (const e of this.enemies) e.dist = Math.max(0, e.dist - 6);
+    this.phase = 'wave';
+    this.events.push({ type: 'revive' });
+    return true;
+  }
+
+  /** Grant the last wave bonus again (rewarded ad). Once per cleared wave. */
+  doubleWaveBonus(): boolean {
+    if (this.bonusDoubled || this.lastWaveBonus <= 0 || this.over) return false;
+    this.bonusDoubled = true;
+    this.addGold(this.lastWaveBonus);
+    return true;
   }
 
   drainEvents(): SimEvent[] {

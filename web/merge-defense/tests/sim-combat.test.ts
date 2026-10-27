@@ -96,7 +96,7 @@ describe('combat', () => {
     expect(s.stats.kills).toBe(8);
     expect(s.stats.leaks).toBe(0);
     expect(s.gold).toBeGreaterThan(0);
-    expect(s.phase).toBe('prep');
+    expect(s.phase).toBe('cardPick');
   });
 
   it('without units, everything leaks', () => {
