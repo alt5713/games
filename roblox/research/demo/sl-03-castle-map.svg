@@ -7,7 +7,7 @@
 <text x="210" y="480" text-anchor="middle" class="t">① 성문 마을</text><text x="210" y="508" text-anchor="middle" class="s">🔥 시작 등불 · 안전지대</text>
 <text x="490" y="480" text-anchor="middle" class="t">② 무너진 성벽</text><text x="490" y="508" text-anchor="middle" class="s">중간 보스: 녹슨 문지기</text>
 <text x="490" y="280" text-anchor="middle" class="t">③ 망루</text><text x="490" y="308" text-anchor="middle" class="s">🔥 등불</text>
-<text x="770" y="280" text-anchor="middle" class="t">④ 대성당</text><text x="770" y="308" text-anchor="middle" class="s">중간 보스: 종지기</text>
+<text x="770" y="280" text-anchor="middle" class="t">④ 시계탑</text><text x="770" y="308" text-anchor="middle" class="s">중간 보스: 태엽 파수꾼</text>
 <text x="770" y="480" text-anchor="middle" class="t">⑤ 지하 수로</text><text x="770" y="508" text-anchor="middle" class="s">🔥 등불 · 비밀 상자</text>
 <text x="1060" y="160" text-anchor="middle" class="t">⑥ 왕좌 탑</text><text x="1060" y="188" text-anchor="middle" class="s">구역 보스 (주간 교체)</text>
 <g stroke="#333" stroke-width="3"><line x1="320" y1="495" x2="380" y2="495"/><line x1="490" y1="430" x2="490" y2="360"/><line x1="600" y1="295" x2="660" y2="295"/><line x1="770" y1="360" x2="770" y2="430"/><line x1="880" y1="270" x2="940" y2="200"/></g>
