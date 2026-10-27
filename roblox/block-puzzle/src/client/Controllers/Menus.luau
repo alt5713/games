@@ -322,15 +322,22 @@ local function renderShop()
 	end
 	Make.label(Strings.get("ui.price_note"), { TextColor3 = Theme.SUB, LayoutOrder = 0, Parent = body })
 	local order = 0
-	local function item(key: string, name: string, desc: string, price: number, owned: boolean)
+	local function item(def: { [string]: any }, owned: boolean)
+		local key = def.key
 		order += 1
 		local r = row(74, order)
-		Make.label(("%s  ·  R$ %d (예시)"):format(name, price), {
-			Size = UDim2.new(0.66, 0, 0.45, 0),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = r,
-		})
-		Make.label(desc, {
+		local price = if def.priceStatus == "example"
+			then Strings.format("shop.example_price", { price = def.examplePriceRobux })
+			else ("R$ %d"):format(def.examplePriceRobux)
+		Make.label(
+			("[%s] %s  ·  %s"):format(Strings.get("shop.kind_" .. def.kind), Strings.get(def.nameKey), price),
+			{
+				Size = UDim2.new(0.66, 0, 0.45, 0),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = r,
+			}
+		)
+		Make.label(Strings.get(def.descKey), {
 			Size = UDim2.new(0.66, 0, 0.5, 0),
 			Position = UDim2.new(0, 0, 0.5, 0),
 			TextColor3 = Theme.SUB,
@@ -339,7 +346,7 @@ local function renderShop()
 		})
 		local text = if owned
 			then Strings.get("ui.owned")
-			elseif armed == key then "한 번 더 누르기"
+			elseif armed == key then Strings.get("shop.confirm")
 			else Strings.get("ui.buy")
 		Make.button(text, if owned then Theme.DISABLED else Theme.PAY, function()
 			if owned then
@@ -355,14 +362,14 @@ local function renderShop()
 		end, { Size = UDim2.new(0.32, 0, 1, 0), Position = UDim2.new(0.68, 0, 0, 0), Parent = r })
 	end
 	for _, pass in Monetization.passes do
-		item(pass.key, pass.name, pass.desc, pass.examplePriceRobux, state.passes[pass.key] == true)
+		item(pass :: any, state.passes[pass.key] == true)
 	end
 	for _, product in Monetization.products do
-		item(product.key, product.name, product.desc, product.examplePriceRobux, false)
+		item(product :: any, false)
 	end
 	order += 1
 	Make.label(
-		("힌트 토큰 %d · 스킵 토큰 %d"):format(state.hints.tokens, state.skipTokens),
+		Strings.format("shop.balance", { hints = state.hints.tokens, skips = state.skipTokens }),
 		{ LayoutOrder = order, Parent = body }
 	)
 end
