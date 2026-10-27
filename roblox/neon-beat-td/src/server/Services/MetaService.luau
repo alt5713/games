@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Evolution = require(ReplicatedStorage.Shared.Meta.Evolution)
 local Inventory = require(ReplicatedStorage.Shared.Meta.Inventory)
 local Profile = require(ReplicatedStorage.Shared.Meta.Profile)
+local Quests = require(ReplicatedStorage.Shared.Meta.Quests)
 local Strings = require(ReplicatedStorage.Shared.Localization.Strings)
 local Summon = require(ReplicatedStorage.Shared.Meta.Summon)
 local RemoteService = require(script.Parent.RemoteService)
@@ -34,7 +35,12 @@ local rng = {
 local PASS_KEYS = { "speed2x", "extraSlots", "gems2x" }
 
 local function publicFor(player: Player, data: Profile.Data)
+	local now = os.time()
+	Quests.refresh(data, now, player.UserId)
 	local public = Profile.public(data)
+	local canClaim, nextStreak = Quests.dailyStatus(data, now)
+	public.daily.canClaim = canClaim
+	public.daily.nextStreak = nextStreak
 	public.slotCount = Inventory.slotCount(deps.hasExtraSlots(player))
 	public.premium = if deps.isPremium then deps.isPremium(player) else false
 	local passes = {}

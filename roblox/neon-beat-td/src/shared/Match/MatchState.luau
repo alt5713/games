@@ -17,6 +17,7 @@ MatchState.MAX_UNITS_PER_PLAYER = 15
 MatchState.MAX_VOLTS = 9_999_999
 MatchState.REVIVE_WINDOW = 15
 MatchState.STEP = 1 / 20
+MatchState.ENDLESS_MILESTONE_GEMS = 25
 
 export type LoadoutEntry = { defId: string, evolved: boolean }
 export type PlayerInit = { userId: number, loadout: { LoadoutEntry } }
@@ -421,6 +422,10 @@ function MatchState:resultGems(): number
 	local gems = self.wavesCleared * mode.gemsPerWave
 	if self.status == "victory" then
 		gems += mode.gemsOnWin
+	end
+	if mode.totalWaves == nil then
+		-- 무한 모드: 10웨이브마다 마일스톤 보너스
+		gems += (self.wavesCleared // 10) * MatchState.ENDLESS_MILESTONE_GEMS
 	end
 	return gems
 end

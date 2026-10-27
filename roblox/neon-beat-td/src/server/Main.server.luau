@@ -8,7 +8,9 @@ local PartyQueue = require(ReplicatedStorage.Shared.Lobby.PartyQueue)
 local PlaceConfig = require(ReplicatedStorage.Shared.Places.PlaceConfig)
 local Services = script.Parent.Services
 local LobbyService = require(Services.LobbyService)
+local MapService = require(Services.MapService)
 local MatchService = require(Services.MatchService)
+local QuestService = require(Services.QuestService)
 local RemoteService = require(Services.RemoteService)
 local DataService = require(Services.DataService)
 local MetaService = require(Services.MetaService)
@@ -67,6 +69,8 @@ MetaService.init({
 })
 monetization:start()
 
+QuestService.init({ data = data, push = MetaService.push, now = os.time })
+
 RemoteService.on("PromptPurchase", function(player, kind, key)
 	local ok, reason = monetization:prompt(player, kind, key)
 	if not ok and reason == "not_configured" then
@@ -95,8 +99,22 @@ MatchService.init({
 		end
 		return consumed
 	end,
+	buildMap = MapService.build,
+	onStat = function(player, stat, amount)
+		if stat == "endlessWave" then
+			QuestService.record(player, "endless", amount)
+		else
+			QuestService.record(player, stat, amount) -- "waves" | "place"
+		end
+	end,
 	onMatchEnd = function(match, results)
 		for _, r in results do
+			if r.kills > 0 then
+				QuestService.record(r.player, "kill", r.kills)
+			end
+			if r.victory then
+				QuestService.record(r.player, "win", 1)
+			end
 			data:update(r.player.UserId, function(profile)
 				profile.gems += monetization:applyGemBonuses(r.player, r.gems)
 				profile.stats.matches += 1

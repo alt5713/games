@@ -16,7 +16,7 @@ export type Deps = {
 	getLoadout: (Player) -> { { defId: string, evolved: boolean } },
 	hasSpeedPass: (Player) -> boolean,
 	consumeRevive: (Player) -> boolean,
-	onMatchEnd: (match: any, results: { { player: Player, gems: number, victory: boolean } }) -> (),
+	onMatchEnd: (match: any, results: { { player: Player, gems: number, victory: boolean, kills: number } }) -> (),
 	onStat: ((player: Player, stat: string, amount: number) -> ())?,
 	buildMap: ((mapId: string, origin: Vector3) -> Instance)?,
 }
@@ -91,7 +91,8 @@ local function endMatch(match: any)
 	local gems = match.state:resultGems()
 	local results = {}
 	for _, player in match.players do
-		table.insert(results, { player = player, gems = gems, victory = victory })
+		local ps = match.state.players[player.UserId]
+		table.insert(results, { player = player, gems = gems, victory = victory, kills = if ps then ps.kills else 0 })
 		playerMatch[player] = nil
 	end
 	broadcast(match, "MatchEvent", { type = "result", victory = victory, gems = gems, wave = match.state.sim.wave })

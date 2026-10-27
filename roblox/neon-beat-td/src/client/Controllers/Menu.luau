@@ -215,7 +215,7 @@ function renderers.quests(profile)
 	local t = Store.t
 	local daily = profile.daily
 	local r = row(56)
-	text(r, t("quest.daily", { day = (daily.streak or 0) + (if daily.canClaim then 1 else 0) }), 0.68, Theme.gold)
+	text(r, t("quest.daily", { day = daily.nextStreak or daily.streak or 1 }), 0.68, Theme.gold)
 	action(r, if daily.canClaim then t("quest.claim") else t("quest.claimed"), function()
 		Net.fire("ClaimDaily")
 	end, daily.canClaim == true)

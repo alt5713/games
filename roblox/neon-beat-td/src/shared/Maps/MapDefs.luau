@@ -31,6 +31,49 @@ local MapDefs: { [string]: MapDef } = {
 		blocked = { { center = v(0, 5), radius = 5 } },
 		seed = 101,
 	},
+	subway_echo = {
+		id = "subway_echo",
+		waypoints = { v(-75, -40), v(70, -40), v(70, 0), v(-50, 0), v(-50, 35), v(75, 35) },
+		bounds = { minX = -82, maxX = 82, minZ = -50, maxZ = 46 },
+		pathWidth = 8,
+		theme = {
+			ground = Color3.fromRGB(22, 26, 34),
+			path = Color3.fromRGB(60, 64, 78),
+			accent = Color3.fromRGB(255, 180, 40),
+			accent2 = Color3.fromRGB(80, 255, 160),
+		},
+		blocked = {
+			{ center = v(0, -20), radius = 3 },
+			{ center = v(30, 18), radius = 3 },
+			{ center = v(-20, 18), radius = 3 },
+		},
+		seed = 202,
+	},
+	rooftop_fest = {
+		id = "rooftop_fest",
+		waypoints = {
+			v(-70, 40),
+			v(-70, -40),
+			v(-35, -40),
+			v(-35, 30),
+			v(0, 30),
+			v(0, -40),
+			v(35, -40),
+			v(35, 30),
+			v(70, 30),
+			v(70, -45),
+		},
+		bounds = { minX = -82, maxX = 82, minZ = -52, maxZ = 48 },
+		pathWidth = 6,
+		theme = {
+			ground = Color3.fromRGB(30, 18, 40),
+			path = Color3.fromRGB(70, 40, 90),
+			accent = Color3.fromRGB(255, 110, 80),
+			accent2 = Color3.fromRGB(180, 120, 255),
+		},
+		blocked = { { center = v(-52, 0), radius = 4 }, { center = v(52, 0), radius = 4 } },
+		seed = 303,
+	},
 }
 
 return MapDefs
