@@ -1,0 +1,290 @@
+--!strict
+--[[
+	탐험 HUD (컨셉 문서 9-3 절 배치).
+	  좌상단: 크레딧, 탱크 게이지, 부스트 시간      상단 중앙: 지금 할 일 한 줄 + 거대 잔해 막대
+	  우상단: 현재 행성 + "안전 구역" 배지, 오늘의 행성·친구 보너스
+	  왼쪽: 메뉴 버튼                            우하단: 흡입(가장 큰 버튼, 누르고 있기), 판매
+	  하단 중앙: 탑승 버튼(내렸을 때)
+	결제 버튼은 HUD 에 두지 않는다(상점 창에서만).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Flight = require(script.Parent.Flight)
+local Make = require(script.Parent.Parent.UI.Make)
+local Net = require(script.Parent.Parent.Net)
+local Store = require(script.Parent.Parent.Store)
+local Suction = require(script.Parent.Suction)
+local Theme = require(script.Parent.Parent.UI.Theme)
+
+local Game = ReplicatedStorage.Shared.Game
+local Strings = require(Game.Locale.Strings)
+local Text = require(Game.Locale.Text)
+
+local Hud = {}
+
+local refs: { [string]: any } = {}
+local menuHandlers: { [string]: () -> () } = {}
+
+function Hud.onMenu(name: string, fn: () -> ())
+	menuHandlers[name] = fn
+end
+
+function Hud.menuButton(name: string): TextButton?
+	return refs["menu_" .. name]
+end
+
+local function pill(parent: Instance, name: string, position: UDim2, size: UDim2, anchor: Vector2?): Frame
+	local frame = Make.new("Frame", {
+		Name = name,
+		BackgroundColor3 = Theme.BG,
+		BackgroundTransparency = 0.2,
+		Position = position,
+		Size = size,
+		AnchorPoint = anchor or Vector2.zero,
+		Parent = parent,
+	}, { Make.corner(14), Make.padding(6) })
+	return frame
+end
+
+function Hud.mount(screen: ScreenGui)
+	-- 좌상단: 크레딧 + 탱크
+	local topLeft = pill(screen, "Status", UDim2.fromOffset(12, 12), UDim2.fromOffset(250, 104))
+	Make.list(4).Parent = topLeft
+	refs.credits =
+		Make.label("0", { TextColor3 = Theme.ACCENT, Size = UDim2.new(1, 0, 0, 30), Parent = topLeft })
+	local bar = Make.new("Frame", {
+		Name = "TankBar",
+		BackgroundColor3 = Color3.fromRGB(20, 20, 40),
+		Size = UDim2.new(1, 0, 0, 26),
+		Parent = topLeft,
+	}, { Make.corner(10) })
+	refs.tankFill = Make.new("Frame", {
+		BackgroundColor3 = Theme.TANK,
+		Size = UDim2.fromScale(0, 1),
+		Parent = bar,
+	}, { Make.corner(10) })
+	refs.tankText = Make.label("", { Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = bar })
+	refs.boost = Make.label("", { TextColor3 = Theme.PAY, Size = UDim2.new(1, 0, 0, 22), Parent = topLeft })
+
+	-- 상단 중앙: 지금 할 일
+	local objective =
+		pill(screen, "Objective", UDim2.new(0.5, 0, 0, 12), UDim2.new(0.42, 0, 0, 46), Vector2.new(0.5, 0))
+	refs.objective = Make.label("", { Size = UDim2.fromScale(1, 1), Parent = objective })
+
+	-- 거대 잔해 막대
+	local boss =
+		pill(screen, "Boss", UDim2.new(0.5, 0, 0, 64), UDim2.new(0.42, 0, 0, 44), Vector2.new(0.5, 0))
+	boss.Visible = false
+	refs.boss = boss
+	local bossBar = Make.new("Frame", {
+		BackgroundColor3 = Color3.fromRGB(20, 20, 40),
+		Size = UDim2.fromScale(1, 1),
+		Parent = boss,
+	}, { Make.corner(10) })
+	refs.bossFill = Make.new("Frame", {
+		BackgroundColor3 = Color3.fromRGB(200, 130, 255),
+		Size = UDim2.fromScale(1, 1),
+		Parent = bossBar,
+	}, { Make.corner(10) })
+	refs.bossText = Make.label("", { Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = bossBar })
+
+	-- 우상단: 행성 배지
+	local zone = pill(screen, "Zone", UDim2.new(1, -12, 0, 12), UDim2.fromOffset(240, 96), Vector2.new(1, 0))
+	Make.list(2).Parent = zone
+	refs.zoneName = Make.label("", { Size = UDim2.new(1, 0, 0, 28), Parent = zone })
+	refs.zoneSafe = Make.label(
+		Strings.get("ui.pve_zone"),
+		{ TextColor3 = Theme.SAFE, Size = UDim2.new(1, 0, 0, 22), Parent = zone }
+	)
+	refs.zoneExtra = Make.label(
+		"",
+		{ TextColor3 = Theme.ACCENT, Size = UDim2.new(1, 0, 0, 36), TextWrapped = true, Parent = zone }
+	)
+
+	-- 왼쪽 메뉴
+	local menu = Make.new("Frame", {
+		Name = "Menu",
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 12, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Size = UDim2.fromOffset(130, 380),
+		Parent = screen,
+	}, { Make.list(6) })
+	for index, entry in
+		{
+			{ "upgrades", "ui.upgrades", Theme.BLUE },
+			{ "shipyard", "ui.shipyard", Theme.BLUE },
+			{ "starmap", "ui.starmap", Theme.BLUE },
+			{ "daily", "ui.daily", Theme.GOOD },
+			{ "book", "ui.book", Theme.GOOD },
+			{ "shop", "ui.shop", Theme.PAY },
+			{ "invite", "ui.invite", Theme.ROW },
+		}
+	do
+		local name, key, color = entry[1], entry[2], entry[3]
+		local button = Make.button(Strings.get(key), color, function()
+			local fn = menuHandlers[name]
+			if fn then
+				fn()
+			end
+		end, { Size = UDim2.fromOffset(130, 46), LayoutOrder = index })
+		refs["menu_" .. name] = button
+		button.Parent = menu
+	end
+	refs.dailyBadge = Make.new("Frame", {
+		BackgroundColor3 = Theme.BAD,
+		Size = UDim2.fromOffset(16, 16),
+		Position = UDim2.new(1, -8, 0, -4),
+		Visible = false,
+		Parent = refs.menu_daily,
+	}, { Make.corner(8) })
+
+	-- 우하단: 흡입 + 판매
+	local suck = Make.new("TextButton", {
+		Name = "Suck",
+		Text = Strings.get("ui.suck"),
+		Font = Theme.FONT,
+		TextScaled = true,
+		TextColor3 = Theme.TEXT,
+		BackgroundColor3 = Theme.TANK,
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -24, 1, -24),
+		Size = UDim2.fromOffset(130, 130),
+		AutoButtonColor = false,
+		Parent = screen,
+	}, { Make.corner(65), Make.stroke(Color3.new(1, 1, 1), 3), Make.padding(26) })
+	-- 버튼을 누른 그 입력(손가락)이 떨어질 때만 끈다(조이스틱 손가락과 구분)
+	local holdInput: InputObject? = nil
+	suck.InputBegan:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			holdInput = input
+			Suction.setHolding(true)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if holdInput ~= nil and input == holdInput then
+			holdInput = nil
+			Suction.setHolding(false)
+		end
+	end)
+	refs.suck = suck
+
+	refs.sell = Make.button(Strings.get("ui.sell"), Theme.ACCENT, function()
+		Net.send("Sell")
+	end, {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -24, 1, -170),
+		Size = UDim2.fromOffset(130, 56),
+		TextColor3 = Color3.fromRGB(60, 40, 0),
+		Visible = false,
+		Parent = screen,
+	})
+
+	-- 하단 중앙: 탑승
+	refs.board = Make.button(Strings.get("ui.board"), Theme.GOOD, function()
+		Net.send("Board")
+	end, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -24),
+		Size = UDim2.fromOffset(180, 60),
+		Visible = false,
+		Parent = screen,
+	})
+end
+
+local function objectiveText(state: any): string
+	local tut = state.tutorial
+	if not tut.done and tut.textKey then
+		return Text.format(tut.textKey, { progress = tut.progress, count = tut.count })
+	end
+	if state.cargo.used >= state.cargo.capacity then
+		return Strings.get("msg.tank_full")
+	end
+	for _, quest in state.quests do
+		if not quest.claimed and quest.progress < quest.target then
+			return Text.quest(quest) .. (" (%d/%d)"):format(quest.progress, quest.target)
+		end
+	end
+	return Strings.get("ui.featured") .. ": " .. Text.zoneName(state.featuredZone)
+end
+
+function Hud.render(state: any)
+	refs.credits.Text = Strings.get("ui.credits") .. " " .. Text.number(state.credits)
+	local ratio = if state.cargo.capacity > 0
+		then math.clamp(state.cargo.used / state.cargo.capacity, 0, 1)
+		else 1
+	refs.tankFill.Size = UDim2.fromScale(ratio, 1)
+	refs.tankFill.BackgroundColor3 = if ratio >= 1 then Theme.BAD else Theme.TANK
+	refs.tankText.Text = ("%s %d / %d"):format(Strings.get("ui.tank"), state.cargo.used, state.cargo.capacity)
+	if state.boostSeconds > 0 then
+		refs.boost.Text = ("%s %d:%02d"):format(
+			Strings.get("ui.boost"),
+			state.boostSeconds // 60,
+			state.boostSeconds % 60
+		)
+	else
+		refs.boost.Text = ""
+	end
+	refs.objective.Text = objectiveText(state)
+	refs.zoneName.Text = Text.zoneName(state.zone)
+	local extras = {}
+	if state.featuredZone == state.zone then
+		table.insert(extras, Strings.get("ui.featured"))
+	end
+	if state.friendBonus then
+		table.insert(extras, Strings.get("ui.friend_bonus"))
+	end
+	refs.zoneExtra.Text = table.concat(extras, "\n")
+	refs.sell.Visible = state.atSellPad ~= nil and state.cargo.used > 0
+	if refs.sell.Visible then
+		refs.sell.Text = Strings.get("ui.sell") .. " +" .. Text.number(state.sellQuote)
+	end
+	local hasClaim = state.daily.canClaim or state.playtime.canClaim
+	for _, quest in state.quests do
+		if not quest.claimed and quest.progress >= quest.target then
+			hasClaim = true
+		end
+	end
+	refs.dailyBadge.Visible = hasClaim
+end
+
+function Hud.renderBoss(boss: any)
+	local state = Store.state
+	if boss == nil or boss.phase ~= "active" then
+		refs.boss.Visible = false
+		return
+	end
+	refs.boss.Visible = true
+	local ratio = if boss.maxHp > 0 then boss.hp / boss.maxHp else 0
+	refs.bossFill.Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1)
+	local left = math.max(0, boss.endsAt - os.time())
+	local here = state ~= nil and state.zone == boss.zoneId
+	refs.bossText.Text = ("%s · %s · %ds"):format(Strings.get("ui.boss"), Text.zoneName(boss.zoneId), left)
+		.. (if here then "" else " (" .. Strings.get("ui.warp") .. ")")
+end
+
+function Hud.start()
+	Store.subscribe(Hud.render)
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			local seated = Flight.isSeated()
+			local state = Store.state
+			local inTutorialLaunch = state ~= nil
+				and not state.tutorial.done
+				and state.tutorial.stepId == "launch"
+			refs.board.Visible = not seated and not inTutorialLaunch and Flight.myShip() ~= nil
+			refs.suck.BackgroundColor3 = if Suction.isOn() then Theme.ACCENT else Theme.TANK
+			if Store.boss then
+				Hud.renderBoss(Store.boss)
+			end
+		end
+	end)
+end
+
+return Hud

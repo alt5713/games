@@ -1,0 +1,167 @@
+--!strict
+--[[
+	게임 패스·개발자 상품.
+	  - 패스 보유: GamePassCache(실패는 캐시하지 않고 재시도). 구매 완료 이벤트로 즉시 반영.
+	  - 개발자 상품: MarketplaceService.ProcessReceipt 는 이 파일에서 한 번만 지정한다(단일 콜백).
+	    ReceiptProcessor 가 PurchaseId 를 프로필에 기록해 같은 영수증을 두 번 지급하지 않는다.
+	  - id 가 0(아직 Creator Hub 에서 안 만듦)인 상품은 구매 창을 띄우지 않는다.
+	  - Studio 테스트용: 패스 id 가 0 이면 서버 속성 DebugPasses(예: "auto_sell,vip")로 켤 수 있다
+	    (Studio 에서만 동작).
+]]
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Bus = require(script.Parent.Parent.Bus)
+local DataService = require(script.Parent.DataService)
+local GamePassCache = require(script.Parent.Parent.Engine.GamePassCache)
+local NetService = require(script.Parent.NetService)
+local ReceiptProcessor = require(script.Parent.Parent.Engine.ReceiptProcessor)
+
+local Game = ReplicatedStorage.Shared.Game
+local Actions = require(Game.Actions)
+local Monetization = require(Game.Config.Monetization)
+
+local MonetizationService = {}
+
+local passCache =
+	GamePassCache.new({ marketplace = MarketplaceService :: any, attempts = 3, wait = task.wait })
+local owned: { [Player]: { [string]: boolean } } = {}
+local processor: ReceiptProcessor.ReceiptProcessor
+
+local productKeyById: { [number]: string } = {}
+for _, product in Monetization.products do
+	if product.id > 0 then
+		productKeyById[product.id] = product.key
+	end
+end
+
+local function debugPasses(): { [string]: boolean }
+	local result = {}
+	if not RunService:IsStudio() then
+		return result
+	end
+	local raw = workspace:GetAttribute("DebugPasses")
+	if type(raw) == "string" then
+		for key in raw:gmatch("[%w_]+") do
+			result[key] = true
+		end
+	end
+	return result
+end
+
+function MonetizationService.passesFor(player: Player): { [string]: boolean }
+	local result = table.clone(owned[player] or {})
+	for key in debugPasses() do
+		result[key] = true
+	end
+	return result
+end
+
+local function refreshPasses(player: Player)
+	local set = owned[player] or {}
+	owned[player] = set
+	for _, pass in Monetization.passes do
+		local has = GamePassCache.owns(passCache, player.UserId, pass.id)
+		set[pass.key] = has
+	end
+	Bus.dirty:fire(player)
+end
+
+local function findPlayer(userId: number): Player?
+	return Players:GetPlayerByUserId(userId)
+end
+
+function MonetizationService.init()
+	local handlers: { [string]: ReceiptProcessor.Handler } = {}
+	for _, product in Monetization.products do
+		local key = product.key
+		handlers[key] = function(profileCopy, _receipt)
+			local granted = Actions.grantProduct(profileCopy, key, os.time())
+			return granted, nil
+		end
+	end
+	processor = ReceiptProcessor.new({
+		getProfile = function(userId)
+			local player = findPlayer(userId)
+			return if player then DataService.get(player) else nil
+		end,
+		save = function(userId)
+			local player = findPlayer(userId)
+			return player ~= nil and DataService.save(player)
+		end,
+		productKeyForId = function(productId)
+			return productKeyById[productId]
+		end,
+		handlers = handlers,
+		log = function(message)
+			warn("[Receipt] " .. message)
+		end,
+	})
+end
+
+function MonetizationService.start()
+	-- ★ ProcessReceipt 단일 콜백: 게임 전체에서 여기서만 지정한다.
+	MarketplaceService.ProcessReceipt = function(receiptInfo)
+		local decision = ReceiptProcessor.process(processor, receiptInfo :: any)
+		local player = findPlayer(receiptInfo.PlayerId)
+		if decision == "PurchaseGranted" and player then
+			NetService.notify(player, "msg.purchase_thanks")
+			NetService.effect(player, "upgrade", nil, {})
+			Bus.dirty:fire(player)
+		end
+		return if decision == "PurchaseGranted"
+			then Enum.ProductPurchaseDecision.PurchaseGranted
+			else Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		if not purchased then
+			return
+		end
+		GamePassCache.grant(passCache, player.UserId, passId)
+		for _, pass in Monetization.passes do
+			if pass.id == passId then
+				local set = owned[player] or {}
+				owned[player] = set
+				set[pass.key] = true
+			end
+		end
+		NetService.notify(player, "msg.purchase_thanks")
+		Bus.dirty:fire(player)
+	end)
+
+	Bus.profileLoaded:connect(refreshPasses)
+	Players.PlayerRemoving:Connect(function(player)
+		owned[player] = nil
+		GamePassCache.clear(passCache, player.UserId)
+	end)
+
+	NetService.on("PromptPurchase", function(player: Player, key: string)
+		local pass = Monetization.passByKey[key]
+		if pass then
+			if pass.id <= 0 then
+				NetService.notify(player, "shop.not_ready")
+				return
+			end
+			if MonetizationService.passesFor(player)[key] then
+				NetService.notify(player, "shop.owned")
+				return
+			end
+			MarketplaceService:PromptGamePassPurchase(player, pass.id)
+			return
+		end
+		local product = Monetization.productByKey[key]
+		if product then
+			if product.id <= 0 then
+				NetService.notify(player, "shop.not_ready")
+				return
+			end
+			MarketplaceService:PromptProductPurchase(player, product.id)
+		end
+	end)
+end
+
+return MonetizationService

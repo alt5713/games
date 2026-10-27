@@ -1,0 +1,204 @@
+--!strict
+--[[
+	게임 안 문구(한국어). {name} 자리표시는 Strings.format 으로 채운다.
+	규칙: 다른 회사의 게임·브랜드 이름을 쓰지 않는다. 회사 표기는 StarRoad.
+]]
+
+local ko: { [string]: string } = {
+	["game.title"] = "별가루 청소단",
+	["game.studio"] = "StarRoad 게임개발센터",
+
+	-- 아이템
+	["item.stardust"] = "별가루",
+	["item.shiny_dust"] = "반짝 별가루",
+	["item.scrap_can"] = "깡통 잔해",
+	["item.bolt_bundle"] = "볼트 뭉치",
+	["item.lost_robot"] = "길 잃은 꼬마 로봇",
+	["item.frost_shard"] = "서리 결정",
+	["item.snow_pebble"] = "눈송이 조약돌",
+	["item.antenna"] = "부서진 안테나",
+	["item.comet_seed"] = "혜성 씨앗",
+	["item.ember_crystal"] = "노을 수정",
+	["item.lava_marble"] = "용암 구슬",
+	["item.solar_panel"] = "고장 난 태양판",
+	["item.star_whale_scale"] = "별고래 비늘",
+	["item.giant_fragment"] = "거대 잔해 조각",
+
+	-- 배
+	["ship.sparrow"] = "참새호",
+	["ship.bunny"] = "토끼호",
+	["ship.bear"] = "곰돌이호",
+	["ship.whale"] = "고래호",
+	["ship.comet"] = "혜성호",
+
+	-- 업그레이드
+	["upgrade.radius"] = "흡입 반경",
+	["upgrade.capacity"] = "탱크 용량",
+	["upgrade.power"] = "흡입 힘",
+
+	-- 행성
+	["zone.meadow"] = "풀빛 행성",
+	["zone.frost"] = "서리 행성",
+	["zone.ember"] = "노을 행성",
+
+	-- 결제(가격은 예시 데이터)
+	["pass.auto_sell"] = "자동 판매",
+	["pass.auto_sell.desc"] = "탱크가 가득 차면 어디서든 자동으로 팔아요.",
+	["pass.double_tank"] = "탱크 2배",
+	["pass.double_tank.desc"] = "모든 배의 탱크 용량이 2배가 돼요.",
+	["pass.vip"] = "VIP 꾸미기",
+	["pass.vip.desc"] = "배 꼬리 빛 색 3종과 VIP 이름표. 능력치는 같아요.",
+	["product.boost"] = "흡입 부스트 30분",
+	["product.boost.desc"] = "30분 동안 흡입 속도 2배.",
+	["product.credits_small"] = "크레딧 팩 (소)",
+	["product.credits_small.desc"] = "1,000 크레딧. 순위표에는 들어가지 않아요.",
+	["product.credits_large"] = "크레딧 팩 (대)",
+	["product.credits_large.desc"] = "5,000 크레딧. 순위표에는 들어가지 않아요.",
+	["shop.example_price"] = "R$ {price} (예시 가격)",
+	["shop.not_ready"] = "준비 중",
+	["shop.confirm"] = "정말 살까요? 한 번 더 누르면 결제 창이 열려요.",
+	["shop.owned"] = "보유 중",
+
+	-- 튜토리얼
+	["tut.launch"] = "'출발' 버튼을 눌러 우주선에 타요!",
+	["tut.first_suck"] = "반짝이는 별가루 가까이 날아가서 흡입 버튼을 꾹 눌러요! ({progress}/{count})",
+	["tut.fill_tank"] = "탱크를 가득 채워 봐요!",
+	["tut.sell"] = "가운데 정거장 패드로 돌아가서 '판매'를 눌러요!",
+	["tut.upgrade"] = "업그레이드 창에서 '흡입 힘'을 올려요. 첫 번은 무료!",
+	["tut.big_item"] = "이제 깡통 잔해처럼 큰 물체도 빨아들일 수 있어요!",
+	["tut.starmap"] = "성계 지도를 열어 다음 행성을 확인해요!",
+	["tut.done"] = "청소단 견습 수료! 오늘의 의뢰도 확인해 봐요.",
+
+	-- 의뢰
+	["quest.collect"] = "아무거나 {target}개 빨아들이기",
+	["quest.collectItem"] = "{item} {target}개 모으기",
+	["quest.sell"] = "판매소에서 {target}번 팔기",
+	["quest.earn"] = "크레딧 {target} 벌기",
+	["quest.bossHit"] = "거대 잔해 {target}만큼 깎기",
+	["quest.travel"] = "행성 사이를 {target}번 워프하기",
+
+	-- 알림
+	["msg.sold"] = "{count}개 팔아서 {credits} 크레딧!",
+	["msg.autosold"] = "자동 판매: {count}개, {credits} 크레딧",
+	["msg.discovery"] = "새 발견! {item} (+{credits} 크레딧)",
+	["msg.tank_full"] = "탱크가 가득 찼어요! 정거장 패드에서 팔아요.",
+	["msg.too_big"] = "너무 커요! 흡입 힘을 올려야 해요.",
+	["msg.upgraded"] = "{axis} {level}단계!",
+	["msg.ship_bought"] = "{ship} 출고 완료!",
+	["msg.ship_equipped"] = "{ship}로 바꿨어요.",
+	["msg.zone_unlocked"] = "{zone} 항로가 열렸어요!",
+	["msg.warped"] = "{zone} 도착!",
+	["msg.daily"] = "{streak}일째 출석 보상: {credits} 크레딧",
+	["msg.quest_done"] = "의뢰 완료! 보상을 받으세요.",
+	["msg.quest_claimed"] = "의뢰 보상 {credits} 크레딧",
+	["msg.playtime"] = "오늘의 비행 상자: {credits} 크레딧",
+	["msg.boss_appear"] = "떠돌이 거대 잔해가 {zone}에 나타났어요! 다 같이 빨아들여요!",
+	["msg.boss_defeated"] = "거대 잔해 청소 성공! 조각이 쏟아져요!",
+	["msg.boss_expired"] = "거대 잔해가 멀리 떠내려갔어요. 참가 보상을 받았어요.",
+	["msg.boss_reward"] = "거대 잔해 보상: {credits} 크레딧",
+	["msg.purchase_thanks"] = "구매해 주셔서 고마워요!",
+	["msg.boost_on"] = "흡입 부스트 켜짐!",
+	["msg.trail"] = "꼬리 빛을 바꿨어요.",
+	["msg.data_error"] = "데이터를 불러오지 못했어요. 잠시 후 다시 들어와 주세요.",
+
+	-- 오류(사유 코드)
+	["err.no_credits"] = "크레딧이 모자라요.",
+	["err.max_level"] = "이미 최고 단계예요.",
+	["err.ship_cap"] = "더 큰 배가 있어야 더 올릴 수 있어요.",
+	["err.owned"] = "이미 가지고 있어요.",
+	["err.not_owned"] = "아직 없는 배예요.",
+	["err.requires_ship"] = "앞 단계 배가 먼저 필요해요.",
+	["err.requires_zone"] = "앞 행성을 먼저 열어야 해요.",
+	["err.locked"] = "아직 잠긴 행성이에요.",
+	["err.unlocked"] = "이미 열린 행성이에요.",
+	["err.same_zone"] = "지금 있는 행성이에요.",
+	["err.not_at_pad"] = "정거장 패드 가까이에서 팔 수 있어요.",
+	["err.empty"] = "탱크가 비어 있어요.",
+	["err.rate_limited"] = "조금 천천히 눌러 주세요.",
+	["err.not_vip"] = "VIP 꾸미기 패스가 필요해요.",
+	["err.generic"] = "지금은 할 수 없어요.",
+	["err.unknown_axis"] = "알 수 없는 업그레이드예요.",
+	["err.unknown_ship"] = "알 수 없는 배예요.",
+	["err.unknown_zone"] = "알 수 없는 행성이에요.",
+
+	-- UI
+	["ui.launch"] = "출발",
+	["ui.board"] = "탑승",
+	["ui.suck"] = "흡입",
+	["ui.sell"] = "판매",
+	["ui.upgrades"] = "업그레이드",
+	["ui.shipyard"] = "조선소",
+	["ui.starmap"] = "성계 지도",
+	["ui.daily"] = "오늘",
+	["ui.book"] = "수집 노트",
+	["ui.shop"] = "상점",
+	["ui.invite"] = "친구 초대",
+	["ui.close"] = "닫기",
+	["ui.buy"] = "사기",
+	["ui.equip"] = "타기",
+	["ui.equipped"] = "탑승 중",
+	["ui.unlock"] = "항로 열기",
+	["ui.warp"] = "워프",
+	["ui.here"] = "여기",
+	["ui.claim"] = "받기",
+	["ui.claimed"] = "받음",
+	["ui.skip_tutorial"] = "튜토리얼 건너뛰기",
+	["ui.credits"] = "크레딧",
+	["ui.tank"] = "탱크",
+	["ui.pve_zone"] = "안전 구역",
+	["ui.featured"] = "오늘의 별똥별 행성 +25%",
+	["ui.friend_bonus"] = "친구 보너스 +10%",
+	["ui.boost"] = "부스트",
+	["ui.daily_login"] = "출석 보상",
+	["ui.daily_quests"] = "오늘의 의뢰",
+	["ui.playtime"] = "오늘의 비행 10분",
+	["ui.leaderboard"] = "누적 크레딧 순위",
+	["ui.level"] = "단계",
+	["ui.requires_tier"] = "필요한 배 등급 {tier}",
+	["ui.undiscovered"] = "???",
+	["ui.trail"] = "꼬리 빛",
+	["ui.boss"] = "떠돌이 거대 잔해",
+	["ui.free"] = "무료!",
+	["trail.default"] = "기본 흰빛",
+	["trail.gold"] = "황금빛",
+	["trail.aurora"] = "오로라빛",
+	["trail.rose"] = "장밋빛",
+	["ui.stats"] = "속도 {speed} · 반경 {radius} · 탱크 {capacity} · 힘 {power}",
+	["ui.discovered"] = "발견 {found} / {total}",
+	["ui.streak"] = "{streak}일째 보상: {credits} 크레딧",
+	["ui.playtime_progress"] = "{minutes} / {goal}분",
+	["ui.example_note"] = "가격은 예시 데이터예요. 결제는 Roblox 결제 창에서 한 번 더 확인해요.",
+	["ui.vip_only"] = "VIP 꾸미기 패스가 있으면 고를 수 있어요.",
+}
+
+local Strings = {}
+
+function Strings.get(key: string): string
+	return ko[key] or key
+end
+
+function Strings.has(key: string): boolean
+	return ko[key] ~= nil
+end
+
+function Strings.format(key: string, args: { [string]: any }?): string
+	local text = Strings.get(key)
+	if args == nil then
+		return text
+	end
+	return (
+		text:gsub("{(%w+)}", function(name)
+			local value = args[name]
+			if value == nil then
+				return "{" .. name .. "}"
+			end
+			return tostring(value)
+		end)
+	)
+end
+
+function Strings.all(): { [string]: string }
+	return table.clone(ko)
+end
+
+return Strings

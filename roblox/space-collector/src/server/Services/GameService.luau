@@ -1,0 +1,226 @@
+--!strict
+--[[
+	클라이언트 요청 처리(판매·업그레이드·배·행성·보상·튜토리얼·꾸미기).
+	모든 규칙은 Game/Actions(테스트됨)에 있고, 여기서는 서버 컨텍스트를 만들고 결과를 알린다.
+	플레이 시간 목표와 일일 의뢰 갱신 루프도 여기서 돈다.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Bus = require(script.Parent.Parent.Bus)
+local DataService = require(script.Parent.DataService)
+local NetService = require(script.Parent.NetService)
+local PlayerContext = require(script.Parent.PlayerContext)
+local ShipService = require(script.Parent.ShipService)
+
+local Game = ReplicatedStorage.Shared.Game
+local Actions = require(Game.Actions)
+
+local GameService = {}
+
+local PLAYTIME_TICK = 5
+
+local function withProfile(fn: (Player, any, Actions.Context, ...any) -> ()): (Player, ...any) -> ()
+	return function(player: Player, ...: any)
+		local profile = DataService.get(player)
+		if profile == nil then
+			return
+		end
+		fn(player, profile, PlayerContext.build(player), ...)
+		Bus.dirty:fire(player)
+	end
+end
+
+local function fail(player: Player, reason: string)
+	NetService.notify(player, "err." .. reason)
+end
+
+function GameService.start()
+	NetService.on(
+		"Board",
+		withProfile(function(player, profile)
+			if not profile.tutorial.done and profile.tutorial.step == 1 then
+				Actions.tutorialClientEvent(profile, "launch")
+			end
+			ShipService.board(player)
+		end)
+	)
+
+	NetService.on("SetSuction", function(player: Player, on: boolean)
+		ShipService.setSuction(player, on)
+	end)
+
+	NetService.on(
+		"Sell",
+		withProfile(function(player, profile, ctx)
+			local reason, sale = Actions.sell(profile, ctx, false)
+			if reason == "ok" and sale then
+				NetService.notify(player, "msg.sold", { count = sale.itemCount, credits = sale.earned })
+				NetService.effect(player, "sell", ShipService.position(player), { credits = sale.earned })
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"BuyUpgrade",
+		withProfile(function(player, profile, _ctx, axisId: string)
+			local reason, _cost, level = Actions.buyUpgrade(profile, axisId)
+			if reason == "ok" then
+				NetService.notify(player, "msg.upgraded", { axisId = axisId, level = level })
+				NetService.effect(player, "upgrade", ShipService.position(player), {})
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"BuyShip",
+		withProfile(function(player, profile, _ctx, shipId: string)
+			local reason = Actions.buyShip(profile, shipId)
+			if reason == "ok" then
+				NetService.notify(player, "msg.ship_bought", { shipId = shipId })
+				ShipService.spawn(player)
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"EquipShip",
+		withProfile(function(player, profile, _ctx, shipId: string)
+			if profile.ships.equipped == shipId then
+				return
+			end
+			local reason = Actions.equipShip(profile, shipId)
+			if reason == "ok" then
+				NetService.notify(player, "msg.ship_equipped", { shipId = shipId })
+				ShipService.spawn(player)
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"UnlockZone",
+		withProfile(function(player, profile, _ctx, zoneId: string)
+			local reason = Actions.unlockZone(profile, zoneId)
+			if reason == "ok" then
+				NetService.notify(player, "msg.zone_unlocked", { zoneId = zoneId })
+				NetService.effect(player, "upgrade", ShipService.position(player), {})
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"Warp",
+		withProfile(function(player, profile, ctx, zoneId: string)
+			local reason = Actions.travel(profile, zoneId, ctx)
+			if reason == "ok" then
+				ShipService.warp(player, zoneId)
+				NetService.notify(player, "msg.warped", { zoneId = zoneId })
+				NetService.effect(player, "warp", nil, {})
+			else
+				fail(player, reason)
+			end
+		end)
+	)
+
+	NetService.on(
+		"ClaimDaily",
+		withProfile(function(player, profile, ctx)
+			local reward, streak = Actions.claimDaily(profile, ctx)
+			if reward then
+				NetService.notify(player, "msg.daily", { streak = streak, credits = reward.credits })
+				NetService.effect(player, "daily", nil, {})
+			else
+				fail(player, "generic")
+			end
+		end)
+	)
+
+	NetService.on(
+		"ClaimQuest",
+		withProfile(function(player, profile, ctx, index: number)
+			local reward = Actions.claimQuest(profile, index, ctx)
+			if reward then
+				NetService.notify(player, "msg.quest_claimed", { credits = reward })
+				NetService.effect(player, "sell", nil, {})
+			else
+				fail(player, "generic")
+			end
+		end)
+	)
+
+	NetService.on(
+		"ClaimPlaytime",
+		withProfile(function(player, profile, ctx)
+			local reward = Actions.claimPlaytime(profile, ctx)
+			if reward then
+				NetService.notify(player, "msg.playtime", { credits = reward })
+				NetService.effect(player, "daily", nil, {})
+			else
+				fail(player, "generic")
+			end
+		end)
+	)
+
+	NetService.on(
+		"TutorialEvent",
+		withProfile(function(player, profile, _ctx, event: string)
+			Actions.tutorialClientEvent(profile, event)
+			if event == "launch" then
+				ShipService.board(player)
+			end
+		end)
+	)
+
+	NetService.on(
+		"SkipTutorial",
+		withProfile(function(player, profile)
+			Actions.skipTutorial(profile)
+			ShipService.board(player)
+		end)
+	)
+
+	NetService.on(
+		"SetTrail",
+		withProfile(function(player, profile, ctx, trailId: string)
+			if Actions.setTrail(profile, trailId, ctx) then
+				NetService.notify(player, "msg.trail")
+				ShipService.spawn(player)
+			else
+				fail(player, "not_vip")
+			end
+		end)
+	)
+
+	-- 플레이 시간 누적(오늘의 비행 10분) + 날짜가 바뀌면 의뢰 갱신
+	task.spawn(function()
+		while true do
+			task.wait(PLAYTIME_TICK)
+			for _, player in Players:GetPlayers() do
+				local profile = DataService.get(player)
+				if profile then
+					local ctx = PlayerContext.build(player)
+					local before = profile.playtime.seconds
+					Actions.tickPlaytime(profile, ctx, PLAYTIME_TICK)
+					Actions.refreshDaily(profile, ctx)
+					-- 1분마다, 그리고 목표 달성 순간에 화면 갱신
+					if math.floor(before / 60) ~= math.floor(profile.playtime.seconds / 60) then
+						Bus.dirty:fire(player)
+					end
+				end
+			end
+		end
+	end)
+end
+
+return GameService
