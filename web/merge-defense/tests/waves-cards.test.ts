@@ -4,7 +4,7 @@ import { CHAPTERS } from '../src/core/chapters';
 import { ENEMIES } from '../src/core/enemies';
 import { defaultMods } from '../src/core/mods';
 import { Rng } from '../src/core/rng';
-import { GameSim, TICK_RATE } from '../src/core/sim';
+import { GameSim, MAX_DOUBLE_BONUS, TICK_RATE } from '../src/core/sim';
 import { spawnSchedule, WAVES } from '../src/core/waves';
 
 describe('wave data', () => {
@@ -138,7 +138,7 @@ describe('roguelite flow in sim', () => {
     runUntil(s, () => s.phase === 'lost');
     expect(s.phase).toBe('lost');
     expect(s.revive()).toBe(true);
-    expect(s.lives).toBe(1);
+    expect(s.lives).toBe(1); // capped by max lives
     expect(s.phase).toBe('wave');
     runUntil(s, () => s.phase === 'lost');
     expect(s.revive()).toBe(false);
@@ -150,6 +150,22 @@ describe('roguelite flow in sim', () => {
     expect(t.doubleWaveBonus()).toBe(true);
     expect(t.gold).toBe(g + t.lastWaveBonus);
     expect(t.doubleWaveBonus()).toBe(false);
+    t.doubleBonusUses = MAX_DOUBLE_BONUS;
+    t.bonusDoubled = false;
+    expect(t.canDoubleWaveBonus()).toBe(false);
+  });
+
+  it('the enemy that ends the run survives into a revive', () => {
+    const s = new GameSim({ seed: 1, layout: ch.layout, waves: ch.waves, startLives: 10 });
+    s.startWave();
+    const boss = s.spawnEnemy('bossRoar', 1, ch.layout.length - 0.05);
+    for (let i = 0; i < TICK_RATE && s.phase !== 'lost'; i++) s.step();
+    expect(s.phase).toBe('lost');
+    expect(s.revive()).toBe(true);
+    expect(boss.alive).toBe(true);
+    expect(s.enemies).toContain(boss);
+    expect(boss.dist).toBeLessThan(ch.layout.length - 2);
+    expect(boss.hp).toBeCloseTo(boss.maxHp * 0.75);
   });
 
   it('boss abilities fire', () => {

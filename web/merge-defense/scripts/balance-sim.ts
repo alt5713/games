@@ -75,7 +75,7 @@ const md = [
   `- **expert** bot: merges lowest tier first, keeps high tiers near the path, moves new units to best slots, picks cards by priority.`,
   `- **casual** bot: merges only half the time it could, slower reactions, random card picks.`,
   `- **meta** (permanent upgrades; shard cost): none = new player (0), low = 1 level in every node (${profileCost('low')}), mid = half of every node (${profileCost('mid')}), max = everything (${profileCost('max')}).`,
-  `- **ads**: rewarded ads used — revive (1/run), double (wave bonus x2 every wave), both.`,
+  `- **ads**: rewarded ads used — revive (1/run), double (wave bonus x2, up to 3/run), both.`,
   ``,
   `| Chapter | Bot | Meta | Rewarded ads | Clear rate | Avg waves cleared | Avg run (min, sim time) | Avg best tier |`,
   `|---|---|---|---|---|---|---|---|`,

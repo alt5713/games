@@ -11,7 +11,7 @@ import { DT, GameSim, type SimEvent, type Unit } from '../core/sim';
 import { UNITS } from '../core/units';
 import { services } from '../platform/services';
 import { playAd } from '../ui/adModal';
-import { Button } from '../ui/button';
+import { Button, onTap } from '../ui/button';
 import { BOARD_X, BOARD_Y, CELL, COLORS, H, RARITY_COLOR, textStyle, TIER_COLOR, W } from '../ui/theme';
 
 export interface GameData {
@@ -124,6 +124,7 @@ export class GameScene extends Phaser.Scene {
     }).setDepth(45);
     this.createHud();
     this.setupInput();
+    this.setupKeys();
     const onHidden = () => this.openPause();
     this.game.events.on(Phaser.Core.Events.HIDDEN, onHidden);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden));
@@ -217,6 +218,19 @@ export class GameScene extends Phaser.Scene {
     };
     this.input.on('pointerup', end);
     this.input.on('pointerupoutside', end);
+  }
+
+  /** Desktop shortcuts: Space summon, Enter/W start wave, F speed, P/Esc pause. */
+  private setupKeys(): void {
+    const kb = this.input.keyboard;
+    if (!kb) return;
+    kb.on('keydown-SPACE', () => this.trySummon());
+    kb.on('keydown-ENTER', () => this.startWave());
+    kb.on('keydown-W', () => this.startWave());
+    kb.on('keydown-F', () => !this.overlay && this.toggleSpeed());
+    const pause = () => (this.overlay && this.paused ? this.closeOverlay() : this.openPause());
+    kb.on('keydown-P', pause);
+    kb.on('keydown-ESC', pause);
   }
 
   // ------------------------------------------------------------------ actions
@@ -316,7 +330,7 @@ export class GameScene extends Phaser.Scene {
       const meta = `${tk(`rarity.${card.rarity}`)} · ${t('cards.stack', { n: this.sim.cards[id] ?? 0, max: card.maxStacks })}`;
       panel.add(this.add.text(-196, 36, meta, textStyle(15, '#' + color.toString(16).padStart(6, '0'))).setOrigin(0, 0.5));
       panel.setSize(460, 110).setInteractive({ useHandCursor: true }).setName(`card-${i}`);
-      panel.on('pointerup', () => {
+      onTap(panel, () => {
         sfx.unlock();
         sfx.card();
         if (this.sim.chooseCard(id)) this.closeOverlay();
@@ -335,7 +349,7 @@ export class GameScene extends Phaser.Scene {
   /** Optional rewarded ad: grant the cleared wave's bonus a second time. */
   protected addCardExtras(o: Phaser.GameObjects.Container, y: number): void {
     const sim = this.sim;
-    if (sim.bonusDoubled || sim.lastWaveBonus <= 0 || !services.ads.isRewardedReady()) return;
+    if (!sim.canDoubleWaveBonus() || !services.ads.isRewardedReady()) return;
     const btn = new Button(this, W / 2, y, 400, 64, `▶ ${t('ad.double', { n: sim.lastWaveBonus })}`, async () => {
       btn.setEnabled(false);
       const r = await playAd(this, () => services.ads.showRewarded('rewarded_double_bonus'));
@@ -420,7 +434,9 @@ export class GameScene extends Phaser.Scene {
     switch (ev.type) {
       case 'summon': {
         sfx.summon();
-        const v = this.unitView(this.sim.units.find((u) => u.id === ev.unitId)!);
+        const su = this.sim.units.find((u) => u.id === ev.unitId);
+        if (!su) break; // already merged away within the same frame
+        const v = this.unitView(su);
         v.c.setScale(0.2);
         this.tweens.add({ targets: v.c, scale: 1, duration: 260, ease: 'Back.Out' });
         break;

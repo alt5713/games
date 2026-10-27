@@ -3,7 +3,7 @@ import { app, persist, resetSave } from '../app';
 import { sfx } from '../audio/sfx';
 import { t, tk } from '../core/i18n';
 import { buyMeta, canBuyMeta, META_BY_ID, META_NODES, metaCost, metaLevel } from '../core/meta';
-import { Button } from '../ui/button';
+import { Button, onTap } from '../ui/button';
 import { COLORS, H, textStyle, W } from '../ui/theme';
 
 /** Permanent upgrade tree drawn as a constellation. */
@@ -37,7 +37,7 @@ export class MetaScene extends Phaser.Scene {
       const lvl = this.add.text(n.x, n.y + 46, '', textStyle(14, COLORS.textDim)).setOrigin(0.5).setDepth(2).setStroke('#0b0920', 5);
       this.add.text(n.x, n.y + 64, tk(`meta.${n.id}.name`), textStyle(14, COLORS.text)).setOrigin(0.5).setDepth(2).setStroke('#0b0920', 5);
       const hit = this.add.zone(n.x, n.y, 90, 90).setInteractive({ useHandCursor: true }).setName(`node-${n.id}`);
-      hit.on('pointerup', () => {
+      onTap(hit, () => {
         sfx.unlock();
         sfx.ui();
         this.selected = n.id;

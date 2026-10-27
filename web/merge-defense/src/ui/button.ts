@@ -27,10 +27,21 @@ export class Button extends Phaser.GameObjects.Container {
     this.setSize(bw, bh);
     if (opts.name) this.setName(opts.name);
     this.setInteractive({ useHandCursor: true });
-    this.on('pointerdown', () => this.enabled && this.draw(true));
-    this.on('pointerout', () => this.draw(false));
+    let armed = false;
+    this.on('pointerdown', () => {
+      armed = true;
+      if (this.enabled) this.draw(true);
+    });
+    this.on('pointerout', () => {
+      armed = false;
+      this.draw(false);
+    });
     this.on('pointerup', () => {
       this.draw(false);
+      // Only a press that started on this button counts (a finger lifted after a
+      // scene change or a drag must not trigger it).
+      if (!armed) return;
+      armed = false;
       if (!this.enabled) {
         sfx.error();
         return;
@@ -43,6 +54,7 @@ export class Button extends Phaser.GameObjects.Container {
   }
 
   private draw(pressed: boolean): void {
+    if (!this.scene) return;
     const r = 14;
     this.bg.clear();
     this.bg.fillStyle(0x000000, 0.35).fillRoundedRect(-this.bw / 2, -this.bh / 2 + 4, this.bw, this.bh, r);
@@ -71,4 +83,16 @@ export class Button extends Phaser.GameObjects.Container {
     this.draw(false);
     return this;
   }
+}
+
+/** Tap handler that requires the press to start on the same object. */
+export function onTap(obj: Phaser.GameObjects.GameObject, fn: () => void): void {
+  let armed = false;
+  obj.on('pointerdown', () => (armed = true));
+  obj.on('pointerout', () => (armed = false));
+  obj.on('pointerup', () => {
+    if (!armed) return;
+    armed = false;
+    fn();
+  });
 }

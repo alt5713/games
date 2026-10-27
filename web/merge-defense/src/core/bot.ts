@@ -60,7 +60,7 @@ export function runBot(o: BotRunOptions): BotRunResult {
       break;
     }
     if (sim.phase === 'cardPick') {
-      if (o.useDoubleBonus) sim.doubleWaveBonus();
+      if (o.useDoubleBonus && sim.waveIndex >= 4) sim.doubleWaveBonus();
       sim.chooseCard(pickCard(sim, o.skill, brain));
       continue;
     }

@@ -13,8 +13,12 @@ export const SUMMON_BASE = 10;
 export const SUMMON_STEP = 1;
 /** Kill gold grows with the wave number so later merges stay affordable. */
 export const KILL_GOLD_WAVE_GROWTH = 0.15;
-export const REVIVE_LIVES = 5;
-export const REVIVE_PUSHBACK = 3;
+export const REVIVE_LIVES = 10;
+export const REVIVE_PUSHBACK = 4;
+/** Revive shockwave: fraction of max HP removed from every enemy on the board. */
+export const REVIVE_SHOCK = 0.25;
+/** Rewarded "double wave bonus" uses per run (limits ad fatigue and ad dependence). */
+export const MAX_DOUBLE_BONUS = 3;
 
 export type Phase = 'prep' | 'wave' | 'cardPick' | 'won' | 'lost';
 
@@ -122,6 +126,7 @@ export class GameSim {
   revives = 0;
   lastWaveBonus = 0;
   bonusDoubled = false;
+  doubleBonusUses = 0;
   private schedule: SpawnEvent[] = [];
   private nextSpawn = 0;
   private nextId = 1;
@@ -304,15 +309,17 @@ export class GameSim {
       const slow = now < e.slowUntil ? 1 - (1 - e.slowFactor) * (1 - def.slowResist) : 1;
       e.dist += def.speed * slow * DT;
       if (e.dist >= this.layout.length) {
-        e.alive = false;
         this.stats.leaks++;
         this.lives = Math.max(0, this.lives - def.livesCost);
         this.events.push({ type: 'leak', enemyId: e.id, lives: this.lives });
         if (this.lives <= 0) {
+          // The enemy that ended the run stays on the board, so a revive has to deal with it.
+          e.dist = this.layout.length - 0.01;
           this.phase = 'lost';
           this.events.push({ type: 'lost' });
           return;
         }
+        e.alive = false;
         continue;
       }
       const p = positionAt(this.layout, e.dist);
@@ -512,21 +519,29 @@ export class GameSim {
     return true;
   }
 
-  /** Continue after losing: restore lives and push enemies back. One use per run. */
+  /** Continue after losing: restore lives, push enemies back and weaken them. One use per run. */
   revive(): boolean {
     if (this.phase !== 'lost' || this.revives > 0) return false;
     this.revives++;
     this.lives = Math.max(1, Math.min(this.maxLives, REVIVE_LIVES));
-    for (const e of this.enemies) e.dist = Math.max(0, e.dist - REVIVE_PUSHBACK);
+    for (const e of this.enemies) {
+      e.dist = Math.max(0, e.dist - REVIVE_PUSHBACK);
+      e.hp = Math.max(1, e.hp - e.maxHp * REVIVE_SHOCK);
+    }
     this.phase = 'wave';
     this.events.push({ type: 'revive' });
     return true;
   }
 
-  /** Grant the last wave bonus again (rewarded ad). Once per cleared wave. */
+  canDoubleWaveBonus(): boolean {
+    return !this.bonusDoubled && this.lastWaveBonus > 0 && !this.over && this.doubleBonusUses < MAX_DOUBLE_BONUS;
+  }
+
+  /** Grant the last wave bonus again (rewarded ad). Once per cleared wave, MAX_DOUBLE_BONUS per run. */
   doubleWaveBonus(): boolean {
-    if (this.bonusDoubled || this.lastWaveBonus <= 0 || this.over) return false;
+    if (!this.canDoubleWaveBonus()) return false;
     this.bonusDoubled = true;
+    this.doubleBonusUses++;
     this.addGold(this.lastWaveBonus);
     return true;
   }

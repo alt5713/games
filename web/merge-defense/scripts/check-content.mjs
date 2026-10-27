@@ -5,7 +5,7 @@ import { join, extname } from 'node:path';
 
 const reversed = ['식공', 'laiciffo', '고레', 'ogel', 'kcirb', '릭브'];
 const banned = reversed.map((w) => [...w].reverse().join(''));
-const roots = ['src', 'public', 'index.html', 'README.md', 'tests', 'e2e'];
+const roots = ['src', 'public', 'index.html', 'README.md', 'tests', 'e2e', 'docs', 'scripts', 'firebase.json', '.env.example'];
 const exts = new Set(['.ts', '.js', '.mjs', '.html', '.md', '.json', '.webmanifest', '.svg', '.css']);
 
 function walk(p, out) {
@@ -16,7 +16,8 @@ function walk(p, out) {
   return out;
 }
 
-const files = roots.flatMap((r) => walk(r, []));
+const self = new URL(import.meta.url).pathname;
+const files = roots.flatMap((r) => walk(r, [])).filter((f) => !self.endsWith(f));
 const hits = [];
 for (const f of files) {
   const text = readFileSync(f, 'utf8').toLowerCase();
