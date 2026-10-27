@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif">
+<style>.f{fill:#fff;stroke:#333;stroke-width:2}.g{fill:#eee;stroke:#666;stroke-width:1.5}.d{fill:#ddd;stroke:#333;stroke-width:2;stroke-dasharray:6 4}.t{font-size:20px;fill:#222}.s{font-size:15px;fill:#555}.h{font-size:26px;font-weight:bold;fill:#111}.n{font-size:13px;fill:#b00}.safe{fill:#dff3e4;stroke:#2a7a3f;stroke-width:2}.warn{fill:#fff1d6;stroke:#b07a00;stroke-width:2}.red{fill:#fbe0e0;stroke:#a02020;stroke-width:2}</style>
+<rect width="1280" height="720" fill="#fafafa" stroke="#222" stroke-width="4"/>
+<text x="24" y="40" class="h">SP-05 탑승 침입(해적) — 붉은 항로 전용</text>
+<rect x="24" y="60" width="1232" height="590" rx="6" class="red"/>
+<rect x="40" y="76" width="560" height="60" rx="8" class="f"/><text x="56" y="103" class="t">공격 측: 갈고리 연결 완료 → 상대 배 화물칸으로</text><text x="56" y="126" class="s">90초 안에 화물 상자를 들고 내 배로 돌아오면 성공</text>
+<rect x="680" y="76" width="560" height="60" rx="8" class="f"/><text x="696" y="103" class="t">방어 측 화면: "침입자 경보!"</text><text x="696" y="126" class="s">문 잠그기 · 보호막 · 친구 호출 · 도망 점프 충전</text>
+<rect x="60" y="170" width="560" height="320" rx="12" class="g"/><text x="340" y="200" text-anchor="middle" class="t">상대 배 내부(작은 방 3개)</text>
+<rect x="90" y="220" width="150" height="110" class="f"/><text x="165" y="280" text-anchor="middle" class="s">조종실</text>
+<rect x="265" y="220" width="150" height="110" class="f"/><text x="340" y="280" text-anchor="middle" class="s">통로(잠긴 문)</text>
+<rect x="440" y="220" width="150" height="110" class="f"/><text x="515" y="270" text-anchor="middle" class="s">화물칸</text><text x="515" y="292" text-anchor="middle" class="s">상자 ×3</text>
+<text x="90" y="370" class="s">상자 1개 = 화물 10%. 한 번에 최대 3개(=30% 한도)</text>
+<text x="90" y="400" class="s">기절(쓰러짐) 시: 내 배로 귀환, 장비 손실 없음</text>
+<text x="90" y="430" class="s">같은 상대 재침입 금지 10분(괴롭힘 방지)</text>
+<rect x="680" y="170" width="560" height="320" rx="12" class="f"/><text x="960" y="200" text-anchor="middle" class="t">방어 버튼</text>
+<rect x="710" y="225" width="240" height="60" rx="10" class="g"/><text x="830" y="262" text-anchor="middle" class="s">🔒 문 잠금 (10초)</text>
+<rect x="970" y="225" width="240" height="60" rx="10" class="g"/><text x="1090" y="262" text-anchor="middle" class="s">🛡 보호막</text>
+<rect x="710" y="305" width="240" height="60" rx="10" class="g"/><text x="830" y="342" text-anchor="middle" class="s">📣 함대 호출</text>
+<rect x="970" y="305" width="240" height="60" rx="10" class="g"/><text x="1090" y="342" text-anchor="middle" class="s">⚡ 점프 충전 ■■□</text>
+<text x="710" y="410" class="s">점프 충전이 끝나면 침입은 자동 종료</text>
+<text x="710" y="440" class="s">쓰러져도 화물칸 30%까지만 잃음</text>
+<rect x="60" y="520" width="1180" height="100" rx="10" class="f"/><text x="76" y="552" class="t">결과 화면</text><text x="76" y="582" class="s">"화물 상자 2개를 가져왔어요!" / "상자 2개를 잃었어요. 보험으로 배는 무사해요."</text><text x="76" y="606" class="s">신고·차단 버튼 상시 표시 · 채팅은 로블록스 연령 설정을 따름</text>
+<text x="1270" y="712" text-anchor="end" class="n">와이어프레임 · 숫자는 모두 예시 데이터</text></svg>

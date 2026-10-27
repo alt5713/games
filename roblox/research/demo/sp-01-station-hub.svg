@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif">
+<style>.f{fill:#fff;stroke:#333;stroke-width:2}.g{fill:#eee;stroke:#666;stroke-width:1.5}.d{fill:#ddd;stroke:#333;stroke-width:2;stroke-dasharray:6 4}.t{font-size:20px;fill:#222}.s{font-size:15px;fill:#555}.h{font-size:26px;font-weight:bold;fill:#111}.n{font-size:13px;fill:#b00}.safe{fill:#dff3e4;stroke:#2a7a3f;stroke-width:2}.warn{fill:#fff1d6;stroke:#b07a00;stroke-width:2}.red{fill:#fbe0e0;stroke:#a02020;stroke-width:2}</style>
+<rect width="1280" height="720" fill="#fafafa" stroke="#222" stroke-width="4"/>
+<text x="24" y="40" class="h">SP-01 닻별 정거장(허브) — 안전지대, 접속 직후 화면</text>
+<rect x="24" y="60" width="1232" height="590" rx="6" class="safe"/>
+<text x="625" y="95" text-anchor="middle" class="t">🛡 안전지대: 이 구역에서는 공격·탑승 침입이 불가능합니다</text>
+<rect x="60" y="130" width="260" height="150" rx="10" class="f"/><text x="190" y="190" text-anchor="middle" class="t">광석 거래소</text><text x="190" y="220" text-anchor="middle" class="s">화물 판매 → 크레딧</text>
+<rect x="360" y="130" width="260" height="150" rx="10" class="f"/><text x="490" y="190" text-anchor="middle" class="t">조선소</text><text x="490" y="220" text-anchor="middle" class="s">우주선 구매·교체·대여</text>
+<rect x="660" y="130" width="260" height="150" rx="10" class="f"/><text x="790" y="190" text-anchor="middle" class="t">정비소</text><text x="790" y="220" text-anchor="middle" class="s">수리·채굴 레이저 강화</text>
+<rect x="960" y="130" width="260" height="150" rx="10" class="f"/><text x="1090" y="190" text-anchor="middle" class="t">의뢰 게시판</text><text x="1090" y="220" text-anchor="middle" class="s">오늘의 의뢰 3개</text>
+<rect x="360" y="320" width="560" height="170" rx="12" class="g"/><text x="640" y="380" text-anchor="middle" class="t">내 우주선 (정박 중)</text><text x="640" y="410" text-anchor="middle" class="s">화물칸 0 / 40 · 선체 100%</text><text x="640" y="440" text-anchor="middle" class="s">보험: 기본(무료) — 격침돼도 배는 돌아옵니다</text>
+<rect x="490" y="510" width="300" height="70" rx="14" fill="#333"/><text x="640" y="553" text-anchor="middle" fill="#fff" font-size="24">출항하기</text>
+<rect x="40" y="76" width="250" height="40" rx="8" class="f"/><text x="56" y="103" class="t">💰 크레딧 1,250</text>
+<rect x="960" y="76" width="280" height="50" rx="8" class="f"/><text x="976" y="97" class="s">해적 모드: 꺼짐</text><text x="976" y="118" class="s">(붉은 항로 게이트에서만 켤 수 있음)</text>
+<rect x="40" y="520" width="280" height="110" rx="10" class="g"/><text x="56" y="550" class="s">왼쪽 메뉴</text><text x="56" y="575" class="s">· 내 배 보관함 · 도감</text><text x="56" y="600" class="s">· 친구 함대 · 설정</text>
+<rect x="960" y="520" width="280" height="110" rx="10" class="g"/><text x="976" y="550" class="s">상점 버튼(별도 색)</text><text x="976" y="575" class="s">꾸미기·편의만 판매</text><text x="976" y="600" class="s">구매 확인 2단계</text>
+<text x="1270" y="712" text-anchor="end" class="n">와이어프레임 · 숫자는 모두 예시 데이터</text></svg>

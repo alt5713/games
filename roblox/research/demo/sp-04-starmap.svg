@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif">
+<style>.f{fill:#fff;stroke:#333;stroke-width:2}.g{fill:#eee;stroke:#666;stroke-width:1.5}.d{fill:#ddd;stroke:#333;stroke-width:2;stroke-dasharray:6 4}.t{font-size:20px;fill:#222}.s{font-size:15px;fill:#555}.h{font-size:26px;font-weight:bold;fill:#111}.n{font-size:13px;fill:#b00}.safe{fill:#dff3e4;stroke:#2a7a3f;stroke-width:2}.warn{fill:#fff1d6;stroke:#b07a00;stroke-width:2}.red{fill:#fbe0e0;stroke:#a02020;stroke-width:2}</style>
+<rect width="1280" height="720" fill="#fafafa" stroke="#222" stroke-width="4"/>
+<text x="24" y="40" class="h">SP-04 성계 지도 — 구역 위험도와 항로</text>
+<rect x="24" y="60" width="1232" height="590" rx="6" fill="#1f2433" stroke="#999"/>
+<g stroke="#aab" stroke-width="2" stroke-dasharray="8 6"><line x1="200" y1="360" x2="430" y2="250"/><line x1="430" y1="250" x2="680" y2="380"/><line x1="680" y1="380" x2="930" y2="220"/><line x1="680" y1="380" x2="900" y2="520"/></g>
+<circle cx="200" cy="360" r="60" class="safe"/><text x="200" y="355" text-anchor="middle" class="s">닻별 정거장</text><text x="200" y="378" text-anchor="middle" class="s">안전지대</text>
+<circle cx="430" cy="250" r="55" class="safe"/><text x="430" y="245" text-anchor="middle" class="s">초록 소행성대</text><text x="430" y="268" text-anchor="middle" class="s">PvP 없음</text>
+<circle cx="680" cy="380" r="60" class="warn"/><text x="680" y="372" text-anchor="middle" class="s">노랑 성운</text><text x="680" y="395" text-anchor="middle" class="s">NPC 해적만</text>
+<circle cx="930" cy="220" r="60" class="red"/><text x="930" y="212" text-anchor="middle" class="s">붉은 항로</text><text x="930" y="235" text-anchor="middle" class="s">PvP 동의 구역</text>
+<circle cx="900" cy="520" r="55" class="warn"/><text x="900" y="515" text-anchor="middle" class="s">얼음 행성</text><text x="900" y="538" text-anchor="middle" class="s">레벨 5</text>
+<rect x="40" y="76" width="420" height="44" rx="8" class="f"/><text x="56" y="105" class="t">목적지를 누르면 자동 항법(점프)</text>
+<rect x="990" y="300" width="250" height="250" rx="10" class="f"/><text x="1006" y="330" class="t">붉은 항로</text><text x="1006" y="360" class="s">희귀 광석 시세 ×2</text><text x="1006" y="385" class="s">들어가면 다른 플레이어가</text><text x="1006" y="408" class="s">화물을 빼앗을 수 있음</text><text x="1006" y="438" class="s">잃는 최대치: 화물의 30%</text><text x="1006" y="462" class="s">배·장비는 절대 잃지 않음</text><rect x="1010" y="490" width="210" height="44" rx="8" fill="#a02020"/><text x="1115" y="518" text-anchor="middle" fill="#fff" font-size="16">동의하고 진입</text>
+<rect x="40" y="560" width="520" height="70" rx="8" class="g"/><text x="56" y="590" class="s">범례: 초록 = 안전 · 노랑 = NPC 위험 · 빨강 = PvP 동의 필요</text><text x="56" y="614" class="s">색 외에 아이콘(방패·느낌표·깃발)으로도 구분</text>
+<text x="1270" y="712" text-anchor="end" class="n">와이어프레임 · 숫자는 모두 예시 데이터</text></svg>

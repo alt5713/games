@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif">
+<style>.f{fill:#fff;stroke:#333;stroke-width:2}.g{fill:#eee;stroke:#666;stroke-width:1.5}.d{fill:#ddd;stroke:#333;stroke-width:2;stroke-dasharray:6 4}.t{font-size:20px;fill:#222}.s{font-size:15px;fill:#555}.h{font-size:26px;font-weight:bold;fill:#111}.n{font-size:13px;fill:#b00}.safe{fill:#dff3e4;stroke:#2a7a3f;stroke-width:2}.warn{fill:#fff1d6;stroke:#b07a00;stroke-width:2}.red{fill:#fbe0e0;stroke:#a02020;stroke-width:2}</style>
+<rect width="1280" height="720" fill="#fafafa" stroke="#222" stroke-width="4"/>
+<text x="24" y="40" class="h">SL-01 등불 휴식 메뉴 — 체크포인트·회복·부활</text>
+<rect x="24" y="60" width="1232" height="590" rx="6" fill="#2a2420" stroke="#999"/>
+<circle cx="300" cy="380" r="90" fill="#f4c26b" stroke="#fff" stroke-width="2" opacity=".85"/><text x="300" y="385" text-anchor="middle" fill="#222" font-size="20">등불</text>
+<text x="300" y="510" text-anchor="middle" fill="#eee" font-size="15">앉으면: 체력·물약 전부 회복, 이 등불에서 부활</text>
+<text x="300" y="535" text-anchor="middle" fill="#eee" font-size="15">대신 일반 적이 다시 나타남(보스·중간 보스 제외)</text>
+<rect x="620" y="110" width="600" height="470" rx="12" class="f"/><text x="640" y="150" class="h">성벽 망루 등불</text>
+<rect x="650" y="180" width="540" height="56" rx="8" class="g"/><text x="670" y="215" class="t">⬆ 강해지기 (불씨로 능력치 올리기)</text>
+<rect x="650" y="250" width="540" height="56" rx="8" class="g"/><text x="670" y="285" class="t">🧭 등불 이동 (불 켠 등불끼리 순간 이동)</text>
+<rect x="650" y="320" width="540" height="56" rx="8" class="g"/><text x="670" y="355" class="t">🧪 물약 병 정리 (회복 3 / 기력 1)</text>
+<rect x="650" y="390" width="540" height="56" rx="8" class="g"/><text x="670" y="425" class="t">🤝 도움 요청 표식 남기기 (협동)</text>
+<rect x="650" y="460" width="540" height="56" rx="8" class="g"/><text x="670" y="495" class="t">⚔ 결투 깃발 설정 (기본: 꺼짐)</text>
+<rect x="650" y="530" width="260" height="36" rx="8" fill="#333"/><text x="780" y="554" text-anchor="middle" fill="#fff" font-size="16">일어서기</text>
+<rect x="40" y="76" width="300" height="40" rx="8" class="f"/><text x="56" y="103" class="t">🔥 불씨 340</text>
+<rect x="40" y="126" width="420" height="30" rx="6" class="f"/><text x="56" y="147" class="s">맡긴 불씨 1,200 (등불에 맡기면 죽어도 안 잃음)</text>
+<text x="1270" y="712" text-anchor="end" class="n">와이어프레임 · 숫자는 모두 예시 데이터</text></svg>

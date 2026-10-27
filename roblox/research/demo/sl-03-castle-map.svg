@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif">
+<style>.f{fill:#fff;stroke:#333;stroke-width:2}.g{fill:#eee;stroke:#666;stroke-width:1.5}.d{fill:#ddd;stroke:#333;stroke-width:2;stroke-dasharray:6 4}.t{font-size:20px;fill:#222}.s{font-size:15px;fill:#555}.h{font-size:26px;font-weight:bold;fill:#111}.n{font-size:13px;fill:#b00}.safe{fill:#dff3e4;stroke:#2a7a3f;stroke-width:2}.warn{fill:#fff1d6;stroke:#b07a00;stroke-width:2}.red{fill:#fbe0e0;stroke:#a02020;stroke-width:2}</style>
+<rect width="1280" height="720" fill="#fafafa" stroke="#222" stroke-width="4"/>
+<text x="24" y="40" class="h">SL-03 이어진 성 지도 — 구역·지름길·등불</text>
+<rect x="24" y="60" width="1232" height="590" rx="6" fill="#f2f2f2" stroke="#999"/>
+<g class="f"><rect x="100" y="430" width="220" height="130" rx="8"/><rect x="380" y="430" width="220" height="130" rx="8"/><rect x="380" y="230" width="220" height="130" rx="8"/><rect x="660" y="230" width="220" height="130" rx="8"/><rect x="660" y="430" width="220" height="130" rx="8"/><rect x="940" y="110" width="240" height="130" rx="8"/></g>
+<text x="210" y="480" text-anchor="middle" class="t">① 성문 마을</text><text x="210" y="508" text-anchor="middle" class="s">🔥 시작 등불 · 안전지대</text>
+<text x="490" y="480" text-anchor="middle" class="t">② 무너진 성벽</text><text x="490" y="508" text-anchor="middle" class="s">중간 보스: 녹슨 문지기</text>
+<text x="490" y="280" text-anchor="middle" class="t">③ 망루</text><text x="490" y="308" text-anchor="middle" class="s">🔥 등불</text>
+<text x="770" y="280" text-anchor="middle" class="t">④ 대성당</text><text x="770" y="308" text-anchor="middle" class="s">중간 보스: 종지기</text>
+<text x="770" y="480" text-anchor="middle" class="t">⑤ 지하 수로</text><text x="770" y="508" text-anchor="middle" class="s">🔥 등불 · 비밀 상자</text>
+<text x="1060" y="160" text-anchor="middle" class="t">⑥ 왕좌 탑</text><text x="1060" y="188" text-anchor="middle" class="s">구역 보스 (주간 교체)</text>
+<g stroke="#333" stroke-width="3"><line x1="320" y1="495" x2="380" y2="495"/><line x1="490" y1="430" x2="490" y2="360"/><line x1="600" y1="295" x2="660" y2="295"/><line x1="770" y1="360" x2="770" y2="430"/><line x1="880" y1="270" x2="940" y2="200"/></g>
+<path d="M660 520 C 500 640, 330 640, 230 560" fill="none" stroke="#2a7a3f" stroke-width="4" stroke-dasharray="12 8"/><text x="420" y="630" class="s" fill="#2a7a3f">지름길: 수로 엘리베이터 → 성문 마을 (안쪽에서만 열림)</text>
+<rect x="40" y="76" width="560" height="44" rx="8" class="f"/><text x="56" y="104" class="t">지도는 처음엔 안개, 걸어간 곳만 밝혀짐</text>
+<rect x="940" y="300" width="300" height="220" rx="10" class="g"/><text x="956" y="330" class="t">범례</text><text x="956" y="360" class="s">🔥 등불(체크포인트)</text><text x="956" y="385" class="s">— 실선: 일반 통로</text><text x="956" y="410" class="s">- - 점선: 지름길(열면 영구)</text><text x="956" y="435" class="s">결투장: ① 마을 광장만</text><text x="956" y="460" class="s">구역은 업데이트마다 1개씩 추가</text>
+<text x="1270" y="712" text-anchor="end" class="n">와이어프레임 · 숫자는 모두 예시 데이터</text></svg>

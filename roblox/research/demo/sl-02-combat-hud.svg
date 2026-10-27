@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif">
+<style>.f{fill:#fff;stroke:#333;stroke-width:2}.g{fill:#eee;stroke:#666;stroke-width:1.5}.d{fill:#ddd;stroke:#333;stroke-width:2;stroke-dasharray:6 4}.t{font-size:20px;fill:#222}.s{font-size:15px;fill:#555}.h{font-size:26px;font-weight:bold;fill:#111}.n{font-size:13px;fill:#b00}.safe{fill:#dff3e4;stroke:#2a7a3f;stroke-width:2}.warn{fill:#fff1d6;stroke:#b07a00;stroke-width:2}.red{fill:#fbe0e0;stroke:#a02020;stroke-width:2}</style>
+<rect width="1280" height="720" fill="#fafafa" stroke="#222" stroke-width="4"/>
+<text x="24" y="40" class="h">SL-02 전투 HUD — 중간 보스전</text>
+<rect x="24" y="60" width="1232" height="590" rx="6" fill="#f2f2f2" stroke="#999"/>
+<rect x="40" y="76" width="360" height="26" rx="6" class="f"/><rect x="40" y="76" width="250" height="26" rx="6" fill="#d66"/><text x="50" y="95" class="s">체력</text>
+<rect x="40" y="108" width="300" height="20" rx="6" class="f"/><rect x="40" y="108" width="180" height="20" rx="6" fill="#7b7"/><text x="50" y="124" class="s" font-size="13">기력(구르기·공격)</text>
+<rect x="40" y="136" width="200" height="34" rx="6" class="g"/><text x="56" y="159" class="s">🧪 회복 물약 ×2</text>
+<rect x="340" y="610" width="600" height="30" rx="6" class="f"/><rect x="340" y="610" width="380" height="30" rx="6" fill="#c55"/><text x="640" y="602" text-anchor="middle" class="t">녹슨 문지기 (중간 보스)</text>
+<rect x="520" y="180" width="240" height="300" rx="12" class="g"/><text x="640" y="330" text-anchor="middle" class="t">보스</text>
+<rect x="560" y="200" width="160" height="40" rx="8" fill="#ffd27a" stroke="#b07a00"/><text x="640" y="226" text-anchor="middle" class="s">⚠ 내려찍기 준비</text>
+<rect x="350" y="400" width="80" height="110" rx="10" class="f"/><text x="390" y="460" text-anchor="middle" class="s">나</text>
+<text x="440" y="560" class="s">공격 전 0.8초 빛 신호(예시 데이터) → 보고 피하면 이김</text>
+<rect x="40" y="520" width="180" height="110" rx="12" class="d"/><text x="130" y="580" text-anchor="middle" class="s">이동 조이스틱</text>
+<circle cx="1150" cy="560" r="70" fill="#e8e8e8" stroke="#333" stroke-width="2"/><text x="1150" y="566" text-anchor="middle" fill="#111" font-size="20">공격</text>
+<circle cx="1030" cy="610" r="40" class="g"/><text x="1030" y="616" text-anchor="middle" class="s">구르기</text>
+<circle cx="1040" cy="500" r="40" class="g"/><text x="1040" y="506" text-anchor="middle" class="s">막기</text>
+<circle cx="1150" cy="440" r="36" class="g"/><text x="1150" y="446" text-anchor="middle" class="s">물약</text>
+<circle cx="1220" cy="370" r="30" class="g"/><text x="1220" y="376" text-anchor="middle" class="s" font-size="13">고정</text>
+<rect x="900" y="76" width="340" height="96" rx="8" class="f"/><text x="916" y="102" class="s">함께 싸우는 동료: 도우미 정령(NPC)</text><text x="916" y="126" class="s">3번 지면 "도우미 부르기" 추천 팝업</text><text x="916" y="150" class="s">보스 체력 기록 표시(지난번 42%까지)</text>
+<text x="1270" y="712" text-anchor="end" class="n">와이어프레임 · 숫자는 모두 예시 데이터</text></svg>
