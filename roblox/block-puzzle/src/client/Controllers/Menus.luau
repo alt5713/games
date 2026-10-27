@@ -161,6 +161,19 @@ end
 -- ── 친구 대결 ───────────────────────────────────────────
 
 local versusLevelIndex = 1
+local friendCache: { [number]: boolean } = {}
+
+local function isFriend(userId: number): boolean
+	local cached = friendCache[userId]
+	if cached == nil then
+		local ok, result = pcall(function()
+			return player:IsFriendsWith(userId)
+		end)
+		cached = ok and result == true
+		friendCache[userId] = cached
+	end
+	return cached :: boolean
+end
 
 local function unlockedLevels(): { any }
 	local state = Store.state
@@ -202,10 +215,7 @@ local function renderVersus()
 		if other ~= player then
 			order += 1
 			local r = row(50, order)
-			local friendOk, isFriend = pcall(function()
-				return player:IsFriendsWith(other.UserId)
-			end)
-			Make.label((if friendOk and isFriend then "👫 " else "") .. other.DisplayName, {
+			Make.label((if isFriend(other.UserId) then "👫 " else "") .. other.DisplayName, {
 				Size = UDim2.new(0.6, 0, 1, 0),
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Parent = r,
@@ -246,14 +256,17 @@ local function renderShowcase()
 	for i, entry in list do
 		local r = row(50, i)
 		Make.label(("%s · %s · ♥ %d"):format(entry.name, entry.title, entry.likes), {
-			Size = UDim2.new(0.66, 0, 1, 0),
+			Size = UDim2.new(0.6, 0, 1, 0),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = r,
 		})
 		if entry.userId ~= player.UserId then
 			Make.button(Strings.get("ui.like"), Theme.GOOD, function()
 				Net.send("LikeBuild", entry.userId)
-			end, { Size = UDim2.new(0.32, 0, 1, 0), Position = UDim2.new(0.68, 0, 0, 0), Parent = r })
+			end, { Size = UDim2.new(0.18, 0, 1, 0), Position = UDim2.new(0.62, 0, 0, 0), Parent = r })
+			Make.button(Strings.get("ui.report"), Theme.BAD, function()
+				Net.send("ReportBuild", entry.userId)
+			end, { Size = UDim2.new(0.18, 0, 1, 0), Position = UDim2.new(0.82, 0, 0, 0), Parent = r })
 		end
 	end
 end

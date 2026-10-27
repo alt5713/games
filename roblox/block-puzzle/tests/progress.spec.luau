@@ -144,6 +144,14 @@ return function()
 			expect(profile.weekly.bestTime).to.equal(900)
 		end)
 
+		it("rejects inhumanly fast weekly times", function()
+			local level = Levels.list[21]
+			expect(Progress.plausibleTime(level, 0.2)).to.equal(false)
+			expect(Progress.plausibleTime(level, level.stars.pieces * Tuning.MIN_SECONDS_PER_PIECE)).to.equal(
+				true
+			)
+		end)
+
 		it("weeks start on Monday (UTC)", function()
 			-- 1970-01-05 은 월요일
 			expect(Progress.weekIndex(4 * DAY)).to.equal(1)

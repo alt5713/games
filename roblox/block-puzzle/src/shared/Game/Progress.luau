@@ -226,6 +226,11 @@ function Progress.weeklyLevel(week: number): Level
 	return Levels.list[stage.first - 1 + Hash.int(rng, stage.last - stage.first + 1)]
 end
 
+-- 사람이 실제로 놓을 수 있는 속도인지(조각당 최소 시간)
+function Progress.plausibleTime(level: Level, time: number): boolean
+	return time >= level.stars.pieces * Tuning.MIN_SECONDS_PER_PIECE
+end
+
 -- 반환: 이번 주 기록이 좋아졌는지
 function Progress.recordWeekly(profile: Profile, now: number, time: number): boolean
 	local week = Progress.weekIndex(now)

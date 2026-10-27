@@ -4,6 +4,8 @@
 	  - 저장 칸 3개, 작품 이름은 정해진 목록에서만 고른다(남에게 보이는 자유 글자 없음).
 	  - 전시: 이 서버에 있는 플레이어의 전시 작품을 같은 번호 받침대에 놓는다(큰 작품은 줄여서).
 	  - 좋아요: 받침대 ProximityPrompt 또는 쇼케이스 창의 버튼. 하루 한 작품 한 번, 하루 LIKES_PER_DAY 번.
+	  - 신고: 한 서버에서 서로 다른 플레이어 신고가 REPORTS_TO_HIDE 개 모이면 그 서버에서 전시를 숨기고
+	    서버 로그에 남긴다(운영자 확인용). 자유 채팅·자유 글자는 전시에 없다.
 ]]
 
 local Players = game:GetService("Players")
@@ -20,19 +22,22 @@ local Shared = ReplicatedStorage.Shared
 local Board = require(Shared.Puzzle.Board)
 local Progress = require(Shared.Game.Progress)
 local Sandbox = require(Shared.Game.Sandbox)
+local Tuning = require(Shared.Game.Config.Tuning)
 local Visual = require(Shared.Game.Visual)
 
 local SandboxService = {}
 
 local displays: { [Player]: Model } = {}
 local shownPlot: { [Player]: WorldService.Plot } = {}
+local reports: { [number]: { [number]: boolean } } = {}
+local hidden: { [number]: boolean } = {}
 
 local function showcaseList(): { any }
 	local list = {}
 	for _, plot in WorldService.plots() do
 		local owner = plot.owner
 		local profile = owner and DataService.get(owner)
-		if owner and profile then
+		if owner and profile and not hidden[owner.UserId] then
 			local build = Sandbox.published(profile)
 			if build then
 				table.insert(list, {
@@ -66,7 +71,7 @@ local function render(player: Player)
 	end
 	shownPlot[player] = plot
 	local build = profile and Sandbox.published(profile)
-	if profile == nil or build == nil then
+	if profile == nil or build == nil or hidden[player.UserId] then
 		plot.sign.Enabled = false
 		plot.prompt.Enabled = false
 		return
@@ -136,6 +141,37 @@ local function like(giver: Player, targetUserId: number)
 	broadcast()
 end
 
+local function report(reporter: Player, targetUserId: number)
+	if reporter.UserId == targetUserId then
+		NetService.notify(reporter, "err.report_self")
+		return
+	end
+	local target = Players:GetPlayerByUserId(targetUserId)
+	if target == nil then
+		return
+	end
+	local set = reports[targetUserId] or {}
+	reports[targetUserId] = set
+	set[reporter.UserId] = true
+	local count = 0
+	for _ in set do
+		count += 1
+	end
+	warn(
+		("[Showcase] report: %d reported build of %d (%d reports)"):format(
+			reporter.UserId,
+			targetUserId,
+			count
+		)
+	)
+	NetService.notify(reporter, "msg.reported")
+	if count >= Tuning.REPORTS_TO_HIDE and not hidden[targetUserId] then
+		hidden[targetUserId] = true
+		render(target)
+		broadcast()
+	end
+end
+
 function SandboxService.start()
 	NetService.on("SaveBuild", function(player: Player, slot: string, title: string)
 		local session = PuzzleService.session(player)
@@ -185,6 +221,7 @@ function SandboxService.start()
 	end)
 
 	NetService.on("LikeBuild", like)
+	NetService.on("ReportBuild", report)
 
 	for _, plot in WorldService.plots() do
 		plot.prompt.Triggered:Connect(function(giver: Player)
@@ -203,6 +240,8 @@ function SandboxService.start()
 		render(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
+		reports[player.UserId] = nil
+		hidden[player.UserId] = nil
 		local model = displays[player]
 		if model then
 			model:Destroy()

@@ -293,7 +293,10 @@ local function complete(player: Player, session: Session)
 				)
 			end
 		elseif session.mode == "weekly" then
-			local improved = Progress.recordWeekly(profile, os.time(), time)
+			-- 사람이 놓을 수 없는 속도(스크립트로 정답 전송)는 순위에 넣지 않는다.
+			local plausible = Progress.plausibleTime(level, time)
+			local improved = plausible and Progress.recordWeekly(profile, os.time(), time)
+			result.weeklyRejected = not plausible
 			result.weeklyImproved = improved
 			if improved then
 				NetService.notify(player, "msg.weekly_best", { time = math.floor(time * 10) / 10 })

@@ -217,7 +217,8 @@ local PuzzleService = virtualRequire(Server.Services.PuzzleService)
 
 local A = makePlayer(101, "Alice")
 local B = makePlayer(102, "Bora")
-for _, p in { A, B } do
+local C = makePlayer(103, "Chan")
+for _, p in { A, B, C } do
 	table.insert(players, p)
 	playerAdded.fire(p)
 end
@@ -323,6 +324,13 @@ check("sandbox: save, publish to showcase, receive a like", function()
 	assert(DataService.get(A).likes.received == 1, "one like per day")
 	Net.call(A, "LikeBuild", 101)
 	assert(Net.last(A, "Notify") == "err.like_self")
+	-- 신고 1건으로는 숨기지 않는다(서로 다른 2명 필요)
+	Net.call(B, "ReportBuild", 101)
+	Net.call(B, "ReportBuild", 101)
+	assert(Net.last(B, "Notify") == "msg.reported")
+	assert(#Net.last(nil, "Showcase") == 1, "still shown after one reporter")
+	Net.call(C, "ReportBuild", 101)
+	assert(#Net.last(nil, "Showcase") == 0, "hidden after two different reporters")
 	Net.call(A, "LeaveBoard")
 end)
 
@@ -348,10 +356,19 @@ check("versus: same level, countdown, first finisher wins", function()
 	Net.call(A, "LeaveBoard")
 end)
 
+check("weekly: scripted instant solve is not ranked", function()
+	Net.call(B, "StartWeekly")
+	solveCurrent(B)
+	local result = Net.last(B, "Result")
+	assert(result and result.mode == "weekly" and result.weeklyRejected, "rejected")
+	assert(DataService.get(B).weekly.bestTime == 0, "no record")
+end)
+
 check("weekly: no hints, record goes to the leaderboard", function()
 	Net.call(B, "StartWeekly")
 	Net.call(B, "RequestHint")
 	assert(Net.last(B, "Notify") == "err.hint_disabled")
+	PuzzleService.session(B).startedAt -= 60 -- 사람이 푼 것처럼 60초 전에 시작한 것으로
 	solveCurrent(B)
 	local result = Net.last(B, "Result")
 	assert(result and result.mode == "weekly" and result.weeklyImproved, "weekly result")
