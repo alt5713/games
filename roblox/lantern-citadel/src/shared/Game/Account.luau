@@ -84,6 +84,19 @@ function Account.ownsProductItem(profile: ProfileTemplate.Profile, productKey: s
 		and profile.cosmetics.owned[Cosmetics.id(product.category, product.cosmetic)] == true
 end
 
+-- 중간 보스(풍향계 기사) 처치. 반환: 처음 깼는지(보너스 불씨·외형은 처음 한 번만)
+function Account.onMidbossCleared(profile: ProfileTemplate.Profile, slot: ProfileTemplate.Slot): boolean
+	local first = not slot.midbossCleared
+	slot.midbossCleared = true
+	slot.midbossKills += 1
+	if first then
+		for _, item in Cosmetics.rewardsFor("midboss") do
+			profile.cosmetics.owned[Cosmetics.id(item.category, item.key)] = true
+		end
+	end
+	return first
+end
+
 -- 보스 처치. 반환: 처음 깼는지
 function Account.onBossCleared(profile: ProfileTemplate.Profile, slot: ProfileTemplate.Slot): boolean
 	local first = not slot.bossCleared

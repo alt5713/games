@@ -192,7 +192,7 @@ function CombatSim.fight(fighter, skill, enemy, options)
 			else MobBrain.step(brain, now, dt, target)
 		for _, e in events do
 			if e.kind == "telegraph" then
-				local hits = if isBoss then e.pattern.hits else defHits
+				local hits = if isBoss then e.pattern.hits else (e.attack and e.attack.hits or defHits)
 				planFor(skill, rng, fighter, hits, e.duration, now, plans)
 			elseif e.kind == "hit" then
 				local hit = e.hit

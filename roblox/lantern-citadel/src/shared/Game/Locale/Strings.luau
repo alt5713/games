@@ -124,10 +124,20 @@ local texts: { [string]: string } = {
 	["zone.stairs"] = "종탑 계단",
 	["zone.landing"] = "층계참",
 	["zone.arena"] = "태엽 홀",
+	["zone.cloister"] = "등나무 회랑",
+	["zone.antechamber"] = "태엽 홀 대기실",
 
 	["mob.straw_soldier"] = "허수아비 병사",
 	["mob.rust_pikeman"] = "녹슨 창병",
 	["mob.ember_moth"] = "불씨 나방",
+	["mob.weathervane_knight"] = "풍향계 기사",
+
+	["pattern.vane_slash"] = "바람개비 베기",
+	["pattern.gust_lunge"] = "돌풍 찌르기",
+	["pattern.whirl_gust"] = "회오리 바람",
+	["pattern.feather_volley"] = "깃털 화살",
+	["msg.midboss_first_clear"] = "풍향계 기사를 처음 쓰러뜨렸어요! 보너스 불씨 + 바람결 불꽃",
+	["msg.midboss_clear"] = "풍향계 기사가 다시 멈췄어요. 등불에서 쉬면 또 나타나요.",
 
 	-- 전투 효과 문구
 	["fx.dodge"] = "회피!",

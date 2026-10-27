@@ -5,6 +5,7 @@
 	버전 기록(이전 방법은 ProfileMigrations.steps):
 	  v1 프로토타입: 슬롯.lanternLit(등불 하나)
 	  v2 폴리싱    : 슬롯.litLanterns·lastLantern(등불 여러 개 + 재접속 시 마지막 등불), playSeconds, pvp
+	  v3 콘텐츠    : 슬롯.midbossCleared·midbossKills(등나무 회랑 중간 보스)
 ]]
 
 export type Shadow = {
@@ -22,6 +23,8 @@ export type Slot = {
 	shadow: Shadow?, -- 떨어뜨린 불씨 그림자
 	bossCleared: boolean,
 	bossKills: number,
+	midbossCleared: boolean, -- 풍향계 기사 첫 처치(보너스는 한 번만)
+	midbossKills: number,
 	deaths: number,
 	shortcutOpened: boolean,
 	litLanterns: { [string]: boolean }, -- 한 번이라도 켠 등불
@@ -58,7 +61,7 @@ export type Profile = {
 
 local ProfileTemplate = {}
 
-ProfileTemplate.VERSION = 2
+ProfileTemplate.VERSION = 3
 
 function ProfileTemplate.newSlot(): Slot
 	return {
@@ -68,6 +71,8 @@ function ProfileTemplate.newSlot(): Slot
 		shadow = nil,
 		bossCleared = false,
 		bossKills = 0,
+		midbossCleared = false,
+		midbossKills = 0,
 		deaths = 0,
 		shortcutOpened = false,
 		litLanterns = {},

@@ -4,6 +4,7 @@
 	  허수아비 병사 : 짚 색 몸통 + 나무 막대 팔 + 단추 눈
 	  녹슨 창병     : 녹슨 철 몸통 + 긴 창
 	  불씨 나방     : 작은 몸 + 주황 날개 두 장(날개를 흔든다)
+	  풍향계 기사   : 청회색 철 갑옷, 머리 위 화살표 풍향계, 긴 창 팔, 등 뒤 천 깃발(중간 보스)
 	  태엽 파수꾼   : 놋쇠 몸통, 등 뒤 큰 태엽, 진자 팔 두 개, 머리의 등불 눈, 2페이즈에 드러나는 별빛 핵
 	잔혹 표현 없음: 쓰러지면 불씨 조각으로 흩어지는 연출만 쓴다(Fx.burst).
 ]]
@@ -134,6 +135,68 @@ function Models.mob(kind: string, name: string): Model
 			CFrame.new(1.6, 1, -8.8),
 			Color3.fromRGB(170, 170, 180),
 			Enum.Material.Metal
+		)
+	elseif kind == "weathervane_knight" then
+		root(model, 8)
+		local steel = Color3.fromRGB(110, 130, 160)
+		attach(model, "Body", Vector3.new(3.4, 5, 2.2), CFrame.new(0, 0.6, 0), steel, Enum.Material.Metal)
+		attach(
+			model,
+			"Head",
+			Vector3.new(2.2, 2.2, 2.2),
+			CFrame.new(0, 4.3, 0),
+			steel,
+			Enum.Material.Metal,
+			Enum.PartType.Ball
+		)
+		attach(
+			model,
+			"Eye",
+			Vector3.new(1.4, 0.35, 0.2),
+			CFrame.new(0, 4.4, -1.1),
+			Color3.fromRGB(200, 235, 255),
+			Enum.Material.Neon
+		)
+		-- 머리 위 풍향계(화살표 + 꼬리 깃)
+		attach(
+			model,
+			"VanePole",
+			Vector3.new(0.25, 2, 0.25),
+			CFrame.new(0, 6.3, 0),
+			Color3.fromRGB(200, 170, 90),
+			Enum.Material.Metal
+		)
+		attach(
+			model,
+			"VaneArrow",
+			Vector3.new(0.3, 0.3, 3.2),
+			CFrame.new(0, 7.2, 0),
+			Color3.fromRGB(220, 190, 100),
+			Enum.Material.Metal
+		)
+		attach(
+			model,
+			"VaneTail",
+			Vector3.new(0.15, 1, 1),
+			CFrame.new(0, 7.2, 1.6),
+			Color3.fromRGB(220, 190, 100),
+			Enum.Material.Metal
+		)
+		attach(
+			model,
+			"Arm",
+			Vector3.new(0.45, 0.45, 9),
+			CFrame.new(2.1, 1.2, -3),
+			Color3.fromRGB(150, 120, 80),
+			Enum.Material.Wood
+		)
+		attach(
+			model,
+			"Banner",
+			Vector3.new(2.6, 3.4, 0.15),
+			CFrame.new(0, 1.2, 1.3),
+			Color3.fromRGB(150, 110, 200),
+			Enum.Material.Fabric
 		)
 	else
 		root(model, 2)

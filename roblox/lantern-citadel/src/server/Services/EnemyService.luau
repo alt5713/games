@@ -5,6 +5,9 @@
 	  - 판정: 서버가 몹 공격 도형 안의 플레이어를 찾아 CombatService.queueHit (구르기·패리·가드는 거기서)
 	  - 쓰러지면 불씨 조각으로 흩어지고, 최근 20초 안에 때린 플레이어에게 불씨를 준다.
 	  - 누가 등불에서 쉬면 싸우는 중이 아닌 몹은 처음 자리로 돌아온다(죽은 몹도 부활).
+	  - 중간 보스(풍향계 기사, def.miniBoss): 패턴 4개. 가까이서 싸우는 사람에게 예고 문구·"지금!" 신호(BossCue,
+	    fightId 없음)를 보내고, 모델 속성 LC_MiniBoss·LC_Engaged 로 HUD 가 체력 막대를 보여 준다.
+	    쉴 때마다 다시 나타나는 반복 등장 보스이며, 슬롯마다 첫 처치에만 보너스 불씨 + 외형(바람결 불꽃).
 	플레이어 공격 대상(TargetSource)으로 CombatService 에 등록된다.
 ]]
 
@@ -27,6 +30,7 @@ local Layout = require(Shared.Game.Layout)
 local MobBrain = require(Shared.Enemies.MobBrain)
 local MobDefs = require(Shared.Enemies.MobDefs)
 local Moves = require(Shared.Combat.Moves)
+local NetService = require(script.Parent.NetService)
 
 local EnemyService = {}
 
@@ -44,6 +48,7 @@ local REWARD_WINDOW = 20
 local HEIGHT_REACH = 6
 local IDLE_GLOW = Color3.fromRGB(255, 220, 140)
 local ATTACK_GLOW = Color3.fromRGB(255, 214, 70)
+local RED_GLOW = Color3.fromRGB(255, 70, 60)
 
 local function baseCFrame(entry: Entry): CFrame
 	local mob = entry.mob
@@ -66,6 +71,10 @@ local function place(entry: Entry, now: number)
 	end
 	Models.pose(entry.model, baseCFrame(entry), extra)
 	entry.model:SetAttribute("LC_HP", math.ceil(entry.mob.body.hp))
+	if entry.mob.def.miniBoss then
+		local s = entry.mob.state
+		entry.model:SetAttribute("LC_Engaged", s ~= "idle" and s ~= "dead" and s ~= "return")
+	end
 end
 
 local function setVisible(entry: Entry, visible: boolean)
@@ -89,18 +98,44 @@ local function playersNear(entry: Entry): { any }
 end
 
 local function reward(entry: Entry, now: number)
+	local def = entry.mob.def
 	for attacker, at in entry.mob.lastHitBy do
 		if typeof(attacker) == "Instance" and now - at <= REWARD_WINDOW then
 			local player = attacker :: Player
 			local profile = DataService.get(player)
 			if profile then
 				local slot = Account.activeSlot(profile)
-				local gained = Embers.gain(slot, entry.mob.def.embers)
+				local amount = def.embers
+				if def.miniBoss then
+					local first = Account.onMidbossCleared(profile, slot)
+					if first then
+						amount += def.firstClearEmbers or 0
+					end
+					NetService.notify(
+						player,
+						if first then "msg.midboss_first_clear" else "msg.midboss_clear"
+					)
+					Bus.midbossCleared:fire(player, first)
+				end
+				local gained = Embers.gain(slot, amount)
 				CombatService.fx(player, "embers", { amount = gained })
 				Bus.dirty:fire(player)
 			end
 		end
 	end
+end
+
+-- 중간 보스와 가까이 싸우는 사람들(예고 문구를 받을 사람)
+local function engagedPlayers(entry: Entry): { Player }
+	local list = {}
+	local mob = entry.mob
+	for _, target in CombatService.targets() do
+		local dx, dz = target.x - mob.x, target.z - mob.z
+		if dx * dx + dz * dz <= 40 * 40 then
+			table.insert(list, target.id)
+		end
+	end
+	return list
 end
 
 local function resolveMobHit(entry: Entry, event: MobBrain.Event, now: number)
@@ -110,24 +145,35 @@ local function resolveMobHit(entry: Entry, event: MobBrain.Event, now: number)
 	end
 	local mob = entry.mob
 	local mobY = Layout.floorY(mob.x, mob.z) + mob.def.hover
+	local origins: { { x: number, z: number } } = {}
+	if hit.origin == "marks" then
+		for _, mark in event.marks or {} do
+			table.insert(origins, mark)
+		end
+	else
+		table.insert(origins, { x = event.x or mob.x, z = event.z or mob.z })
+	end
 	for _, target in CombatService.targets() do
 		if math.abs(target.y - mobY) > HEIGHT_REACH + mob.def.hover then
 			continue
 		end
-		if
-			Geometry.contains(
-				hit.shape,
-				event.x or mob.x,
-				event.z or mob.z,
-				event.yaw or mob.yaw,
-				target.x,
-				target.z,
-				1.5
-			)
-		then
-			CombatService.queueHit(target.id, hit, mob.x, mob.z, now, function()
-				MobBrain.parried(mob, Clock.now())
-			end, mob.def.key)
+		for _, origin in origins do
+			if
+				Geometry.contains(
+					hit.shape,
+					origin.x,
+					origin.z,
+					event.yaw or mob.yaw,
+					target.x,
+					target.z,
+					1.5
+				)
+			then
+				CombatService.queueHit(target.id, hit, mob.x, mob.z, now, function()
+					MobBrain.parried(mob, Clock.now())
+				end, mob.def.key)
+				break
+			end
 		end
 	end
 end
@@ -136,16 +182,53 @@ local function handleEvents(entry: Entry, events: { MobBrain.Event }, now: numbe
 	local mob = entry.mob
 	for _, event in events do
 		if event.kind == "telegraph" then
-			Models.setGlow(entry.model, ATTACK_GLOW)
-			local hit = mob.def.attack.hits[1]
-			local base = Telegraph.base(mob.x, Layout.floorY(mob.x, mob.z), mob.z, mob.yaw)
-			Telegraph.draw(
-				hit.shape,
-				base,
-				mob.def.attack.color,
-				(event.duration or 0.5),
-				WorldService.folder("Telegraphs")
-			)
+			local attack = event.attack :: MobDefs.Attack
+			Models.setGlow(entry.model, if attack.color == "red" then RED_GLOW else ATTACK_GLOW)
+			local floorY = Layout.floorY(mob.x, mob.z)
+			local shown: { [any]: boolean } = {}
+			for _, hit in attack.hits do
+				if shown[hit.shape] then
+					continue
+				end
+				shown[hit.shape] = true
+				if hit.origin == "marks" then
+					for _, mark in event.marks or {} do
+						Telegraph.draw(
+							hit.shape,
+							Telegraph.base(mark.x, floorY, mark.z, 0),
+							attack.color,
+							(event.duration or 0.5),
+							WorldService.folder("Telegraphs")
+						)
+					end
+				else
+					Telegraph.draw(
+						hit.shape,
+						Telegraph.base(mob.x, floorY, mob.z, mob.yaw),
+						attack.color,
+						(event.duration or 0.5) + (if #attack.hits > 1 then attack.active else 0),
+						WorldService.folder("Telegraphs")
+					)
+				end
+			end
+			if mob.def.miniBoss then
+				NetService.fireList(engagedPlayers(entry), "BossCue", {
+					kind = "telegraph",
+					pattern = attack.key,
+					color = attack.color,
+					duration = event.duration,
+					mini = true,
+				})
+			end
+		elseif event.kind == "imminent" then
+			local attack = event.attack :: MobDefs.Attack
+			NetService.fireList(engagedPlayers(entry), "BossCue", {
+				kind = "imminent",
+				pattern = attack.key,
+				color = attack.color,
+				duration = event.duration,
+				mini = true,
+			})
 		elseif event.kind == "hit" then
 			resolveMobHit(entry, event, now)
 			Models.setGlow(entry.model, IDLE_GLOW)
@@ -187,6 +270,7 @@ function EnemyService.init()
 		model:SetAttribute("LC_Name", spawn.kind)
 		model:SetAttribute("LC_MaxHP", def.hp)
 		model:SetAttribute("LC_Targetable", true)
+		model:SetAttribute("LC_MiniBoss", def.miniBoss == true)
 		model.Parent = folder
 		local entry: Entry =
 			{ mob = mob, model = model, floorY = Layout.floorY(spawn.x, spawn.z), visible = true }

@@ -6,6 +6,7 @@
 	  pass:<key>     : 게임 패스 묶음
 	  product:<key>  : 개발자 상품 — 플레이어가 "이것"을 직접 골라 산다(상자·랜덤 없음)
 	  reward:boss    : 보스를 처음 쓰러뜨리면(판매하지 않음)
+	  reward:midboss : 중간 보스(풍향계 기사)를 처음 쓰러뜨리면(판매하지 않음)
 ]]
 
 export type Category = "weapon" | "lantern" | "cloak"
@@ -84,6 +85,13 @@ local list: { Cosmetic } = {
 		name = "장밋빛 불꽃",
 		color = { 255, 130, 180 },
 		source = "pass:lantern_skin_pack",
+	},
+	{
+		key = "wind_flame",
+		category = "lantern",
+		name = "바람결 불꽃",
+		color = { 200, 235, 255 },
+		source = "reward:midboss",
 	},
 	{
 		key = "aurora_flame",
@@ -176,15 +184,24 @@ function Cosmetics.owns(
 	return owned[id(category, key)] == true
 end
 
--- 보스 첫 처치 보상 목록
-function Cosmetics.bossRewards(): { Cosmetic }
+-- 첫 처치 보상 목록(source = "reward:<kind>")
+function Cosmetics.rewardsFor(kind: string): { Cosmetic }
 	local result = {}
 	for _, item in list do
-		if item.source == "reward:boss" then
+		if item.source == "reward:" .. kind then
 			table.insert(result, item)
 		end
 	end
 	return result
+end
+
+function Cosmetics.bossRewards(): { Cosmetic }
+	return Cosmetics.rewardsFor("boss")
+end
+
+-- 판매하지 않는 보상 외형인가
+function Cosmetics.isReward(item: Cosmetic): boolean
+	return item.source:sub(1, 7) == "reward:"
 end
 
 return table.freeze(Cosmetics)

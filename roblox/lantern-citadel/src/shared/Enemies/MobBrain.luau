@@ -1,27 +1,35 @@
 --!strict
 --[[
 	잡몹 상태 머신(서버 권한, 헤드리스 테스트 대상). 위치·방향은 여기서 갖고 있다.
-	idle ─(어그로 범위 안)→ chase ─(공격 거리)→ windup → active → recover → chase
+	idle ─(어그로 범위 안)→ chase ─(고른 공격의 거리 안)→ windup → active → recover → chase
+	  공격이 여러 개면(중간 보스) 거리·쿨다운·가중치로 고르고, 같은 공격 연속은 가중치 1/3.
+	  "marks" 판정(깃털 화살 등)은 예고 순간의 대상 위치에 떨어진다. 중간 보스는 판정 직전 imminent 를 보낸다.
 	  집에서 leashRange 보다 멀어지면 return(집으로 걸어가며 체력 회복, 무적)
 	  강인도 붕괴·쳐내기 → stagger(다음 한 번 치명타) / 체력 0 → dead(등불에서 쉬면 부활)
 ]]
 
+local BossDefs = require(script.Parent.BossDefs)
 local Damage = require(script.Parent.Parent.Combat.Damage)
 local Geometry = require(script.Parent.Parent.Combat.Geometry)
+local Hash = require(script.Parent.Parent.Engine.Util.Hash)
 local MobDefs = require(script.Parent.MobDefs)
 
 export type State = "idle" | "chase" | "windup" | "active" | "recover" | "stagger" | "return" | "dead"
 
 export type Target = { id: any, x: number, z: number, alive: boolean }
 
+export type Mark = { x: number, z: number }
+
 export type Event = {
 	kind: string,
+	attack: MobDefs.Attack?,
 	hit: any?,
 	index: number?,
 	duration: number?,
 	x: number?,
 	z: number?,
 	yaw: number?,
+	marks: { Mark }?,
 }
 
 -- 몹이 벽을 뚫고 다니지 않도록 머무는 방(축 정렬 사각형)
@@ -46,6 +54,12 @@ export type Mob = {
 	events: { Event },
 	deadAt: number,
 	lastHitBy: { [any]: number },
+	attack: MobDefs.Attack?, -- 지금 쓰는 공격
+	lastAttack: string?,
+	cooldowns: { [string]: number },
+	marks: { Mark },
+	rng: Hash.Rng,
+	imminentSent: boolean,
 }
 
 local TURN_SPEED = math.rad(240)
@@ -89,7 +103,34 @@ function MobBrain.new(
 		events = {},
 		deadAt = -math.huge,
 		lastHitBy = {},
+		attack = nil,
+		lastAttack = nil,
+		cooldowns = {},
+		marks = {},
+		rng = Hash.rng(Hash.string("mob-" .. id)),
+		imminentSent = false,
 	}
+end
+
+-- 지금 거리에서 쓸 수 있는 공격을 고른다(없으면 nil)
+function MobBrain.chooseAttack(self: Mob, dist: number, now: number): MobDefs.Attack?
+	local candidates: { MobDefs.Attack } = {}
+	local weights: { number } = {}
+	for _, attack in self.def.attacks do
+		local ready = (self.cooldowns[attack.key] or -math.huge) <= now
+		if ready and dist >= attack.minRange and dist <= attack.maxRange then
+			table.insert(candidates, attack)
+			table.insert(weights, if attack.key == self.lastAttack then attack.weight / 3 else attack.weight)
+		end
+	end
+	if #candidates == 0 then
+		return nil
+	end
+	if #candidates == 1 then
+		return candidates[1]
+	end
+	local index = Hash.weighted(self.rng, weights)
+	return if index then candidates[index] else nil
 end
 
 local function turnToward(self: Mob, tx: number, tz: number, dt: number)
@@ -178,31 +219,55 @@ function MobBrain.step(self: Mob, now: number, dt: number, targets: { Target }):
 			local dist = Geometry.distance(self.x, self.z, t.x, t.z)
 			-- 공격은 대상을 거의 바라볼 때만 시작한다(등 뒤로 휘두르지 않게)
 			local facing = Geometry.angleFrom(self.yaw, t.x - self.x, t.z - self.z) <= 35
-			if dist <= def.attackRange and facing then
+			local attack = if facing then MobBrain.chooseAttack(self, dist, now) else nil
+			if attack then
 				self.hitIndex = 1
-				enter(self, "windup", now, def.attack.windup)
+				self.attack = attack
+				self.lastAttack = attack.key
+				self.cooldowns[attack.key] = now + attack.cooldown
+				self.imminentSent = false
+				local marks: { Mark } = {}
+				for _, hit in attack.hits do
+					if hit.origin == "marks" then
+						for _, other in targets do
+							if other.alive then
+								table.insert(marks, { x = other.x, z = other.z })
+							end
+						end
+						break
+					end
+				end
+				self.marks = marks
+				enter(self, "windup", now, attack.windup)
 				push(self, {
 					kind = "telegraph",
-					duration = def.attack.windup,
+					attack = attack,
+					duration = attack.windup,
 					x = self.x,
 					z = self.z,
 					yaw = self.yaw,
+					marks = marks,
 				})
 			else
 				moveToward(self, t.x, t.z, def.speed, dt, def.keepDistance)
 			end
 		end
 	elseif state == "windup" then
+		local attack = self.attack :: MobDefs.Attack
 		local target = findTarget(self, targets, def.leashRange)
 		local elapsed = now - self.stateStart
-		if target and elapsed <= def.attack.windup * def.attack.trackUntil then
+		if target and elapsed <= attack.windup * attack.trackUntil then
 			turnToward(self, target.x, target.z, dt)
 		end
+		if def.miniBoss and not self.imminentSent and now >= self.stateEnd - BossDefs.IMMINENT_CUE then
+			self.imminentSent = true
+			push(self, { kind = "imminent", attack = attack, duration = math.max(0, self.stateEnd - now) })
+		end
 		if now >= self.stateEnd then
-			enter(self, "active", now, def.attack.active)
+			enter(self, "active", now, attack.active)
 		end
 	elseif state == "active" then
-		local attack = def.attack
+		local attack = self.attack :: MobDefs.Attack
 		if attack.dashSpeed then
 			local fx, fz = Geometry.forward(self.yaw)
 			self.x += fx * attack.dashSpeed * dt
@@ -213,11 +278,13 @@ function MobBrain.step(self: Mob, now: number, dt: number, targets: { Target }):
 		while self.hitIndex <= #attack.hits and attack.hits[self.hitIndex].at <= elapsed do
 			push(self, {
 				kind = "hit",
+				attack = attack,
 				hit = attack.hits[self.hitIndex],
 				index = self.hitIndex,
 				x = self.x,
 				z = self.z,
 				yaw = self.yaw,
+				marks = self.marks,
 			})
 			self.hitIndex += 1
 		end
@@ -299,6 +366,9 @@ function MobBrain.reset(self: Mob, now: number, force: boolean?): boolean
 	self.targetId = nil
 	self.lastHitBy = {}
 	self.events = {}
+	self.attack = nil
+	self.cooldowns = {}
+	self.marks = {}
 	enter(self, "idle", now, 0)
 	return true
 end

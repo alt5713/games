@@ -14,8 +14,8 @@ return table.freeze({
 	BASE_STAMINA = 100,
 	STAMINA_PER_LEVEL = 3,
 	MAX_LEVEL = 10,
-	LEVEL_COST_BASE = 50,
-	LEVEL_COST_STEP = 25,
+	LEVEL_COST_BASE = 60,
+	LEVEL_COST_STEP = 40,
 
 	-- 스태미나
 	STAMINA_REGEN = 38, -- 초당

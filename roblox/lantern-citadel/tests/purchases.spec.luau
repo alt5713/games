@@ -157,8 +157,18 @@ return function()
 			end
 		end)
 
-		it("boss reward cosmetics are not sold", function()
-			for _, item in Cosmetics.bossRewards() do
+		it("boss and mid-boss reward cosmetics are not sold", function()
+			local rewards = 0
+			for _, item in Cosmetics.list do
+				if Cosmetics.isReward(item) then
+					rewards += 1
+				end
+			end
+			expect(rewards >= 2).to.equal(true)
+			for _, item in Cosmetics.list do
+				if not Cosmetics.isReward(item) then
+					continue
+				end
 				for _, product in Monetization.products do
 					expect(product.cosmetic == item.key and product.category == item.category).to.equal(false)
 				end

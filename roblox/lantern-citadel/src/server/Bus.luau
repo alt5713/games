@@ -12,6 +12,7 @@
 	  rested(player)                   : 등불에서 쉼(잡몹 재등장)
 	  bossRun(player, tenths, day)     : 순위에 올릴 수 있는 혼자 깬 기록
 	  partyChanged()                   : 협동 표식·파티가 바뀜
+	  midbossCleared(player, first)    : 중간 보스를 쓰러뜨림(분석 이벤트)
 ]]
 
 export type Signal = {
@@ -51,5 +52,6 @@ return {
 	rested = newSignal(),
 	bossRun = newSignal(),
 	partyChanged = newSignal(),
+	midbossCleared = newSignal(),
 	newSignal = newSignal,
 }

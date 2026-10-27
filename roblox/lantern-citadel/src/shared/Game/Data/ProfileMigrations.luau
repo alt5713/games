@@ -1,7 +1,7 @@
 --!strict
 --[[
 	프로필 버전 이전 + 로드 시 무결성 보정(빠진 필드는 기본값, 이상한 숫자는 0, 모르는 꾸미기는 기본값).
-	steps[v] : v → v+1. 0 → 1(버전 필드가 없던 데이터), 1 → 2(등불 여러 개·마지막 등불·플레이 시간·PvP).
+	steps[v] : v → v+1. 0 → 1(버전 필드가 없던 데이터), 1 → 2(등불 여러 개·마지막 등불·플레이 시간·PvP), 2 → 3(중간 보스 기록).
 	저장된 버전이 코드보다 새로우면 error → SessionStore 가 로드를 거부하고 잠금을 푼다(롤백 서버 보호).
 	오래된 불씨 그림자는 여기서 맡긴 불씨로 돌린다(Embers.expire).
 ]]
@@ -33,6 +33,17 @@ local steps: { [number]: (any) -> () } = {
 		end
 		data.playSeconds = 0
 		data.pvp = { enabled = false, wins = 0, losses = 0 }
+	end,
+	[2] = function(data)
+		-- 중간 보스(풍향계 기사)는 v3 에서 생겼다. 예전 슬롯은 아직 안 깬 것으로 시작한다.
+		if type(data.slots) == "table" then
+			for _, slot in data.slots do
+				if type(slot) == "table" then
+					slot.midbossCleared = false
+					slot.midbossKills = 0
+				end
+			end
+		end
 	end,
 }
 
@@ -67,6 +78,8 @@ local function cleanSlot(raw: any, now: number?): ProfileTemplate.Slot
 	slot.embers = count(slot.embers)
 	slot.banked = count(slot.banked)
 	slot.bossKills = count(slot.bossKills)
+	slot.midbossKills = count(slot.midbossKills)
+	slot.midbossCleared = slot.midbossCleared == true
 	slot.deaths = count(slot.deaths)
 	slot.createdAt = count(slot.createdAt, 2 ^ 40)
 	slot.bossCleared = slot.bossCleared == true

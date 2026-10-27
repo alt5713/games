@@ -230,12 +230,12 @@ function Report.markdown(runs: number): string
 		)
 	)
 	line("")
-	line("| 실력 | 레벨 1 | 레벨 3 | 레벨 5 | 이긴 판 평균 시간 |")
+	line("| 실력 | 레벨 1 | 레벨 4 | 레벨 6 | 레벨 1 이긴 판 평균 시간 |")
 	line("|---|---|---|---|---|")
 	for _, key in { "novice", "average", "skilled" } do
 		local s1 = CombatSim.bossStats(key, 1, runs)
-		local s3 = CombatSim.bossStats(key, 3, runs)
-		local s5 = CombatSim.bossStats(key, 5, runs)
+		local s3 = CombatSim.bossStats(key, 4, runs)
+		local s5 = CombatSim.bossStats(key, 6, runs)
 		line(
 			("| %s | %s | %s | %s | %.0f초 |"):format(
 				CombatSim.profiles[key].label,
@@ -282,6 +282,9 @@ function Report.markdown(runs: number): string
 	line("|---|---|---|---|")
 	local names = {
 		{ "lantern:gate_lantern", "첫 등불" },
+		{ "lantern:cloister_lantern", "등나무 회랑 등불" },
+		{ "midboss_clear", "풍향계 기사 첫 처치" },
+		{ "lantern:ante_lantern", "대기실 등불(보스 앞)" },
 		{ "first_kill", "첫 처치" },
 		{ "first_shadow_recovered", "첫 불씨 그림자 회수" },
 		{ "first_level_up", "첫 강해지기" },

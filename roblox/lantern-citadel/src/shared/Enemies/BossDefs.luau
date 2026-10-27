@@ -327,7 +327,7 @@ local transitionPulse: Hit = {
 
 return table.freeze({
 	KEY = "clockwork_warden",
-	MAX_HP = 1000,
+	MAX_HP = 1200,
 	MAX_POISE = 90,
 	POISE_REGEN_DELAY = 4,
 	MOVE_SPEED = { 10, 13 },

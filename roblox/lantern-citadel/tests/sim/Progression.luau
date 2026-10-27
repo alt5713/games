@@ -35,19 +35,19 @@ end
 ]]
 function Progression.route(): { any }
 	local list = {}
-	local function add(kind, id, x, z, zone)
-		table.insert(list, { kind = kind, id = id, x = x, z = z, zone = zone })
+	local function add(kind, id, x, z, zone, branch)
+		table.insert(list, { kind = kind, id = id, x = x, z = z, zone = zone, branch = branch })
 	end
 	local spawn = Layout.lantern.respawn
 	add("point", "spawn", spawn.x, spawn.z, "zone.courtyard")
 	for _, step in Layout.route do
 		if step.kind == "lantern" then
 			local spot = Layout.lanternById[step.id]
-			add("lantern", step.id, spot.x, spot.z, spot.zone)
+			add("lantern", step.id, spot.x, spot.z, spot.zone, step.branch)
 		elseif step.kind == "mob" then
 			for _, m in Layout.mobs do
 				if m.id == step.id then
-					add("mob", m.id, m.x, m.z, step.zone)
+					add("mob", m.id, m.x, m.z, step.zone, step.branch)
 				end
 			end
 		elseif step.kind == "door" then
@@ -165,7 +165,16 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 			fighter.stateStart, fighter.stateEnd = t, t
 			if r.won then
 				deadMobs[step.id] = true
-				Embers.gain(slot, MobDefs.byKey[kind].embers)
+				local def = MobDefs.byKey[kind]
+				local amount = def.embers
+				if def.miniBoss then
+					if not slot.midbossCleared then
+						amount += def.firstClearEmbers or 0
+						mark("midboss_clear")
+					end
+					slot.midbossCleared = true
+				end
+				Embers.gain(slot, amount)
 				mark("first_kill")
 			else
 				died = true
@@ -204,6 +213,13 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 			end
 			tick(Tuning.RESPAWN_DELAY)
 			index = lanternIndex
+			-- 옆길 등불에서 깨어났는데 쓰러진 곳이 옆길 너머면, 옆길(잡몹·중간 보스)을 다시 지나지 않는다
+			local branch = route[lanternIndex].branch
+			if branch and not step.branch then
+				while route[index + 1] and route[index + 1].branch == branch do
+					index += 1
+				end
+			end
 			Lantern.respawn(slot, fighter, t)
 			-- 강해지기 비용이 모였으면 쉬고 올린다(잡몹도 돌아옴)
 			if Embers.total(slot) >= Lantern.levelCost(slot.level) and slot.level < Tuning.MAX_LEVEL then
@@ -218,6 +234,12 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 			tick(walkSeconds(back, skill))
 			index = lanternIndex
 			restAt(route[lanternIndex].id)
+			local branch = route[lanternIndex].branch
+			if branch and not step.branch then
+				while route[index + 1] and route[index + 1].branch == branch do
+					index += 1
+				end
+			end
 		end
 	end
 	while nextMinute <= limit do

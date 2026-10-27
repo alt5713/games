@@ -6,7 +6,8 @@
 	  성문 안뜰(등불) ─ 무너진 회랑(허수아비 병사·녹슨 창병) ─ 종탑 계단(불씨 나방)
 	        │                         └─ 옆 통로 ─ [지름길 문: 안쪽에서만 열림]
 	        └──────────── 지름길 통로 ───────────────┘
-	  계단 위 층계참(녹슨 창병) ─ 태엽 문 ─ 대기실 ─ 빛의 장막 ─ 태엽 홀(보스 아레나)
+	  계단 위 층계참(녹슨 창병) ─ 태엽 문 ─ 대기실(등불) ─ 빛의 장막 ─ 태엽 홀(보스 아레나)
+	  (폴리싱 Phase 4) 안뜰 서쪽 ─ 등나무 회랑(등불 · 잡몹 2 · 중간 보스 풍향계 기사)
 
 	좌표: +Z 가 성채 안쪽. 바닥 높이 y. 단위 스터드.
 ]]
@@ -40,6 +41,9 @@ Layout.shortcut = { minX = 20, maxX = 30, minZ = 32, maxZ = STAIRS_START_Z }
 Layout.stairs = { minX = -8, maxX = 8, minZ = STAIRS_START_Z, maxZ = STAIRS_END_Z }
 Layout.landing = { minX = -14, maxX = 14, minZ = STAIRS_END_Z, maxZ = 172 }
 Layout.antechamber = { minX = -12, maxX = 12, minZ = 172, maxZ = 192 }
+-- 등나무 회랑(안뜰 서쪽 문으로 들어감)
+Layout.cloisterPassage = { minX = -40, maxX = -32, minZ = -5, maxZ = 5 }
+Layout.cloister = { minX = -96, maxX = -40, minZ = -24, maxZ = 24 }
 Layout.bridge = { minX = -6, maxX = 6, minZ = 192, maxZ = 198 }
 
 Layout.STAIR_STEPS = 20
@@ -54,6 +58,24 @@ Layout.lanterns = {
 		respawn = { x = 0, y = 0, z = -8 },
 		zone = "zone.courtyard",
 		order = 1,
+	},
+	{
+		id = "cloister_lantern",
+		x = -48,
+		y = 0,
+		z = -16,
+		respawn = { x = -48, y = 0, z = -10 },
+		zone = "zone.cloister",
+		order = 2,
+	},
+	{
+		id = "ante_lantern",
+		x = -6,
+		y = UPPER_Y,
+		z = 186,
+		respawn = { x = -2, y = UPPER_Y, z = 188 },
+		zone = "zone.antechamber",
+		order = 3,
 	},
 } :: { LanternSpot }
 Layout.DEFAULT_LANTERN = "gate_lantern"
@@ -89,6 +111,8 @@ Layout.bossHome = { x = 0, z = 246, yaw = 0 }
 local corridorRoom: Box = { minX = -8, maxX = 8, minZ = 34, maxZ = 110 }
 local stairRoom: Box = { minX = -7, maxX = 7, minZ = 113, maxZ = 168 }
 local landingRoom: Box = { minX = -13, maxX = 13, minZ = 153, maxZ = 171 }
+local cloisterFront: Box = { minX = -76, maxX = -52, minZ = -22, maxZ = 22 }
+local cloisterGarden: Box = { minX = -94, maxX = -60, minZ = -22, maxZ = 22 }
 
 Layout.mobs = {
 	{ id = "m1", kind = "straw_soldier", x = -3, z = 52, yaw = 0, bounds = corridorRoom },
@@ -97,12 +121,21 @@ Layout.mobs = {
 	{ id = "m4", kind = "ember_moth", x = -3, z = 126, yaw = 0, bounds = stairRoom },
 	{ id = "m5", kind = "ember_moth", x = 3, z = 142, yaw = 0, bounds = stairRoom },
 	{ id = "m6", kind = "rust_pikeman", x = 6, z = 164, yaw = 0, bounds = landingRoom },
+	{ id = "m7", kind = "straw_soldier", x = -64, z = 12, yaw = math.pi / 2, bounds = cloisterFront },
+	{ id = "m8", kind = "rust_pikeman", x = -64, z = -12, yaw = math.pi / 2, bounds = cloisterFront },
+	-- 반복 등장 중간 보스: 등불에서 쉴 때마다 다시 나타난다
+	{ id = "mb1", kind = "weathervane_knight", x = -84, z = 0, yaw = math.pi / 2, bounds = cloisterGarden },
 } :: { Spawn }
 
 -- 처음 플레이할 때 지나가는 순서(구역 이름·분석 이벤트·진행 시뮬레이션이 같이 쓴다)
-export type RouteStep = { kind: string, id: string, zone: string?, x: number?, z: number? }
+-- branch: 옆길(등나무 회랑). 그 뒤 구간에서 쓰러져 옆길 등불에서 깨어나면 옆길을 다시 지나지 않는다.
+export type RouteStep = { kind: string, id: string, zone: string?, x: number?, z: number?, branch: string? }
 Layout.route = {
 	{ kind = "lantern", id = "gate_lantern" },
+	{ kind = "lantern", id = "cloister_lantern", branch = "cloister" },
+	{ kind = "mob", id = "m7", zone = "zone.cloister", branch = "cloister" },
+	{ kind = "mob", id = "m8", zone = "zone.cloister", branch = "cloister" },
+	{ kind = "mob", id = "mb1", zone = "zone.cloister", branch = "cloister" },
 	{ kind = "mob", id = "m1", zone = "zone.corridor" },
 	{ kind = "mob", id = "m2", zone = "zone.corridor" },
 	{ kind = "mob", id = "m3", zone = "zone.corridor" },
@@ -110,6 +143,7 @@ Layout.route = {
 	{ kind = "mob", id = "m5", zone = "zone.stairs" },
 	{ kind = "mob", id = "m6", zone = "zone.landing" },
 	{ kind = "door", id = "clock_door", zone = "zone.landing", x = 0, z = 172 },
+	{ kind = "lantern", id = "ante_lantern" },
 	{ kind = "boss", id = "boss", zone = "zone.arena" },
 } :: { RouteStep }
 

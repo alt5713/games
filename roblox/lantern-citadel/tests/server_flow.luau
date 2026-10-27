@@ -371,9 +371,15 @@ check("profiles load with a session lock and characters spawn", function()
 	assert(A.Character:FindFirstChild("LC_Gear"), "avatar gear")
 end)
 
-check("world: castle segment, one lantern, door, shortcut, arena", function()
+check("world: castle segment, three lanterns, cloister, door, shortcut, duel ring, arena", function()
 	local citadel = realWorkspace:FindFirstChild("Citadel")
 	assert(citadel:FindFirstChild("GateLantern"), "lantern")
+	assert(
+		citadel:FindFirstChild("CloisterLantern") and citadel:FindFirstChild("AnteLantern"),
+		"new lanterns"
+	)
+	assert(citadel:FindFirstChild("CloisterFloor") and citadel:FindFirstChild("GardenDais"), "cloister zone")
+	assert(citadel:FindFirstChild("DuelRing"), "duel ring")
 	assert(citadel:FindFirstChild("Step20"), "stairs")
 	assert(citadel:FindFirstChild("ClockDoor"), "door")
 	assert(citadel:FindFirstChild("ShortcutGate"), "shortcut gate")
@@ -979,6 +985,60 @@ check("duel: off by default, new players protected, consent + ring only, nobody 
 	Net.call(A, "Action", "light")
 	stepFor(0.6)
 	assert(fighter(C).hp == hp1, "no damage after the duel")
+end)
+
+check("cloister: new lantern, repeating mid-boss with HUD cues, first-clear bonus only once", function()
+	local spot = Layout.lanternById.cloister_lantern
+	assert(realWorkspace.Citadel:FindFirstChild("CloisterLantern"), "cloister lantern model")
+	assert(realWorkspace.Citadel:FindFirstChild("AnteLantern"), "antechamber lantern model")
+	place(A, spot.x, spot.z + 4, spot.x, spot.z)
+	fighter(A).lastHurtAt = -math.huge
+	prompt("lantern:cloister_lantern").fire(A)
+	assert(slot(A).lastLantern == "cloister_lantern" and slot(A).litLanterns.cloister_lantern, "rested here")
+	local entry = mob("mb1")
+	local knight = entry.mob
+	assert(entry.model:GetAttribute("LC_MiniBoss") == true, "mini boss attribute")
+	local function kill()
+		local mark = Net.mark()
+		local budget = 0
+		while knight.state ~= "dead" and budget < 90 do
+			local f = fighter(A)
+			f.hp = f.maxHp
+			f.stamina.value = f.stamina.max
+			place(A, knight.x, knight.z + 4, knight.x, knight.z)
+			Net.call(A, "Action", "light")
+			stepFor(0.4)
+			budget += 0.4
+		end
+		assert(knight.state == "dead", "knight defeated")
+		return mark
+	end
+	local before = slot(A).embers + slot(A).banked
+	local mark = kill()
+	local telegraphs = 0
+	for _, args in Net.since(mark, A, "BossCue") do
+		if args[1].kind == "telegraph" and args[1].mini then
+			telegraphs += 1
+		end
+	end
+	assert(telegraphs >= 1, "mid-boss telegraph shown on the HUD")
+	assert(slot(A).midbossCleared and slot(A).midbossKills == 1, "first clear recorded")
+	assert(Data.get(A).cosmetics.owned["lantern:wind_flame"], "reward flame")
+	local MobDefs = virtualRequire(Shared.Enemies.MobDefs)
+	local def = MobDefs.byKey.weathervane_knight
+	assert(slot(A).embers + slot(A).banked - before == def.embers + def.firstClearEmbers, "first clear bonus")
+	-- 쉬면 다시 나타나고, 두 번째부터는 보너스가 없다
+	place(A, spot.x, spot.z + 4, spot.x, spot.z)
+	fighter(A).lastHurtAt = -math.huge
+	stepFor(0.2)
+	prompt("lantern:cloister_lantern").fire(A)
+	stepFor(0.1)
+	assert(knight.state ~= "dead" and knight.body.hp == def.hp, "knight is back after a rest")
+	local before2 = slot(A).embers + slot(A).banked
+	kill()
+	assert(slot(A).midbossKills == 2, "second kill counted")
+	assert(slot(A).embers + slot(A).banked - before2 == def.embers, "no bonus the second time")
+	assert(Net.last(A, "Notify") == "msg.midboss_clear", "repeat clear message")
 end)
 
 check("leaving saves and releases the session lock", function()

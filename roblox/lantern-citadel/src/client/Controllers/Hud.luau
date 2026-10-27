@@ -196,6 +196,26 @@ local function bossModel(): Model?
 	return if model and model:IsA("Model") then model else nil
 end
 
+-- 가까이서 싸우는 중간 보스(풍향계 기사)
+local function engagedMiniBoss(): Model?
+	local root = workspace:FindFirstChild("Citadel")
+	local folder = root and root:FindFirstChild("Enemies")
+	local char = player.Character
+	local me = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if folder == nil or me == nil then
+		return nil
+	end
+	for _, model in folder:GetChildren() do
+		if model:IsA("Model") and model:GetAttribute("LC_MiniBoss") and model:GetAttribute("LC_Engaged") then
+			local pivot = model:GetPivot().Position
+			if (pivot - me.Position).Magnitude < 50 then
+				return model
+			end
+		end
+	end
+	return nil
+end
+
 local function refresh()
 	local hp = (player:GetAttribute("LC_HP") :: number?) or 0
 	local maxHp = (player:GetAttribute("LC_MaxHP") :: number?) or 1
@@ -223,7 +243,20 @@ local function refresh()
 		)
 		bossBar.fill.BackgroundColor3 = if phase >= 2 then Theme.RED else Theme.BOSS
 	else
-		bossFrame.Visible = false
+		local mini = engagedMiniBoss()
+		if mini then
+			bossFrame.Visible = true
+			bossName.Text = Strings.get("mob." .. tostring(mini:GetAttribute("LC_Name")))
+			setBar(
+				bossBar,
+				(mini:GetAttribute("LC_HP") :: number?) or 0,
+				(mini:GetAttribute("LC_MaxHP") :: number?) or 1,
+				""
+			)
+			bossBar.fill.BackgroundColor3 = Theme.BLUE
+		else
+			bossFrame.Visible = false
+		end
 	end
 end
 

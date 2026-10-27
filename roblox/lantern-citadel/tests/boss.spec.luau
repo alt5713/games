@@ -378,11 +378,14 @@ return function()
 			expect(MobBrain.reset(mob, 2, true)).to.equal(true)
 		end)
 
-		it("all three mob types exist with distinct attacks", function()
-			expect(#MobDefs.list).to.equal(3)
+		it("three mob types and one mid-boss exist with distinct attacks", function()
+			expect(#MobDefs.list).to.equal(4)
 			local keys = {}
 			for _, def in MobDefs.list do
-				keys[def.attack.key] = true
+				for _, attack in def.attacks do
+					expect(keys[attack.key]).to.equal(nil)
+					keys[attack.key] = true
+				end
 			end
 			expect(keys.straw_swing and keys.pike_thrust and keys.moth_dive).to.equal(true)
 		end)

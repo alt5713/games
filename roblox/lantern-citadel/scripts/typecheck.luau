@@ -93,4 +93,6 @@ if output ~= "" then
 	print(output)
 end
 print(("typechecked %d shared modules (strict)"):format(#files))
-process.exit(if result.ok then 0 else 1)
+-- luau-analyze 는 일부 타입 오류를 경고(W0)로만 내고 0 으로 끝나므로 출력도 본다
+local failed = not result.ok or output:find("TypeError") ~= nil or output:find("SyntaxError") ~= nil
+process.exit(if failed then 1 else 0)

@@ -87,7 +87,10 @@ local function buildCourtyard()
 	floor("CourtyardFloor", Layout.courtyard, 0)
 	local c = Layout.courtyard
 	wall("CourtyardWallS", c.minX - 1, c.maxX + 1, c.minZ - 1, c.minZ, 0)
-	wall("CourtyardWallW", c.minX - 1, c.minX, c.minZ, c.maxZ, 0)
+	-- 서쪽 벽: 등나무 회랑 입구를 비운다
+	local p = Layout.cloisterPassage
+	wall("CourtyardWallW1", c.minX - 1, c.minX, c.minZ, p.minZ, 0)
+	wall("CourtyardWallW2", c.minX - 1, c.minX, p.maxZ, c.maxZ, 0)
 	wall("CourtyardWallE", c.maxX, c.maxX + 1, c.minZ, c.maxZ, 0)
 	-- 북쪽 벽: 회랑(-9..9)과 지름길(20..30) 입구를 비운다
 	wall("CourtyardWallN1", c.minX - 1, Layout.corridor.minX, c.maxZ, c.maxZ + 1, 0)
@@ -219,6 +222,58 @@ local function buildDuelRing()
 		})
 	end
 	Build.billboard(disc, "결투장", Color3.fromRGB(200, 220, 255), 4)
+end
+
+-- 등나무 회랑(폴리싱 Phase 4): 안뜰 서쪽. 앞뜰(잡몹 2) → 정원(중간 보스 풍향계 기사). 입구에 등불.
+local WISTERIA = Color3.fromRGB(170, 130, 220)
+local function buildCloister()
+	local p = Layout.cloisterPassage
+	floor("CloisterPassageFloor", p, 0)
+	wall("CloisterPassageWallS", p.minX, p.maxX, p.minZ - 1, p.minZ, 0)
+	wall("CloisterPassageWallN", p.minX, p.maxX, p.maxZ, p.maxZ + 1, 0)
+	local c = Layout.cloister
+	floor("CloisterFloor", c, 0)
+	wall("CloisterWallS", c.minX - 1, c.maxX + 1, c.minZ - 1, c.minZ, 0)
+	wall("CloisterWallN", c.minX - 1, c.maxX + 1, c.maxZ, c.maxZ + 1, 0)
+	wall("CloisterWallW", c.minX - 1, c.minX, c.minZ, c.maxZ, 0)
+	wall("CloisterWallE1", c.maxX, c.maxX + 1, c.minZ, p.minZ, 0)
+	wall("CloisterWallE2", c.maxX, c.maxX + 1, p.maxZ, c.maxZ, 0)
+	-- 기둥과 등나무 꽃(둥근 보라 덩어리) — 길잡이 겸 엄폐물
+	for i = 0, 5 do
+		local x = c.minX + 10 + i * 8
+		for _, z in { c.minZ + 4, c.maxZ - 4 } do
+			Build.part({
+				Name = ("CloisterPillar%d_%d"):format(i, z),
+				Size = Vector3.new(2, 12, 2),
+				CFrame = CFrame.new(x, 6, z),
+				Color = STONE,
+				Material = Enum.Material.Slate,
+				Parent = root,
+			})
+			Build.part({
+				Name = ("Wisteria%d_%d"):format(i, z),
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(4, 3, 4),
+				CFrame = CFrame.new(x, 12.5, z),
+				Color = WISTERIA,
+				Material = Enum.Material.Neon,
+				Transparency = 0.25,
+				CanCollide = false,
+				Parent = root,
+			})
+		end
+	end
+	-- 정원 가운데 낮은 원형 단(중간 보스 자리)
+	Build.part({
+		Name = "GardenDais",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 22, 22),
+		CFrame = CFrame.new(-84, 0.2, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(130, 150, 120),
+		Material = Enum.Material.Grass,
+		CanCollide = false,
+		Parent = root,
+	})
 end
 
 local function buildCorridor()
@@ -484,6 +539,7 @@ function WorldService.init()
 	end
 	buildRankingBoard()
 	buildDuelRing()
+	buildCloister()
 	buildCorridor()
 	buildStairs()
 	buildAntechamberAndArena()
