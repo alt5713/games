@@ -13,6 +13,16 @@
 
 export type Box = { minX: number, maxX: number, minZ: number, maxZ: number }
 export type Spawn = { id: string, kind: string, x: number, z: number, yaw: number, bounds: Box }
+export type Point = { x: number, y: number, z: number }
+export type LanternSpot = {
+	id: string,
+	x: number,
+	y: number,
+	z: number,
+	respawn: Point, -- 쓰러지거나 다시 접속하면 깨어나는 자리
+	zone: string, -- 화면에 보일 구역 이름 키(zone.*)
+	order: number, -- 진행 순서(등불 메뉴 정렬·분석 이벤트)
+}
 
 local STAIRS_START_Z = 112
 local STAIRS_END_Z = 152
@@ -34,10 +44,34 @@ Layout.bridge = { minX = -6, maxX = 6, minZ = 192, maxZ = 198 }
 
 Layout.STAIR_STEPS = 20
 
--- 등불(체크포인트): 하나뿐
-Layout.lantern = { id = "gate_lantern", x = 0, y = 0, z = -14 }
-Layout.respawn = { x = 0, y = 0, z = -8 }
+-- 등불(체크포인트). 쉰 등불이 그 슬롯의 "마지막 등불"이 되고, 쓰러지거나 다시 접속하면 거기서 깨어난다.
+Layout.lanterns = {
+	{
+		id = "gate_lantern",
+		x = 0,
+		y = 0,
+		z = -14,
+		respawn = { x = 0, y = 0, z = -8 },
+		zone = "zone.courtyard",
+		order = 1,
+	},
+} :: { LanternSpot }
+Layout.DEFAULT_LANTERN = "gate_lantern"
+Layout.LANTERN_REACH = 16 -- 등불 메뉴·협동 표식을 쓸 수 있는 거리
+
+local lanternById: { [string]: LanternSpot } = {}
+for _, spot in Layout.lanterns do
+	lanternById[spot.id] = spot
+end
+Layout.lanternById = lanternById
+
+-- 첫 등불(성문 안뜰). 예전 코드·문서와 같은 이름으로도 쓴다.
+Layout.lantern = lanternById[Layout.DEFAULT_LANTERN]
+Layout.respawn = Layout.lantern.respawn
 Layout.rankingBoard = { x = 20, y = 0, z = -24 }
+
+-- PvP 동의 구역(결투장): 안뜰 동쪽의 둥근 자리. 등불 안전 지대와 겹치지 않는다(테스트가 검사).
+Layout.duelRing = { x = 18, y = 0, z = 16, radius = 9 }
 
 -- 문
 Layout.clockDoor = { x = 0, y = UPPER_Y, z = 172, width = 12, height = 16 }
@@ -91,11 +125,43 @@ function Layout.inArena(x: number, z: number): boolean
 	return dx * dx + dz * dz <= Layout.arena.radius * Layout.arena.radius
 end
 
--- 등불 주변은 안전 지대(PvP 설계 문서와 같은 규칙: 쉬는 곳은 늘 안전)
+-- 모든 등불 주변은 안전 지대(PvP 설계 문서와 같은 규칙: 쉬는 곳은 늘 안전)
 Layout.SAFE_RADIUS = 18
 function Layout.inSafeZone(x: number, z: number): boolean
-	local dx, dz = x - Layout.lantern.x, z - Layout.lantern.z
-	return dx * dx + dz * dz <= Layout.SAFE_RADIUS * Layout.SAFE_RADIUS
+	for _, spot in Layout.lanterns do
+		local dx, dz = x - spot.x, z - spot.z
+		if dx * dx + dz * dz <= Layout.SAFE_RADIUS * Layout.SAFE_RADIUS then
+			return true
+		end
+	end
+	return false
+end
+
+function Layout.inDuelRing(x: number, z: number): boolean
+	local ring = Layout.duelRing
+	local dx, dz = x - ring.x, z - ring.z
+	return dx * dx + dz * dz <= ring.radius * ring.radius
+end
+
+-- (x, y, z) 가까이에 있는 등불(LANTERN_REACH 안, 높이 차 10 미만). 없으면 nil
+function Layout.nearestLantern(x: number, y: number, z: number, reach: number?): LanternSpot?
+	local limit = reach or Layout.LANTERN_REACH
+	local best: LanternSpot? = nil
+	local bestDist = limit * limit
+	for _, spot in Layout.lanterns do
+		local dx, dz = x - spot.x, z - spot.z
+		local d = dx * dx + dz * dz
+		if d <= bestDist and math.abs(y - spot.y) < 10 then
+			best, bestDist = spot, d
+		end
+	end
+	return best
+end
+
+-- 슬롯의 마지막 등불 id → 깨어날 자리(모르는 id 면 첫 등불)
+function Layout.respawnFor(lanternId: string?): Point
+	local spot = if lanternId then lanternById[lanternId] else nil
+	return (spot or Layout.lantern).respawn
 end
 
 return Layout

@@ -36,6 +36,7 @@ function StateService.snapshot(player: Player): { [string]: any }?
 		party = party,
 		inFight = BossService.inFight(player),
 		now = Clock.wall(),
+		playSeconds = DataService.playSeconds(player),
 	})
 end
 

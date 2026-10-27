@@ -31,6 +31,21 @@ DataService.usingMemoryStore = false
 
 local store: SessionStore.SessionStore
 local sessions: { [Player]: SessionStore.Session } = {}
+local playClock: { [Player]: number } = {} -- 플레이 시간을 마지막으로 더한 시각
+
+-- 누적 플레이 시간(신규 유저 보호 판단). 저장 직전에 더한다.
+local function stampPlayTime(player: Player, session: SessionStore.Session)
+	local now = Clock.wall()
+	local since = playClock[player] or now
+	playClock[player] = now
+	local data = session.data
+	data.playSeconds = math.min(2 ^ 40, (data.playSeconds or 0) + math.max(0, now - since))
+end
+
+local function saveSession(player: Player, session: SessionStore.Session, release: boolean): boolean
+	stampPlayTime(player, session)
+	return SessionStore.save(store, session, release)
+end
 
 local function keyFor(player: Player): string
 	return "player_" .. player.UserId
@@ -67,10 +82,12 @@ function DataService.init()
 		newSessionId = function()
 			return HttpService:GenerateGUID(false)
 		end,
-		lockTimeout = 30 * 60,
+		-- 락 시각은 자동 저장(AUTOSAVE_SECONDS)마다 새로 쓴다. 5번 넘게 못 쓴 락은 크래시한 서버의 것으로 본다.
+		lockTimeout = Tuning.AUTOSAVE_SECONDS * 5,
 		loadAttempts = 6,
 		retryDelay = 2,
 		saveAttempts = 3,
+		releaseAttempts = 5,
 	})
 end
 
@@ -87,7 +104,17 @@ function DataService.save(player: Player): boolean
 	if session == nil then
 		return false
 	end
-	return SessionStore.save(store, session, false)
+	return saveSession(player, session, false)
+end
+
+-- 지금까지의 플레이 시간(저장 전이라도 이번 접속 시간을 더해서 본다)
+function DataService.playSeconds(player: Player): number
+	local session = sessions[player]
+	if session == nil then
+		return 0
+	end
+	local since = playClock[player] or Clock.wall()
+	return (session.data.playSeconds or 0) + math.max(0, Clock.wall() - since)
 end
 
 local function onPlayerAdded(player: Player)
@@ -115,6 +142,7 @@ local function onPlayerAdded(player: Player)
 		session.data.createdAt = Clock.wall()
 	end
 	sessions[player] = session
+	playClock[player] = Clock.wall()
 	Bus.profileLoaded:fire(player)
 end
 
@@ -124,8 +152,9 @@ local function release(player: Player)
 		return
 	end
 	Bus.playerLeaving:fire(player)
-	SessionStore.save(store, session, true)
+	saveSession(player, session, true)
 	sessions[player] = nil
+	playClock[player] = nil
 end
 
 function DataService.start()
@@ -142,7 +171,7 @@ function DataService.start()
 			for player, session in sessions do
 				if session.active then
 					task.spawn(function()
-						SessionStore.save(store, session, false)
+						saveSession(player, session, false)
 						if session.lost then
 							player:Kick(
 								"다른 서버에서 접속해서 이 서버의 연결을 끝냈어요."

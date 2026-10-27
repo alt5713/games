@@ -1,7 +1,8 @@
 --!strict
 --[[
 	등불(체크포인트) + 불씨 그림자 + 등불 메뉴 요청.
-	  쉬기(ProximityPrompt): 체력·기력·물약 회복, 부활 지점, 잡몹 재등장(Bus.rested) → 등불 메뉴 열기
+	  쉬기(등불마다 ProximityPrompt): 체력·기력·물약 회복, 그 등불을 마지막 등불로 저장(재접속·부활 지점),
+	    잡몹 재등장(Bus.rested) → 등불 메뉴 열기
 	  메뉴 요청은 모두 "등불 근처 + 살아 있음 + 보스전 아님"을 서버가 다시 확인한다.
 	    LevelUp · BankEmbers · SelectSlot · Equip(꾸미기는 어디서든, 보스전만 아니면)
 	  불씨 그림자: 주인이 SHADOW_PICKUP_RADIUS 안에 오면 자동 회수(서버 거리 검사)
@@ -24,6 +25,7 @@ local Shared = ReplicatedStorage.Shared
 local Account = require(Shared.Game.Account)
 local Embers = require(Shared.Game.Embers)
 local Lantern = require(Shared.Game.Lantern)
+local Layout = require(Shared.Game.Layout)
 local Tuning = require(Shared.Game.Config.Tuning)
 
 local LanternService = {}
@@ -54,22 +56,29 @@ local function canUseMenu(player: Player): boolean
 	return true
 end
 
-function LanternService.rest(player: Player): boolean
+function LanternService.rest(player: Player, lanternId: string?): boolean
 	local profile, slot = profileAndSlot(player)
 	local fighter = CombatService.fighter(player)
 	if profile == nil or slot == nil or fighter == nil then
 		return false
 	end
-	local result = Lantern.rest(slot, fighter, BossService.inFight(player), Clock.now())
+	-- 프롬프트가 알려 준 등불이라도 서버가 거리를 다시 본다
+	local near = PartyService.nearLantern(player)
+	local id = lanternId or near
+	if id == nil or near ~= id then
+		NetService.notify(player, "err.need_lantern")
+		return false
+	end
+	local result = Lantern.rest(slot, fighter, BossService.inFight(player), Clock.now(), id)
 	if not result.ok then
 		NetService.notify(player, "err.rest_" .. tostring(result.reason))
 		return false
 	end
 	CombatService.restore(player)
-	WorldService.setLanternGlow(true)
+	WorldService.setLanternGlow(id, true)
 	NetService.notify(player, if result.firstLight then "msg.lantern_first" else "msg.rested")
-	NetService.fire(player, "LanternMenu", { open = true })
-	Bus.rested:fire(player)
+	NetService.fire(player, "LanternMenu", { open = true, lantern = id })
+	Bus.rested:fire(player, id)
 	Bus.dirty:fire(player)
 	return true
 end
@@ -123,6 +132,8 @@ local function onSelectSlot(player: Player, index: number)
 		return
 	end
 	CombatService.restore(player)
+	-- 슬롯마다 마지막 등불이 다르다. 그 등불에서 깨어난다.
+	CombatService.toLastLantern(player)
 	NetService.notify(player, "msg.slot_selected", { slot = index })
 	Bus.dirty:fire(player)
 end
@@ -170,9 +181,12 @@ function LanternService.step(now: number, _dt: number)
 end
 
 function LanternService.start()
-	WorldService.prompt("lantern").Triggered:Connect(function(player: Player)
-		LanternService.rest(player)
-	end)
+	for _, spot in Layout.lanterns do
+		local id = spot.id
+		WorldService.prompt("lantern:" .. id).Triggered:Connect(function(player: Player)
+			LanternService.rest(player, id)
+		end)
+	end
 	NetService.on("LevelUp", onLevelUp)
 	NetService.on("BankEmbers", onBank)
 	NetService.on("SelectSlot", onSelectSlot)

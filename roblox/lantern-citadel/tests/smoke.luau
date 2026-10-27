@@ -277,10 +277,29 @@ check("combat feedback, notifications and boss cues all render", function()
 			{ kind = "phase2" },
 			{ kind = "victory", time = 61.2 },
 			{ kind = "reset" },
+			{ kind = "sync", inFight = false, phase = 1, hp = 10, maxHp = 10, state = "dormant" },
+			{ kind = "end", fightId = "1", won = false },
 		}
 	do
 		serverSends("BossCue", cue)
 	end
+	-- 지난 보스전의 늦은 예고는 무시된다(오류 없이)
+	serverSends("BossCue", { kind = "start", fightId = "2", modifier = "steady" })
+	serverSends("BossCue", { kind = "telegraph", fightId = "1", pattern = "gear_slam", color = "red" })
+	-- 결투 신청 카드·카운트다운·끝
+	for _, duel in
+		{
+			{ kind = "request", from = 2, name = "Bom" },
+			{ kind = "countdown", seconds = 0.01 },
+			{ kind = "fight" },
+			{ kind = "end", result = "win", reason = "defeat" },
+			{ kind = "expired" },
+		}
+	do
+		serverSends("Duel", duel)
+	end
+	assert(find(playerGui, "DuelCard"), "duel card")
+	assert(find(playerGui, "DuelPanel"), "duel panel")
 	stubs.RunService.Heartbeat.fire(1 / 60)
 	task.wait(0.05)
 end)
@@ -326,6 +345,23 @@ check("every string key the server can send has a Korean text", function()
 			"err.slot_range",
 			"err.cosmetic_unknown",
 			"err.cosmetic_not_owned",
+			"err.rest_unknown",
+			"err.pvp_new_player",
+			"err.pvp_need_boss",
+			"msg.duel_win",
+			"msg.duel_lose",
+			"msg.duel_draw",
+			"err.duel_self",
+			"err.duel_busy",
+			"err.duel_off",
+			"err.duel_new_player",
+			"err.duel_need_boss",
+			"err.duel_ring",
+			"err.duel_target_unavailable",
+			"err.duel_level_gap",
+			"err.duel_cooldown",
+			"err.duel_blocked",
+			"err.duel_no_request",
 		}
 	do
 		if not Strings.has(key) then

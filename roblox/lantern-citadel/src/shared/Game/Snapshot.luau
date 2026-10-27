@@ -6,6 +6,7 @@
 
 local Account = require(script.Parent.Account)
 local Cosmetics = require(script.Parent.Config.Cosmetics)
+local Duel = require(script.Parent.Duel)
 local Embers = require(script.Parent.Embers)
 local Lantern = require(script.Parent.Lantern)
 local Monetization = require(script.Parent.Config.Monetization)
@@ -18,6 +19,7 @@ export type Context = {
 	party: { { userId: number, name: string, host: boolean } },
 	inFight: boolean,
 	now: number, -- os.time
+	playSeconds: number?, -- 이번 접속까지 더한 누적 플레이 시간
 }
 
 local Snapshot = {}
@@ -72,6 +74,12 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 		})
 	end
 	local day = TimeAttack.dayIndex(ctx.now)
+	local canEnable, pvpReason = Duel.canEnable(ctx.playSeconds or profile.playSeconds, slot.bossCleared)
+	local lit = {}
+	for id in slot.litLanterns do
+		table.insert(lit, id)
+	end
+	table.sort(lit)
 	return {
 		slot = profile.activeSlot,
 		level = slot.level,
@@ -94,6 +102,15 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 			today = if profile.records.dailyDay == day then profile.records.dailyBestTenths / 10 else 0,
 		},
 		modifier = TimeAttack.modifierFor(day).key,
+		lastLantern = slot.lastLantern,
+		litLanterns = lit,
+		pvp = {
+			enabled = profile.pvp.enabled,
+			canEnable = canEnable,
+			reason = pvpReason,
+			wins = profile.pvp.wins,
+			losses = profile.pvp.losses,
+		},
 		priceNote = Monetization.PRICE_NOTE,
 	}
 end

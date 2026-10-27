@@ -33,6 +33,9 @@ Remotes.ToServer = table.freeze({
 	Equip = "Equip",
 	PromptPurchase = "PromptPurchase",
 	RequestRanking = "RequestRanking",
+	SetPvp = "SetPvp",
+	DuelRequest = "DuelRequest",
+	DuelRespond = "DuelRespond",
 })
 
 Remotes.ToClient = table.freeze({
@@ -43,6 +46,7 @@ Remotes.ToClient = table.freeze({
 	Ranking = "Ranking",
 	LanternMenu = "LanternMenu",
 	Signs = "Signs",
+	Duel = "Duel",
 })
 
 Remotes.ACTIONS = table.freeze({ light = true, heavy = true, roll = true, parry = true, flask = true })
@@ -87,6 +91,9 @@ Remotes.Rules = table.freeze({
 	},
 	PromptPurchase = { args = { Validate.oneOf(purchasable) }, capacity = 3, refill = 0.5 },
 	RequestRanking = { args = {}, capacity = 3, refill = 0.3 },
+	SetPvp = { args = { Validate.boolean() }, capacity = 3, refill = 0.2 },
+	DuelRequest = { args = { userId }, capacity = 3, refill = 0.2 },
+	DuelRespond = { args = { userId, Validate.boolean() }, capacity = 3, refill = 0.5 },
 } :: { [string]: Rule })
 
 return table.freeze(Remotes)

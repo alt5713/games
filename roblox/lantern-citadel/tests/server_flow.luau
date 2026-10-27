@@ -287,6 +287,7 @@ local names = {
 	"PartyService",
 	"BossService",
 	"LanternService",
+	"DuelService",
 	"AvatarService",
 	"LeaderboardService",
 	"StateService",
@@ -320,6 +321,7 @@ local function stepFor(seconds)
 		S.EnemyService.step(T, DT)
 		S.BossService.step(T, DT)
 		S.LanternService.step(T, DT)
+		S.DuelService.step(T, DT)
 	end
 	task.wait()
 end
@@ -351,6 +353,7 @@ end
 local A = makePlayer(101, "Ari")
 local B = makePlayer(102, "Bom")
 local C = makePlayer(103, "Cho")
+local D -- 협동 검사에서 들어오는 네 번째 플레이어
 for _, p in { A, B, C } do
 	table.insert(players, p)
 	playerAdded.fire(p)
@@ -386,7 +389,8 @@ check("lantern rest refills and opens the menu", function()
 	prompt("lantern").fire(A)
 	stepFor(0.1)
 	assert(fighter(A).flasks == Tuning.FLASK_MAX, "flasks refilled")
-	assert(slot(A).lanternLit, "lantern lit")
+	assert(slot(A).litLanterns.gate_lantern, "lantern lit")
+	assert(slot(A).lastLantern == "gate_lantern", "last lantern saved")
 	assert(#Net.since(mark, A, "LanternMenu") == 1, "menu opened")
 end)
 
@@ -690,7 +694,7 @@ check("co-op: signs, summon up to two helpers, boss hp scales, helper death leav
 	local members = S.PartyService.members(C)
 	assert(#members == 3 and members[1] == C, "party of three")
 	-- 세 번째 도우미는 안 된다
-	local D = makePlayer(104, "Dan")
+	D = makePlayer(104, "Dan")
 	table.insert(players, D)
 	playerAdded.fire(D)
 	task.wait()
@@ -793,6 +797,169 @@ check("lantern menu actions: level up, bank, slots need the pass", function()
 		snap and snap.level == level + 1 and #snap.shop == #Monetization.passes + #Monetization.products,
 		"snapshot"
 	)
+end)
+
+local function leaveGame(p)
+	table.remove(players, table.find(players, p))
+	p.Parent = nil
+	playerRemoving.fire(p)
+	task.wait()
+end
+
+local function joinGame(userId, name)
+	local p = makePlayer(userId, name)
+	table.insert(players, p)
+	playerAdded.fire(p)
+	task.wait()
+	stepFor(0.1)
+	return p
+end
+
+local function cuesSince(mark, player, kind)
+	local list = {}
+	for _, args in Net.since(mark, player, "BossCue") do
+		if args[1].kind == kind then
+			table.insert(list, args[1])
+		end
+	end
+	return list
+end
+
+check("boss state sync: a wiped party gets an end signal and the fight HUD clears", function()
+	stepFor(S.BossService.RESET_AFTER_WIN + 0.5)
+	fighter(B).hp = fighter(B).maxHp
+	local f = Layout.fogGate
+	place(B, f.x, f.z - 4, f.x, f.z)
+	local mark = Net.mark()
+	prompt("fog").fire(B)
+	assert(S.BossService.inFight(B), "B entered")
+	local start = cuesSince(mark, B, "start")[1]
+	assert(start and start.fightId, "start cue carries a fight id")
+	local brain = S.BossService.brain()
+	fighter(B).hp = 1
+	Combat.queueHit(B, { damage = 50, poise = 50, parryable = false, guardable = false }, brain.x, brain.z, T)
+	stepFor(0.5)
+	assert(S.BossService.fight() == nil, "boss reset after the wipe")
+	local ended = cuesSince(mark, B, "end")
+	assert(
+		#ended == 1 and ended[1].fightId == start.fightId and ended[1].won == false,
+		"end cue for this fight"
+	)
+	local sync = cuesSince(mark, B, "sync")
+	assert(#sync >= 1 and sync[#sync].inFight == false, "sync says not in the fight")
+	assert(S.StateService.snapshot(B).inFight == false, "snapshot not in fight")
+	assert(
+		S.WorldService.folder("Boss").ClockworkWarden:GetAttribute("LC_FightId") == "",
+		"model fight id cleared"
+	)
+	stepFor(Tuning.RESPAWN_DELAY + 0.3)
+	assert(Combat.isAlive(B), "B woke up again")
+end)
+
+check("reconnect: wake at the last lantern; a failed leave save does not lock a quick rejoin", function()
+	local store = datastores[Data.STORE_NAME]
+	local spot = Layout.lanterns[#Layout.lanterns]
+	slot(A).litLanterns[spot.id] = true
+	slot(A).lastLantern = spot.id
+	assert(Data.save(A), "saved before leaving")
+	place(A, 0, 60, 0, 70)
+	store:failNext(5) -- 퇴장 저장 5번 모두 실패 → 락이 남는다
+	leaveGame(A)
+	assert(store.data.player_101.meta.lock ~= nil, "orphan lock left behind")
+	A = joinGame(101, "Ari")
+	assert(Data.get(A), "same-server rejoin loaded without waiting for the lock timeout")
+	assert(A.kicked == nil, "not kicked")
+	local pos = root(A).CFrame.Position
+	local point = Layout.respawnFor(spot.id)
+	assert(math.abs(pos.X - point.x) < 0.5 and math.abs(pos.Z - point.z) < 0.5, "woke at the last lantern")
+	assert(slot(A).bossCleared, "progress kept")
+	-- 쓰러져도 같은 등불에서 깨어난다
+	fighter(A).hp = 1
+	Combat.queueHit(A, { damage = 50, poise = 50, parryable = false, guardable = false }, pos.X, pos.Z + 2, T)
+	stepFor(0.3)
+	stepFor(Tuning.RESPAWN_DELAY + 0.3)
+	local again = root(A).CFrame.Position
+	assert(
+		math.abs(again.X - point.x) < 0.5 and math.abs(again.Z - point.z) < 0.5,
+		"respawned at the last lantern"
+	)
+	S.EnemyService.resetAll(true)
+	slot(A).shadow = nil
+end)
+
+check("duel: off by default, new players protected, consent + ring only, nobody loses embers", function()
+	local ring = Layout.duelRing
+	local function stand()
+		place(A, ring.x - 2, ring.z, ring.x + 2, ring.z)
+		place(C, ring.x + 2, ring.z, ring.x - 2, ring.z)
+	end
+	for _, p in { A, C } do
+		fighter(p).hp = fighter(p).maxHp
+		fighter(p).stamina.value = fighter(p).stamina.max
+	end
+	stand()
+	stepFor(0.3)
+	-- 동의 없이는 맞지 않는다
+	local hp0 = fighter(C).hp
+	Net.call(A, "Action", "light")
+	stepFor(0.6)
+	assert(fighter(C).hp == hp0, "no damage without a duel")
+	-- 신규 유저 보호: 플레이 시간이 모자라면 켤 수 없다
+	Net.call(A, "SetPvp", true)
+	assert(Net.last(A, "Notify") == "err.pvp_new_player", "new player cannot enable pvp")
+	assert(Data.get(A).pvp.enabled == false, "still off")
+	W += Tuning.PVP_MIN_PLAY_SECONDS + 60
+	Net.call(D, "SetPvp", true)
+	assert(Net.last(D, "Notify") == "err.pvp_need_boss", "needs a boss clear first")
+	Net.call(A, "SetPvp", true)
+	Net.call(C, "SetPvp", true)
+	assert(Data.get(A).pvp.enabled and Data.get(C).pvp.enabled, "both opted in")
+	-- 결투장 밖의 상대에게는 신청할 수 없다
+	place(C, 0, -8, 0, 0)
+	Net.call(A, "DuelRequest", C.UserId)
+	assert(Net.last(A, "Notify") == "err.duel_target_unavailable", "target outside the ring")
+	stand()
+	Net.call(A, "DuelRequest", C.UserId)
+	local request = Net.last(C, "Duel")
+	assert(request and request.kind == "request" and request.from == A.UserId, "request card")
+	Net.call(C, "DuelRespond", A.UserId, true)
+	assert(Net.last(A, "Duel").kind == "countdown", "countdown")
+	local Fighter = virtualRequire(Shared.Combat.Fighter)
+	local duelHp = Fighter.statsForLevel(Tuning.PVP_DUEL_LEVEL).maxHp
+	assert(fighter(A).maxHp == duelHp and fighter(C).maxHp == duelHp, "duel stats are equal")
+	-- 카운트다운 중에는 아직 안 맞는다
+	Net.call(A, "Action", "light")
+	stepFor(0.6)
+	assert(fighter(C).hp == duelHp, "no hits during the countdown")
+	stand()
+	stepFor(Tuning.PVP_COUNTDOWN)
+	assert(Net.last(C, "Duel").kind == "fight", "fight started")
+	stand()
+	fighter(A).stamina.value = fighter(A).stamina.max
+	Net.call(A, "Action", "light")
+	stepFor(0.6)
+	local expected = duelHp - math.floor(12 * Tuning.PVP_DAMAGE_SCALE + 0.5)
+	assert(fighter(C).hp == expected, "scaled duel damage, got " .. tostring(fighter(C).hp))
+	-- 진 쪽은 쓰러지지 않고 아무것도 잃지 않는다
+	slot(C).embers = 50
+	fighter(C).hp = 1
+	stand()
+	fighter(A).stamina.value = fighter(A).stamina.max
+	Net.call(A, "Action", "light")
+	stepFor(0.6)
+	assert(C:GetAttribute("LC_State") ~= "dead", "loser did not fall asleep")
+	assert(slot(C).embers == 50 and slot(C).shadow == nil, "no embers dropped")
+	assert(Data.get(C).pvp.losses == 1 and Data.get(A).pvp.wins == 1, "result recorded")
+	assert(fighter(C).hp == fighter(C).maxHp and fighter(C).maxHp ~= duelHp, "back to own stats, full hp")
+	local ending = Net.last(C, "Duel")
+	assert(ending.kind == "end" and ending.result == "lose", "end card")
+	-- 결투가 끝나면 다시 서로 맞지 않는다
+	stand()
+	stepFor(0.3)
+	local hp1 = fighter(C).hp
+	Net.call(A, "Action", "light")
+	stepFor(0.6)
+	assert(fighter(C).hp == hp1, "no damage after the duel")
 end)
 
 check("leaving saves and releases the session lock", function()

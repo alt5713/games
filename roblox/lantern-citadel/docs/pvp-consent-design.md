@@ -1,6 +1,6 @@
 # 등불 성채(가칭) — PvP 설계: 동의 구역 방식
 
-> StarRoad 게임개발센터 · 설계 문서만(이번 프로토타입에는 PvP 코드 없음) · 작성일 2026-10-27
+> StarRoad 게임개발센터 · 작성일 2026-10-27 · **폴리싱 Phase 2 에서 구현됨**(`Game/Duel.luau`, `Services/DuelService.luau`, 테스트 `tests/fixes.spec.luau`·`tests/server_flow.luau`)
 > 근거: 브랜치 `feat/roblox-research-3`의 `roblox/research/concept-souls-action.md` 5-1·5-2절, 9-2절(결투 신청 UI)
 > 숫자는 모두 **예시 데이터**입니다.
 
@@ -9,13 +9,15 @@
 **서로 동의한 두 사람이, 정해진 결투 구역 안에서만** 겨룹니다. 기습 침입은 이번 단계에서 하지 않고,
 결투에서는 **아무것도 잃지 않습니다**(불씨·외형·레벨 그대로, 승패만 기록).
 
-## 1. 지금 프로토타입이 지키는 것(코드로 이미 보장)
+## 1. 코드로 보장하는 것
 
 | 규칙 | 어디서 |
 |---|---|
-| 플레이어 공격은 적(잡몹·보스)만 맞힌다. 플레이어끼리는 판정 자체가 없다 | `CombatService` 의 대상 목록(TargetSource)에 플레이어가 없음 |
-| 협동해도 PvP 에 열리지 않는다 | `PartyService` / `Party.luau` 주석 |
-| 등불 주변은 안전 지대 | `Layout.inSafeZone`(반지름 18, 예시) — PvP 구현 시 이 함수로 막음 |
+| 플레이어끼리는 결투 상대 한 명만, 둘 다 동의 + 카운트다운 끝 + 둘 다 결투장 안일 때만 맞는다 | `Duel.canHit`, `DuelService` 의 "duel" 대상 목록(공격자마다 따로) |
+| 협동해도 PvP 에 열리지 않는다(협동·보스전 중에는 신청 불가) | `DuelService.info().available` |
+| 모든 등불 주변은 안전 지대 — 결투장은 안전 지대와 겹치지 않고, 안전 지대 안에서는 판정 없음 | `Layout.inSafeZone`, `Layout.inDuelRing`, 테스트 |
+| 신규 유저 보호: 기본 꺼짐, 누적 20분 + 보스 1회 처치 전에는 켤 수 없음, 상대가 왜 안 되는지는 숨김 | `Duel.canEnable`, `Duel.request` |
+| 지는 쪽도 잃는 것 없음(쓰러짐·불씨 떨어뜨림 없음) | `CombatService.setDuelDefeat` |
 
 ## 2. 동의 구역(결투장)
 

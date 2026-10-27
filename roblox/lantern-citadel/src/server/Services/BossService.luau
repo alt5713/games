@@ -7,6 +7,14 @@
 	  2페이즈: 체력 절반 → 무적 연출(태엽 감기, 별빛 핵 드러남, 아레나 등불 색 변화, 화면 흔들림 신호) → 밀어내기 파동
 	  끝    : 보스가 쓰러지면 참가자 보상 + 혼자 깬 기록은 일일 순위로. 참가자가 모두 쓰러지거나 나가면 보스는 처음으로.
 	클라이언트에는 BossCue 로 이름·예고·전환을 알려 HUD 가 크게 보여 준다.
+
+	상태 동기화(폴리싱):
+	  - 보스전마다 fightId 를 새로 만들고 모든 BossCue·모델 속성(LC_FightId)에 싣는다.
+	    클라이언트는 지금 보스전이 아닌 신호(늦게 도착한 예고 등)를 버린다.
+	  - 끝날 때(승리·전멸·전원 이탈) 들어왔던 모든 사람(participants)에게 "end" 신호 + StateSync 를 보낸다.
+	    → 쓰러져서 먼저 빠진 사람의 화면에 보스 체력 막대·예고 글자가 남지 않는다.
+	  - RequestSync·접속 때 syncFor(player)로 지금 보스 상태(페이즈·체력·참가 여부)를 다시 보낸다.
+	협동 보상은 Rewards 장부로 보스전·사람마다 한 번만, 실제로 싸운 도우미에게만 준다.
 ]]
 
 local Players = game:GetService("Players")
@@ -33,8 +41,8 @@ local Geometry = require(Shared.Combat.Geometry)
 local Layout = require(Shared.Game.Layout)
 local Moves = require(Shared.Combat.Moves)
 local Party = require(Shared.Game.Party)
+local Rewards = require(Shared.Game.Rewards)
 local TimeAttack = require(Shared.Game.TimeAttack)
-local Tuning = require(Shared.Game.Config.Tuning)
 
 local BossService = {}
 
@@ -42,8 +50,11 @@ BossService.REWARD_EMBERS = 600
 BossService.RESET_AFTER_WIN = 12
 
 type Fight = {
+	id: string,
 	host: Player,
-	members: { Player },
+	members: { Player }, -- 지금 아레나에서 싸우는 사람
+	participants: { Player }, -- 들어왔던 모든 사람(끝 신호용)
+	damageBy: { [Player]: number },
 	run: TimeAttack.Run,
 	modifier: TimeAttack.Modifier,
 	day: number,
@@ -56,6 +67,8 @@ local wonAt: number? = nil
 local windupMark: Model? = nil
 local lastPose = 0
 local spin = 0
+local fightCounter = 0
+local ledger = Rewards.newLedger()
 
 local GLOW = {
 	idle = Color3.fromRGB(255, 220, 140),
@@ -88,7 +101,22 @@ end
 local function cue(kind: string, data: { [string]: any }?)
 	local payload = data or {}
 	payload.kind = kind
+	payload.fightId = if fight then (fight :: Fight).id else nil
 	NetService.fireList(members(), "BossCue", payload)
+end
+
+-- 지금 보스 상태를 한 사람에게 보낸다(접속·RequestSync·보스전에서 빠짐)
+function BossService.syncFor(player: Player)
+	local current = fight
+	NetService.fire(player, "BossCue", {
+		kind = "sync",
+		fightId = if current then (current :: Fight).id else nil,
+		inFight = isMember(player),
+		phase = brain.phase,
+		hp = math.ceil(brain.body.hp),
+		maxHp = brain.body.maxHp,
+		state = brain.state,
+	})
 end
 
 local function syncAttributes()
@@ -97,6 +125,7 @@ local function syncAttributes()
 	model:SetAttribute("LC_Phase", brain.phase)
 	model:SetAttribute("LC_State", brain.state)
 	model:SetAttribute("LC_Targetable", BossBrain.isActive(brain))
+	model:SetAttribute("LC_FightId", if fight then (fight :: Fight).id else "")
 end
 
 local function poseNow(now: number, dt: number)
@@ -222,20 +251,34 @@ local function finishFight(won: boolean, now: number)
 	if won then
 		local finishedAt = now
 		local ok, tenths, reason = TimeAttack.finish(f.run, finishedAt, true, brain.body.maxHp)
-		local helperScale = if #f.members > 1 then Tuning.HELPER_REWARD_SCALE else 1
+		local list: { Rewards.Member } = {}
+		local byUserId: { [number]: Player } = {}
 		for _, player in f.members do
-			local profile = DataService.get(player)
-			if profile then
+			byUserId[player.UserId] = player
+			table.insert(list, {
+				userId = player.UserId,
+				isHost = player == f.host,
+				damage = f.damageBy[player] or 0,
+			})
+		end
+		local payouts, skipped =
+			Rewards.bossPayouts(ledger, f.id, list, BossService.REWARD_EMBERS, brain.body.maxHp)
+		for _, payout in payouts do
+			local player = byUserId[payout.userId]
+			local profile = player and DataService.get(player)
+			if player and profile then
 				local slot = Account.activeSlot(profile)
-				local amount = BossService.REWARD_EMBERS
-				if player ~= f.host then
-					amount = math.floor(amount * helperScale)
-				end
-				local gained = Embers.gain(slot, amount)
+				local gained = Embers.gain(slot, payout.amount)
 				local first = Account.onBossCleared(profile, slot)
 				CombatService.fx(player, "embers", { amount = gained })
 				NetService.notify(player, if first then "msg.boss_first_clear" else "msg.boss_clear")
 				Bus.dirty:fire(player)
+			end
+		end
+		for _, skip in skipped do
+			local player = byUserId[skip.userId]
+			if player and skip.reason == "idle" then
+				NetService.notify(player, "msg.helper_no_reward")
 			end
 		end
 		local hostProfile = DataService.get(f.host)
@@ -272,6 +315,13 @@ local function finishFight(won: boolean, now: number)
 	fight = nil
 	WorldService.setFogBusy(false)
 	syncAttributes()
+	-- 들어왔던 모든 사람에게 끝 신호 + 상태 다시 보내기(먼저 쓰러져 빠진 사람 포함)
+	for _, player in f.participants do
+		if player.Parent ~= nil then
+			NetService.fire(player, "BossCue", { kind = "end", fightId = f.id, won = won })
+			Bus.dirty:fire(player)
+		end
+	end
 end
 
 local function handleEvents(events: { BossBrain.Event }, now: number)
@@ -362,9 +412,13 @@ function BossService.tryEnter(player: Player): (boolean, string?)
 		poiseScale = modifier.poiseScale,
 		phase2At = modifier.phase2At,
 	})
+	fightCounter += 1
 	fight = {
+		id = tostring(fightCounter),
 		host = host,
 		members = list,
+		participants = table.clone(list),
+		damageBy = {},
 		run = TimeAttack.start(day, now, #list),
 		modifier = modifier,
 		day = day,
@@ -389,6 +443,11 @@ local function onPlayerHit(_key: any, move: Moves.Move, player: Player, now: num
 		return
 	end
 	local result = BossBrain.damage(brain, move.damage, move.poise, now)
+	local current = fight
+	if current and result.dealt > 0 then
+		local damageBy = (current :: Fight).damageBy
+		damageBy[player] = (damageBy[player] or 0) + result.dealt
+	end
 	if result.dealt > 0 then
 		CombatService.fx(player, if result.critical then "crit" else "dealt", {
 			amount = result.dealt,
@@ -459,7 +518,7 @@ end
 
 function BossService.start()
 	CombatService.addTargetSource("boss", {
-		list = function()
+		list = function(_attacker: Player)
 			if fight == nil or not BossBrain.isActive(brain) then
 				return {}
 			end
@@ -494,9 +553,12 @@ function BossService.start()
 	Bus.playerDied:connect(function(player: Player)
 		if isMember(player) then
 			leaveFight(player)
+			BossService.syncFor(player)
 			Bus.dirty:fire(player)
 		end
 	end)
+	Bus.profileLoaded:connect(BossService.syncFor)
+	NetService.on("RequestSync", BossService.syncFor)
 	Players.PlayerRemoving:Connect(leaveFight)
 end
 

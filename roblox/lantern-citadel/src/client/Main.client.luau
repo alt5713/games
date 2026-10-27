@@ -13,6 +13,7 @@ local Store = require(script.Parent.Store)
 local Theme = require(script.Parent.UI.Theme)
 
 local Animator = require(Controllers.Animator)
+local DuelPanel = require(Controllers.DuelPanel)
 local Hud = require(Controllers.Hud)
 local Input = require(Controllers.Input)
 local LanternMenu = require(Controllers.LanternMenu)
@@ -33,6 +34,7 @@ screen.Parent = player:WaitForChild("PlayerGui")
 
 Hud.mount(screen)
 LanternMenu.mount(screen)
+DuelPanel.mount(screen)
 Toast.mount(screen)
 
 local FX_COLORS: { [string]: Color3 } = {
@@ -90,8 +92,28 @@ Net.on("CombatFx", function(kind: string, data: { [string]: any })
 	end
 end)
 
+-- 지금 내가 참가 중인 보스전. 다른(지난) 보스전의 늦은 신호는 버린다.
+local currentFightId: string? = nil
+
 Net.on("BossCue", function(cue: { [string]: any })
 	local kind = cue.kind
+	if kind == "start" then
+		currentFightId = cue.fightId
+	elseif kind == "sync" then
+		currentFightId = if cue.inFight then cue.fightId else nil
+		if not cue.inFight then
+			Hud.clearBanner()
+		end
+		return
+	elseif kind == "end" then
+		if cue.fightId == currentFightId then
+			currentFightId = nil
+		end
+		Hud.clearBanner()
+		return
+	elseif cue.fightId ~= nil and cue.fightId ~= currentFightId then
+		return
+	end
 	if kind == "telegraph" then
 		local color = if cue.color == "red" then Theme.RED else Theme.YELLOW
 		Hud.banner(
@@ -123,6 +145,16 @@ Net.on("BossCue", function(cue: { [string]: any })
 	end
 end)
 
+Net.on("Duel", function(data: { [string]: any })
+	DuelPanel.onDuel(data)
+	local kind = data.kind
+	if kind == "countdown" then
+		Hud.banner(Strings.get("cue.duel_countdown"), Strings.get("hint.duel"), Theme.BLUE, data.seconds or 3)
+	elseif kind == "fight" then
+		Hud.banner(Strings.get("cue.duel_fight"), nil, Theme.ACCENT, 1.2)
+	end
+end)
+
 Input.onLockToggle(LockOn.toggle)
 
 Hud.start()
@@ -131,5 +163,6 @@ Input.start()
 LockOn.start()
 Animator.start()
 ShadowMarker.start()
+DuelPanel.start()
 
 Net.send("RequestSync")

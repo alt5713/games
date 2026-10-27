@@ -19,6 +19,7 @@ local EnemyService = require(Services.EnemyService)
 local PartyService = require(Services.PartyService)
 local BossService = require(Services.BossService)
 local LanternService = require(Services.LanternService)
+local DuelService = require(Services.DuelService)
 local AvatarService = require(Services.AvatarService)
 local LeaderboardService = require(Services.LeaderboardService)
 local StateService = require(Services.StateService)
@@ -33,6 +34,7 @@ local order: { any } = {
 	PartyService,
 	BossService,
 	LanternService,
+	DuelService,
 	AvatarService,
 	LeaderboardService,
 	StateService,
@@ -57,4 +59,5 @@ RunService.Heartbeat:Connect(function(dt: number)
 	EnemyService.step(now, dt)
 	BossService.step(now, dt)
 	LanternService.step(now, dt)
+	DuelService.step(now, dt)
 end)

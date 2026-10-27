@@ -1,7 +1,10 @@
 --!strict
 --[[
-	저장 프로필 형태(버전 1). 슬롯(캐릭터)마다 진행이 따로 있고, 꾸미기·기록·영수증은 계정 공용이다.
+	저장 프로필 형태(버전 2). 슬롯(캐릭터)마다 진행이 따로 있고, 꾸미기·기록·영수증은 계정 공용이다.
 	추가 저장 슬롯 게임 패스가 있으면 슬롯을 3개까지 쓴다.
+	버전 기록(이전 방법은 ProfileMigrations.steps):
+	  v1 프로토타입: 슬롯.lanternLit(등불 하나)
+	  v2 폴리싱    : 슬롯.litLanterns·lastLantern(등불 여러 개 + 재접속 시 마지막 등불), playSeconds, pvp
 ]]
 
 export type Shadow = {
@@ -21,8 +24,15 @@ export type Slot = {
 	bossKills: number,
 	deaths: number,
 	shortcutOpened: boolean,
-	lanternLit: boolean,
+	litLanterns: { [string]: boolean }, -- 한 번이라도 켠 등불
+	lastLantern: string, -- 마지막으로 쉰 등불(쓰러짐·재접속 시 여기서 깨어남)
 	createdAt: number,
+}
+
+export type Pvp = {
+	enabled: boolean, -- 결투 신청 받기(기본 꺼짐)
+	wins: number,
+	losses: number,
 }
 
 export type Profile = {
@@ -42,11 +52,13 @@ export type Profile = {
 		dailyBestTenths: number,
 	},
 	receipts: { string },
+	playSeconds: number, -- 누적 플레이 시간(신규 유저 보호 판단)
+	pvp: Pvp,
 }
 
 local ProfileTemplate = {}
 
-ProfileTemplate.VERSION = 1
+ProfileTemplate.VERSION = 2
 
 function ProfileTemplate.newSlot(): Slot
 	return {
@@ -58,7 +70,8 @@ function ProfileTemplate.newSlot(): Slot
 		bossKills = 0,
 		deaths = 0,
 		shortcutOpened = false,
-		lanternLit = false,
+		litLanterns = {},
+		lastLantern = "gate_lantern",
 		createdAt = 0,
 	}
 end
@@ -81,6 +94,8 @@ function ProfileTemplate.new(): Profile
 			dailyBestTenths = 0,
 		},
 		receipts = {},
+		playSeconds = 0,
+		pvp = { enabled = false, wins = 0, losses = 0 },
 	}
 end
 

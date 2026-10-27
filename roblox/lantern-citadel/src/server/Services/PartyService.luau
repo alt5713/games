@@ -21,8 +21,6 @@ local Party = require(Shared.Game.Party)
 
 local PartyService = {}
 
-local LANTERN_REACH = 16
-
 local registry = Party.new()
 local inFight: (Player) -> boolean = function(_player: Player)
 	return false
@@ -36,13 +34,14 @@ function PartyService.setFightCheck(fn: (Player) -> boolean)
 	inFight = fn
 end
 
-function PartyService.nearLantern(player: Player): boolean
+-- 어느 등불이든 가까이 있으면 그 등불 id(없으면 nil)
+function PartyService.nearLantern(player: Player): string?
 	local pos = CombatService.position(player)
 	if pos == nil then
-		return false
+		return nil
 	end
-	local dx, dz = pos.X - Layout.lantern.x, pos.Z - Layout.lantern.z
-	return dx * dx + dz * dz <= LANTERN_REACH * LANTERN_REACH and math.abs(pos.Y - Layout.lantern.y) < 10
+	local spot = Layout.nearestLantern(pos.X, pos.Y, pos.Z)
+	return if spot then spot.id else nil
 end
 
 -- 이 플레이어가 속한 파티(주인 먼저). 파티가 없으면 혼자.

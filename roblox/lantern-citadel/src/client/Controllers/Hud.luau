@@ -261,6 +261,13 @@ function Hud.banner(text: string, hint: string?, color: Color3?, duration: numbe
 	end)
 end
 
+-- 보스전이 끝나거나 빠졌을 때 남은 예고 글자를 지운다
+function Hud.clearBanner()
+	bannerToken += 1
+	banner.Visible = false
+	bannerHint.Visible = false
+end
+
 function Hud.fx(text: string, color: Color3?)
 	fxToken += 1
 	local token = fxToken

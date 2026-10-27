@@ -76,6 +76,20 @@ return table.freeze({
 	MAX_HELPERS = 2,
 	BOSS_HP_PER_HELPER = 0.6, -- 도우미 1명당 보스 체력 +60%
 	HELPER_REWARD_SCALE = 0.5,
+	HELPER_MIN_DAMAGE_RATIO = 0.03, -- 도우미가 보상을 받으려면 보스 최대 체력의 3% 이상을 깎아야 함
+
+	-- PvP(동의 구역 결투). 기본 꺼짐, 신규 유저 보호
+	PVP_MIN_PLAY_SECONDS = 20 * 60, -- 누적 플레이 20분 전에는 결투를 켤 수 없음
+	PVP_REQUEST_SECONDS = 10, -- 신청을 받은 사람이 수락할 시간
+	PVP_COUNTDOWN = 3,
+	PVP_MAX_SECONDS = 120, -- 너무 길면 무승부
+	PVP_DAMAGE_SCALE = 0.5, -- 결투 피해 배율(보스전보다 길게, 덜 아프게)
+	PVP_DUEL_LEVEL = 5, -- 결투 전용 능력치(레벨을 같은 값으로 맞춤)
+	PVP_DUEL_FLASKS = 1,
+	PVP_MAX_LEVEL_GAP = 4, -- 레벨 차이가 이보다 크면 신청 불가
+	PVP_REQUEST_COOLDOWN = 180, -- 같은 상대에게 다시 신청하기까지
+	PVP_DECLINE_BLOCK = 600, -- 거절하면 그 상대의 신청을 이만큼 자동 거절
+	PVP_OUTSIDE_FORFEIT = 3, -- 결투장 밖에 이만큼 있으면 기권
 
 	-- 일일 타임어택
 	LEADERBOARD_SIZE = 10,

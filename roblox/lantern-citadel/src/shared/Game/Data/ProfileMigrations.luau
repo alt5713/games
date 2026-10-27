@@ -1,13 +1,14 @@
 --!strict
 --[[
 	프로필 버전 이전 + 로드 시 무결성 보정(빠진 필드는 기본값, 이상한 숫자는 0, 모르는 꾸미기는 기본값).
-	steps[v] : v → v+1. 지금은 버전 1 뿐이라 0 → 1(빈/옛 데이터)만 있다.
+	steps[v] : v → v+1. 0 → 1(버전 필드가 없던 데이터), 1 → 2(등불 여러 개·마지막 등불·플레이 시간·PvP).
 	저장된 버전이 코드보다 새로우면 error → SessionStore 가 로드를 거부하고 잠금을 푼다(롤백 서버 보호).
 	오래된 불씨 그림자는 여기서 맡긴 불씨로 돌린다(Embers.expire).
 ]]
 
 local Cosmetics = require(script.Parent.Parent.Config.Cosmetics)
 local Embers = require(script.Parent.Parent.Embers)
+local Layout = require(script.Parent.Parent.Layout)
 local Monetization = require(script.Parent.Parent.Config.Monetization)
 local ProfileTemplate = require(script.Parent.ProfileTemplate)
 local Tuning = require(script.Parent.Parent.Config.Tuning)
@@ -17,6 +18,21 @@ local ProfileMigrations = {}
 local steps: { [number]: (any) -> () } = {
 	[0] = function(_data)
 		-- 버전 필드가 없던 데이터. 아래 fill 이 나머지를 채운다.
+	end,
+	[1] = function(data)
+		-- v1 의 등불은 하나(성문 안뜰)였다: lanternLit → litLanterns + lastLantern
+		if type(data.slots) == "table" then
+			for _, slot in data.slots do
+				if type(slot) == "table" then
+					slot.litLanterns =
+						{ [Layout.DEFAULT_LANTERN] = if slot.lanternLit == true then true else nil }
+					slot.lastLantern = Layout.DEFAULT_LANTERN
+					slot.lanternLit = nil
+				end
+			end
+		end
+		data.playSeconds = 0
+		data.pvp = { enabled = false, wins = 0, losses = 0 }
 	end,
 }
 
@@ -55,7 +71,17 @@ local function cleanSlot(raw: any, now: number?): ProfileTemplate.Slot
 	slot.createdAt = count(slot.createdAt, 2 ^ 40)
 	slot.bossCleared = slot.bossCleared == true
 	slot.shortcutOpened = slot.shortcutOpened == true
-	slot.lanternLit = slot.lanternLit == true
+	local lit = {}
+	for id, value in slot.litLanterns do
+		if type(id) == "string" and value == true and Layout.lanternById[id] then
+			lit[id] = true
+		end
+	end
+	slot.litLanterns = lit
+	-- 마지막 등불은 켠 적 있는 등불이어야 한다(아니면 첫 등불)
+	if type(slot.lastLantern) ~= "string" or not lit[slot.lastLantern] then
+		slot.lastLantern = Layout.DEFAULT_LANTERN
+	end
 	local shadow = slot.shadow
 	if shadow ~= nil then
 		if type(shadow) ~= "table" or count(shadow.amount) <= 0 then
@@ -130,6 +156,11 @@ function ProfileMigrations.prepare(data: any, now: number?): ProfileTemplate.Pro
 	data.records.bestTenths = count(data.records.bestTenths, 2 ^ 31)
 	data.records.dailyBestTenths = count(data.records.dailyBestTenths, 2 ^ 31)
 	data.records.dailyDay = math.floor(finite(data.records.dailyDay))
+
+	data.playSeconds = count(data.playSeconds, 2 ^ 40)
+	data.pvp.enabled = data.pvp.enabled == true
+	data.pvp.wins = count(data.pvp.wins)
+	data.pvp.losses = count(data.pvp.losses)
 
 	local receipts = {}
 	for _, id in data.receipts do

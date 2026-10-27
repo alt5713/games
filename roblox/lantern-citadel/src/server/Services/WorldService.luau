@@ -32,7 +32,7 @@ local folders: { [string]: Folder } = {}
 local prompts: { [string]: ProximityPrompt } = {}
 local arenaLights: { PointLight } = {}
 local arenaLamps: { BasePart } = {}
-local lanternFlame: BasePart
+local lanternFlames: { [string]: BasePart } = {}
 local doorPart: BasePart
 local shortcutPart: BasePart
 local fogPart: BasePart
@@ -107,9 +107,13 @@ local function buildCourtyard()
 	spawn.Parent = root
 end
 
-local function buildLantern()
-	local l = Layout.lantern
-	local model = Build.model("GateLantern", root)
+-- "gate_lantern" → "GateLantern"
+local function modelName(id: string): string
+	return (id:gsub("^%l", string.upper):gsub("_(%l)", string.upper))
+end
+
+local function buildLantern(l: Layout.LanternSpot)
+	local model = Build.model(modelName(l.id), root)
 	Build.part({
 		Name = "Base",
 		Shape = Enum.PartType.Cylinder,
@@ -137,7 +141,7 @@ local function buildLantern()
 		CanCollide = false,
 		Parent = model,
 	})
-	lanternFlame = Build.part({
+	local lanternFlame = Build.part({
 		Name = "Flame",
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(1.6, 1.6, 1.6),
@@ -148,8 +152,14 @@ local function buildLantern()
 		Parent = model,
 	})
 	Build.light(lanternFlame, CALM_LIGHT, 28, 2)
+	lanternFlames[l.id] = lanternFlame
 	model.PrimaryPart = cage
-	prompts.lantern = Build.prompt(cage, "쉬기", "등불", 12)
+	model:SetAttribute("LC_LanternId", l.id)
+	local prompt = Build.prompt(cage, "쉬기", "등불", 12)
+	prompts["lantern:" .. l.id] = prompt
+	if l.id == Layout.DEFAULT_LANTERN then
+		prompts.lantern = prompt
+	end
 	Build.billboard(cage, "등불", Color3.fromRGB(255, 230, 170), 3)
 end
 
@@ -177,6 +187,38 @@ local function buildRankingBoard()
 	layout.Parent = frame
 	rankingFrame = frame
 	WorldService.setRanking({}, "오늘의 태엽 타임어택")
+end
+
+-- PvP 동의 구역(결투장): 바닥 원 + 둘레 말뚝. 결투는 신청·수락한 두 사람이 이 원 안에 있을 때만 판정이 켜진다.
+local function buildDuelRing()
+	local ring = Layout.duelRing
+	local disc = Build.part({
+		Name = "DuelRing",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.3, ring.radius * 2, ring.radius * 2),
+		CFrame = CFrame.new(ring.x, ring.y + 0.15, ring.z) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(120, 150, 210),
+		Material = Enum.Material.Slate,
+		CanCollide = false,
+		Parent = root,
+	})
+	for i = 0, 7 do
+		local angle = i / 8 * math.pi * 2
+		Build.part({
+			Name = "DuelPost" .. i,
+			Size = Vector3.new(0.8, 3, 0.8),
+			CFrame = CFrame.new(
+				ring.x + math.sin(angle) * ring.radius,
+				ring.y + 1.5,
+				ring.z + math.cos(angle) * ring.radius
+			),
+			Color = Color3.fromRGB(230, 220, 190),
+			Material = Enum.Material.Wood,
+			CanCollide = false,
+			Parent = root,
+		})
+	end
+	Build.billboard(disc, "결투장", Color3.fromRGB(200, 220, 255), 4)
 end
 
 local function buildCorridor()
@@ -437,8 +479,11 @@ function WorldService.init()
 	end
 	setLighting()
 	buildCourtyard()
-	buildLantern()
+	for _, spot in Layout.lanterns do
+		buildLantern(spot)
+	end
 	buildRankingBoard()
+	buildDuelRing()
 	buildCorridor()
 	buildStairs()
 	buildAntechamberAndArena()
@@ -516,9 +561,10 @@ function WorldService.setArenaMood(mood: string)
 	end
 end
 
-function WorldService.setLanternGlow(bright: boolean)
-	if lanternFlame then
-		lanternFlame.Color = if bright then Color3.fromRGB(255, 200, 110) else Color3.fromRGB(255, 150, 70)
+function WorldService.setLanternGlow(id: string, bright: boolean)
+	local flame = lanternFlames[id]
+	if flame then
+		flame.Color = if bright then Color3.fromRGB(255, 200, 110) else Color3.fromRGB(255, 150, 70)
 	end
 end
 

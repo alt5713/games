@@ -229,7 +229,7 @@ end
 
 function EnemyService.start()
 	CombatService.addTargetSource("mob", {
-		list = function()
+		list = function(_attacker: Player)
 			local list = {}
 			for _, entry in entries do
 				if MobBrain.isAlive(entry.mob) and entry.mob.state ~= "return" then

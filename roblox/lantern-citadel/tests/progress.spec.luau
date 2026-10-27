@@ -22,7 +22,7 @@ return function()
 			expect(result.resetMobs).to.equal(true)
 			expect(f.hp).to.equal(f.maxHp)
 			expect(f.flasks).to.equal(Tuning.FLASK_MAX)
-			expect(slot.lanternLit).to.equal(true)
+			expect(slot.litLanterns.gate_lantern).to.equal(true)
 			expect(Lantern.rest(slot, f, false, 200).firstLight).to.equal(false)
 		end)
 

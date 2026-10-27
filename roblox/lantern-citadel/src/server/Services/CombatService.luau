@@ -7,7 +7,10 @@
 	      거리(동작 사거리 + 몸 반지름 + 허용치) · 각도(부채꼴) · 높이 차 · 벽 가림(레이캐스트)
 	    같은 휘두름에 같은 대상은 한 번만 맞는다.
 	  - 적의 공격은 queueHit 로 들어와 LATENCY_GRACE 뒤에 확정된다(그사이 누른 구르기·패리 인정).
-	  - 플레이어끼리는 맞지 않는다(PvP 는 설계 문서만: docs/pvp-consent-design.md).
+	  - 플레이어끼리는 기본적으로 맞지 않는다. 예외는 서로 동의한 결투(DuelService)뿐이며, 결투 상대 목록은
+	    공격자마다 따로 만든다(TargetSource.list(attacker)). 결투에서 체력이 0 이 되면 쓰러지지 않고
+	    결투만 끝난다(불씨를 떨어뜨리지 않음 — setDuelDefeat).
+	  - 깨어나기(접속·부활·슬롯 변경): 슬롯의 마지막 등불(lastLantern) 자리로 옮긴다.
 	  - 이동 검사(MoveCheck): 허용 속도보다 빠른 이동이 이어지면 마지막 정상 위치로 되돌린다.
 	  - 쓰러지면 불씨를 그 자리에 떨어뜨리고, RESPAWN_DELAY 뒤 등불에서 깨어난다.
 ]]
@@ -35,7 +38,7 @@ local Tuning = require(Shared.Game.Config.Tuning)
 export type TargetInfo = { key: any, x: number, y: number, z: number, radius: number }
 
 export type TargetSource = {
-	list: () -> { TargetInfo },
+	list: (attacker: Player) -> { TargetInfo },
 	hit: (key: any, move: Moves.Move, player: Player, now: number) -> (),
 }
 
@@ -72,6 +75,8 @@ local states: { [Player]: PlayerState } = {}
 local pending: { Pending } = {}
 local sources: { [string]: TargetSource } = {}
 local rayParams: RaycastParams? = nil
+-- 결투에서 진 경우 true 를 돌려주면 쓰러짐(불씨 떨어뜨림) 대신 결투 끝 처리만 한다.
+local duelDefeat: ((Player) -> boolean)? = nil
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -213,6 +218,11 @@ local function onCharacter(player: Player, character: Model)
 	humanoid.WalkSpeed = Tuning.WALK_SPEED
 	humanoid.MaxHealth = state.fighter.maxHp
 	humanoid.Health = state.fighter.maxHp
+	-- 마지막으로 쉰 등불에서 깨어난다(재접속 포함). SpawnLocation 은 첫 등불 자리일 뿐이다.
+	local point = Lantern.respawnPoint(slotOf(player))
+	pcall(function()
+		character:PivotTo(CFrame.new(point.x, point.y + 3, point.z))
+	end)
 	local p = root.CFrame.Position
 	state.move = MoveCheck.new(p.X, p.Y, p.Z)
 	humanoid.Died:Connect(function()
@@ -267,14 +277,24 @@ function CombatService.onDeath(player: Player)
 	Bus.dirty:fire(player)
 end
 
--- 등불 휴식·슬롯 변경 뒤 능력치 다시 적용
-function CombatService.restore(player: Player)
+-- 등불 휴식·슬롯 변경·결투 시작/끝 뒤 능력치 다시 적용(stats 를 주면 그 값으로: 결투 전용 능력치)
+function CombatService.restore(player: Player, stats: Fighter.Stats?)
 	local state = states[player]
 	if state == nil then
 		return
 	end
-	Fighter.restore(state.fighter, statsFor(player), Clock.now())
+	Fighter.restore(state.fighter, stats or statsFor(player), Clock.now())
 	syncAttributes(player, state, true)
+end
+
+-- 마지막 등불 자리로 옮긴다(슬롯 변경 등)
+function CombatService.toLastLantern(player: Player)
+	local point = Lantern.respawnPoint(slotOf(player))
+	CombatService.teleport(player, CFrame.new(point.x, point.y + 3, point.z))
+end
+
+function CombatService.setDuelDefeat(fn: (Player) -> boolean)
+	duelDefeat = fn
 end
 
 --[[
@@ -332,7 +352,10 @@ local function resolvePending(now: number)
 			item.onParried()
 		end
 		if outcome.result == "dead" then
-			CombatService.onDeath(item.player)
+			local handled = item.source == "duel" and duelDefeat ~= nil and (duelDefeat :: any)(item.player)
+			if not handled then
+				CombatService.onDeath(item.player)
+			end
 		end
 	end
 	pending = keep
@@ -375,7 +398,7 @@ local function swing(player: Player, state: PlayerState, now: number)
 	}
 	state.lastSwing = swingId
 	for name, source in sources do
-		for _, target in source.list() do
+		for _, target in source.list(player) do
 			if math.abs(target.y - origin.Y) > Tuning.ATTACK_HEIGHT_TOLERANCE then
 				continue
 			end
