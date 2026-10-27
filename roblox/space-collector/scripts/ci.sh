@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-LINT_PATHS=(src tests/specs tests/mocks)
+LINT_PATHS=(src tests/specs tests/mocks tests/balance)
 FORMAT_PATHS=(src tests)
 
 if [[ "${1:-}" == "--fix" ]]; then
@@ -61,6 +61,10 @@ lune run tests/check_compile.luau
 
 echo "== Lune + TestEZ (unit tests)"
 lune run tests/run_tests.luau
+
+echo "== 밸런스 시뮬레이션 (첫 15분, 결과: build/balance.md)"
+lune run scripts/simulate.luau 25 15 > build/balance.md
+grep "토끼호 구입" build/balance.md | head -1
 
 echo "== Lune smoke (Roblox instance build)"
 lune run tests/smoke.luau

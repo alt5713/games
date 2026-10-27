@@ -107,7 +107,7 @@ return function()
 			expect(Shipyard.buy(p, Ships.byId.bear)).to.equal("requires_ship")
 			expect(Shipyard.buy(p, Ships.byId.bunny)).to.equal("ok")
 			expect(p.ships.equipped).to.equal("bunny")
-			expect(p.credits).to.equal(10 ^ 9 - 1500)
+			expect(p.credits).to.equal(10 ^ 9 - Ships.byId.bunny.price)
 		end)
 
 		it("requires the zone", function()
@@ -128,7 +128,7 @@ return function()
 
 		it("swaps between owned ships", function()
 			local p = ProfileTemplate.new()
-			p.credits = 1500
+			p.credits = Ships.byId.bunny.price
 			Shipyard.buy(p, Ships.byId.bunny)
 			expect(Shipyard.equip(p, Ships.byId.sparrow)).to.equal("ok")
 			expect(p.ships.equipped).to.equal("sparrow")
