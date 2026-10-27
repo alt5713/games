@@ -7,7 +7,18 @@
 
 local Hash = require(script.Parent.Parent.Util.Hash)
 
-export type QuestKind = "collect" | "collectItem" | "sell" | "earn" | "bossHit" | "travel"
+export type QuestKind =
+	"collect"
+	| "collectItem"
+	| "sell"
+	| "earn"
+	| "bossHit"
+	| "travel"
+	-- C 확장(별광맥 항로)
+	| "mine"
+	| "contract"
+	| "trade"
+	| "raidHit"
 
 export type QuestDef = {
 	id: string,

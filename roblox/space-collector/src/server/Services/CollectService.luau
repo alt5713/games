@@ -140,7 +140,7 @@ local function suctionTick(player: Player, dt: number)
 	local ctx = PlayerContext.build(player)
 	local stats = Actions.stats(profile, ctx)
 	local zoneId = profile.zones.current
-	local folder = WorldService.itemsFolder(zoneId)
+	local folder: Folder? = WorldService.itemsFolder(zoneId)
 	if folder == nil then
 		return
 	end
@@ -252,7 +252,7 @@ function CollectService.start()
 			local dt = now - last
 			last = now
 			for _, player in Players:GetPlayers() do
-				local ok, err = pcall(suctionTick, player, dt)
+				local ok, err = pcall(suctionTick :: any, player, dt)
 				if not ok then
 					warn("[CollectService] " .. tostring(err))
 				end

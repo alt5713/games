@@ -38,6 +38,27 @@ function Cargo.add(cargo: Cargo, item: ItemDef, capacity: number, count: number?
 	return true
 end
 
+-- 지정한 아이템을 최대 count 개 내린다. 반환: 실제로 내린 개수(C 확장: 품목별 판매·계약 화물)
+function Cargo.remove(cargo: Cargo, item: ItemDef, count: number): number
+	local have = cargo.items[item.id] or 0
+	local n = math.min(have, math.floor(math.max(0, count)))
+	if n <= 0 then
+		return 0
+	end
+	local left = have - n
+	if left > 0 then
+		cargo.items[item.id] = left
+	else
+		cargo.items[item.id] = nil
+	end
+	cargo.used = math.max(0, cargo.used - item.weight * n)
+	return n
+end
+
+function Cargo.count(cargo: Cargo, itemId: string): number
+	return cargo.items[itemId] or 0
+end
+
 -- 화물을 비우고 비우기 전 내용을 돌려준다.
 function Cargo.clear(cargo: Cargo): { [string]: number }
 	local items = cargo.items

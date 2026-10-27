@@ -111,6 +111,41 @@ return function()
 			expect(strict({ UserId = 8 }, { "table" })).to.equal(false)
 		end)
 
+		it("can count rate-limit drops separately so button mashing does not kick", function()
+			local env = { kicked = 0 }
+			local guard = RemoteGuard.new({
+				now = function()
+					return 0
+				end,
+				onAbuse = function()
+					env.kicked += 1
+				end,
+				abuseThreshold = 5,
+				rateAbuseThreshold = 50,
+			})
+			local handler = RemoteGuard.wrap(
+				guard,
+				"Sell",
+				{ args = {}, capacity = 1, refill = 0.01 },
+				function() end
+			)
+			local player = { UserId = 9 }
+			for _ = 1, 30 do
+				handler(player)
+			end
+			expect(env.kicked).to.equal(0)
+			local strict = RemoteGuard.wrap(
+				guard,
+				"BuyShip",
+				{ args = Remotes.Rules.BuyShip.args, capacity = 100, refill = 1 },
+				function() end
+			)
+			for _ = 1, 5 do
+				strict(player, { "bad" })
+			end
+			expect(env.kicked).to.equal(1)
+		end)
+
 		it("contains handler errors", function()
 			local env = makeGuard()
 			local handler = RemoteGuard.wrap(env.guard, "Sell", Remotes.Rules.Sell, function()

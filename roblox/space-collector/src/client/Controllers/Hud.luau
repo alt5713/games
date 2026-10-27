@@ -112,17 +112,16 @@ function Hud.mount(screen: ScreenGui)
 		Size = UDim2.fromOffset(130, 380),
 		Parent = screen,
 	}, { Make.list(6) })
-	for index, entry in
-		{
-			{ "upgrades", "ui.upgrades", Theme.BLUE },
-			{ "shipyard", "ui.shipyard", Theme.BLUE },
-			{ "starmap", "ui.starmap", Theme.BLUE },
-			{ "daily", "ui.daily", Theme.GOOD },
-			{ "book", "ui.book", Theme.GOOD },
-			{ "shop", "ui.shop", Theme.PAY },
-			{ "invite", "ui.invite", Theme.ROW },
-		}
-	do
+	local menuEntries: { { any } } = {
+		{ "upgrades", "ui.upgrades", Theme.BLUE },
+		{ "shipyard", "ui.shipyard", Theme.BLUE },
+		{ "starmap", "ui.starmap", Theme.BLUE },
+		{ "daily", "ui.daily", Theme.GOOD },
+		{ "book", "ui.book", Theme.GOOD },
+		{ "shop", "ui.shop", Theme.PAY },
+		{ "invite", "ui.invite", Theme.ROW },
+	}
+	for index, entry in menuEntries do
 		local name, key, color = entry[1], entry[2], entry[3]
 		local button = Make.button(Strings.get(key), color, function()
 			local fn = menuHandlers[name]
@@ -167,7 +166,7 @@ function Hud.mount(screen: ScreenGui)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
-		if holdInput ~= nil and input == holdInput then
+		if holdInput ~= nil and input == (holdInput :: any) then
 			holdInput = nil
 			Suction.setHolding(false)
 		end

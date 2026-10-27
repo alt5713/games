@@ -6,7 +6,7 @@
 
 local Services = script.Parent.Services
 
-local order = {
+local order: { any } = {
 	require(Services.NetService),
 	require(Services.WorldService),
 	require(Services.DataService),

@@ -256,12 +256,12 @@ end
 
 function Actions.buyUpgrade(profile: Profile, axisId: string): (UpgradeTree.Reason, number, number)
 	local axis = Upgrades.byId[axisId]
-	local reason, cost, level =
+	local reason: UpgradeTree.Reason, cost, level =
 		UpgradeTree.buy(profile, axis, Actions.ship(profile), Actions.isUpgradeFree(profile, axisId))
 	if reason == "ok" then
 		tutorialEvent(profile, "upgrade_" .. axisId)
 	end
-	return reason, cost, level
+	return reason :: UpgradeTree.Reason, cost, level
 end
 
 function Actions.buyShip(profile: Profile, shipId: string): Shipyard.Reason
@@ -277,11 +277,11 @@ function Actions.unlockZone(profile: Profile, zoneId: string): ZoneRules.Reason
 end
 
 function Actions.travel(profile: Profile, zoneId: string, ctx: Context): ZoneRules.Reason
-	local reason = ZoneRules.travel(profile, Zones.byId[zoneId])
+	local reason: ZoneRules.Reason = ZoneRules.travel(profile, Zones.byId[zoneId])
 	if reason == "ok" then
 		recordQuest(profile, ctx, "travel", 1)
 	end
-	return reason
+	return reason :: ZoneRules.Reason
 end
 
 ---------------------------------------------------------------- 보상

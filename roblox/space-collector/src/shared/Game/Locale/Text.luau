@@ -45,7 +45,8 @@ end
 
 function Text.format(key: string, args: { [string]: any }?): string
 	local resolved: { [string]: any } = {}
-	for k, v in args or {} do
+	local given: { [string]: any } = args or {}
+	for k, v in given do
 		resolved[k] = if type(v) == "number" and k ~= "level" and k ~= "streak" then Text.number(v) else v
 	end
 	if type(resolved.itemId) == "string" then

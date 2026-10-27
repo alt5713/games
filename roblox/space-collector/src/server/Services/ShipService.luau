@@ -390,12 +390,13 @@ local function checkMovement(player: Player, record: Record, maxSpeed: number)
 	local dt = now - record.lastCheck
 	record.lastCheck = now
 	local flat = Vector3.new(pos.X - record.lastPos.X, 0, pos.Z - record.lastPos.Z)
-	local verdict = MovementGuard.observe(record.tracker, flat.Magnitude, dt, maxSpeed, now)
+	local verdict: string = MovementGuard.observe(record.tracker, flat.Magnitude, dt, maxSpeed, now)
 	local profile = DataService.get(player)
 	local zoneId = if profile then profile.zones.current else "meadow"
 	local origin = WorldService.origin(zoneId)
 	local outside = WorldService.zoneAt(pos) ~= zoneId or pos.Y < origin.Y - 30 or pos.Y > origin.Y + 120
-	if outside and verdict ~= "grace" then
+	local inGrace = verdict == "grace"
+	if outside and not inGrace then
 		placeAt(record, WorldService.spawnCFrame(zoneId))
 		if ShipService.isSeated(player) then
 			ShipService.board(player)

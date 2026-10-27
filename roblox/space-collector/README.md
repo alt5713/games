@@ -14,7 +14,7 @@
 | 항목 | 상태 |
 |---|---|
 | `rojo build` | ✅ 성공 (`build/space-collector.rbxl`) |
-| Lune + TestEZ 헤드리스 테스트 | ✅ **152개 통과** (경제·업그레이드·저장·영수증·보상·보스·튜토리얼·보안·확장 포인트) |
+| Lune + TestEZ 헤드리스 테스트 | ✅ **184개 통과** (A 게임 152 + C 를 위해 추가한 엔진 확장 32: 시세·압력 채굴·워프·계약·연타 킥 완화) |
 | Lune 스모크(실제 Roblox API 덤프로 월드·배 5종·수집물 14종·거대 잔해·UI 조립) | ✅ 7개 검사 통과 (원격 전송 Net 회귀, 순간이동 반복 이동 검사 회귀 포함) |
 | Selene / StyLua / 컴파일 검사 | ✅ 오류·경고 0 |
 | **Roblox Studio 실제 플레이** | ⚠️ **아직 못 해 봄.** 이 작업 환경에 Studio가 없습니다. 물리 조종감, 네트워크, DataStore, 결제 창은 아래 4절 체크리스트로 직접 확인해야 합니다. |
@@ -122,7 +122,7 @@ roblox/space-collector/
    ├─ check_compile.luau       전체 소스 컴파일 검사
    ├─ lib/VirtualGame.luau     Rojo 규칙으로 가상 DataModel 마운트
    ├─ mocks/                   MockDataStore, MockMarketplace
-   ├─ specs/                   *.spec.luau (12개 파일, 152개 테스트)
+   ├─ specs/                   *.spec.luau (15개 파일, 184개 테스트)
    └─ vendor/testez            TestEZ 0.4.1 사본 (Apache-2.0, LICENSE 포함)
 ```
 
@@ -273,7 +273,7 @@ Creator Rewards 일일 참여 보상은 "활성 지출자가 그날 처음 연 �
 - [ ] 개인정보·연령: 채팅 기본 설정 확인, 게임 안 자유 텍스트 입력 없음
 
 **콘텐츠·아트**
-- [ ] 자리표시 도형 → 자체 제작 모델(배 5종, 수집물 14종, 행성 3개, 거대 잔해). **다른 회사의 IP·이름·로고, 돌기 있는 블록 모양, 미니피규어 형태 금지**
+- [ ] 자리표시 도형 → 자체 제작 모델(배 5종, 수집물 14종, 행성 3개, 거대 잔해). **다른 회사의 IP·이름·로고, 돌기 있는 블록 모양, 사람 모양 블록 인형 형태 금지**
 - [ ] 사운드 `Config/Audio.luau` 채우기(자체 제작 또는 라이선스 확인한 에셋)
 - [ ] 아이콘·썸네일·설명문: 흡입 장면 중심, 레퍼런스 게임 이름·화면 사용 금지, `scripts/ci.sh` 금지어 목록의 표현 금지
 - [ ] 회사 표기 StarRoad 확인
@@ -292,6 +292,10 @@ Creator Rewards 일일 참여 보상은 "활성 지출자가 그날 처음 연 �
 ---
 
 ## 6. C "별광맥 항로"로 확장하는 방법
+
+> **구현됨(2026-10-27):** `roblox/star-route/` (브랜치 `feat/roblox-star-route`). 이 폴더의 엔진·서비스 일부를 Rojo 경로로 그대로 재사용하고,
+> 엔진에 `Economy/DynamicMarket`, `Mining/PressureBreaker`·`NodeField`, `Travel/WarpRoute`, `Contracts/ContractBook` 등을 하위호환으로 추가했습니다.
+> 엔진을 고칠 때는 `roblox/star-route/scripts/ci.sh`도 함께 돌려 C 가 깨지지 않았는지 확인하세요. 아래는 처음 세운 계획입니다.
 
 C는 A와 같은 "우주 + 모으고 팔고 강화" 뼈대입니다(`concept-ranking.md` 5절). 엔진은 그대로 쓰고 `src/shared/Game` 자리에 C용 설정·규칙을 새로 만듭니다.
 

@@ -45,9 +45,9 @@ function GamePassCache.owns(self: GamePassCache, userId: number, passId: number)
 			return self.marketplace:UserOwnsGamePassAsync(userId, passId)
 		end)
 		if ok then
-			userCache = self.cache[userId] or {}
-			self.cache[userId] = userCache
-			userCache[passId] = result == true
+			local entry: { [number]: boolean } = self.cache[userId] or {}
+			self.cache[userId] = entry
+			entry[passId] = result == true
 			return result == true, true
 		end
 		if attempt < self.attempts then

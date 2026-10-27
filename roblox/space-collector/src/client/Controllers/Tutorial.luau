@@ -118,9 +118,9 @@ local function update()
 			target = pad(state)
 		end
 	end
-	marker.Adornee = target
+	marker.Adornee = target :: any
 	marker.Enabled = target ~= nil
-	highlight.Adornee = target
+	highlight.Adornee = target :: any
 	highlight.Enabled = target ~= nil
 
 	-- 메뉴 버튼 깜빡임
