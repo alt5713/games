@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Layout = require(ReplicatedStorage.Shared.UI.Layout)
 local PlacementPreview = require(ReplicatedStorage.Shared.Match.PlacementPreview)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 local Make = require(script.Parent.Parent.UI.Make)
@@ -71,12 +72,12 @@ local touchBar = Make.new("Frame", {
 	}),
 })
 local placeBtn = Make.button({
-	Size = UDim2.fromOffset(160, 60),
+	Size = UDim2.fromOffset(160, Layout.BUTTON_H),
 	BackgroundColor3 = Theme.good,
 	TextColor3 = Theme.background,
 	Parent = touchBar,
 })
-local cancelBtn = Make.button({ Size = UDim2.fromOffset(160, 60), Parent = touchBar })
+local cancelBtn = Make.button({ Size = UDim2.fromOffset(160, Layout.BUTTON_H), Parent = touchBar })
 
 local current: { slot: number, defId: string, evolved: boolean }? = nil
 local pointer: Vector2? = nil

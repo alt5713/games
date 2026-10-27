@@ -37,7 +37,7 @@ function Root.uiScale(): number
 end
 
 local function refresh()
-	scale.Scale = Layout.scale(viewport(), Store.get("textScale"))
+	scale.Scale = Layout.scale(viewport(), Store.get("textScale"), Root.isTouch)
 end
 
 refresh()

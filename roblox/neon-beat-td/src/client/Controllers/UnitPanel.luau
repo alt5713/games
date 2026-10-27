@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Targeting = require(ReplicatedStorage.Shared.Units.Targeting)
+local Layout = require(ReplicatedStorage.Shared.UI.Layout)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 local UnitDefs = require(ReplicatedStorage.Shared.Units.UnitDefs)
 local Make = require(script.Parent.Parent.UI.Make)
@@ -21,7 +22,7 @@ local panel = Make.panel({
 	Name = "UnitPanel",
 	AnchorPoint = Vector2.new(1, 1),
 	Position = UDim2.new(1, -12, 1, -130),
-	Size = UDim2.fromOffset(260, 250),
+	Size = UDim2.fromOffset(260, 30 + 4 * (Layout.BUTTON_H + 6) + 20),
 	Visible = false,
 	Parent = Root.gui,
 })
@@ -30,11 +31,14 @@ Make.new(
 	{ Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = panel }
 )
 local title = Make.label({ Size = UDim2.new(1, 0, 0, 30), Parent = panel })
-local upgradeBtn = Make.button({ Size = UDim2.new(1, 0, 0, 48), Parent = panel })
-local sellBtn = Make.button({ Size = UDim2.new(1, 0, 0, 48), Parent = panel })
-local targetBtn = Make.button({ Size = UDim2.new(1, 0, 0, 48), Parent = panel })
-local closeBtn =
-	Make.button({ Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.panel, Parent = panel })
+local upgradeBtn = Make.button({ Size = UDim2.new(1, 0, 0, Layout.BUTTON_H), Parent = panel })
+local sellBtn = Make.button({ Size = UDim2.new(1, 0, 0, Layout.BUTTON_H), Parent = panel })
+local targetBtn = Make.button({ Size = UDim2.new(1, 0, 0, Layout.BUTTON_H), Parent = panel })
+local closeBtn = Make.button({
+	Size = UDim2.new(1, 0, 0, Layout.BUTTON_H),
+	BackgroundColor3 = Theme.panel,
+	Parent = panel,
+})
 
 local function selectedUnit()
 	local id = Store.get("selectedUnitId")

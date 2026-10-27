@@ -9,6 +9,7 @@ local Cosmetics = require(ReplicatedStorage.Shared.Meta.Cosmetics)
 local Evolution = require(ReplicatedStorage.Shared.Meta.Evolution)
 local Format = require(ReplicatedStorage.Shared.UI.Format)
 local Inventory = require(ReplicatedStorage.Shared.Meta.Inventory)
+local Layout = require(ReplicatedStorage.Shared.UI.Layout)
 local Profile = require(ReplicatedStorage.Shared.Meta.Profile)
 local Summon = require(ReplicatedStorage.Shared.Meta.Summon)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
@@ -30,7 +31,7 @@ local side = Make.new("Frame", {
 	BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 8, 0.5, 0),
-	Size = UDim2.fromOffset(150, #TABS * 58),
+	Size = UDim2.fromOffset(150, #TABS * (Layout.BUTTON_H + 8)),
 	Parent = Root.gui,
 }, { Make.new("UIListLayout", { Padding = UDim.new(0, 8) }) })
 
@@ -44,19 +45,19 @@ local modal = Make.panel({
 	Parent = Root.gui,
 }, { Make.new("UISizeConstraint", { MaxSize = Vector2.new(820, 620), MinSize = Vector2.new(320, 300) }) })
 local header = Make.label({
-	Size = UDim2.new(1, -120, 0, 36),
+	Size = UDim2.new(1, -120, 0, Layout.BUTTON_H),
 	TextXAlignment = Enum.TextXAlignment.Left,
 	Parent = modal,
 })
 local closeBtn = Make.button({
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, 0, 0, 0),
-	Size = UDim2.fromOffset(110, 40),
+	Size = UDim2.fromOffset(110, Layout.BUTTON_H),
 	Parent = modal,
 })
 local scroll = Make.new("ScrollingFrame", {
-	Position = UDim2.new(0, 0, 0, 46),
-	Size = UDim2.new(1, 0, 1, -46),
+	Position = UDim2.new(0, 0, 0, Layout.BUTTON_H + 8),
+	Size = UDim2.new(1, 0, 1, -(Layout.BUTTON_H + 8)),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 8,
@@ -66,6 +67,15 @@ local scroll = Make.new("ScrollingFrame", {
 }, { Make.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
 local currentTab: string? = nil
+local toggleBtn = Make.button({
+	Name = "MenuToggle",
+	Text = "☰",
+	AnchorPoint = Vector2.new(0, 0),
+	Position = UDim2.new(0, 8, 0, 8),
+	Size = UDim2.fromOffset(Layout.BUTTON_H, Layout.BUTTON_H),
+	Visible = false,
+	Parent = Root.gui,
+})
 local tabButtons: { [string]: TextButton } = {}
 
 local function clear()
@@ -107,6 +117,11 @@ local function text(parent: Instance, str: string, width: number, color: Color3?
 end
 
 local function action(parent: Instance, str: string, onClick: () -> (), enabled: boolean?)
+	-- 버튼이 있는 줄은 터치 최소 높이를 보장 (패딩 6×2 포함)
+	local frame = parent :: Frame
+	if frame.Size.Y.Offset < Layout.BUTTON_H + 12 then
+		frame.Size = UDim2.new(frame.Size.X.Scale, frame.Size.X.Offset, 0, Layout.BUTTON_H + 12)
+	end
 	local b = Make.button({ Text = str, Size = UDim2.new(0.3, 0, 1, 0), Parent = parent })
 	if enabled == false then
 		b.AutoButtonColor = false
@@ -391,7 +406,7 @@ end
 
 function Menu.init()
 	for _, key in TABS do
-		local b = Make.button({ Name = key, Size = UDim2.fromOffset(150, 50), Parent = side })
+		local b = Make.button({ Name = key, Size = UDim2.fromOffset(150, Layout.BUTTON_H), Parent = side })
 		b.Activated:Connect(function()
 			Menu.open(key)
 		end)
@@ -399,6 +414,18 @@ function Menu.init()
 	end
 	closeBtn.Activated:Connect(function()
 		Menu.open(nil)
+	end)
+	-- 매치 중에는 화면을 가리지 않도록 세로 메뉴를 접고 ☰ 버튼 하나만 둔다
+	toggleBtn.Activated:Connect(function()
+		side.Visible = not side.Visible
+	end)
+	Store.on("match", function(match)
+		toggleBtn.Visible = match ~= nil
+		side.Visible = match == nil
+		if match ~= nil then
+			currentTab = nil
+			render()
+		end
 	end)
 	Store.on("profile", render)
 	Store.on("lang", render)

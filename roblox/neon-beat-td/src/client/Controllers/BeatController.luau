@@ -25,8 +25,9 @@ local lastTapBeat = -1
 local holder = Make.new("Frame", {
 	Name = "Beat",
 	BackgroundTransparency = 1,
-	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -16, 1, -150),
+	-- 왼쪽 아래 (오른쪽 아래는 유닛 패널·웨이브 버튼 자리). 매치 중 세로 메뉴는 접혀 있다
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 16, 1, -150),
 	Size = UDim2.fromOffset(Layout.TAP_BUTTON, Layout.TAP_BUTTON + 30),
 	Visible = false,
 	Parent = Root.gui,

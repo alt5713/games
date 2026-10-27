@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Format = require(ReplicatedStorage.Shared.UI.Format)
+local Layout = require(ReplicatedStorage.Shared.UI.Layout)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 local Make = require(script.Parent.Parent.UI.Make)
 local Net = require(script.Parent.Parent.Net)
@@ -42,7 +43,7 @@ local controls = Make.new("Frame", {
 	BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -8, 0, 72),
-	Size = UDim2.fromOffset(200, 180),
+	Size = UDim2.fromOffset(200, 3 * Layout.BUTTON_H + 16),
 	Visible = false,
 	Parent = Root.gui,
 }, {
@@ -52,8 +53,10 @@ local controls = Make.new("Frame", {
 	),
 })
 
-local nextWaveBtn = Make.button({ Name = "NextWave", Size = UDim2.fromOffset(200, 52), Parent = controls })
-local speedBtn = Make.button({ Name = "Speed", Size = UDim2.fromOffset(200, 52), Parent = controls })
+local nextWaveBtn =
+	Make.button({ Name = "NextWave", Size = UDim2.fromOffset(200, Layout.BUTTON_H), Parent = controls })
+local speedBtn =
+	Make.button({ Name = "Speed", Size = UDim2.fromOffset(200, Layout.BUTTON_H), Parent = controls })
 nextWaveBtn.Activated:Connect(function()
 	Net.fire("StartWave")
 end)
@@ -68,8 +71,12 @@ speedBtn.Activated:Connect(function()
 		Net.fire("ToggleSpeed")
 	end
 end)
-local confettiBtn =
-	Make.button({ Name = "Confetti", Size = UDim2.fromOffset(200, 52), Visible = false, Parent = controls })
+local confettiBtn = Make.button({
+	Name = "Confetti",
+	Size = UDim2.fromOffset(200, Layout.BUTTON_H),
+	Visible = false,
+	Parent = controls,
+})
 confettiBtn.Activated:Connect(function()
 	Net.fire("UseConfetti")
 end)
@@ -113,7 +120,7 @@ local reviveLabel = Make.label({ Size = UDim2.new(1, 0, 0, 40), Parent = reviveF
 local reviveBtn = Make.button({
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -8),
-	Size = UDim2.fromOffset(360, 60),
+	Size = UDim2.fromOffset(360, Layout.BUTTON_H),
 	BackgroundColor3 = Theme.good,
 	TextColor3 = Theme.background,
 	Parent = reviveFrame,
@@ -139,7 +146,7 @@ local resultLabel = Make.label({ Size = UDim2.new(1, 0, 0, 60), Parent = resultF
 local resultBtn = Make.button({
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -8),
-	Size = UDim2.fromOffset(260, 56),
+	Size = UDim2.fromOffset(260, Layout.BUTTON_H),
 	Parent = resultFrame,
 })
 resultBtn.Activated:Connect(function()

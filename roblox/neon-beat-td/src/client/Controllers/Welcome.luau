@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SocialService = game:GetService("SocialService")
 
+local Layout = require(ReplicatedStorage.Shared.UI.Layout)
 local Onboarding = require(ReplicatedStorage.Shared.Meta.Onboarding)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 local Make = require(script.Parent.Parent.UI.Make)
@@ -31,7 +32,7 @@ local daily = Make.panel({
 	Name = "DailyPopup",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.45),
-	Size = UDim2.fromOffset(420, 250),
+	Size = UDim2.fromOffset(420, 290),
 	Visible = false,
 	ZIndex = 8,
 	Parent = Root.gui,
@@ -54,7 +55,7 @@ local dailyDesc = Make.label({
 local buttons = Make.new("Frame", {
 	LayoutOrder = 3,
 	BackgroundTransparency = 1,
-	Size = UDim2.new(1, 0, 0, 56),
+	Size = UDim2.new(1, 0, 0, Layout.BUTTON_H),
 	Parent = daily,
 }, {
 	Make.new("UIListLayout", {
@@ -63,10 +64,14 @@ local buttons = Make.new("Frame", {
 		Padding = UDim.new(0, 12),
 	}),
 })
-local claimBtn =
-	Make.button({ Size = UDim2.fromOffset(170, 56), BackgroundColor3 = Theme.good, Parent = buttons })
-local laterBtn = Make.button({ Size = UDim2.fromOffset(140, 56), Parent = buttons })
-local inviteBtn = Make.button({ LayoutOrder = 4, Size = UDim2.fromOffset(240, 52), Parent = daily })
+local claimBtn = Make.button({
+	Size = UDim2.fromOffset(170, Layout.BUTTON_H),
+	BackgroundColor3 = Theme.good,
+	Parent = buttons,
+})
+local laterBtn = Make.button({ Size = UDim2.fromOffset(140, Layout.BUTTON_H), Parent = buttons })
+local inviteBtn =
+	Make.button({ LayoutOrder = 4, Size = UDim2.fromOffset(240, Layout.BUTTON_H), Parent = daily })
 local inviteNote = Make.label({
 	LayoutOrder = 5,
 	Size = UDim2.new(1, 0, 0, 30),
