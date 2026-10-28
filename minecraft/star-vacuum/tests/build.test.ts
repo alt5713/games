@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
@@ -53,5 +54,21 @@ describe("debug commands", () => {
   it("are present in the dev build", () => {
     execFileSync("node", ["scripts/build.mjs", "--dev"], { cwd: root });
     expect(script("star-vacuum-dev.mcaddon")).toContain("starroad:debug");
+  });
+});
+
+// Kept in this file: every build writes the same build/ and dist/ paths, so
+// builds must not run from parallel test files.
+describe("release package", () => {
+  it("is byte-identical for the same sources and ships a checksum file", () => {
+    const build = () => {
+      execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+      return readFileSync(new URL("dist/star-vacuum.mcaddon", root));
+    };
+    const a = build();
+    const b = build();
+    expect(a.equals(b)).toBe(true);
+    const sum = readFileSync(new URL("dist/star-vacuum.mcaddon.sha256", root), "utf8");
+    expect(sum).toBe(`${createHash("sha256").update(a).digest("hex")}  star-vacuum.mcaddon\n`);
   });
 });

@@ -172,6 +172,11 @@ const BANNED = [
   /레고/,
   /mojang logo/i,
 ];
+// Free distribution only: no selling, payment, donation or ad wording in shipped text.
+const MONEY = [
+  /\b(buy|purchase|price|paid|payment|donat\w*|paypal|patreon|subscribe|advert\w*|coins?)\b/i,
+  /구매|결제|가격|유료|후원|광고|현질/,
+];
 const textFiles = [
   ...walk(BP),
   ...walk(RP),
@@ -182,6 +187,25 @@ const textFiles = [
 for (const f of textFiles) {
   const text = readFileSync(f, "utf8");
   for (const re of BANNED) if (re.test(text)) fail(`${rel(f)}: restricted word ${re}`);
+}
+for (const f of [...walk(BP), ...walk(RP)].filter((f) => f.endsWith(".lang"))) {
+  const text = readFileSync(f, "utf8");
+  for (const re of MONEY) if (re.test(text)) fail(`${rel(f)}: paid/ad wording ${re}`);
+}
+// Versions: package.json is the source; both packs and their cross-dependencies match it.
+if (bpManifest && rpManifest) {
+  const want = readJson(join(root, "package.json")).version.split(".").map(Number).join(",");
+  const v = (x) => (x ?? []).join(",");
+  for (const [name, m] of [
+    ["BP", bpManifest],
+    ["RP", rpManifest],
+  ]) {
+    if (v(m.header.version) !== want) fail(`${name} header.version != package.json ${want}`);
+    for (const mod of m.modules)
+      if (v(mod.version) !== want) fail(`${name} module version != ${want}`);
+    for (const d of m.dependencies.filter((d) => d.uuid))
+      if (v(d.version) !== want) fail(`${name} dependency on the other pack != ${want}`);
+  }
 }
 for (const pack of ["BP", "RP"])
   for (const [code, map] of Object.entries(langs[pack])) {

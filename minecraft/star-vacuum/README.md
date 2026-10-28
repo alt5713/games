@@ -230,6 +230,78 @@ minecraft/star-vacuum/
 
 ---
 
+## 배포 준비 (실제 배포·업로드는 하지 않음)
+
+### 패키지
+
+| 항목          | 값                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------- |
+| 파일          | `dist/star-vacuum.mcaddon` (+ `dist/star-vacuum.mcaddon.sha256`)                      |
+| 버전          | **1.1.0** — `package.json`이 기준, BP·RP header·modules·서로의 dependency가 모두 같음 |
+| 최소 게임     | Bedrock 1.21.90                                                                       |
+| 스크립트 모듈 | `@minecraft/server` 2.0.0, `@minecraft/server-ui` 2.0.0 (실험 기능 없음)              |
+| 가격          | **무료** (판매·결제·광고·후원 유도 없음 — 검증기가 lang 파일의 관련 단어를 막음)      |
+
+**UUID 고정 정책**: 아래 UUID는 절대 바꾸지 않습니다(바꾸면 세계가 다른 애드온으로 인식해 플레이어 세계에서 빠짐).
+업데이트는 버전만 올립니다. `tests/release.test.ts`가 고정값을 검사합니다.
+
+| 팩           | header UUID                            | modules                                                                                    |
+| ------------ | -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 행동 팩 BP   | `7eb10c4f-3910-4f2e-a88a-5869c44418b0` | data `7e7a179d-0628-4be2-ba26-7f055f6dac94`, script `f5553070-e9b1-4938-9e1b-bf76cdc65209` |
+| 리소스 팩 RP | `83c26785-512e-4fa4-b5c9-13248cc90bf4` | resources `5e9cb02b-5f31-429b-acc8-583a447afc41`                                           |
+
+같은 소스에서 빌드하면 바이트까지 같은 파일이 나옵니다(테스트로 확인). 배포 전 `npm run build` 출력의 sha256을 기록하세요.
+버전 올리는 법: `package.json` `version` → 두 manifest의 `[x, y, z]` 4곳씩 → `npm run check` (불일치 시 검증 실패).
+
+### 배포 페이지 설명 초안
+
+**한국어**
+
+> **별빛 진공청소기 (가칭)** — StarRoad 무료 애드온
+>
+> 주변에 흩어진 아이템과 흙·모래·풀을 슝 빨아들이는 별빛 진공청소기! 모은 건 별빛 배낭에 쏙 들어가요.
+> 청소하다 보면 반짝이는 **별 조각 8종**을 찾을 수 있어요. 조각으로 진공청소기를 업그레이드하고, 도감을 채우고,
+> 목표 8개에 도전해 보세요.
+>
+> - 아이템만 / 블록만 / 둘 다 — 흡입 모드 선택, 건드리면 안 되는 건 제외 목록에
+> - 처음 들면 3단계 안내, 한국어·영어 지원, 휴대폰 터치로도 메뉴 조작 쉬움
+> - 반짝이·소리 끄기 옵션 (저사양 기기 배려)
+> - 실험 기능 필요 없음 · Bedrock 1.21.90 이상
+>
+> Mojang·Microsoft와 무관한 팬 제작 애드온입니다. 개인정보를 수집하지 않습니다.
+
+**English**
+
+> **Starlight Vacuum (working title)** — a free add-on by StarRoad
+>
+> Whoosh! The Starlight Vacuum pulls in dropped items plus dirt, sand and grass, and tucks everything into your
+> Starlight Backpack. While you tidy up you will find **8 kinds of star shards** — use them to upgrade the vacuum,
+> fill the codex and chase 8 goals.
+>
+> - Items only / blocks only / both, plus a don't-vacuum list
+> - 3-step guide on first use, Korean and English, touch-friendly menus
+> - Sparkle and sound off switches for low-end devices
+> - No experimental toggles · Bedrock 1.21.90+
+>
+> Fan-made, not affiliated with Mojang or Microsoft. Collects no personal data.
+
+### 스크린샷 목록 초안 (사람이 실기기에서 촬영)
+
+모든 스크린샷은 실험 기능 OFF 세계, 기본 리소스, 플레이어 이름·서버 주소·다른 애드온이 보이지 않게.
+
+1. 진공청소기를 든 1인칭 화면 — 반짝이 궤적과 함께 아이템이 빨려 오는 순간
+2. 모래·풀 블록 흡입 장면 (블록이 사라지고 액션바 "아이템 N개, 블록 N개" 표시)
+3. 별빛 배낭 메인 메뉴 (보관량·종류·범위 표시, 한국어)
+4. 꺼내기 수량 선택 화면 (1 / 16 / 64 / 전부)
+5. 업그레이드 화면 (범위·용량 단계와 다음 비용)
+6. 별 조각 도감 — 몇 칸은 발견, 몇 칸은 "???"
+7. 목표 화면 (달성 / 진행도)
+8. 설정 화면 (모드·제외 목록·반짝이·소리)
+9. 처음 안내 1/3 화면
+10. 금빛 반짝이 궤적 + 별지기 트로피 (꾸미기 보상)
+11. 휴대폰(가로 화면)에서 메뉴를 손가락으로 누르는 장면
+12. 영어 UI 버전 메뉴 1장
+
 ## 아이 플레이테스트 체크시트
 
 진행자용. 아이에게 설명은 최소로 하고 관찰 위주로 기록합니다. (보호자 동의 후 진행, 아이 이름·사진 등 개인정보는 기록하지 않음)

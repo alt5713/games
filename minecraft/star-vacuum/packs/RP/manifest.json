@@ -4,17 +4,17 @@
     "name": "pack.name",
     "description": "pack.description",
     "uuid": "83c26785-512e-4fa4-b5c9-13248cc90bf4",
-    "version": [1, 0, 0],
+    "version": [1, 1, 0],
     "min_engine_version": [1, 21, 90]
   },
   "modules": [
     {
       "type": "resources",
       "uuid": "5e9cb02b-5f31-429b-acc8-583a447afc41",
-      "version": [1, 0, 0]
+      "version": [1, 1, 0]
     }
   ],
-  "dependencies": [{ "uuid": "7eb10c4f-3910-4f2e-a88a-5869c44418b0", "version": [1, 0, 0] }],
+  "dependencies": [{ "uuid": "7eb10c4f-3910-4f2e-a88a-5869c44418b0", "version": [1, 1, 0] }],
   "metadata": {
     "authors": ["StarRoad"],
     "product_type": "addon"

@@ -12,6 +12,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -53,6 +54,9 @@ const files = Object.fromEntries(
 const zip = zipSync(files, { level: 9 });
 const target = join(dist, dev ? "star-vacuum-dev.mcaddon" : "star-vacuum.mcaddon");
 writeFileSync(target, zip);
+// Checksum for the release checklist (record it next to wherever the file is shared).
+const sha256 = createHash("sha256").update(zip).digest("hex");
+writeFileSync(`${target}.sha256`, `${sha256}  ${relative(dist, target)}\n`);
 console.log(
-  `built ${relative(root, target)} (${Object.keys(files).length} files, ${zip.length} bytes)`,
+  `built ${relative(root, target)} (${Object.keys(files).length} files, ${zip.length} bytes, sha256 ${sha256})`,
 );
