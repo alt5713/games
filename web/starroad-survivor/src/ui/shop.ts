@@ -10,7 +10,7 @@ export function shopView(lang: Lang, save: SaveData, onBuy: (id: string) => void
     return h(
       'div',
       { class: 'product' },
-      h('div', {}, h('b', {}, t(lang, p.titleKey)), h('small', {}, t(lang, p.descKey))),
+      h('div', {}, h('b', {}, t(lang, p.titleKey)), h('small', {}, t(lang, p.descKey)), owned ? null : h('small', { class: 'sample' }, t(lang, 'shop.samplePrice'))),
       owned
         ? h('span', { class: 'maxed' }, t(lang, 'shop.owned'))
         : h('button', { class: 'btn primary', 'data-testid': `buy-${p.id.split('.').pop()}`, onclick: () => onBuy(p.id) },

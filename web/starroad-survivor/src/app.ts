@@ -5,7 +5,7 @@ import { World, type GameEvent } from './core/world';
 import { detectLang, t, type Lang, type StringKey } from './core/i18n';
 import { loadSave, writeSave, defaultSave, type SaveData, type StorageLike } from './core/save';
 import { buildStats } from './core/build';
-import { computeReward, summarize } from './core/rewards';
+import { computeReward, doubleResult, summarize } from './core/rewards';
 import { applyRunResult, buyMeta, selectCharacter, selectStage, setCostume, unlockCharacter } from './core/profile';
 import { accrueOffline, accrueOnline, capAmount, capHours, claim, ratePerHour, upgrade, upgradeCost } from './core/idle';
 import { ENEMIES, ENEMY_KINDS } from './data/enemies';
@@ -487,8 +487,39 @@ export class App {
       modal.querySelectorAll('button').forEach((b) => (b.disabled = true));
       void this.afterResults(next);
     };
-    const modal = resultsModal(this.lang, s, r, newBest, () => leave(() => this.showLobby()), () => leave(() => this.startRun()));
+    const double = this.doubleButton(r, () => leaving);
+    const modal = resultsModal(this.lang, s, r, newBest, () => leave(() => this.showLobby()), () => leave(() => this.startRun()), double);
     this.showModal(modal);
+  }
+
+  /**
+   * 결과 2배 (보상형 광고, 런당 1회). 광고를 볼 수 없으면 버튼을 숨긴다.
+   * 시청 중에는 결과 화면의 다른 버튼을 잠근다.
+   */
+  private doubleButton(r: ReturnType<typeof computeReward>, leaving: () => boolean): HTMLButtonElement | null {
+    if (r.total <= 0 || !(this.save.ads.removed || this.ads.isReady('rewarded'))) return null;
+    const state = { doubled: false };
+    const btn: HTMLButtonElement = h('button', {
+      class: 'btn pink wide', 'data-testid': 'double',
+      onclick: async () => {
+        if (state.doubled || leaving()) return;
+        const others = [...(btn.parentElement?.querySelectorAll('button') ?? [])];
+        others.forEach((b) => (b.disabled = true));
+        const ok = await this.watchRewarded('rewarded_results_double');
+        const extra = ok ? doubleResult(state, r) : 0;
+        if (extra > 0) {
+          this.save.shards += extra;
+          this.save.stats.totalShards += extra;
+          this.sfx('coin');
+          this.persist();
+          btn.textContent = this.L('result.doubled', { n: extra });
+          others.forEach((b) => b !== btn && (b.disabled = false));
+          const rw = btn.parentElement?.querySelector('[data-testid=reward]');
+          if (rw) rw.textContent = `+${r.total * 2}`;
+        } else others.forEach((b) => (b.disabled = false));
+      },
+    }, this.L(this.save.ads.removed ? 'result.doubleNoAds' : 'result.double', { n: r.total }));
+    return btn;
   }
 
   /** 결과 화면을 닫은 뒤: 정책에 맞으면 전면 광고 1회 (광고 제거 구매 시 없음) */

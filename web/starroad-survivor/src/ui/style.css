@@ -178,3 +178,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .coach .txt { flex: 1; font-weight: 700; font-size: 15px; line-height: 1.35; }
 .coach small { display: block; color: var(--mint); font-size: 12px; margin-bottom: 2px; }
 .coach .btn { min-height: 44px; padding: 8px 12px; font-size: 13px; }
+.product small.sample { color: var(--gold); opacity: .85; }

@@ -57,3 +57,13 @@ export function computeReward(s: RunSummary, goldMult: number): RunReward {
   const stageMult = STAGES[s.stage]?.rewardMult ?? 1;
   return { kills, time, bosses, clear, bonus, subtotal, total: Math.round(subtotal * Math.max(1, goldMult) * stageMult) };
 }
+
+/**
+ * 결과 2배(보상형 광고): 이번 런 보상만큼 한 번 더. 런당 1회.
+ * 이미 받았으면 0. state 를 갱신한다.
+ */
+export function doubleResult(state: { doubled: boolean }, reward: RunReward): number {
+  if (state.doubled || reward.total <= 0) return 0;
+  state.doubled = true;
+  return reward.total;
+}

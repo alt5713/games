@@ -83,3 +83,47 @@ test('코스튬 팩: 구매 전엔 잠김, 구매 후 선택 가능, 새 기기�
   expect(await p2.evaluate(() => window.__app!.save.purchases)).toEqual(['starroad.survivor.costume_pack']);
   await ctx2.close();
 });
+
+test('결과 2배: 광고를 끝까지 보면 보상 2배(런당 1회), 닫으면 그대로', async ({ page }) => {
+  await seedSave(page, { tutorial: { step: 3, done: true }, stats: { runs: 1, wins: 0, totalKills: 0, totalShards: 0 } });
+  await waitLobby(page);
+  await page.getByTestId('start').click();
+  await page.waitForFunction(() => window.__app?.world?.state === 'playing');
+  await page.evaluate(() => {
+    const w = window.__app!.world!;
+    w.kills = 400;
+    w.time = 120;
+  });
+  await page.getByTestId('pause').click();
+  await page.getByTestId('quit').click();
+  await page.getByTestId('results').waitFor();
+  const reward = Number((await page.getByTestId('reward').textContent())!.replace(/\D/g, ''));
+  expect(reward).toBeGreaterThan(0);
+  // 닫으면 보상 없음
+  await page.getByTestId('double').click();
+  await page.getByTestId('ad-skip').click();
+  await expect(page.getByTestId('double')).toBeEnabled();
+  expect((await page.evaluate(() => window.__app!.save.shards))).toBe(reward);
+  // 끝까지 보면 2배
+  await page.getByTestId('double').click();
+  await page.getByTestId('ad-done').click({ timeout: 5000 });
+  await expect(page.getByTestId('double')).toContainText('2배 받기 완료');
+  await expect(page.getByTestId('reward')).toHaveText(`+${reward * 2}`);
+  expect((await page.evaluate(() => window.__app!.save.shards))).toBe(reward * 2);
+  // 한 번 더는 못 누른다 (합성 클릭도 무시)
+  await expect(page.getByTestId('double')).toBeDisabled();
+  await page.getByTestId('double').dispatchEvent('click');
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('mock-ad')).toHaveCount(0);
+  expect((await page.evaluate(() => window.__app!.save.shards))).toBe(reward * 2);
+});
+
+test('상점: 모든 가격에 예시 가격 표시, 유료 상품은 2종뿐', async ({ page }) => {
+  await seedSave(page, {});
+  await waitLobby(page);
+  await page.getByTestId('tab-shop').click();
+  await expect(page.locator('.product')).toHaveCount(2);
+  await expect(page.locator('.product .sample')).toHaveCount(2);
+  await expect(page.locator('.shop')).toContainText('예시 데이터');
+  for (const p of await page.locator('.product').allTextContents()) expect(p).not.toMatch(/구독|뽑기|확률|별조각|능력치 \+/);
+});

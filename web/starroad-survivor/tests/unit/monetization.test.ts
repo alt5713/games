@@ -76,3 +76,33 @@ describe('결제', () => {
     expect(priceLabel(PRODUCTS[0], 'en')).toMatch(/^US\$\d+\.\d\d$/);
   });
 });
+
+describe('수익화 정리 (폴리싱 P7)', () => {
+  it('결과 2배는 런당 1회, 보상 0 이면 없음', async () => {
+    const { doubleResult } = await import('../../src/core/rewards');
+    const st = { doubled: false };
+    const r = { kills: 10, time: 10, bosses: 0, clear: 0, bonus: 0, subtotal: 20, total: 20 };
+    expect(doubleResult(st, r)).toBe(20);
+    expect(doubleResult(st, r)).toBe(0);
+    expect(doubleResult({ doubled: false }, { ...r, total: 0 })).toBe(0);
+  });
+
+  it('보상형 광고 지점은 부활·결과 2배·연습실 2배 (모두 선택형)', async () => {
+    const { REWARDED_PLACEMENTS } = await import('../../src/services/ads');
+    expect(REWARDED_PLACEMENTS.sort()).toEqual(['rewarded_idle_double', 'rewarded_results_double', 'rewarded_revive']);
+  });
+
+  it('상품 종류: 구독·확률형·재화/능력치 판매 없음 (코드 전체 검사)', async () => {
+    const { readFileSync, readdirSync, statSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const root = new URL('../../src/', import.meta.url).pathname;
+    const files: string[] = [];
+    const walk = (d: string) => readdirSync(d).forEach((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : files.push(join(d, n))));
+    walk(root);
+    for (const f of files.filter((x) => /services\/|ui\/shop/.test(x))) {
+      const code = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      expect(code, f).not.toMatch(/subscription|subscribe|gacha|lootbox|loot_box|kind: 'consumable/i);
+    }
+    expect(PRODUCTS.every((p) => p.samplePrice.KRW > 0 && p.samplePrice.USD > 0)).toBe(true);
+  });
+});

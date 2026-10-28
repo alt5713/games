@@ -3,7 +3,10 @@
  * 광고 ID 는 코드에 넣지 않고 VITE_AD_* 환경 변수로만 받는다 (.env 는 커밋 금지, .env.example 참고).
  */
 export type AdKind = 'interstitial' | 'rewarded';
-export type AdPlacement = 'rewarded_idle_double' | 'rewarded_revive' | 'interstitial_results';
+export type AdPlacement = 'rewarded_idle_double' | 'rewarded_revive' | 'rewarded_results_double' | 'interstitial_results';
+
+/** 보상형 광고 지점 (모두 선택형, 시청하지 않아도 진행에 불이익 없음) */
+export const REWARDED_PLACEMENTS: AdPlacement[] = ['rewarded_revive', 'rewarded_results_double', 'rewarded_idle_double'];
 
 export interface AdResult {
   shown: boolean;
