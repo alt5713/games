@@ -81,3 +81,13 @@ describe('daily reward', () => {
     expect(localDateString(new Date(2026, 0, 5))).toBe('2026-01-05');
   });
 });
+
+describe('clear rewards edge cases', () => {
+  it('never unlocks past the last level and replays give the small reward', () => {
+    const s = defaultSave();
+    applyClear(s, 39, 40, false);
+    expect(s.unlocked).toBe(39);
+    expect(applyClear(s, 39, 40, false).stars).toBe(2);
+    expect(s.stats.wins).toBe(2);
+  });
+});

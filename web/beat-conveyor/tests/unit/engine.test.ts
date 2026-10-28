@@ -140,3 +140,42 @@ describe('solver', () => {
     expect(suggestLaunch(e)).toBeNull();
   });
 });
+
+describe('GameEngine edge cases', () => {
+  it('loses with noRobots when every robot is gone but blocks remain', () => {
+    const e = new GameEngine(lvl(['00', '11'], [[{ c: 0, a: 1 }]], { width: 2, height: 2 }));
+    e.launchFromLane(0);
+    run(e, 20);
+    expect(e.status).toBe('lost');
+    expect(e.loseReason).toBe('noRobots');
+    expect(e.canContinue()).toBe(false);
+  });
+
+  it('ignores ticks, launches and boosters once the game is over', () => {
+    const e = new GameEngine(lvl(['0...', '....', '....', '....'], [[{ c: 0, a: 1 }], [{ c: 0, a: 1 }]]));
+    e.launchFromLane(0);
+    run(e, 30);
+    expect(e.status).toBe('won');
+    const ticks = e.ticks;
+    e.tick();
+    expect(e.ticks).toBe(ticks);
+    expect(e.launchFromLane(1)).toBe('notPlaying');
+    expect(e.useBooster('extraSlot')).toBe(false);
+  });
+
+  it('refuses to continue when the overflow would exceed the slot maximum', () => {
+    const e = new GameEngine(lvl(['0000', '0000', '0000', '0000'], [[{ c: 0, a: 1 }]], { slots: 8 }));
+    (e as unknown as { status: string }).status = 'lost';
+    (e as unknown as { loseReason: string }).loseReason = 'slotsFull';
+    (e as unknown as { overflow: unknown[] }).overflow = [{ id: 1, c: 0, ammo: 1 }];
+    expect(e.canContinue()).toBe(false);
+    expect(e.continueGame()).toBe(false);
+  });
+
+  it('reports empty / locked lane launches', () => {
+    const e = new GameEngine(lvl(['0000', '....', '....', '....'], [[{ c: 0, a: 2 }, { c: 0, a: 2 }]]));
+    expect(e.launchFromLane(3)).toBe('empty');
+    expect(e.launchFromLane(0, 1)).toBe('locked');
+    expect(e.launchFromSlot(0)).toBe('empty');
+  });
+});
