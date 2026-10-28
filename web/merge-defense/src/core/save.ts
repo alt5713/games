@@ -1,8 +1,23 @@
-import type { Lang } from './i18n';
+import { CHAPTERS } from './chapters';
+import { LANGS, type Lang } from './i18n';
+import { META_BY_ID } from './meta';
 
-/** Versioned localStorage save. Bump SAVE_VERSION and add a step to MIGRATIONS when the shape changes. */
+/**
+ * Versioned localStorage save.
+ * - Bump SAVE_VERSION and add a step to MIGRATIONS when the shape changes.
+ * - Every write carries a checksum (`sum`). A mismatching save is treated as
+ *   tampered/corrupt: the previous good copy (backup key) is used instead.
+ * - Every field is range-checked on load, so even an unsigned legacy save
+ *   cannot inject absurd values (e.g. 10^12 shards or level 99 upgrades).
+ * This is a client-side deterrent only; anything that matters for money must
+ * be verified on a server (see README).
+ */
 export const SAVE_KEY = 'starroad.mergeDefense.save';
-export const SAVE_VERSION = 2;
+export const BACKUP_KEY = 'starroad.mergeDefense.save.bak';
+export const SAVE_VERSION = 3;
+
+export const MAX_SHARDS = 999_999;
+export const MAX_COUNTER = 1_000_000_000;
 
 export interface ChapterProgress {
   cleared: boolean;
@@ -10,7 +25,7 @@ export interface ChapterProgress {
 }
 
 export interface SaveData {
-  version: 2;
+  version: 3;
   shards: number;
   /** Permanent upgrade levels by node id. */
   meta: Record<string, number>;
@@ -32,11 +47,16 @@ export interface SaveV1 {
   sound: boolean;
 }
 
-export const CHAPTER_COUNT = 3;
+/** Shape written by the MVP (no checksum, three chapters). */
+export interface SaveV2 extends Omit<SaveData, 'version'> {
+  version: 2;
+}
+
+export const CHAPTER_COUNT = CHAPTERS.length;
 
 export function defaultSave(): SaveData {
   return {
-    version: 2,
+    version: 3,
     shards: 0,
     meta: {},
     chapters: Array.from({ length: CHAPTER_COUNT }, () => ({ cleared: false, bestWave: 0 })),
@@ -50,58 +70,159 @@ export function defaultSave(): SaveData {
 type AnySave = { version?: number } & Record<string, unknown>;
 
 /** Step functions: MIGRATIONS[n] upgrades a version-n object to version n+1. */
-const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
+export const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
   1: (raw) => {
     const s = raw as unknown as SaveV1;
-    const out = defaultSave();
-    out.shards = num(s.shards, 0);
-    out.meta = { ...(s.upgrades ?? {}) };
-    out.settings.sound = s.sound !== false;
     const unlocked = Math.max(0, Math.min(CHAPTER_COUNT - 1, num(s.unlockedChapter, 0)));
-    out.chapters = out.chapters.map((_c, i) => ({
-      cleared: i < unlocked,
-      bestWave: num(s.best?.[i], 0),
-    }));
-    return out as unknown as AnySave;
+    const v2: SaveV2 = {
+      version: 2,
+      shards: num(s.shards, 0),
+      meta: { ...(s.upgrades ?? {}) },
+      chapters: Array.from({ length: 3 }, (_c, i) => ({ cleared: i < unlocked, bestWave: num(s.best?.[i], 0) })),
+      settings: { lang: null, sound: s.sound !== false, music: true },
+      purchases: { removeAds: false, starterPack: false },
+      stats: { runs: 0, wins: 0, kills: 0 },
+      adCounter: 0,
+    };
+    return v2 as unknown as AnySave;
   },
+  // v2 -> v3: checksum introduced (added on next write); range checks happen in sanitize().
+  2: (raw) => ({ ...raw, version: 3 }),
 };
 
 function num(v: unknown, fallback: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 }
 
+/** Finite integer clamped to [min, max]. */
+function int(v: unknown, min: number, max: number, fallback = min): number {
+  return Math.max(min, Math.min(max, Math.floor(num(v, fallback))));
+}
+
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+
+export type LoadStatus = 'new' | 'ok' | 'migrated' | 'future' | 'restoredBackup' | 'tampered' | 'corrupt';
+
+export interface LoadResult {
+  data: SaveData;
+  status: LoadStatus;
+}
+
 /** Bring any stored object up to the current version. Unknown/corrupt data yields a fresh save. */
 export function migrate(raw: unknown): SaveData {
-  if (!raw || typeof raw !== 'object') return defaultSave();
+  return migrateDetailed(raw).data;
+}
+
+function migrateDetailed(raw: unknown): LoadResult {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { data: defaultSave(), status: 'corrupt' };
   let s = raw as AnySave;
   let v = typeof s.version === 'number' ? s.version : 1;
-  if (v > SAVE_VERSION) return sanitize(s);
+  if (v > SAVE_VERSION) return { data: sanitize(s), status: 'future' };
+  const from = v;
   while (v < SAVE_VERSION) {
     const step = MIGRATIONS[v];
-    if (!step) return defaultSave();
+    if (!step) return { data: defaultSave(), status: 'corrupt' };
     s = step({ ...s, version: v });
     v++;
   }
-  return sanitize(s);
+  return { data: sanitize(s), status: from < SAVE_VERSION ? 'migrated' : 'ok' };
 }
 
-/** Fill missing fields from defaults so older/partial saves never crash the game. */
-function sanitize(s: AnySave): SaveData {
+/** Fill missing fields from defaults and clamp every value to its legal range. */
+export function sanitize(s: AnySave): SaveData {
   const d = defaultSave();
   const src = s as Partial<SaveData>;
+  const meta: Record<string, number> = {};
+  if (src.meta && typeof src.meta === 'object') {
+    for (const [id, lvl] of Object.entries(src.meta)) {
+      const node = META_BY_ID[id];
+      if (!node) continue; // unknown ids are dropped
+      const l = int(lvl, 0, node.maxLevel, 0);
+      if (l > 0) meta[id] = l;
+    }
+  }
+  // Chapters must be cleared in order; a later "cleared" flag without the earlier one is not legal.
+  let prefix = true;
+  const chapters = d.chapters.map((_c, i) => {
+    const c = Array.isArray(src.chapters) ? src.chapters[i] : undefined;
+    const waves = CHAPTERS[i].waves.length;
+    const cleared = prefix && bool(c?.cleared, false);
+    if (!cleared) prefix = false;
+    return { cleared, bestWave: cleared ? waves : int(c?.bestWave, 0, waves, 0) };
+  });
+  const st = (src.settings ?? {}) as Partial<SaveData['settings']>;
+  const pu = (src.purchases ?? {}) as Partial<SaveData['purchases']>;
+  const sx = (src.stats ?? {}) as Partial<SaveData['stats']>;
+  const runs = int(sx.runs, 0, MAX_COUNTER);
   return {
-    version: 2,
-    shards: Math.max(0, num(src.shards, 0)),
-    meta: typeof src.meta === 'object' && src.meta ? { ...src.meta } : {},
-    chapters: d.chapters.map((c, i) => ({
-      cleared: !!src.chapters?.[i]?.cleared,
-      bestWave: num(src.chapters?.[i]?.bestWave, c.bestWave),
-    })),
-    settings: { ...d.settings, ...(src.settings ?? {}) },
-    purchases: { ...d.purchases, ...(src.purchases ?? {}) },
-    stats: { ...d.stats, ...(src.stats ?? {}) },
-    adCounter: num(src.adCounter, 0),
+    version: 3,
+    shards: int(src.shards, 0, MAX_SHARDS),
+    meta,
+    chapters,
+    settings: {
+      lang: LANGS.includes(st.lang as Lang) ? (st.lang as Lang) : null,
+      sound: bool(st.sound, d.settings.sound),
+      music: bool(st.music, d.settings.music),
+    },
+    purchases: { removeAds: bool(pu.removeAds, false), starterPack: bool(pu.starterPack, false) },
+    stats: { runs, wins: int(sx.wins, 0, runs), kills: int(sx.kills, 0, MAX_COUNTER) },
+    adCounter: int(src.adCounter, 0, 100),
   };
+}
+
+// ------------------------------------------------------------------ checksum
+
+/** Stable JSON: object keys sorted so the checksum does not depend on key order. */
+export function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(v) ?? 'null';
+}
+
+const SALT = 'starroad/merge-defense/v3';
+
+/** 53-bit string hash (cyrb53) as hex. Not cryptographic: it only detects edits. */
+export function checksum(data: SaveData): string {
+  const str = SALT + canonical(data);
+  let h1 = 0xdeadbeef ^ str.length;
+  let h2 = 0x41c6ce57 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+
+/** Serialized form: the save plus its checksum. */
+export function serialize(data: SaveData): string {
+  return JSON.stringify({ ...data, sum: checksum(data) });
+}
+
+type Parsed = { kind: 'missing' } | { kind: 'corrupt' } | { kind: 'tampered' } | { kind: 'ok'; result: LoadResult };
+
+function parse(text: string | null): Parsed {
+  if (text === null) return { kind: 'missing' };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { kind: 'corrupt' };
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { kind: 'corrupt' };
+  const { sum, ...rest } = raw as AnySave & { sum?: unknown };
+  const version = typeof rest.version === 'number' ? rest.version : 1;
+  // From v3 on every save is signed; the signature covers the exact stored shape.
+  if (version >= 3) {
+    if (typeof sum !== 'string' || sum !== checksum(rest as unknown as SaveData)) return { kind: 'tampered' };
+  }
+  const result = migrateDetailed(rest);
+  return result.status === 'corrupt' ? { kind: 'corrupt' } : { kind: 'ok', result };
 }
 
 export interface KV {
@@ -110,20 +231,51 @@ export interface KV {
   removeItem(key: string): void;
 }
 
-export function loadSave(store: KV | undefined): SaveData {
-  if (!store) return defaultSave();
+/**
+ * Load with integrity checks. On a bad main save, fall back to the backup; if
+ * that is also unusable, start fresh but keep harmless settings (language, sound).
+ */
+export function loadSaveDetailed(store: KV | undefined): LoadResult {
+  if (!store) return { data: defaultSave(), status: 'new' };
+  let mainText: string | null;
+  let backupText: string | null;
   try {
-    const text = store.getItem(SAVE_KEY);
-    return text ? migrate(JSON.parse(text)) : defaultSave();
+    mainText = store.getItem(SAVE_KEY);
+    backupText = store.getItem(BACKUP_KEY);
   } catch {
-    return defaultSave();
+    return { data: defaultSave(), status: 'new' };
+  }
+  const main = parse(mainText);
+  if (main.kind === 'ok') return main.result;
+  if (main.kind === 'missing') return { data: defaultSave(), status: 'new' };
+  const backup = parse(backupText);
+  if (backup.kind === 'ok') return { data: backup.result.data, status: 'restoredBackup' };
+  const fresh = defaultSave();
+  const settings = salvageSettings(mainText);
+  if (settings) fresh.settings = settings;
+  return { data: fresh, status: main.kind };
+}
+
+function salvageSettings(text: string | null): SaveData['settings'] | null {
+  try {
+    const raw = JSON.parse(text ?? 'null') as AnySave | null;
+    return raw && typeof raw === 'object' ? sanitize({ settings: raw.settings }).settings : null;
+  } catch {
+    return null;
   }
 }
 
+export function loadSave(store: KV | undefined): SaveData {
+  return loadSaveDetailed(store).data;
+}
+
+/** Write the save; the previous verified save is kept as a backup copy. */
 export function writeSave(store: KV | undefined, data: SaveData): boolean {
   if (!store) return false;
   try {
-    store.setItem(SAVE_KEY, JSON.stringify(data));
+    const prev = store.getItem(SAVE_KEY);
+    if (prev !== null && parse(prev).kind === 'ok') store.setItem(BACKUP_KEY, prev);
+    store.setItem(SAVE_KEY, serialize(sanitize(data as unknown as AnySave)));
     return true;
   } catch {
     return false;

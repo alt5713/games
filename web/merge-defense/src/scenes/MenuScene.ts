@@ -25,6 +25,18 @@ export class MenuScene extends Phaser.Scene {
     this.buildFooterButtons();
     this.add.text(W / 2, H - 58, t('app.disclaimer'), { ...textStyle(14, COLORS.textDim), wordWrap: { width: W - 60 }, align: 'center' }).setOrigin(0.5);
     this.add.text(W / 2, H - 24, t('app.company'), textStyle(13, '#6f69a8')).setOrigin(0.5);
+    this.saveNotice();
+  }
+
+  /** Tell the player once when a damaged or edited save was replaced at startup. */
+  private saveNotice(): void {
+    const st = app.loadStatus;
+    if (st !== 'restoredBackup' && st !== 'tampered' && st !== 'corrupt') return;
+    app.loadStatus = 'ok';
+    const msg = this.add.text(W / 2, 290, t(st === 'restoredBackup' ? 'save.restored' : 'save.reset'), {
+      ...textStyle(16, '#ffe08a', true), wordWrap: { width: W - 60 }, align: 'center', backgroundColor: '#3a1636', padding: { x: 12, y: 8 },
+    }).setOrigin(0.5).setDepth(50);
+    this.tweens.add({ targets: msg, alpha: 0, delay: 5000, duration: 800, onComplete: () => msg.destroy() });
   }
 
   protected drawSky(): void {

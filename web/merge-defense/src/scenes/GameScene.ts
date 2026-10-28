@@ -127,7 +127,7 @@ export class GameScene extends Phaser.Scene {
     const onHidden = () => this.openPause();
     this.game.events.on(Phaser.Core.Events.HIDDEN, onHidden);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden));
-    if (app.debug) (window as unknown as { __md?: unknown }).__md = this;
+    if (import.meta.env.DEV && app.debug) void import('../debug').then((m) => m.exposeGameScene(this));
     this.showInfo(t('hud.dragHint'));
   }
 

@@ -20,4 +20,5 @@ const game = new Phaser.Game({
   scene: [BootScene, MenuScene, GameScene, ResultScene, MetaScene, ShopScene],
 });
 
-(window as unknown as { __game?: Phaser.Game }).__game = game;
+// Test hooks exist only in the dev server; the production bundle drops this branch entirely.
+if (import.meta.env.DEV) void import('./debug').then((m) => m.installDebugHooks(game));

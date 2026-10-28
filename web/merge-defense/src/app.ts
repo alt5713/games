@@ -1,6 +1,6 @@
 import { sfx } from './audio/sfx';
 import { detectLang, setLang, type Lang } from './core/i18n';
-import { defaultSave, loadSave, writeSave, type KV, type SaveData } from './core/save';
+import { defaultSave, loadSaveDetailed, writeSave, type KV, type LoadStatus, type SaveData } from './core/save';
 
 function storage(): KV | undefined {
   try {
@@ -10,15 +10,19 @@ function storage(): KV | undefined {
   }
 }
 
-const initial: SaveData = typeof window !== 'undefined' ? loadSave(storage()) : defaultSave();
+const loaded = typeof window !== 'undefined' ? loadSaveDetailed(storage()) : { data: defaultSave(), status: 'new' as LoadStatus };
+const initial: SaveData = loaded.data;
 
 /** Global app state shared by scenes. */
 export const app = {
   save: initial,
+  /** How the save was loaded; the menu tells the player when a damaged save was replaced. */
+  loadStatus: loaded.status,
   lang: (initial.settings.lang ?? detectLang(typeof navigator !== 'undefined' ? navigator.language : undefined)) as Lang,
   sound: initial.settings.sound,
   music: initial.settings.music,
-  debug: typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'),
+  /** Dev-server only (see src/debug.ts). Always false in production builds. */
+  debug: import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'),
 };
 
 export function applySettings(): void {

@@ -116,7 +116,8 @@ test('plays a run: summon, drag-merge, speed, pause, wave, card pick, results', 
   await tap(page, GW / 2, 570);
   await expect.poll(() => activeScene(page)).toBe('Result');
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('starroad.mergeDefense.save') ?? 'null'));
-  expect(save.version).toBe(2);
+  expect(save.version).toBe(3);
+  expect(typeof save.sum).toBe("string");
   expect(save.stats.runs).toBe(1);
   expect(save.chapters[0].bestWave).toBe(1);
   expect(save.shards).toBeGreaterThan(0);
