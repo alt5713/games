@@ -40,8 +40,11 @@
       <div class="highscore-badge">
         🏆 BEST <span id="highscore-display">0</span>
       </div>
+
+      <button id="mute-btn" class="icon-btn" title="소리 켜기/끄기 (M)">🔊</button>
     </div>
-    <div class="controls-hint">방향키(↑, ↓, ←, →) 또는 W, A, S, D로 점프 이동</div>
+    <div id="daily-chip" class="daily-chip">🎯 <span id="daily-text">오늘의 목표</span></div>
+    <div class="controls-hint">방향키 또는 W, A, S, D로 점프 · M 소리</div>
   </div>
 
   <!-- 캐릭터 선택 바 (하단 좌측) -->
@@ -54,6 +57,7 @@
       <button class="char-btn" data-char="hen" title="갈색 암탉">🐣</button>
       <button class="char-btn" data-char="pig" title="아기돼지">🐷</button>
       <button class="char-btn" data-char="penguin" title="펭귄">🐧</button>
+      <button class="char-btn skin-btn" id="skin-btn" title="스킨 바꾸기">🎨</button>
     </div>
   </div>
 
@@ -85,16 +89,20 @@
           <span id="best-score" class="val">0</span>
         </div>
       </div>
+      <div id="run-extra" class="run-extra"></div>
       <button id="restart-btn" class="restart-btn">다시 시작하기 🔄</button>
       <div class="key-tip">SPACE 또는 ENTER 키를 눌러 재시작 가능</div>
     </div>
   </div>
 
   <!-- Modular Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/logic.js"></script>
   <script src="js/constants.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/models.js"></script>
   <script src="js/lane.js"></script>
+  <script src="js/ads.js"></script>
   <script src="js/game.js"></script>
   <script src="js/main.js"></script>
 </body>

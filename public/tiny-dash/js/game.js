@@ -23,13 +23,34 @@ class TinyDashGame {
     this.themeName = document.getElementById('theme-name');
     this.charDock = document.getElementById('char-dock');
 
+    // 저장소 (사생활 보호 모드 등에서 접근 자체가 던질 수 있음 → 모두 try/catch)
+    this.storage = null;
+    try { this.storage = window.localStorage; } catch (e) { this.storage = null; }
+    this.save = TinyDashLogic.loadSave(this.storage);
+
     this.score = 0;
-    this.highScore = parseInt(localStorage.getItem('tinydash_highscore') || '0', 10);
+    this.highScore = this.save.best;
     this.highscoreDisplay.textContent = this.highScore;
 
     // 현재 선택된 캐릭터 및 스테이지 테마
-    this.selectedCharacter = localStorage.getItem('tinydash_character') || 'frog';
-    this.currentThemeKey = localStorage.getItem('tinydash_theme') || 'classic';
+    this.selectedCharacter = TinyDashLogic.safeGet(this.storage, 'tinydash_character', 'frog');
+    this.currentThemeKey = TinyDashLogic.safeGet(this.storage, 'tinydash_theme', 'classic');
+    if (!THEMES[this.currentThemeKey]) this.currentThemeKey = 'classic';
+    const savedSkin = TinyDashLogic.safeGet(this.storage, 'tinydash_skin', 'none');
+    this.skinId = TinyDashLogic.unlockedIds(this.save).includes(savedSkin) ? savedSkin : 'none';
+    sound.isMuted = TinyDashLogic.safeGet(this.storage, 'tinydash_muted', '0') === '1';
+
+    // 손맛: 화면 흔들림 / 파티클
+    this.shake = 0;
+    this.shakeOffset = { x: 0, z: 0 };
+    this.camBase = { x: 0, z: 0 };
+    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.particles = [];
+    this.continuesUsed = 0;
+    this.extraEl = document.getElementById('run-extra');
+    this.dailyText = document.getElementById('daily-text');
+    this.muteBtn = document.getElementById('mute-btn');
+    this.skinBtn = document.getElementById('skin-btn');
 
     this.lanes = new Map();
     this.maxLaneIndex = 0;
@@ -60,13 +81,21 @@ class TinyDashGame {
     this.clock = new THREE.Clock();
 
     this.initThree();
+    this.initParticles();
     this.initPlayer();
     this.initControls();
     this.initCharacterUI();
+    this.initExtrasUI();
     this.setTheme(this.currentThemeKey, false);
     this.resetGame(false);
+    this.ads = (typeof createAdSlots === 'function') ? createAdSlots(document, TD_CONFIG, this) : null;
 
     window.addEventListener('resize', () => this.onResize());
+    // 고정 시간 간격 시뮬레이션 (1/60초), 렌더는 rAF마다 한 번
+    this.STEP = 1 / 60;
+    this.accumulator = 0;
+    this.lastTime = performance.now();
+    document.addEventListener('visibilitychange', () => { this.lastTime = performance.now(); this.accumulator = 0; });
     this.animate = this.animate.bind(this);
     requestAnimationFrame(this.animate);
   }
@@ -118,8 +147,8 @@ class TinyDashGame {
   }
 
   initPlayer() {
-    this.player = createCharacter(this.selectedCharacter);
-    this.scene.add(this.player);
+    this.player = null;
+    this.applyCharacterMesh(this.selectedCharacter === 'random' ? 'frog' : this.selectedCharacter);
 
     const shadowGeo = new THREE.PlaneGeometry(0.65, 0.65);
     const shadowMat = new THREE.MeshBasicMaterial({
@@ -138,7 +167,7 @@ class TinyDashGame {
   setCharacter(charId, isAutoRandom = false) {
     if (charId === 'random') {
       this.isRandomSkin = true;
-      localStorage.setItem('tinydash_character', 'random');
+      TinyDashLogic.safeSet(this.storage, 'tinydash_character', 'random');
       this.selectedCharacter = 'random';
       // 실제 캐릭터 메쉬는 랜덤으로 하나 뽑아서 적용
       const randChar = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)];
@@ -151,7 +180,7 @@ class TinyDashGame {
     if (!isAutoRandom) {
       this.isRandomSkin = false;
       this.selectedCharacter = charId;
-      localStorage.setItem('tinydash_character', charId);
+      TinyDashLogic.safeSet(this.storage, 'tinydash_character', charId);
     }
 
     this.applyCharacterMesh(charId);
@@ -164,16 +193,64 @@ class TinyDashGame {
     const oldRot = this.player ? this.player.rotation.y : 0;
     const oldScale = this.player ? this.player.scale.clone() : new THREE.Vector3(1, 1, 1);
 
-    if (this.player) this.removeObject(this.player);
+    if (this.player) {
+      this.removeObject(this.player);
+      (this.player.userData.skinMats || []).forEach(m => m.dispose());
+    }
     this.player = createCharacter(charId);
+    this.player.userData.charId = charId;
     this.player.position.copy(oldPos);
     this.player.rotation.y = oldRot;
     this.player.scale.copy(oldScale);
+    this.applySkin();
     this.scene.add(this.player);
   }
 
+  // 스킨: 재질을 복제해 색만 바꾼다 (공유 재질 오염 금지). 크기/히트박스 불변.
+  applySkin() {
+    const tints = { gold: { color: '#ffc312', amt: 0.55 }, night: { color: '#273c75', amt: 0.6 } };
+    const tint = tints[this.skinId];
+    const mats = [];
+    if (tint) {
+      const c = new THREE.Color(tint.color);
+      this.player.traverse(o => {
+        if (!o.isMesh || o.material === CommonMaterials.eye) return;
+        const m = o.material.clone();
+        m.color.lerp(c, tint.amt);
+        mats.push(m);
+        o.material = m;
+      });
+    }
+    this.player.userData.skinMats = mats;
+    // 왕관은 플레이어의 자식이 아님 (Box3.setFromObject 히트박스에 들어가지 않게)
+    if (this.crown) { this.removeObject(this.crown, true); this.crown = null; }
+    if (this.skinId === 'crown') {
+      const box = new THREE.Box3().setFromObject(this.player);
+      this.crownHeight = box.max.y - this.player.position.y;
+      this.crown = createCrown();
+      this.scene.add(this.crown);
+    }
+  }
+
+  setSkin(id) {
+    this.skinId = id;
+    TinyDashLogic.safeSet(this.storage, 'tinydash_skin', id);
+    this.applyCharacterMesh(this.player.userData.charId || this.selectedCharacter);
+    if (this.skinBtn) this.skinBtn.title = '스킨: ' + TinyDashLogic.skinInfo(id).name;
+  }
+
+  cycleSkin() {
+    const ids = TinyDashLogic.unlockedIds(this.save);
+    const next = ids[(ids.indexOf(this.skinId) + 1) % ids.length];
+    this.setSkin(next);
+    const info = TinyDashLogic.skinInfo(next);
+    const nxt = TinyDashLogic.nextSkinProgress(this.save);
+    this.showToast('🎨 ' + info.name + (nxt ? '<div class="st-sub">다음 스킨: ' + nxt.name + ' (' + nxt.hint + ' · ' + nxt.have + '/' + nxt.need + ')</div>' : ''));
+    sound.playJump();
+  }
+
   initCharacterUI() {
-    this.isRandomSkin = (localStorage.getItem('tinydash_character') === 'random');
+    this.isRandomSkin = (this.selectedCharacter === 'random');
     if (this.isRandomSkin) {
       const randChar = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)];
       this.applyCharacterMesh(randChar.id);
@@ -215,7 +292,7 @@ class TinyDashGame {
   // 테마 설정
   setTheme(themeKey, shouldReset = true, persist = true) {
     this.currentThemeKey = themeKey;
-    if (persist) localStorage.setItem('tinydash_theme', themeKey);
+    if (persist) TinyDashLogic.safeSet(this.storage, 'tinydash_theme', themeKey);
     const t = THEMES[themeKey] || THEMES.classic;
 
     if (this.scene) {
@@ -240,6 +317,11 @@ class TinyDashGame {
 
   // 다음 테마로 순환
   cycleTheme() {
+    // B3: 진행 중인 판(점수 > 0)은 테마 변경으로 지우지 않는다
+    if (!this.isGameOver && this.score + this.bonusScore > 0) {
+      this.showToast('테마는 판을 시작하기 전에 바꿀 수 있어요');
+      return;
+    }
     const idx = THEME_KEYS.indexOf(this.currentThemeKey);
     const nextIdx = (idx + 1) % THEME_KEYS.length;
     this.setTheme(THEME_KEYS[nextIdx], true);
@@ -251,6 +333,9 @@ class TinyDashGame {
         e.preventDefault();
       }
 
+      if (e.key === 'm' || e.key === 'M') {
+        if (this.isGameOver) this.toggleMute();
+      }
       if (this.isGameOver) {
         if (e.key === ' ' || e.key === 'Enter') {
           this.resetGame(true); // 재시작 시 랜덤 테마 적용
@@ -270,6 +355,11 @@ class TinyDashGame {
       // R 키로 즉시 랜덤 스킨/캐릭터 뽑기
       if (e.key === 'r' || e.key === 'R') {
         this.setCharacter('random');
+        return;
+      }
+
+      if (e.key === 'm' || e.key === 'M') {
+        this.toggleMute();
         return;
       }
 
@@ -329,30 +419,64 @@ class TinyDashGame {
       if (e.target === this.modalOverlay) this.resetGame(true);
     });
 
-    let touchStartX = 0;
-    let touchStartY = 0;
+    // 터치: 시작 지점/시간/대상을 capture 단계에서 기록 (D-pad가 stopPropagation 해도 기록됨)
+    let t0 = null;
     window.addEventListener('touchstart', (e) => {
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-    }, { passive: true });
+      const t = e.touches[0];
+      t0 = { x: t.clientX, y: t.clientY, time: performance.now(), onUi: e.target !== this.renderer.domElement };
+    }, { capture: true, passive: true });
 
     window.addEventListener('touchend', (e) => {
-      if (this.isGameOver) return;
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      const dy = e.changedTouches[0].clientY - touchStartY;
-      const absX = Math.abs(dx);
-      const absY = Math.abs(dy);
-
-      if (Math.max(absX, absY) > 30) {
-        if (absX > absY) {
-          if (dx > 0) this.move(1, 0);
-          else this.move(-1, 0);
-        } else {
-          if (dy < 0) this.move(0, 1);
-          else this.move(0, -1);
-        }
-      }
+      if (!t0 || this.isGameOver) { t0 = null; return; }
+      const t = e.changedTouches[0];
+      const g = TinyDashLogic.classifyGesture(t.clientX - t0.x, t.clientY - t0.y, performance.now() - t0.time, t0.onUi);
+      t0 = null;
+      if (g === 'tap' || g === 'up') this.move(0, 1);
+      else if (g === 'down') this.move(0, -1);
+      else if (g === 'left') this.move(-1, 0);
+      else if (g === 'right') this.move(1, 0);
     }, { passive: true });
+  }
+
+  initExtrasUI() {
+    if (this.muteBtn) {
+      this.muteBtn.addEventListener('click', (e) => { e.stopPropagation(); this.toggleMute(); });
+      this.muteBtn.textContent = sound.isMuted ? '🔇' : '🔊';
+    }
+    if (this.skinBtn) {
+      this.skinBtn.addEventListener('click', (e) => { e.stopPropagation(); this.cycleSkin(); });
+      this.skinBtn.title = '스킨: ' + TinyDashLogic.skinInfo(this.skinId).name;
+    }
+    this.updateDailyUI();
+  }
+
+  toggleMute() {
+    sound.isMuted = !sound.isMuted;
+    TinyDashLogic.safeSet(this.storage, 'tinydash_muted', sound.isMuted ? '1' : '0');
+    if (this.muteBtn) this.muteBtn.textContent = sound.isMuted ? '🔇' : '🔊';
+  }
+
+  // 오늘의 목표 HUD (진행 중인 판 포함)
+  updateDailyUI() {
+    if (!this.dailyText) return;
+    const today = TinyDashLogic.localDateString(new Date());
+    const daily = (this.save.daily && this.save.daily.date === today) ? Object.assign({}, this.save.daily) : TinyDashLogic.freshDaily(today);
+    if (!daily.done && !this.isGameOver) {
+      daily.bestRun = Math.max(daily.bestRun, this.score);
+      daily.lanes += this.score;
+    }
+    const p = TinyDashLogic.goalProgress(daily);
+    this.dailyText.textContent = daily.done ? p.goal.label + ' ✅' : p.goal.label + ' · ' + p.value + '/' + p.goal.target;
+  }
+
+  showToast(html) {
+    if (!this.stageToast) return;
+    this.stageToast.innerHTML = '<div class="st-sub">' + html + '</div>';
+    this.stageToast.classList.remove('show');
+    void this.stageToast.offsetWidth;
+    this.stageToast.classList.add('show');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => this.stageToast.classList.remove('show'), 2200);
   }
 
   // 레인 인덱스 기준 스테이지(0부터)와 테마
@@ -372,7 +496,7 @@ class TinyDashGame {
     const laneData = createLaneInstance(index, prevType, this.themeOfStage(stageIdx), isFinish);
     // 테마 한 바퀴를 돌 때마다 속도 상승
     const loop = Math.floor(stageIdx / THEME_KEYS.length);
-    if (loop > 0) laneData.speed *= 1 + LOOP_SPEED_BOOST * loop;
+    if (loop > 0) laneData.speed *= TinyDashLogic.speedMultiplier(loop);
     if (isFinish) {
       addFinishLine(laneData);
     }
@@ -394,10 +518,11 @@ class TinyDashGame {
     const nextX = Math.round(this.playerGrid.x + worldDx);
     const nextZ = Math.round(this.playerGrid.z + worldDz);
 
-    if (nextX < -7 || nextX > 7) return;
-
     const targetLane = this.lanes.get(nextZ);
-    if (targetLane && targetLane.trees && targetLane.trees.includes(nextX)) {
+    const hasTree = !!(targetLane && targetLane.trees && targetLane.trees.includes(nextX));
+    // B2: 최대 전진 칸에서 BACK_LIMIT 이상 뒤로, 또는 레인이 없는 곳으로는 못 간다
+    if (!hasTree && !TinyDashLogic.canMoveTo(nextX, nextZ, this.score, !!targetLane, false)) return;
+    if (hasTree) {
       this.player.position.x += worldDx * 0.15;
       setTimeout(() => {
         if (!this.isGameOver) this.player.position.x = this.playerGrid.x;
@@ -429,6 +554,7 @@ class TinyDashGame {
       if (this.score > 0 && this.score % STAGE_LENGTH === 0) this.clearStage();
       this.scoreDisplay.textContent = this.score + this.bonusScore;
       this.idleTime = 0;
+      this.updateDailyUI();
     }
   }
 
@@ -462,6 +588,11 @@ class TinyDashGame {
 
     this.score = 0;
     this.bonusScore = 0;
+    this.continuesUsed = 0;
+    this.shake = 0;
+    this.particles.forEach(p => { p.mesh.visible = false; p.dead = true; });
+    if (this.extraEl) this.extraEl.innerHTML = '';
+    if (this.ads) this.ads.hide();
     this.stage = 1;
     this.startThemeKey = this.currentThemeKey;
     if (this.stageDisplay) this.stageDisplay.textContent = '1';
@@ -479,6 +610,8 @@ class TinyDashGame {
 
     this.camera.position.set(this.camOffsetX, this.camOffsetY, this.camOffsetZ);
     this.camera.lookAt(0, 0, 0);
+    this.camBase = { x: this.camOffsetX, z: this.camOffsetZ };
+    this.shakeOffset = { x: 0, z: 0 };
 
     this.minLaneIndex = -5;
     this.maxLaneIndex = VISIBLE_LANES_AHEAD;
@@ -486,6 +619,7 @@ class TinyDashGame {
     for (let i = this.minLaneIndex; i <= this.maxLaneIndex; i++) {
       this.addLane(i);
     }
+    this.updateDailyUI();
   }
 
   // 씬에서 제거 + GPU 지오메트리 해제 (매트리얼은 공유 캐시라 기본적으로 유지)
@@ -497,16 +631,35 @@ class TinyDashGame {
     });
   }
 
-  triggerGameOver(reason, icon = '💥') {
+  triggerGameOver(reason, icon = '💥', kind = 'car') {
     if (this.isGameOver) return;
     this.isGameOver = true;
 
     const total = this.score + this.bonusScore;
-    if (total > this.highScore) {
-      this.highScore = total;
-      localStorage.setItem('tinydash_highscore', this.highScore.toString());
-      this.highscoreDisplay.textContent = this.highScore;
-    }
+    const today = TinyDashLogic.localDateString(new Date());
+    const res = TinyDashLogic.applyRun(this.save, { lanes: this.score, total }, today);
+    this.save = res.save;
+    TinyDashLogic.writeSave(this.storage, this.save);
+    this.highScore = this.save.best;
+    this.highscoreDisplay.textContent = this.highScore;
+    this.updateDailyUI();
+
+    // 손맛: 흔들림 + 파티클
+    this.addShake(0.28);
+    const colors = { car: 'orange', train: 'orange', water: 'blue', wind: 'grey' };
+    this.burst(this.player.position, colors[kind] || 'orange', 18);
+
+    // 모달 추가 정보
+    const lines = [];
+    if (res.events.newBest && total > 0) lines.push('<div class="rx-best">🏆 NEW BEST!</div>');
+    const gp = TinyDashLogic.goalProgress(this.save.daily);
+    lines.push('<div>🎯 ' + (this.save.daily.done ? '오늘의 목표 달성!' : '오늘의 목표: ' + gp.goal.label + ' (' + gp.value + '/' + gp.goal.target + ')') + '</div>');
+    res.events.unlocked.forEach(id => lines.push('<div class="rx-unlock">🎨 새 스킨 해금: ' + TinyDashLogic.skinInfo(id).name + '</div>'));
+    const nxt = TinyDashLogic.nextSkinProgress(this.save);
+    if (nxt) lines.push('<div class="rx-next">다음 스킨 ' + nxt.name + ': ' + nxt.hint + ' (' + nxt.have + '/' + nxt.need + ')</div>');
+    if (this.extraEl) this.extraEl.innerHTML = lines.join('');
+    if (res.events.goalDone || res.events.unlocked.length) sound.playChime('goal');
+    else if (res.events.newBest && total > 0) sound.playChime('best');
 
     this.finalScore.textContent = total;
     this.bestScore.textContent = this.highScore;
@@ -515,7 +668,10 @@ class TinyDashGame {
 
     clearTimeout(this._gameOverTimer);
     this._gameOverTimer = setTimeout(() => {
-      if (this.isGameOver) this.modalOverlay.style.display = 'flex';
+      if (this.isGameOver) {
+        this.modalOverlay.style.display = 'flex';
+        if (this.ads) this.ads.onGameOver(this.continuesUsed);
+      }
     }, 650);
   }
 
@@ -538,6 +694,53 @@ class TinyDashGame {
       this._toastTimer = setTimeout(() => this.stageToast.classList.remove('show'), 2200);
     }
     if (sound.playStageClear) sound.playStageClear();
+    this.addShake(0.1);
+    this.burst(this.player.position, 'gold', 24);
+  }
+
+  // ---- 파티클: 고정 풀 48개, geometry 1개 공유 ----
+  initParticles() {
+    this._pBox = new THREE.Box3();
+    this._oBox = new THREE.Box3();
+    const geo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+    const mk = c => new THREE.MeshLambertMaterial({ color: c });
+    this.particleMats = { orange: mk('#ff7f50'), blue: mk('#74b9ff'), grey: mk('#b2bec3'), gold: mk('#ffd32a'), dust: mk('#f1f2f6') };
+    this.particles = [];
+    for (let i = 0; i < 48; i++) {
+      const mesh = new THREE.Mesh(geo, this.particleMats.dust);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.particles.push({ mesh, dead: true, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0 });
+    }
+  }
+
+  burst(pos, color, count, power = 4) {
+    let n = 0;
+    for (const p of this.particles) {
+      if (n >= count) break;
+      if (!p.dead) continue;
+      const a = Math.random() * Math.PI * 2;
+      const sp = power * (0.4 + Math.random() * 0.6);
+      Object.assign(p, { dead: false, x: pos.x, y: Math.max(0.1, pos.y) + 0.2, z: pos.z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: power * (0.8 + Math.random()), life: 0.25 + Math.random() * 0.35 });
+      p.mesh.material = this.particleMats[color] || this.particleMats.dust;
+      p.mesh.visible = true;
+      n++;
+    }
+  }
+
+  updateParticles(dt) {
+    for (const p of this.particles) {
+      if (p.dead) continue;
+      const n = TinyDashLogic.stepParticle(p, dt);
+      Object.assign(p, n);
+      p.mesh.position.set(p.x, p.y, p.z);
+      if (p.dead) p.mesh.visible = false;
+    }
+  }
+
+  addShake(amount) {
+    if (this.reducedMotion) return;
+    this.shake = Math.max(this.shake, amount);
   }
 
   spawnHurricane() {
@@ -581,6 +784,7 @@ class TinyDashGame {
         this.isJumping = false;
         this.player.position.copy(this.playerTargetPos);
         this.player.scale.set(1, 1, 1);
+        this.burst(this.player.position, 'dust', 4, 1.2);
       } else {
         this.player.position.x = THREE.MathUtils.lerp(this.playerStartPos.x, this.playerTargetPos.x, this.jumpProgress);
         this.player.position.z = THREE.MathUtils.lerp(this.playerStartPos.z, this.playerTargetPos.z, this.jumpProgress);
@@ -625,12 +829,12 @@ class TinyDashGame {
         const target = new THREE.Vector3(this.player.position.x, 0, this.player.position.z);
         const dir = target.clone().sub(this.hurricane.position);
         const dist = dir.length();
-        if (dist > 0.01) this.hurricane.position.addScaledVector(dir.normalize(), Math.min(dist, dt * 7));
+        if (dist > 0.01) this.hurricane.position.addScaledVector(dir.normalize(), Math.min(dist, dt * TinyDashLogic.TUNING.HURRICANE_SPEED));
         if (dist < 0.5) {
           this.hurricaneCaught = true;
           this.isJumping = false;
           this.currentLog = null;
-          this.triggerGameOver('허리케인에 휩쓸려 날아갔어요!', '🌪️');
+          this.triggerGameOver('허리케인에 휩쓸려 날아갔어요!', '🌪️', 'wind');
         }
       } else {
         // 플레이어가 회전하며 들려 올라간 뒤 멀리 날아감
@@ -658,15 +862,15 @@ class TinyDashGame {
           }
 
           if (!this.isGameOver && Math.round(this.playerGrid.z) === index) {
-            const pBox = new THREE.Box3().setFromObject(this.player);
-            const vBox = new THREE.Box3().setFromObject(vehicle);
+            const pBox = this._pBox.setFromObject(this.player);
+            const vBox = this._oBox.setFromObject(vehicle);
             // 충돌 관용도 부여 (-0.12)
             pBox.expandByScalar(-0.12);
 
             if (pBox.intersectsBox(vBox)) {
               sound.playCrash();
               this.player.scale.set(1.4, 0.12, 1.4);
-              this.triggerGameOver('달리는 차에 부딪혔습니다!', '🚗');
+              this.triggerGameOver('달리는 차에 부딪혔습니다!', '🚗', 'car');
             }
           }
         });
@@ -695,7 +899,7 @@ class TinyDashGame {
               this.playerGrid.x = this.player.position.x;
 
               if (Math.abs(this.player.position.x) > 8.5) {
-                this.triggerGameOver('강물 밖으로 떠내려갔습니다!', '🌊');
+                this.triggerGameOver('강물 밖으로 떠내려갔습니다!', '🌊', 'water');
               }
             }
           }
@@ -705,7 +909,7 @@ class TinyDashGame {
           sound.playSplash();
           this.player.position.y = -0.4;
           this.player.scale.set(0.7, 0.4, 0.7);
-          this.triggerGameOver('강물에 빠져 익사했습니다!', '🌊');
+          this.triggerGameOver('강물에 빠져 익사했습니다!', '🌊', 'water');
         }
       }
 
@@ -737,14 +941,14 @@ class TinyDashGame {
           train.position.x += trainSpeed * dt;
 
           if (!this.isGameOver && Math.round(this.playerGrid.z) === index) {
-            const pBox = new THREE.Box3().setFromObject(this.player);
-            const tBox = new THREE.Box3().setFromObject(train);
+            const pBox = this._pBox.setFromObject(this.player);
+            const tBox = this._oBox.setFromObject(train);
             pBox.expandByScalar(-0.1);
 
             if (pBox.intersectsBox(tBox)) {
               sound.playCrash();
               this.player.scale.set(1.6, 0.08, 1.6);
-              this.triggerGameOver('초고속 열차에 치였습니다!', '🚆');
+              this.triggerGameOver('초고속 열차에 치였습니다!', '🚆', 'train');
             }
           }
 
@@ -758,10 +962,22 @@ class TinyDashGame {
     }
 
     // 5. 카메라 부드러운 추적 (플레이어 등 뒤에서 대각선 쿼터뷰 유지)
+    // 흔들림 오프셋은 누적하지 않는다: 기준 위치(camBase)를 lerp한 뒤 오프셋을 더함
     const targetCamX = this.player.position.x + this.camOffsetX;
     const targetCamZ = this.player.position.z + this.camOffsetZ;
-    this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, dt * 4.5);
-    this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, targetCamZ, dt * 4.5);
+    this.camBase.x = THREE.MathUtils.lerp(this.camBase.x, targetCamX, dt * 4.5);
+    this.camBase.z = THREE.MathUtils.lerp(this.camBase.z, targetCamZ, dt * 4.5);
+    this.shake = TinyDashLogic.decayShake(this.shake, dt);
+    this.shakeOffset = TinyDashLogic.shakeOffset(this.reducedMotion ? 0 : this.shake, 0, Math.random);
+    this.camera.position.x = this.camBase.x + this.shakeOffset.x;
+    this.camera.position.z = this.camBase.z + this.shakeOffset.z;
+
+    this.updateParticles(dt);
+    if (this.crown) {
+      this.crown.position.set(this.player.position.x, this.player.position.y + this.crownHeight * this.player.scale.y, this.player.position.z);
+      this.crown.rotation.y = this.player.rotation.y;
+      this.crown.visible = this.player.visible;
+    }
 
     // 조명 추적
     this.dirLight.position.x = this.player.position.x - 12;
@@ -781,10 +997,15 @@ class TinyDashGame {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   }
 
-  animate() {
+  animate(now) {
     requestAnimationFrame(this.animate);
-    const dt = this.clock.getDelta();
-    this.update(dt);
+    now = now || performance.now();
+    this.accumulator += Math.min(0.25, Math.max(0, (now - this.lastTime) / 1000));
+    this.lastTime = now;
+    while (this.accumulator >= this.STEP) {
+      this.update(this.STEP);
+      this.accumulator -= this.STEP;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }

@@ -495,3 +495,18 @@ function createHurricane() {
   hurricane.userData.funnel = funnel;
   return hurricane;
 }
+
+// 왕관 스킨 (복셀 상자 4개) — 플레이어 자식이 아니라 따로 따라다님
+function createCrown() {
+  const crown = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color: '#ffd32a' });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.34), mat);
+  base.position.y = 0.04;
+  crown.add(base);
+  [[-0.12, -0.12], [0.12, -0.12], [0, 0.12]].forEach(([x, z]) => {
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.08), mat);
+    tip.position.set(x, 0.15, z);
+    crown.add(tip);
+  });
+  return crown;
+}

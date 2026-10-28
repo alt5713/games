@@ -6,23 +6,8 @@ function createLaneInstance(index, previousType, themeKey = 'classic', forceGras
   if (index <= 1 || forceGrass) {
     type = LANE_TYPES.GRASS;
   } else {
-    const prevType = previousType || LANE_TYPES.GRASS;
-    const rand = Math.random();
-    if (prevType === LANE_TYPES.GRASS) {
-      if (rand < 0.40) type = LANE_TYPES.ROAD;
-      else if (rand < 0.70) type = LANE_TYPES.WATER;
-      else if (rand < 0.85) type = LANE_TYPES.RAILWAY;
-      else type = LANE_TYPES.GRASS;
-    } else if (prevType === LANE_TYPES.ROAD) {
-      if (rand < 0.50) type = LANE_TYPES.ROAD;
-      else if (rand < 0.75) type = LANE_TYPES.GRASS;
-      else type = LANE_TYPES.WATER;
-    } else if (prevType === LANE_TYPES.WATER) {
-      if (rand < 0.45) type = LANE_TYPES.WATER;
-      else type = LANE_TYPES.GRASS;
-    } else if (prevType === LANE_TYPES.RAILWAY) {
-      type = LANE_TYPES.GRASS;
-    }
+    // 전이 확률은 logic.js TUNING (02-balance-check.md §5)
+    type = TinyDashLogic.pickLaneType(previousType || LANE_TYPES.GRASS, Math.random());
   }
 
   const laneGroup = new THREE.Group();
@@ -117,7 +102,8 @@ function createLaneInstance(index, previousType, themeKey = 'classic', forceGras
 
       // 난이도 완화: 넉넉한 통나무 길이와 여유로운 유속
       laneData.speed = 1.2 + Math.random() * 1.4;
-      const logCount = Math.floor(Math.random() * 2) + 2;
+      const T = TinyDashLogic.TUNING;
+      const logCount = T.LOG_MIN + Math.floor(Math.random() * (T.LOG_MAX - T.LOG_MIN + 1));
       const spacing = LANE_WIDTH / logCount;
 
       for (let l = 0; l < logCount; l++) {

@@ -152,6 +152,26 @@ class SoundController {
     });
   }
 
+  // 최고 기록 / 목표 달성 알림음 (오실레이터만, 오디오 파일 없음)
+  playChime(kind = 'best') {
+    this.init();
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    const notes = kind === 'goal' ? [659, 784, 988, 1319] : [784, 988, 1175];
+    notes.forEach((f, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + i * 0.11;
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.setValueAtTime(0.18, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      osc.connect(gain); gain.connect(this.ctx.destination);
+      osc.start(t); osc.stop(t + 0.32);
+    });
+  }
+
   // 허리케인 바람 소리 (필터링된 노이즈 + 저음 럼블)
   playHurricane() {
     this.init();

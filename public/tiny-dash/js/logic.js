@@ -83,13 +83,13 @@
     return Math.round((Date.UTC(yb, mb - 1, db) - Date.UTC(ya, ma - 1, da)) / 86400000);
   }
 
-  // ---------- 해금 (플레이로만 획득, 구매 없음) ----------
-  const UNLOCKS = [
-    { id: 'frog', rule: null, hint: '처음부터 사용 가능' },
-    { id: 'duckling', rule: { lifetimeLanes: 20 }, hint: '누적 20칸 이동' },
-    { id: 'hen', rule: { goalsDone: 1 }, hint: '오늘의 목표 1번 달성' },
-    { id: 'pig', rule: { lifetimeLanes: 150 }, hint: '누적 150칸 이동' },
-    { id: 'penguin', rule: { best: 60 }, hint: '최고 기록 60점 (스테이지 1 클리어)' }
+  // ---------- 스킨 해금 (플레이로만 획득, 구매 없음) ----------
+  // 캐릭터 5종은 항상 무료. 스킨은 모든 캐릭터에 입히는 외형 변형일 뿐 (판정/속도 영향 없음).
+  const SKINS = [
+    { id: 'none', name: '기본', rule: null, hint: '' },
+    { id: 'gold', name: '금빛', rule: { best: 30 }, hint: '최고 기록 30점' },
+    { id: 'night', name: '한밤', rule: { lifetimeLanes: 300 }, hint: '누적 300칸 이동' },
+    { id: 'crown', name: '왕관', rule: { goalsDone: 3 }, hint: '오늘의 목표 3일 달성' }
   ];
 
   function meetsRule(rule, save) {
@@ -98,12 +98,24 @@
   }
 
   function unlockedIds(save) {
-    return UNLOCKS.filter(u => meetsRule(u.rule, save) || save.unlocked.includes(u.id)).map(u => u.id);
+    return SKINS.filter(u => meetsRule(u.rule, save) || (save.unlocked || []).includes(u.id)).map(u => u.id);
   }
 
-  function unlockHint(id) {
-    const u = UNLOCKS.find(x => x.id === id);
-    return u ? u.hint : '';
+  function skinInfo(id) {
+    return SKINS.find(x => x.id === id) || SKINS[0];
+  }
+
+  // 아직 잠긴 스킨 중 가장 가까운 것 (비율 기준)
+  function nextSkinProgress(save) {
+    const have = new Set(unlockedIds(save));
+    let best = null;
+    for (const s of SKINS) {
+      if (have.has(s.id) || !s.rule) continue;
+      const key = Object.keys(s.rule)[0];
+      const p = { id: s.id, name: s.name, hint: s.hint, have: Math.min(save[key] || 0, s.rule[key]), need: s.rule[key] };
+      if (!best || p.have / p.need > best.have / best.need) best = p;
+    }
+    return best;
   }
 
   /**
@@ -159,6 +171,65 @@
     return !!(cfg && cfg.ADS_ENABLED && cfg.SLOTS && cfg.SLOTS.BANNER);
   }
 
+  // ---------- 레인 생성 / 난이도 (02-balance-check.md §5) ----------
+  const TUNING = {
+    ROAD_FROM_GRASS: 0.40, WATER_FROM_GRASS: 0.30, RAIL_FROM_GRASS: 0.15,
+    ROAD_FROM_ROAD: 0.50, GRASS_FROM_ROAD: 0.25,
+    WATER_FROM_WATER: 0.35,          // 0.45 → 0.35
+    LOG_MIN: 3, LOG_MAX: 4,          // 2~3 → 3~4
+    LOOP_SPEED_BOOST: 0.10,          // 0.15 → 0.10
+    MAX_SPEED_MULT: 1.6,             // 상한 없음 → 1.6
+    HURRICANE_SPEED: 3.5             // 7 → 3.5
+  };
+
+  function pickLaneType(prevType, rand) {
+    const T = TUNING;
+    const r = rand;
+    switch (prevType || 'grass') {
+      case 'grass':
+        if (r < T.ROAD_FROM_GRASS) return 'road';
+        if (r < T.ROAD_FROM_GRASS + T.WATER_FROM_GRASS) return 'water';
+        if (r < T.ROAD_FROM_GRASS + T.WATER_FROM_GRASS + T.RAIL_FROM_GRASS) return 'railway';
+        return 'grass';
+      case 'road':
+        if (r < T.ROAD_FROM_ROAD) return 'road';
+        if (r < T.ROAD_FROM_ROAD + T.GRASS_FROM_ROAD) return 'grass';
+        return 'water';
+      case 'water':
+        return r < T.WATER_FROM_WATER ? 'water' : 'grass';
+      default:
+        return 'grass'; // 철길 다음은 항상 풀밭
+    }
+  }
+
+  function speedMultiplier(loop) {
+    return Math.min(TUNING.MAX_SPEED_MULT, 1 + TUNING.LOOP_SPEED_BOOST * Math.max(0, loop));
+  }
+
+  // ---------- 터치 제스처 ----------
+  const SWIPE_MIN_PX = 30, TAP_MAX_MS = 300;
+  function classifyGesture(dx, dy, dtMs, startedOnUi) {
+    if (startedOnUi) return 'none';
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (Math.max(ax, ay) > SWIPE_MIN_PX) {
+      if (ax > ay) return dx > 0 ? 'right' : 'left';
+      return dy < 0 ? 'up' : 'down';
+    }
+    return dtMs <= TAP_MAX_MS ? 'tap' : 'none';
+  }
+
+  // ---------- 파티클 ----------
+  const GRAVITY = 14;
+  function stepParticle(p, dt) {
+    const n = Object.assign({}, p);
+    n.life -= dt;
+    n.vy -= GRAVITY * dt;
+    n.x += n.vx * dt; n.y += n.vy * dt; n.z += n.vz * dt;
+    if (n.y < 0) { n.y = 0; n.vy = 0; n.vx *= 0.6; n.vz *= 0.6; }
+    n.dead = n.life <= 0;
+    return n;
+  }
+
   // ---------- 화면 흔들림 ----------
   function shakeOffset(intensity, t, rand) {
     if (intensity <= 0) return { x: 0, z: 0 };
@@ -170,10 +241,11 @@
   }
 
   root.TinyDashLogic = {
-    SAVE_KEY, GOAL_POOL, UNLOCKS, BACK_LIMIT,
+    SAVE_KEY, GOAL_POOL, SKINS, BACK_LIMIT, TUNING, SWIPE_MIN_PX, TAP_MAX_MS,
     defaultSave, loadSave, writeSave, safeGet, safeSet,
     localDateString, hashString, dailyGoalFor, freshDaily, goalProgress, daysBetween,
-    unlockedIds, unlockHint, applyRun, canMoveTo,
+    unlockedIds, skinInfo, nextSkinProgress, applyRun, canMoveTo,
+    pickLaneType, speedMultiplier, classifyGesture, stepParticle,
     canOfferContinue, canShowBanner, shakeOffset, decayShake
   };
 })(globalThis);
