@@ -15,6 +15,8 @@ export const LEGACY_V1_KEY = 'beatConveyor.v1';
 /** 읽을 수 없거나(미래 버전 등) 변조된 원본을 덮어쓰기 전에 보관하는 키 */
 export const BACKUP_KEY = 'starroad.beatConveyor.save.bak';
 export const SAVE_VERSION = 3;
+/** v3 로 한 번이라도 저장했다는 표시. 이후 v1/v2 형식이 나타나면 '되돌린 변조'로 본다 (체크섬 우회 방지) */
+export const V3_MARKER_KEY = 'starroad.beatConveyor.v3';
 
 /** 범위 상한 (정상 플레이로 도달할 수 없는 값은 잘라낸다) */
 export const LIMITS = {
@@ -270,17 +272,27 @@ export function loadSaveDetailed(storage: StorageLike | null, opts: MigrateOptio
         }
         return { data, integrity: 'ok' };
       }
-      if (parsed && parsed.version === 2) return { data: migrate(parsed, opts), integrity: 'migrated' };
+      if (parsed && parsed.version === 2) {
+        const data = migrate(parsed, opts);
+        // v3 를 쓴 적이 있는 기기에 체크섬 없는 v2 가 있으면 손으로 만든 저장 → 재화 초기화
+        if (storage.getItem(V3_MARKER_KEY)) {
+          backup(storage, cur);
+          return { data: sanitizeTampered(data), integrity: 'tampered' };
+        }
+        return { data, integrity: 'migrated' };
+      }
       // 알 수 없는(미래) 버전: 덮어쓰기 전에 원본을 보관
       backup(storage, cur);
       return { data: defaultSave(), integrity: typeof parsed?.v === 'number' && parsed.v > SAVE_VERSION ? 'future' : 'corrupt' };
     }
     const legacy = storage.getItem(LEGACY_V1_KEY);
     if (legacy) {
-      const s = migrate(JSON.parse(legacy), opts);
+      const raw = migrate(JSON.parse(legacy), opts);
+      const tampered = !!storage.getItem(V3_MARKER_KEY);
+      const s = tampered ? sanitizeTampered(raw) : raw;
       writeSave(storage, s);
       storage.removeItem(LEGACY_V1_KEY);
-      return { data: s, integrity: 'migrated' };
+      return { data: s, integrity: tampered ? 'tampered' : 'migrated' };
     }
   } catch {
     // 손상된 저장 → 원본 보관 후 초기값
@@ -297,6 +309,7 @@ export function loadSave(storage: StorageLike | null, opts: MigrateOptions = {})
 export function writeSave(storage: StorageLike | null, data: SaveData): void {
   try {
     storage?.setItem(SAVE_KEY, encodeSave(data));
+    storage?.setItem(V3_MARKER_KEY, '1');
   } catch {
     // 저장 공간 부족/비공개 모드 → 조용히 무시
   }

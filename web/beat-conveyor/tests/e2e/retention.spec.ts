@@ -35,6 +35,7 @@ test('daily challenge: plays today\'s level, rewards once, unlocks the achieveme
   const before = (await page.evaluate(() => window.__beat!.save())).stars;
   await page.click('[data-action="challenge"]');
   await page.waitForFunction(() => window.__beat?.status()?.status === 'playing');
+  await expect(page.locator('.hud-top .title')).toContainText(/일일 도전|Daily Challenge/);
   expect((await autoplay(page, 150_000))?.status).toBe('won');
   await expect(page.locator('[data-challenge]')).toBeVisible({ timeout: 5000 });
   const save = await page.evaluate(() => window.__beat!.save());

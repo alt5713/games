@@ -52,6 +52,9 @@ export class App {
   private storage = safeStorage();
   private save: SaveData = defaultSave();
   private usedHelp = false;
+  private saveReadOnly = false;
+  /** 일일 도전을 시작한 날짜 (자정을 넘겨 클리어해도 그 날짜의 도전으로 기록) */
+  private challengeDate = '';
   /** 지금 판이 일반 레벨인지 일일 도전인지 */
   private mode: 'level' | 'challenge' = 'level';
   private tutorial: Tutorial | null = null;
@@ -106,6 +109,8 @@ export class App {
     // 처음 실행: OS 의 '동작 줄이기' 설정을 따름
     if (loaded.integrity === 'new' && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) this.save.settings.reduceMotion = true;
     if (loaded.integrity === 'tampered') console.warn('[save] checksum mismatch: currency reset');
+    // 더 새 버전의 저장: 덮어쓰지 않도록 이번 세션은 저장하지 않는다 (예전 빌드로 롤백된 경우)
+    this.saveReadOnly = loaded.integrity === 'future';
     if (loaded.integrity !== 'ok' && loaded.integrity !== 'new') this.persist();
     setLang(this.save.settings.lang ?? detectLang(navigator.language));
     document.documentElement.lang = getLang();
@@ -123,6 +128,7 @@ export class App {
     });
     this.iap = createPurchaseProvider(String(import.meta.env.VITE_IAP_PROVIDER ?? 'mock'), this.storage, (p) => presentMockPurchase(this.ui, p));
     await Promise.all([this.ads.init(), this.iap.init()]);
+    await this.syncReceipts();
     await new Promise<void>((resolve) => {
       this.game = new Phaser.Game({
         type: Phaser.AUTO,
@@ -160,7 +166,19 @@ export class App {
     this.showTitle();
   }
 
+  /** 스토어 영수증으로 구매 상태 복구 (변조 감지·진행 초기화 뒤에도 결제한 것은 유지). 조용히 실행 */
+  private async syncReceipts(): Promise<void> {
+    try {
+      let changed = false;
+      for (const id of await this.iap.restore()) changed = grantPurchase(this.save, id) || changed;
+      if (changed) this.persist();
+    } catch {
+      // 스토어 연결 실패: 다음 실행이나 '구매 복원' 버튼에서 다시 시도
+    }
+  }
+
   private persist(): void {
+    if (this.saveReadOnly) return;
     writeSave(this.storage, this.save);
   }
 
@@ -296,7 +314,9 @@ export class App {
     const owned = ownedSkins(this.save);
     const skinRow = (skin: SkinId, label: string, product?: Product) => {
       const has = owned.includes(skin);
-      const equipped = this.save.settings.skin === skin;
+      // 영수증이 없는 스킨 값(변조·초기화 뒤)은 기본으로 간주 → '장착 중' 표시도 실제 게임과 일치
+      const current = owned.includes(this.save.settings.skin as SkinId) ? this.save.settings.skin : 'classic';
+      const equipped = current === skin;
       return h(
         'div',
         { class: 'setting-row', 'data-skin': skin },
@@ -471,7 +491,7 @@ export class App {
       h('div', {}, t('settings.resetConfirm')),
       h('div', { class: 'row' },
         h('button', { class: 'btn', onclick: () => m.remove() }, t('common.cancel')),
-        h('button', { class: 'btn pink', onclick: () => { const lang = this.save.settings.lang; this.save = defaultSave(); this.save.settings.lang = lang; this.levelIndex = 0; sound.setSfx(this.save.settings.sfx); sound.setMusic(this.save.settings.music); this.persist(); m.remove(); this.showTitle(); } }, t('common.ok')),
+        h('button', { class: 'btn pink', onclick: () => { const lang = this.save.settings.lang; this.save = defaultSave(); this.save.settings.lang = lang; this.levelIndex = 0; sound.setSfx(this.save.settings.sfx); sound.setMusic(this.save.settings.music); this.persist(); m.remove(); void this.syncReceipts().then(() => this.showTitle()); } }, t('common.ok')),
       ),
     );
   }
@@ -516,7 +536,9 @@ export class App {
   /** 일일 도전: 오늘 날짜로 정해진 레벨 */
   private playChallenge(): void {
     this.mode = 'challenge';
-    this.startLevel(challengeLevel(localDateString(new Date())), false);
+    // 다시 시도해도 같은 날짜의 레벨·보상을 유지 (자정을 넘겨도 그날의 도전)
+    if (!this.challengeDate || this.screen !== 'game') this.challengeDate = localDateString(new Date());
+    this.startLevel(challengeLevel(this.challengeDate), false);
   }
 
   /** 같은 판 다시 시작 (일시정지 '처음부터', 실패 '다시 시도') */
@@ -614,7 +636,7 @@ export class App {
         'div',
         { class: 'hud-top' },
         h('button', { class: 'btn icon', 'aria-label': t('hud.pause'), 'data-action': 'pause', onclick: () => this.openPause() }, 'Ⅱ'),
-        h('div', { class: 'title' }, t('hud.level', { n: level.index + 1 }), h('small', {}, this.levelName(level))),
+        h('div', { class: 'title' }, this.mode === 'challenge' ? t('menu.challenge') : t('hud.level', { n: level.index + 1 }), h('small', {}, this.levelName(level))),
         this.starsPill(),
       ),
       h('div', { class: 'slots-label' }, t('hud.slots')),
@@ -646,7 +668,8 @@ export class App {
   private onBooster(k: BoosterKind): void {
     sound.unlock();
     const e = this.scene.engine;
-    if (!e || e.status !== 'playing') return;
+    // 팝업이 떠 있거나 일시정지 중이면 무시 (키보드로 HUD 에 닿아도 두 번째 팝업이 게임을 재개시키지 않도록)
+    if (!e || e.status !== 'playing' || this.ui.querySelector('.modal-bg') || this.scene.paused) return;
     if (this.save.boosters[k] <= 0) {
       this.openBoosterOffer(k);
       return;
@@ -765,8 +788,16 @@ export class App {
   }
 
   private modal(...children: (Node | string)[]): HTMLDivElement {
-    const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', role: 'dialog' }, ...children));
+    const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, ...children));
     this.ui.append(bg);
+    // 팝업이 떠 있는 동안 뒤의 HUD 는 포커스·클릭 불가
+    const hud = this.hud;
+    hud?.setAttribute('inert', '');
+    const remove = bg.remove.bind(bg);
+    bg.remove = () => {
+      remove();
+      if (!this.ui.querySelector('.modal-bg')) hud?.removeAttribute('inert');
+    };
     return bg;
   }
 
@@ -829,8 +860,7 @@ export class App {
   }
 
   private onChallengeWin(e: GameEngine, rhythm: RhythmTracker): void {
-    const date = localDateString(new Date());
-    const res = applyChallengeClear(this.save, date);
+    const res = applyChallengeClear(this.save, this.challengeDate);
     this.save.stats.wins++;
     this.save.stats.perfectHits += rhythm.counts.perfect;
     this.save.stats.bestCombo = Math.max(this.save.stats.bestCombo, rhythm.maxCombo);

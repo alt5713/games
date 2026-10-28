@@ -95,6 +95,13 @@ export class GameEngine {
   }
 
   launch(from: LaunchSource): LaunchResult {
+    if (this.status !== 'playing') return 'notPlaying';
+    // 출발 원천을 먼저 확인: 빈 레인/잠긴 로봇 탭이 '투입구 대기'로 예약·판정되지 않도록
+    if (from.kind === 'lane') {
+      const lane = this.lanes[from.lane];
+      if (!lane || !lane[from.depth]) return 'empty';
+      if (from.depth > 0 && !this.scoutArmed) return 'locked';
+    } else if (!this.slots[from.slot]) return 'empty';
     const ok = this.canLaunch();
     if (ok !== 'ok') return ok;
     let robot: Robot | undefined;

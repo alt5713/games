@@ -179,3 +179,13 @@ describe('GameEngine edge cases', () => {
     expect(e.launchFromSlot(0)).toBe('empty');
   });
 });
+
+describe('launch validation order (phase 9 review)', () => {
+  it('an empty lane reports empty even while the entry is busy (so the tap is not queued or judged)', () => {
+    const e = new GameEngine(lvl(['0000', '....', '....', '....'], [[{ c: 0, a: 2 }], []] as never));
+    expect(e.launchFromLane(0)).toBe('ok');
+    expect(e.launchFromLane(1)).toBe('empty');
+    expect(e.launchFromSlot(2)).toBe('empty');
+    expect(e.launchFromLane(0)).toBe('empty');
+  });
+});

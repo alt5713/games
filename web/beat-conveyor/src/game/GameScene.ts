@@ -167,7 +167,7 @@ export class GameScene extends Phaser.Scene {
     this.idleMs = 0;
     this.reveal = null;
     this.ended = false;
-    this.hintUntil = 0;
+    this.hintLeftMs = 0;
     this.relayout();
     this.buildBlocks();
     this.sync(true);
@@ -328,15 +328,15 @@ export class GameScene extends Phaser.Scene {
         const img = this.add.image(L.bx + x * L.cell + L.cell / 2, L.by + y * L.cell + L.cell / 2, 'block').setScale(scale).setTint(PALETTE[c].hex);
         this.blockLayer.add(img);
         this.blocks[y * width + x] = img;
-        if (this.opts.colorGlyphs && this.textures.exists(`glyph-${c}`)) {
-          const gl = this.add.image(img.x, img.y, `glyph-${c}`).setScale(scale).setTint(0x1b1733).setAlpha(0.75);
-          this.blockLayer.add(gl);
-          this.glyphs.set(y * width + x, gl);
-        }
         if (e.board.hpAt(x, y) > 1) {
           const cover = this.add.image(img.x, img.y, 'amp').setScale(scale);
           this.blockLayer.add(cover);
           this.ampCovers.set(y * width + x, cover);
+        }
+        if (this.opts.colorGlyphs && this.textures.exists(`glyph-${c}`)) {
+          const gl = this.add.image(img.x, img.y, `glyph-${c}`).setScale(scale).setTint(e.board.hpAt(x, y) > 1 ? 0xffffff : 0x1b1733).setAlpha(0.8); // 앰프 덮개(어두움) 위에서는 흰 기호
+          this.blockLayer.add(gl);
+          this.glyphs.set(y * width + x, gl);
         }
       }
     }
@@ -527,7 +527,9 @@ export class GameScene extends Phaser.Scene {
       sound.launch();
       this.afterEngineChange();
     } else if (res === 'entryBusy') {
-      this.pending = from; // 다음 칸 이동 후 자동 출발
+      // 다음 칸 이동 후 자동 출발. 이미 예약이 있으면 덮어쓰지 않고 이 탭은 판정하지 않는다
+      if (this.pending) return 'empty';
+      this.pending = from;
     } else if (res === 'beltFull') {
       sound.error();
       this.hooks?.onToast('hud.beltFull');
@@ -567,6 +569,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.paused && !this.ended && e.status === 'playing') {
       this.acc += dt * this.speed;
       this.idleMs += dt;
+      if (this.hintLeftMs > 0) this.hintLeftMs = Math.max(0, this.hintLeftMs - dt);
       const step = e.level.stepMs;
       while (this.acc >= step && e.status === 'playing') {
         this.acc -= step;
@@ -679,6 +682,7 @@ export class GameScene extends Phaser.Scene {
       const img = this.blocks[i];
       if (!img) continue;
       img.setVisible(true).setAlpha(0.2);
+      this.glyphs.get(i)?.setVisible(true);
       this.tweens.add({ targets: img, alpha: 1, duration: 200 });
       if (k % 7 === 0) {
         this.emitter.setParticleTint(0xffffff);
@@ -802,14 +806,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 보상형 광고 힌트: 지정 시간 동안 대기 없이 추천 로봇 표시 */
-  private hintUntil = 0;
+  /** 남은 힌트 시간(ms). 일시정지 중에는 줄지 않는다 (광고를 보고 받은 시간이 메뉴/회전 중에 사라지지 않도록) */
+  private hintLeftMs = 0;
 
   showHintFor(ms: number): void {
-    this.hintUntil = this.nowMs + ms;
+    this.hintLeftMs = ms;
   }
 
   hintActive(): boolean {
-    return this.nowMs < this.hintUntil;
+    return this.hintLeftMs > 0;
   }
 
   private drawHint(): void {

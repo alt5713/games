@@ -156,3 +156,28 @@ describe('save storage + checksum', () => {
     expect(loadSave(null)).toEqual(defaultSave());
   });
 });
+
+describe('review fixes (phase 9)', () => {
+  it('a hand-made v2 or v1 save on a device that already wrote v3 is treated as tampered', () => {
+    const st = memoryStorage();
+    writeSave(st, defaultSave());
+    st.data[SAVE_KEY] = JSON.stringify({ version: 2, stars: 999999, boosters: { extraSlot: 99 }, ads: { removed: true }, purchases: ['x'], cleared: [0, 1] });
+    const r = loadSaveDetailed(st);
+    expect(r.integrity).toBe('tampered');
+    expect(r.data.stars).toBe(defaultSave().stars);
+    expect(r.data.ads.removed).toBe(false);
+    expect(r.data.cleared).toEqual([0, 1]);
+    const st1 = memoryStorage();
+    writeSave(st1, defaultSave());
+    delete st1.data[SAVE_KEY];
+    st1.data[LEGACY_V1_KEY] = JSON.stringify({ v: 1, level: 30, coins: 999999 });
+    const r1 = loadSaveDetailed(st1);
+    expect(r1.integrity).toBe('tampered');
+    expect(r1.data.stars).toBe(defaultSave().stars);
+  });
+
+  it('a genuine first-time v2 upgrade (no v3 marker yet) keeps its values', () => {
+    const st = memoryStorage({ [SAVE_KEY]: JSON.stringify({ version: 2, stars: 120 }) });
+    expect(loadSaveDetailed(st)).toMatchObject({ integrity: 'migrated', data: { stars: 120 } });
+  });
+});
