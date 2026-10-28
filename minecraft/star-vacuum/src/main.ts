@@ -22,8 +22,19 @@ const queue = new TickQueue({
 });
 system.runInterval(() => queue.tick(), 1);
 
+/**
+ * Tick of each player's last vacuum use. The cooldown is kept here rather than
+ * read back from the item: the engine may start the item's own cooldown before
+ * this event runs, which would block every use. The item cooldown is still
+ * started so the hotbar shows it.
+ */
+const lastUse = new Map<string, number>();
+
 function useVacuum(player: Player): void {
-  if (player.getItemCooldown(VACUUM_COOLDOWN_CATEGORY) > 0 || queue.isBusy(player.id)) return;
+  const now = system.currentTick;
+  if (now - (lastUse.get(player.id) ?? -Infinity) < VACUUM_LIMITS.cooldownTicks) return;
+  if (queue.isBusy(player.id)) return;
+  lastUse.set(player.id, now);
   player.startItemCooldown(VACUUM_COOLDOWN_CATEGORY, VACUUM_LIMITS.cooldownTicks);
 
   const { range } = load(player).upgrades;
@@ -104,6 +115,7 @@ world.afterEvents.entityDie.subscribe(
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
   queue.cancel(playerId);
   menuOpenTick.delete(playerId);
+  lastUse.delete(playerId);
   forget(playerId);
 });
 
