@@ -29,6 +29,8 @@ export interface StartOptions {
   audioOffsetMs?: number;
   /** 화면 흔들림·번쩍임 줄이기 */
   reduceMotion?: boolean;
+  /** 로봇 꾸미기 스킨 (얼굴 텍스처만 바뀜) */
+  skin?: string;
 }
 
 /** 레벨을 새로 시작해도 유지되는 '환경' 일시정지 사유 (탭 숨김·가로 화면) */
@@ -163,6 +165,7 @@ export class GameScene extends Phaser.Scene {
     this.idleMs = 0;
     this.reveal = null;
     this.ended = false;
+    this.hintUntil = 0;
     this.relayout();
     this.buildBlocks();
     this.sync(true);
@@ -375,7 +378,8 @@ export class GameScene extends Phaser.Scene {
 
   private makeView(r: Robot): RobotView {
     const body = this.add.image(0, 0, 'robot').setTint(PALETTE[r.c].hex);
-    const face = this.add.image(0, 0, 'face');
+    const skin = this.opts.skin && this.opts.skin !== 'classic' ? `face-${this.opts.skin}` : 'face';
+    const face = this.add.image(0, 0, this.textures.exists(skin) ? skin : 'face');
     const label = this.add
       .text(0, 16, this.ammoText(r), { fontFamily: 'sans-serif', fontSize: '22px', color: '#ffffff', fontStyle: 'bold', stroke: '#1b1733', strokeThickness: 5 })
       .setOrigin(0.5)
@@ -571,7 +575,8 @@ export class GameScene extends Phaser.Scene {
     this.drawBeat();
     this.drawLights(dt);
     this.drawBeams(dt);
-    if (this.opts.hint) this.drawHint();
+    if (this.opts.hint || this.hintActive()) this.drawHint();
+    else this.gHint.clear();
   }
 
   private handleEvents(events: GameEvent[]): void {
@@ -777,11 +782,23 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** 보상형 광고 힌트: 지정 시간 동안 대기 없이 추천 로봇 표시 */
+  private hintUntil = 0;
+
+  showHintFor(ms: number): void {
+    this.hintUntil = this.nowMs + ms;
+  }
+
+  hintActive(): boolean {
+    return this.nowMs < this.hintUntil;
+  }
+
   private drawHint(): void {
     const g = this.gHint;
     g.clear();
     const e = this.engine!;
-    if (this.idleMs < 2200 || this.ended || this.paused || e.status !== 'playing') return;
+    const forced = this.hintActive();
+    if ((!forced && this.idleMs < 2200) || this.ended || this.paused || e.status !== 'playing') return;
     const pos = this.suggestedPoint();
     if (!pos) return;
     const pulse = (Math.sin(this.nowMs * 0.008) + 1) / 2;

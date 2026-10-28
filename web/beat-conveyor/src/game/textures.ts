@@ -39,6 +39,29 @@ export function buildTextures(scene: Phaser.Scene): void {
   g.fillCircle(41, 34, 2);
   g.generateTexture('face', 64, 64);
 
+  // 꾸미기 스킨 (얼굴만 교체, 게임 능력 변화 없음)
+  g.clear();
+  g.fillStyle(0x1b1733, 0.95);
+  g.fillRoundedRect(11, 25, 42, 15, 7);
+  g.fillStyle(0x4cc9f0, 0.9);
+  g.fillRect(16, 28, 12, 3);
+  g.fillRect(36, 28, 12, 3);
+  g.generateTexture('face-shades', 64, 64);
+  g.clear();
+  g.fillStyle(0x1b1733, 0.92);
+  g.fillRoundedRect(13, 24, 38, 18, 8);
+  g.fillStyle(0xffd93d, 1);
+  for (const cx of [24, 40]) {
+    const pts: Phaser.Types.Math.Vector2Like[] = [];
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 ? 2.4 : 6;
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      pts.push({ x: cx + Math.cos(a) * r, y: 33 + Math.sin(a) * r });
+    }
+    g.fillPoints(pts, true);
+  }
+  g.generateTexture('face-stars', 64, 64);
+
   // 앰프 블록 덮개 (월드 2): 스피커 콘 모양 링. 첫 명중에 벗겨진다
   g.clear();
   g.lineStyle(7, 0x1b1733, 0.85);

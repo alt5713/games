@@ -3,7 +3,7 @@
  * 광고 ID 는 코드에 넣지 않고 VITE_AD_* 환경 변수로만 받는다.
  */
 export type AdKind = 'interstitial' | 'rewarded';
-export type AdPlacement = 'interstitial_level_end' | 'rewarded_booster' | 'rewarded_continue';
+export type AdPlacement = 'interstitial_level_end' | 'rewarded_booster' | 'rewarded_continue' | 'rewarded_hint' | 'rewarded_double';
 
 export interface AdResult {
   shown: boolean;

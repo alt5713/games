@@ -35,6 +35,8 @@ export interface SaveSettings {
   audioOffsetMs: number;
   /** 화면 흔들림·번쩍임 줄이기 */
   reduceMotion: boolean;
+  /** 장착한 로봇 꾸미기 스킨 (classic | shades | stars). 해금 여부는 영수증으로 판단 */
+  skin: string;
 }
 
 export interface SaveData {
@@ -81,7 +83,7 @@ export function defaultSave(): SaveData {
     daily: { lastClaim: null, streak: 0 },
     ads: { removed: false, clearsSinceInterstitial: 0 },
     purchases: [],
-    settings: { lang: null, sfx: true, music: true, glyphs: false, audioOffsetMs: 0, reduceMotion: false },
+    settings: { lang: null, sfx: true, music: true, glyphs: false, audioOffsetMs: 0, reduceMotion: false, skin: 'classic' },
     stats: { plays: 0, wins: 0, losses: 0, perfectHits: 0, bestCombo: 0 },
     tutorial: 0,
     achievements: [],
@@ -161,6 +163,7 @@ function normalize(r: Record<string, unknown>, opts: MigrateOptions): SaveData {
       glyphs: bool(st.glyphs, false),
       audioOffsetMs: num(st.audioOffsetMs, 0, -LIMITS.audioOffsetMs, LIMITS.audioOffsetMs),
       reduceMotion: bool(st.reduceMotion, false),
+      skin: st.skin === 'shades' || st.skin === 'stars' ? st.skin : 'classic',
     },
     stats: {
       // 판 수는 승패 합보다 작을 수 없다

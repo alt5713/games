@@ -16,7 +16,7 @@ import { sound } from './game/audio';
 import { GameScene } from './game/GameScene';
 import { VIEW_H, VIEW_W } from './game/layout';
 import { createAdProvider, readAdConfig, type AdProvider } from './services/ads';
-import { createPurchaseProvider, grantPurchase, priceLabel, PRODUCT_IDS, PRODUCTS, REMOVE_ADS_PRODUCT_IDS, type PurchaseProvider } from './services/purchases';
+import { createPurchaseProvider, grantPurchase, ownedSkins, priceLabel, PRODUCT_IDS, PRODUCTS, REMOVE_ADS_PRODUCT_IDS, type Product, type PurchaseProvider, type SkinId } from './services/purchases';
 import { artCanvas } from './ui/art';
 import { presentMockAd, presentMockPurchase } from './ui/mockOverlays';
 import { clear, h } from './ui/dom';
@@ -26,6 +26,7 @@ function starsText(n: number): string {
   return '★'.repeat(n) + '☆'.repeat(3 - n);
 }
 
+const SKIN_ICON: Record<SkinId, string> = { classic: '🤖', shades: '😎', stars: '🤩' };
 const BOOSTER_ICON: Record<BoosterKind, string> = { extraSlot: '➕', remix: '🔀', scout: '🎯' };
 const BOOSTER_KEY: Record<BoosterKind, StringKey> = { extraSlot: 'booster.extraSlot', remix: 'booster.remix', scout: 'booster.scout' };
 
@@ -276,20 +277,45 @@ export class App {
         ),
       ),
     );
-    const p = PRODUCTS[0];
-    const owned = this.save.purchases.includes(p.id);
+    const removeAds = PRODUCTS.find((x) => x.kind === 'remove_ads')!;
+    const adsOwned = this.save.purchases.some((id) => REMOVE_ADS_PRODUCT_IDS.includes(id));
     const iapCard = h(
       'div',
-      { class: 'card', 'data-product': p.id },
-      h('h4', {}, '🚫📺 ' + t(p.titleKey)),
-      h('div', {}, t(p.descKey)),
-      owned
+      { class: 'card', 'data-product': removeAds.id },
+      h('h4', {}, '🚫📺 ' + t(removeAds.titleKey)),
+      h('div', {}, t(removeAds.descKey)),
+      adsOwned
         ? h('div', { class: 'reward' }, t('shop.owned'))
-        : h('button', { class: 'btn primary', 'data-action': 'buy-iap', onclick: () => void this.buyProduct(p.id) }, t('shop.buy', { price: priceLabel(p, getLang()) })),
+        : h('button', { class: 'btn primary', 'data-action': 'buy-iap', onclick: () => void this.buyProduct(removeAds.id) }, t('shop.buy', { price: priceLabel(removeAds, getLang()) })),
       h('div', { class: 'muted', style: 'font-size:.75em' }, t('shop.priceNote')),
       h('button', { class: 'btn small', 'data-action': 'restore', onclick: () => void this.restorePurchases() }, t('shop.restore')),
     );
-    return [iapCard, boosters];
+    // 꾸미기 스킨: 기본 + 스킨 팩 2종 (게임 능력 변화 없음)
+    const owned = ownedSkins(this.save);
+    const skinRow = (skin: SkinId, label: string, product?: Product) => {
+      const has = owned.includes(skin);
+      const equipped = this.save.settings.skin === skin;
+      return h(
+        'div',
+        { class: 'setting-row', 'data-skin': skin },
+        h('div', { style: 'text-align:left' }, `${SKIN_ICON[skin]} ${label}`, product ? h('div', { class: 'muted', style: 'font-size:.75em' }, t(product.descKey)) : ''),
+        equipped
+          ? h('span', { class: 'reward', style: 'font-size:.8em' }, t('shop.equipped'))
+          : has
+            ? h('button', { class: 'btn small', 'data-equip': skin, onclick: () => { this.save.settings.skin = skin; this.persist(); this.showShop(); } }, t('shop.equip'))
+            : h('button', { class: 'btn small primary', 'data-buy-skin': skin, onclick: () => void this.buyProduct(product!.id) }, priceLabel(product!, getLang())),
+      );
+    };
+    const skinCard = h(
+      'div',
+      { class: 'card' },
+      h('h4', {}, t('shop.skinsTitle')),
+      skinRow('classic', t('shop.skin.classic')),
+      ...PRODUCTS.filter((x) => x.kind === 'skin_pack').map((x) => skinRow(x.grant.skins[0], t(x.titleKey), x)),
+      h('div', { class: 'muted', style: 'font-size:.75em' }, t('shop.priceNote')),
+    );
+    const policy = h('div', { class: 'muted', 'data-policy': '', style: 'font-size:.8em;text-align:center' }, t('shop.policy'));
+    return [iapCard, skinCard, boosters, policy];
   }
 
   private async buyProduct(id: string): Promise<void> {
@@ -517,6 +543,8 @@ export class App {
         colorGlyphs: this.save.settings.glyphs,
         audioOffsetMs: this.save.settings.audioOffsetMs,
         reduceMotion: this.save.settings.reduceMotion,
+        // 해금되지 않은 스킨은 기본으로 (영수증 없는 저장값 방어)
+        skin: ownedSkins(this.save).includes(this.save.settings.skin as SkinId) ? this.save.settings.skin : 'classic',
       },
     );
   }
@@ -563,6 +591,9 @@ export class App {
 
   private buildHud(level: LevelData): HTMLDivElement {
     const boosters = h('div', { class: 'hud-bottom' });
+    boosters.append(
+      h('button', { class: 'booster hint', 'data-action': 'hint', 'aria-label': t('hint.desc'), onclick: () => this.onHint() }, h('span', {}, '💡'), h('span', {}, t('hud.hint'))),
+    );
     for (const k of BOOSTERS) {
       boosters.append(
         h('button', { class: 'booster', 'data-booster': k, 'aria-label': t(`${BOOSTER_KEY[k]}.desc` as StringKey), onclick: () => this.onBooster(k) }, h('span', {}, BOOSTER_ICON[k]), h('span', {}, t(BOOSTER_KEY[k])), h('span', { class: 'count' }, '')),
@@ -621,6 +652,37 @@ export class App {
     this.persist();
     this.updateBoosters(e);
     if (k === 'scout') this.toast('hud.scoutHint');
+  }
+
+  /** 힌트: 보상형 광고를 끝까지 보면 15초 동안 추천 로봇 표시 (광고를 쓸 수 없으면 안내만) */
+  private onHint(): void {
+    sound.unlock();
+    const e = this.scene.engine;
+    if (!e || e.status !== 'playing' || this.ui.querySelector('.modal-bg')) return;
+    if (this.scene.hintActive()) {
+      this.toast('hint.active');
+      return;
+    }
+    this.scene.pauses.add('modal');
+    const close = () => {
+      m.remove();
+      this.scene.pauses.remove('modal');
+    };
+    const m = this.modal(
+      h('h3', {}, '💡 ' + t('hint.title')),
+      h('div', { class: 'muted' }, t('hint.desc')),
+      h('div', { class: 'col' },
+        this.ads.isReady('rewarded')
+          ? h('button', { class: 'btn pink', 'data-action': 'ad-hint', onclick: async () => {
+              const r = await this.ads.showRewarded('rewarded_hint');
+              close();
+              if (r.rewarded) this.scene.showHintFor(15_000);
+              else if (r.error === 'unavailable') this.toast('ad.unavailable');
+            } }, '📺 ' + t('hint.watchAd'))
+          : h('div', { class: 'muted' }, t('ad.unavailable')),
+        h('button', { class: 'btn small', onclick: close }, t('menu.close')),
+      ),
+    );
   }
 
   private boosterOfferExtras(k: BoosterKind, close: () => void): HTMLElement[] {
@@ -728,12 +790,34 @@ export class App {
         t('win.reward', { n: res.stars + res.ratingBonus }),
         res.perfectBonus ? h('div', { style: 'font-size:.7em' }, t('win.perfect', { n: res.perfectBonus })) : '',
       ),
+      this.doubleStarsButton(res.stars + res.ratingBonus),
       isLast ? h('div', {}, t('win.allClear')) : '',
       h('div', { class: 'row' },
         h('button', { class: 'btn', 'data-action': 'replay', onclick: () => { m.remove(); this.afterWin(this.levelIndex, () => this.play(this.levelIndex)); } }, t('win.replay')),
         h('button', { class: 'btn primary', 'data-action': 'next', onclick: goNext }, isLast ? t('menu.gallery') : t('win.next')),
       ),
     );
+  }
+
+  /** 클리어 보상 별 2배 (보상형 광고, 판마다 1번) */
+  private doubleStarsButton(n: number): HTMLElement | string {
+    if (n <= 0 || !this.ads.isReady('rewarded')) return '';
+    const btn = h('button', { class: 'btn pink small', 'data-action': 'ad-double' }, '📺 ' + t('win.doubleAd', { n }));
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const r = await this.ads.showRewarded('rewarded_double');
+      if (r.rewarded) {
+        this.save.stars += n;
+        this.persist();
+        this.refreshStars();
+        sound.coin();
+        btn.replaceWith(h('div', { class: 'reward', 'data-doubled': '' }, t('win.doubled')));
+      } else {
+        btn.disabled = false;
+        if (r.error === 'unavailable') this.toast('ad.unavailable');
+      }
+    });
+    return btn;
   }
 
   private onChallengeWin(e: GameEngine, rhythm: RhythmTracker): void {
