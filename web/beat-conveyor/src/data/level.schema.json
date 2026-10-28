@@ -4,22 +4,67 @@
   "title": "Beat Conveyor Level",
   "description": "비트 컨베이어 레벨 데이터. 색별 로봇 탄수 합은 같은 색 블록 수와 같아야 한다 (src/core/level.ts validateLevel 에서 추가 검증).",
   "type": "object",
-  "required": ["schemaVersion", "id", "index", "name", "art", "width", "height", "grid", "lanes", "slots", "beltCapacity", "stepMs", "difficulty"],
+  "required": [
+    "schemaVersion",
+    "id",
+    "index",
+    "name",
+    "art",
+    "width",
+    "height",
+    "grid",
+    "lanes",
+    "slots",
+    "beltCapacity",
+    "stepMs",
+    "difficulty"
+  ],
   "properties": {
-    "schemaVersion": { "const": 1 },
-    "id": { "type": "string", "pattern": "^[A-Z]+[0-9]+$" },
-    "index": { "type": "integer", "minimum": 0 },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z]+[0-9]+$"
+    },
+    "index": {
+      "type": "integer",
+      "minimum": 0
+    },
     "name": {
       "type": "object",
-      "required": ["ko", "en"],
-      "properties": { "ko": { "type": "string" }, "en": { "type": "string" } }
+      "required": [
+        "ko",
+        "en"
+      ],
+      "properties": {
+        "ko": {
+          "type": "string"
+        },
+        "en": {
+          "type": "string"
+        }
+      }
     },
-    "art": { "type": "string" },
-    "width": { "type": "integer", "minimum": 4, "maximum": 32 },
-    "height": { "type": "integer", "minimum": 4, "maximum": 32 },
+    "art": {
+      "type": "string"
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 4,
+      "maximum": 32
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 4,
+      "maximum": 32
+    },
     "grid": {
       "type": "array",
-      "items": { "type": "string", "pattern": "^[.0-9ab]+$" }
+      "items": {
+        "type": "string",
+        "pattern": "^[.0-9ab]+$"
+      }
     },
     "lanes": {
       "type": "array",
@@ -29,17 +74,68 @@
         "type": "array",
         "items": {
           "type": "object",
-          "required": ["c", "a"],
+          "required": [
+            "c",
+            "a"
+          ],
           "properties": {
-            "c": { "type": "integer", "minimum": 0, "maximum": 11, "description": "팔레트 색 인덱스" },
-            "a": { "type": "integer", "minimum": 1, "description": "탄수" }
+            "c": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 11,
+              "description": "팔레트 색 인덱스"
+            },
+            "a": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "탄수"
+            }
           }
         }
       }
     },
-    "slots": { "type": "integer", "minimum": 1, "maximum": 8 },
-    "beltCapacity": { "type": "integer", "minimum": 1 },
-    "stepMs": { "type": "number", "minimum": 20 },
-    "difficulty": { "type": "integer", "minimum": 1, "maximum": 10 }
+    "slots": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
+    "beltCapacity": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "stepMs": {
+      "type": "number",
+      "minimum": 20
+    },
+    "difficulty": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "amps": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "(월드 2) 앰프 블록: 두 번 맞아야 깨지는 칸 인덱스 y*width+x. 색별 탄수 합 == 색별 내구도 합"
+    },
+    "tunnels": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "(월드 2) 방음 터널: [경로 시작 칸, 길이] 구간에서는 로봇이 쏘지 못함"
+    },
+    "track": {
+      "type": "string",
+      "description": "배경 트랙 ID (src/core/tracks.ts)"
+    }
   }
 }

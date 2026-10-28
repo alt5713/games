@@ -1,23 +1,23 @@
-import type { Board, Side } from './board';
+import type { Board } from './board';
+import { pathCell, pathLength } from './conveyor';
 import { GameEngine, type LaunchSource } from './engine';
 import type { LevelData } from './level';
 import { PALETTE } from './palette';
 
-const SIDES: Side[] = ['bottom', 'right', 'top', 'left'];
-
 /** 색별 '사격 기회' 수: 어느 면의 어느 줄에서 처음 보이는 블록이 그 색인 경우의 수. */
 export function shotOpportunities(engine: GameEngine): number[] {
-  return shotOpportunitiesOnBoard(engine.board);
+  return shotOpportunitiesOnBoard(engine.board, engine.noFire);
 }
 
-export function shotOpportunitiesOnBoard(b: Board): number[] {
+/** 경로 한 바퀴 동안의 사격 기회. noFire(방음 터널) 칸은 제외. */
+export function shotOpportunitiesOnBoard(b: Board, noFire: readonly boolean[] = []): number[] {
   const out = new Array(PALETTE.length).fill(0);
-  for (const side of SIDES) {
-    const n = side === 'bottom' || side === 'top' ? b.width : b.height;
-    for (let i = 0; i < n; i++) {
-      const hit = b.firstInLine(side, i);
-      if (hit) out[hit.color]++;
-    }
+  const P = pathLength(b.width, b.height);
+  for (let i = 0; i < P; i++) {
+    if (noFire[i]) continue;
+    const c = pathCell(i, b.width, b.height);
+    const hit = b.firstInLine(c.side, c.line);
+    if (hit) out[hit.color]++;
   }
   return out;
 }

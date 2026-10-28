@@ -59,9 +59,9 @@ describe('generator', () => {
   });
 });
 
-describe('shipped 40 levels', () => {
-  it('has 40 valid levels with sequential ids', () => {
-    expect(levels).toHaveLength(40);
+describe('shipped 50 levels (world 1: 40, world 2: 10)', () => {
+  it('has 50 valid levels with sequential ids', () => {
+    expect(levels).toHaveLength(50);
     levels.forEach((l, i) => {
       expect(validateLevel(l), l.id).toEqual([]);
       expect(l.index).toBe(i);
@@ -76,8 +76,8 @@ describe('shipped 40 levels', () => {
   it('levels.json is up to date with the generator (run npm run gen:levels)', () => {
     expect(buildAllLevels()).toEqual(levels);
   });
-  it('difficulty never decreases and work grows from start to finish', () => {
-    for (let i = 1; i < levels.length; i++) expect(levels[i].difficulty).toBeGreaterThanOrEqual(levels[i - 1].difficulty);
+  it('difficulty never decreases within a world and work grows from start to finish', () => {
+    for (let i = 1; i < levels.length; i++) if (i !== 40) expect(levels[i].difficulty).toBeGreaterThanOrEqual(levels[i - 1].difficulty);
     const robots = (l: LevelData) => l.lanes.flat().length;
     const avg = (ls: LevelData[]) => ls.reduce((s, l) => s + robots(l), 0) / ls.length;
     expect(avg(levels.slice(30))).toBeGreaterThan(avg(levels.slice(10, 20)));

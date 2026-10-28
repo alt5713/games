@@ -39,6 +39,16 @@ export function buildTextures(scene: Phaser.Scene): void {
   g.fillCircle(41, 34, 2);
   g.generateTexture('face', 64, 64);
 
+  // 앰프 블록 덮개 (월드 2): 스피커 콘 모양 링. 첫 명중에 벗겨진다
+  g.clear();
+  g.lineStyle(7, 0x1b1733, 0.85);
+  g.strokeCircle(30, 29, 19);
+  g.fillStyle(0x1b1733, 0.85);
+  g.fillCircle(30, 29, 8);
+  g.lineStyle(3, 0xffffff, 0.9);
+  g.strokeCircle(30, 29, 12);
+  g.generateTexture('amp', 64, 64);
+
   // 파티클
   g.clear();
   g.fillStyle(0xffffff, 1);

@@ -3,6 +3,7 @@
  * 첫 사용자 입력 전에는 AudioContext 를 만들지 않는다 (브라우저 자동재생 정책).
  */
 import type { BeatGrid } from '../core/beat';
+import { DEFAULT_TRACK, getTrack, stepNotes, type Track } from '../core/tracks';
 
 // 색마다 펜타토닉 음을 배정해 사격 소리가 자연스럽게 멜로디가 되도록 한다.
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26];
@@ -21,10 +22,30 @@ export class SoundFx {
   private lastShot = 0;
   private musicTimer: number | null = null;
   private nextBeatTime = 0;
+  /** 다음에 예약할 16분음표 번호 */
   private beatIndex = 0;
-  bpm = 112;
+  private track: Track = getTrack(DEFAULT_TRACK);
+  bpm = this.track.bpm;
   /** 배경 비트 0번 박자의 performance.now 시각 (박자 판정 기준). 음악이 꺼져 있으면 null */
   private t0Perf: number | null = null;
+
+  /** 배경 트랙 교체 (레벨/월드마다). 같은 트랙이면 끊지 않는다 */
+  setTrack(id: string | undefined): void {
+    const t = getTrack(id);
+    if (t.id === this.track.id) return;
+    this.track = t;
+    this.bpm = t.bpm;
+    if (this.musicTimer !== null) {
+      // 박자 격자를 새 BPM 으로 다시 시작
+      this.stopMusic();
+      this.beatIndex = 0;
+      this.startMusic();
+    }
+  }
+
+  get trackId(): string {
+    return this.track.id;
+  }
 
   /** 음악이 실제로 재생 중이면 그 박자 격자 (판정·시각 표시 기준) */
   anchor(): BeatGrid | null {
@@ -190,6 +211,7 @@ export class SoundFx {
   private startMusic() {
     if (!this.ctx || this.musicTimer !== null || !this.musicOn) return;
     this.nextBeatTime = this.ctx.currentTime + 0.1;
+    this.beatIndex = 0; // 항상 마디 처음부터
     this.musicTimer = window.setInterval(() => this.schedule(), 50);
   }
 
@@ -202,40 +224,35 @@ export class SoundFx {
   private schedule() {
     const ctx = this.ctx;
     if (!ctx || !this.musicGain) return;
-    const eighth = 60 / this.bpm / 2;
+    const t = this.track;
+    const sixteenth = 60 / this.bpm / 4;
+    const out = this.musicGain;
     // 타이머가 밀렸으면 놓친 박자를 한꺼번에 울리지 않고 현재 시각에 다시 맞춘다
     if (this.nextBeatTime < ctx.currentTime) this.nextBeatTime = ctx.currentTime + 0.05;
     while (this.nextBeatTime < ctx.currentTime + 0.15) {
-      const i = this.beatIndex;
       const when = this.nextBeatTime - ctx.currentTime;
-      const step = i % 16;
-      if (step % 4 === 0) this.tone(120, 0.18, 'sine', 0.5, when, 45, this.musicGain); // kick
-      else if (step % 2 === 0) this.tone(90, 0.08, 'sine', 0.18, when, 50, this.musicGain); // 약한 킥: 모든 박자에 들리도록
-      if (step === 4 || step === 12) this.noise(0.12, 0.18, when, 1800, this.musicGain); // clap
-      this.noise(0.03, step % 2 ? 0.05 : 0.09, when, 7000, this.musicGain); // hat
-      const bassLine = [0, 0, 7, 0, 5, 5, 3, 5];
-      const bar = Math.floor(i / 16) % 4;
-      const root = [0, -3, -7, -5][bar];
-      if (step % 2 === 0) this.tone(65.4 * midiRatio(root + bassLine[(step / 2) % 8]), eighth * 0.9, 'triangle', 0.22, when, undefined, this.musicGain);
-      if (step === 2 || step === 10) {
-        const chord = [12, 16, 19].map((s) => s + root + 12);
-        for (const s of chord) this.tone(130.8 * midiRatio(s), eighth * 1.6, 'square', 0.025, when, undefined, this.musicGain);
-      }
-      this.nextBeatTime += eighth;
+      const n = stepNotes(t, this.beatIndex);
+      if (n.kick) this.tone(n.kick === 2 ? 120 : 90, n.kick === 2 ? 0.18 : 0.08, 'sine', n.kick === 2 ? 0.5 : 0.2, when, 45, out);
+      if (n.snare) this.noise(0.12, n.snare === 2 ? 0.18 : 0.08, when, 1800, out);
+      if (n.hat) this.noise(0.03, n.hat === 2 ? 0.09 : 0.05, when, 7000, out);
+      if (n.bass !== null) this.tone(t.rootHz * midiRatio(n.root + n.bass), sixteenth * 1.8, t.bassWave, 0.2, when, undefined, out);
+      if (n.lead !== null) this.tone(t.rootHz * 4 * midiRatio(n.root + n.lead), sixteenth * 1.6, t.leadWave, 0.035, when, undefined, out);
+      if (n.chord) for (const c of t.chord) this.tone(t.rootHz * 2 * midiRatio(n.root + c), sixteenth * 3.2, 'square', 0.022, when, undefined, out);
+      this.nextBeatTime += sixteenth;
       this.beatIndex++;
     }
-    this.updateAnchor(eighth);
+    this.updateAnchor(sixteenth);
   }
 
   /**
-   * 0번 박자(짝수 8분음표)의 오디오 시각을 performance.now 시각으로 환산한다.
+   * 0번 박자(0번 16분음표)의 오디오 시각을 performance.now 시각으로 환산한다.
    * 예전에는 setTimeout 콜백으로 박자를 알렸는데, 타이머 지연(수십 ms)이 그대로 판정 오차가 됐다.
    * 이제는 오디오 시계에서 바로 계산하고, 작은 흔들림은 평균으로 눌러 준다.
    */
-  private updateAnchor(eighth: number) {
+  private updateAnchor(sixteenth: number) {
     const ctx = this.ctx!;
-    // beatIndex 는 다음에 예약할 8분음표 번호 → 0번 8분음표(= 0번 박자)의 오디오 시각
-    const audioT0 = this.nextBeatTime - this.beatIndex * eighth;
+    // beatIndex 는 다음에 예약할 16분음표 번호 → 0번 16분음표(= 0번 박자)의 오디오 시각
+    const audioT0 = this.nextBeatTime - this.beatIndex * sixteenth;
     const t0 = performance.now() + (audioT0 - ctx.currentTime) * 1000;
     if (this.t0Perf === null || Math.abs(t0 - this.t0Perf) > 25) this.t0Perf = t0;
     else this.t0Perf += (t0 - this.t0Perf) * 0.1;

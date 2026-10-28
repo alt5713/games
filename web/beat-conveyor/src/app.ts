@@ -4,7 +4,9 @@ import { calibrateOffset, CALIBRATION_MIN_TAPS, OFFSET_LIMIT_MS, rating as rateC
 import type { BoosterKind, GameEngine } from './core/engine';
 import { detectLang, getLang, LANGS, setLang, t, type StringKey } from './core/i18n';
 import type { LevelData } from './core/level';
+import { WORLDS } from './core/worlds';
 import { needsRotateHint } from './core/pause';
+import { getTrack } from './core/tracks';
 import { defaultSave, loadSaveDetailed, writeSave, type SaveData, type StorageLike } from './core/save';
 import levelsJson from './data/levels.json';
 import { sound } from './game/audio';
@@ -209,21 +211,29 @@ export class App {
   }
 
   private showLevels(): void {
-    const grid = h('div', { class: 'level-grid' });
-    this.levels.forEach((_l, i) => {
-      const locked = i > this.save.unlocked;
-      const done = this.save.cleared.includes(i);
-      const cls = ['level-cell', locked ? 'locked' : '', done ? 'done' : '', i === this.save.unlocked ? 'current' : ''].join(' ');
-      grid.append(
-        h(
-          'button',
-          { class: cls, disabled: locked, 'aria-label': `${t('hud.level', { n: i + 1 })} ${locked ? t('levels.locked') : ''}`, onclick: () => !locked && this.play(i) },
-          locked ? '🔒' : String(i + 1),
-          done ? h('small', { 'aria-label': t('levels.rating', { n: this.save.best[i] ?? 1 }) }, starsText(this.save.best[i] ?? 1)) : '',
-        ),
+    const sections: HTMLElement[] = [];
+    for (const w of WORLDS) {
+      const grid = h('div', { class: 'level-grid' });
+      for (let i = w.first; i < w.first + w.count && i < this.levels.length; i++) {
+        const locked = i > this.save.unlocked;
+        const done = this.save.cleared.includes(i);
+        const cls = ['level-cell', locked ? 'locked' : '', done ? 'done' : '', i === this.save.unlocked ? 'current' : ''].join(' ');
+        grid.append(
+          h(
+            'button',
+            { class: cls, disabled: locked, 'aria-label': `${t('hud.level', { n: i + 1 })} ${locked ? t('levels.locked') : ''}`, onclick: () => !locked && this.play(i) },
+            locked ? '🔒' : String(i + 1),
+            done ? h('small', { 'aria-label': t('levels.rating', { n: this.save.best[i] ?? 1 }) }, starsText(this.save.best[i] ?? 1)) : '',
+          ),
+        );
+      }
+      const track = getTrack(this.levels[w.first]?.track);
+      sections.push(
+        h('h3', { class: 'world-title', 'data-world': String(w.id) }, t('levels.world', { n: w.id, name: w.name[getLang()] }), h('small', {}, `♪ ${track.name[getLang()]} · ${track.bpm} BPM`)),
+        grid,
       );
-    });
-    this.setScreen('levels', h('div', { class: 'screen', 'data-screen': 'levels' }, this.backBar(t('levels.title')), grid));
+    }
+    this.setScreen('levels', h('div', { class: 'screen', 'data-screen': 'levels' }, this.backBar(t('levels.title')), ...sections));
   }
 
   private showGallery(): void {
@@ -474,6 +484,10 @@ export class App {
       },
     );
     if (index === 0) this.toast('hud.tapHint');
+    // 새 장치를 처음 만나는 레벨에서 한 번 설명
+    if (level.amps?.length && !this.levels.slice(0, index).some((l) => l.amps?.length)) this.toast('device.amp');
+    else if (level.tunnels?.length && !this.levels.slice(0, index).some((l) => l.tunnels?.length)) this.toast('device.tunnel');
+    else if (index === WORLDS[1].first) this.toast('device.world2');
   }
 
   private buildHud(level: LevelData): HTMLDivElement {

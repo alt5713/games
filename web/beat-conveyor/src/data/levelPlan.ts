@@ -82,3 +82,54 @@ export function curve(i: number, cells: number) {
   const difficulty = Math.max(1, Math.min(10, 1 + Math.floor(t * 9.99)));
   return { lanes, beltCapacity, chunk: [chunkMin, chunkMax] as [number, number], noise, stepMs, difficulty };
 }
+
+// ---------------------------------------------------------------- 월드 2 '비트 공장' (41~50)
+
+/** 장치 배치 규칙 (아트 변형 후 그리드 기준) */
+export interface DeviceSpec {
+  /** 이 색 문자의 블록을 앰프 블록(2타)으로 */
+  ampColor?: string;
+  /** 블록 n 개마다 하나를 앰프 블록으로 (행 우선 순서) */
+  ampEvery?: number;
+  /** 방음 터널: 면과 그 면의 구간 비율 [from, to) */
+  tunnels?: { side: 'bottom' | 'right' | 'top' | 'left'; from: number; to: number }[];
+}
+
+export interface WorldPlanEntry extends LevelPlanEntry {
+  devices: DeviceSpec;
+  track: string;
+}
+
+const FACTORY: LocalizedText = { ko: '공장 라인', en: 'Factory Line' };
+const NIGHT: LocalizedText = { ko: '야간 가동', en: 'Night Run' };
+const OVERDRIVE: LocalizedText = { ko: '오버드라이브', en: 'Overdrive' };
+
+export const WORLD2_PLAN: WorldPlanEntry[] = [
+  // 41 앰프 블록 소개: 톱니 가운데 흰 링이 2타
+  { art: 'gear', ops: [P16], devices: { ampColor: '9' }, track: 'gear-groove' },
+  // 42 방음 터널 소개: 위쪽 가운데 절반에서는 못 쏨
+  { art: 'bulb', ops: [P16], devices: { tunnels: [{ side: 'top', from: 0.25, to: 0.75 }] }, track: 'gear-groove' },
+  // 43 둘 다
+  { art: 'wave', ops: [P16], devices: { ampEvery: 5, tunnels: [{ side: 'left', from: 0.3, to: 0.7 }] }, track: 'gear-groove' },
+  { art: 'metronome', ops: [P16], devices: { ampColor: '2', tunnels: [{ side: 'right', from: 0.0, to: 0.5 }] }, track: 'night-shift', suffix: FACTORY },
+  { art: 'bolt', ops: [P16, { op: 'background', pattern: 'stripes', colors: ['6', '7'] }], devices: { ampColor: '1' }, track: 'night-shift', suffix: NIGHT },
+  { art: 'gear', ops: [{ op: 'recolor', map: { '5': '0', 'b': '7' } }, P16, { op: 'background', pattern: 'rings', colors: ['6', '5'] }], devices: { ampColor: '9', tunnels: [{ side: 'bottom', from: 0.4, to: 0.8 }] }, track: 'night-shift', suffix: NIGHT },
+  { art: 'bulb', ops: [P18, { op: 'background', pattern: 'checker', colors: ['7', '6'] }, { op: 'frame', colors: ['b', '9'] }], devices: { ampEvery: 7 }, track: 'night-shift', suffix: FACTORY },
+  { art: 'wave', ops: [{ op: 'mirror' }, P16, { op: 'background', pattern: 'diagonal', colors: ['8', '0'] }], devices: { ampEvery: 7, tunnels: [{ side: 'right', from: 0.6, to: 0.9 }] }, track: 'spark-line', suffix: OVERDRIVE, tune: { noise: 0.1 } },
+  { art: 'metronome', ops: [P16, { op: 'scale2' }], devices: { ampEvery: 5, tunnels: [{ side: 'left', from: 0.1, to: 0.5 }, { side: 'right', from: 0.5, to: 0.9 }] }, track: 'spark-line', suffix: OVERDRIVE },
+  // 50 월드 2 피날레: 번개 32x32
+  { art: 'bolt', ops: [P16, { op: 'scale2' }], devices: { ampColor: '2', tunnels: [{ side: 'top', from: 0.3, to: 0.7 }, { side: 'bottom', from: 0.55, to: 0.9 }, { side: 'left', from: 0.0, to: 0.4 }] }, track: 'spark-line', suffix: OVERDRIVE, tune: { noise: 0.45, chunk: [5, 9] } },
+];
+
+/** 월드 2 난이도 파라미터 (j = 0..9). 새 장치 소개 때문에 40레벨보다 살짝 쉽게 시작해 끝까지 올린다 */
+export function curve2(j: number, cells: number) {
+  const t = j / 9;
+  const lanes = j < 3 ? 3 : 4;
+  const beltCapacity = j < 3 ? 5 : 4;
+  const chunk: [number, number] = [Math.round(9 - t * 3), Math.round(15 - t * 3)];
+  const noise = j < 2 ? 0.05 : Math.min(0.35, 0.1 + t * 0.25);
+  const side = Math.sqrt(cells);
+  const stepMs = side <= 16 ? 80 : side <= 20 ? 66 : 50;
+  const difficulty = Math.min(10, 6 + Math.floor(t * 4.99));
+  return { lanes, beltCapacity, chunk, noise, stepMs, difficulty };
+}

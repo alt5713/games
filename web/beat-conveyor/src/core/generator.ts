@@ -9,7 +9,7 @@
  * 4) 탐욕 솔버로 풀리는지 검증, 안 풀리면 섞기를 줄여 다시 만든다.
  */
 import { Board } from './board';
-import { pathCell, pathLength } from './conveyor';
+import { noFireMask, pathCell, pathLength, type Tunnel } from './conveyor';
 import { LEVEL_SCHEMA_VERSION, type LevelData, type LocalizedText, type RobotSpec } from './level';
 import { PALETTE } from './palette';
 import { createRng, randInt } from './rng';
@@ -30,6 +30,10 @@ export interface GenParams {
   stepMs: number;
   difficulty: number;
   seed: number;
+  /** 월드 2 장치 */
+  amps?: number[];
+  tunnels?: Tunnel[];
+  track?: string;
 }
 
 interface SimRobot {
@@ -41,10 +45,17 @@ interface SimRobot {
 }
 
 /** 이상적인 출발 순서(색, 탄수) 목록을 만든다. */
-export function idealSequence(grid: string[], beltCapacity: number, chunk: [number, number], rng: () => number): RobotSpec[] {
-  const board = Board.fromGrid(grid);
+export function idealSequence(
+  grid: string[],
+  beltCapacity: number,
+  chunk: [number, number],
+  rng: () => number,
+  devices: { amps?: number[]; tunnels?: Tunnel[] } = {},
+): RobotSpec[] {
+  const board = Board.fromGrid(grid, devices.amps ?? []);
   const { width: w, height: h } = board;
   const P = pathLength(w, h);
+  const noFire = noFireMask(P, devices.tunnels ?? []);
   const budget = board.colorCounts();
   const seq: RobotSpec[] = [];
   const belt: SimRobot[] = [];
@@ -59,7 +70,7 @@ export function idealSequence(grid: string[], beltCapacity: number, chunk: [numb
     if (++guard > 1_000_000) throw new Error('idealSequence did not converge');
     // 출발
     if (belt.length < beltCapacity && !belt.some((r) => r.pos === 0)) {
-      const opp = shotOpportunitiesOnBoard(board);
+      const opp = shotOpportunitiesOnBoard(board, noFire);
       const reserved = new Array(PALETTE.length).fill(0);
       for (const r of belt) {
         opp[r.c] -= r.budget - r.shots;
@@ -78,11 +89,11 @@ export function idealSequence(grid: string[], beltCapacity: number, chunk: [numb
     }
     // 사격
     for (const r of belt) {
-      if (r.shots >= r.budget) continue;
+      if (r.shots >= r.budget || noFire[r.pos]) continue;
       const cell = pathCell(r.pos, w, h);
       const hit = board.firstInLine(cell.side, cell.line);
       if (hit && hit.color === r.c) {
-        board.remove(hit.x, hit.y);
+        board.hit(hit.x, hit.y);
         r.shots++;
       }
     }
@@ -145,7 +156,7 @@ export function generateLevel(p: GenParams): LevelData {
   let noise = p.noise;
   for (let attempt = 0; attempt < 16; attempt++) {
     const rng = createRng(p.seed * 7919 + attempt * 104729 + 1);
-    const seq = mergeTiny(idealSequence(p.grid, p.beltCapacity, p.chunk, rng));
+    const seq = mergeTiny(idealSequence(p.grid, p.beltCapacity, p.chunk, rng, { amps: p.amps, tunnels: p.tunnels }));
     const order = shuffleOrder(seq, noise, p.lanes, rng);
     const level: LevelData = {
       schemaVersion: LEVEL_SCHEMA_VERSION,
@@ -161,6 +172,9 @@ export function generateLevel(p: GenParams): LevelData {
       beltCapacity: p.beltCapacity,
       stepMs: p.stepMs,
       difficulty: p.difficulty,
+      ...(p.amps?.length ? { amps: p.amps } : {}),
+      ...(p.tunnels?.length ? { tunnels: p.tunnels } : {}),
+      ...(p.track ? { track: p.track } : {}),
     };
     if (solve(level).won) return level;
     noise *= 0.7;

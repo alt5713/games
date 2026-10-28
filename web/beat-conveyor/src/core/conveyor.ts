@@ -41,3 +41,13 @@ export function pathPoint(i: number, width: number, height: number): { x: number
       return { x: -0.5, y: line + 0.5 };
   }
 }
+
+/** 방음 터널(월드 2 장치): 경로 [start, start+length) 구간에서는 로봇이 쏘지 못한다. */
+export type Tunnel = [start: number, length: number];
+
+/** 경로 칸별 '사격 불가' 표시 배열 */
+export function noFireMask(pathLen: number, tunnels: readonly Tunnel[] = []): boolean[] {
+  const mask = new Array(pathLen).fill(false);
+  for (const [start, len] of tunnels) for (let k = 0; k < len; k++) mask[(start + k) % pathLen] = true;
+  return mask;
+}

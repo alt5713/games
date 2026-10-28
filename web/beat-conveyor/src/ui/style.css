@@ -124,3 +124,5 @@ canvas.art { image-rendering: pixelated; width: calc(var(--u)*300); height: calc
 .rotate-icon { font-size: 48px; transform: rotate(90deg); }
 @media (prefers-reduced-motion: no-preference) { .rotate-icon { animation: rot 1.6s ease-in-out infinite; } }
 @keyframes rot { 0%, 30% { transform: rotate(90deg); } 60%, 100% { transform: rotate(0deg); } }
+.world-title { width: 100%; margin: calc(var(--u)*8) 0 0; font-size: calc(var(--u)*32); text-align: left; }
+.world-title small { display: block; font-size: calc(var(--u)*22); color: var(--muted); font-weight: 600; }

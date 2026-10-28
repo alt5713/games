@@ -9,33 +9,42 @@ export interface BlockHit {
   color: number;
 }
 
-/** 픽셀 블록 그리드. y=0 이 맨 윗줄, -1 은 빈 칸. */
+/**
+ * 픽셀 블록 그리드. y=0 이 맨 윗줄, -1 은 빈 칸.
+ * 블록마다 내구도(hp)가 있다: 보통 1, '앰프 블록'(월드 2 장치)은 2 → 두 번 맞아야 사라진다.
+ * counts/remaining 은 '남은 블록 수'가 아니라 '남은 명중 필요 수'(hp 합)다 → 색별 탄수 합 == 색별 hp 합.
+ */
 export class Board {
   readonly width: number;
   readonly height: number;
   private readonly cells: Int8Array;
+  private readonly hp: Int8Array;
   private readonly counts: number[];
   private _remaining = 0;
 
-  constructor(width: number, height: number, cells?: ArrayLike<number>) {
+  constructor(width: number, height: number, cells?: ArrayLike<number>, hp?: ArrayLike<number>) {
     if (width <= 0 || height <= 0) throw new Error('board size must be positive');
     this.width = width;
     this.height = height;
     this.cells = new Int8Array(width * height).fill(-1);
+    this.hp = new Int8Array(width * height);
     this.counts = new Array(PALETTE.length).fill(0);
     if (cells) {
       for (let i = 0; i < this.cells.length; i++) {
         const v = cells[i] ?? -1;
         this.cells[i] = v;
         if (v >= 0) {
-          this.counts[v]++;
-          this._remaining++;
+          const h = Math.max(1, Math.min(9, hp?.[i] ?? 1));
+          this.hp[i] = h;
+          this.counts[v] += h;
+          this._remaining += h;
         }
       }
     }
   }
 
-  static fromGrid(grid: readonly string[]): Board {
+  /** amps: 내구도 2 인 칸의 인덱스(y*width+x) 목록 */
+  static fromGrid(grid: readonly string[], amps: readonly number[] = []): Board {
     const height = grid.length;
     const width = grid[0]?.length ?? 0;
     const cells: number[] = [];
@@ -47,7 +56,12 @@ export class Board {
         cells.push(v);
       }
     }
-    return new Board(width, height, cells);
+    const hp = new Array(cells.length).fill(1);
+    for (const i of amps) {
+      if (!Number.isInteger(i) || i < 0 || i >= cells.length || cells[i] < 0) throw new Error(`invalid amp cell ${i}`);
+      hp[i] = 2;
+    }
+    return new Board(width, height, cells, hp);
   }
 
   toGrid(): string[] {
@@ -61,7 +75,25 @@ export class Board {
   }
 
   clone(): Board {
-    return new Board(this.width, this.height, this.cells);
+    return new Board(this.width, this.height, this.cells, this.hp);
+  }
+
+  /** 남은 내구도 (빈 칸 0) */
+  hpAt(x: number, y: number): number {
+    return this.inBounds(x, y) && this.cells[y * this.width + x] >= 0 ? this.hp[y * this.width + x] : 0;
+  }
+
+  /** 한 발 명중: 내구도 1 감소, 0 이 되면 블록 제거. 반환: 맞은 색과 파괴 여부 (빈 칸이면 null) */
+  hit(x: number, y: number): { color: number; destroyed: boolean } | null {
+    const v = this.get(x, y);
+    if (v < 0) return null;
+    const i = y * this.width + x;
+    this.hp[i]--;
+    this.counts[v]--;
+    this._remaining--;
+    if (this.hp[i] > 0) return { color: v, destroyed: false };
+    this.cells[i] = -1;
+    return { color: v, destroyed: true };
   }
 
   get remaining(): number {
@@ -76,13 +108,15 @@ export class Board {
     return this.inBounds(x, y) ? this.cells[y * this.width + x] : -1;
   }
 
-  /** 블록을 제거하고 제거된 색을 반환 (빈 칸이면 -1). */
+  /** 블록을 (내구도와 무관하게) 통째로 제거하고 제거된 색을 반환 (빈 칸이면 -1). */
   remove(x: number, y: number): number {
     const v = this.get(x, y);
     if (v < 0) return -1;
-    this.cells[y * this.width + x] = -1;
-    this.counts[v]--;
-    this._remaining--;
+    const i = y * this.width + x;
+    this.cells[i] = -1;
+    this.counts[v] -= this.hp[i];
+    this._remaining -= this.hp[i];
+    this.hp[i] = 0;
     return v;
   }
 

@@ -5,6 +5,7 @@
  * 좌우 대칭 그림은 왼쪽 절반만 적고 mirrorHalf 로 완성한다.
  */
 import type { LocalizedText } from '../core/level';
+import { ARTS2 } from './arts2';
 
 export interface PixelArt {
   key: string;
@@ -354,6 +355,7 @@ export const ARTS: PixelArt[] = [
   { key: 'mascot', name: { ko: '음표 로봇', en: 'Note-Bot' }, rows: mascot },
   { key: 'moon', name: { ko: '달밤', en: 'Moonlight' }, rows: moon },
   { key: 'starstage', name: { ko: '스타 무대', en: 'Star Stage' }, rows: drawStarStage() },
+  ...ARTS2,
 ];
 
 export function getArt(key: string): PixelArt {

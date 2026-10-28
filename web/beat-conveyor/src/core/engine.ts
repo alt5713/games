@@ -1,5 +1,5 @@
 import { Board } from './board';
-import { pathCell, pathLength } from './conveyor';
+import { noFireMask, pathCell, pathLength } from './conveyor';
 import type { LevelData } from './level';
 
 export interface Robot {
@@ -21,7 +21,7 @@ export type BoosterKind = 'extraSlot' | 'remix' | 'scout';
 
 export type GameEvent =
   | { type: 'launch'; robot: BeltRobot; from: LaunchSource }
-  | { type: 'shot'; robotId: number; x: number; y: number; color: number; ammoLeft: number }
+  | { type: 'shot'; robotId: number; x: number; y: number; color: number; ammoLeft: number; destroyed: boolean }
   | { type: 'depleted'; robotId: number }
   | { type: 'toSlot'; robotId: number; slot: number }
   | { type: 'won' }
@@ -51,6 +51,8 @@ export class GameEngine {
   readonly slots: (Robot | null)[];
   readonly belt: BeltRobot[] = [];
   readonly pathLen: number;
+  /** 경로 칸별 사격 불가(방음 터널) */
+  readonly noFire: boolean[];
   status: GameStatus = 'playing';
   loseReason: LoseReason | null = null;
   ticks = 0;
@@ -62,11 +64,12 @@ export class GameEngine {
 
   constructor(level: LevelData) {
     this.level = level;
-    this.board = Board.fromGrid(level.grid);
+    this.board = Board.fromGrid(level.grid, level.amps ?? []);
     let id = 1;
     this.lanes = level.lanes.map((lane) => lane.map((r) => ({ id: id++, c: r.c, ammo: r.a })));
     this.slots = new Array(level.slots).fill(null);
     this.pathLen = pathLength(this.board.width, this.board.height);
+    this.noFire = noFireMask(this.pathLen, level.tunnels ?? []);
   }
 
   drainEvents(): GameEvent[] {
@@ -128,14 +131,14 @@ export class GameEngine {
 
     // 1) 사격
     for (const r of this.belt) {
-      if (r.ammo <= 0) continue;
+      if (r.ammo <= 0 || this.noFire[r.pos]) continue;
       const cell = pathCell(r.pos, width, height);
       const hit = this.board.firstInLine(cell.side, cell.line);
       if (hit && hit.color === r.c) {
-        this.board.remove(hit.x, hit.y);
+        const res = this.board.hit(hit.x, hit.y)!;
         r.ammo--;
         this.stats.shots++;
-        this.events.push({ type: 'shot', robotId: r.id, x: hit.x, y: hit.y, color: hit.color, ammoLeft: r.ammo });
+        this.events.push({ type: 'shot', robotId: r.id, x: hit.x, y: hit.y, color: hit.color, ammoLeft: r.ammo, destroyed: res.destroyed });
         if (this.board.remaining === 0) {
           this.status = 'won';
           this.events.push({ type: 'won' });

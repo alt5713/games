@@ -1,4 +1,5 @@
 import { Board } from './board';
+import { pathLength, type Tunnel } from './conveyor';
 import { PALETTE } from './palette';
 
 export const LEVEL_SCHEMA_VERSION = 1;
@@ -36,6 +37,12 @@ export interface LevelData {
   stepMs: number;
   /** 1(쉬움) ~ 10(어려움) */
   difficulty: number;
+  /** (선택) 월드 2 장치: 앰프 블록 = 두 번 맞아야 깨지는 칸 인덱스(y*width+x) */
+  amps?: number[];
+  /** (선택) 월드 2 장치: 방음 터널 = 사격 불가 경로 구간 [시작 칸, 길이] */
+  tunnels?: Tunnel[];
+  /** (선택) 배경 트랙 ID (game/tracks.ts). 없으면 월드 1 기본 트랙 */
+  track?: string;
 }
 
 export function totalAmmoByColor(level: Pick<LevelData, 'lanes'>): number[] {
@@ -64,9 +71,18 @@ export function validateLevel(level: unknown): string[] {
   if (!Number.isInteger(l.difficulty) || (l.difficulty as number) < 1 || (l.difficulty as number) > 10) errs.push('difficulty must be 1..10');
   if (errs.length) return errs;
 
+  if (l.amps !== undefined && (!Array.isArray(l.amps) || l.amps.some((i) => !Number.isInteger(i)))) errs.push('amps must be an integer array');
+  if (l.tunnels !== undefined) {
+    const P = pathLength(l.width as number, l.height as number);
+    if (!Array.isArray(l.tunnels) || l.tunnels.some((t) => !Array.isArray(t) || t.length !== 2 || !Number.isInteger(t[0]) || !Number.isInteger(t[1]) || t[0] < 0 || t[0] >= P || t[1] < 1 || t[1] >= P / 2))
+      errs.push('tunnels must be [start, length] with 0 <= start < path length and 1 <= length < half the path');
+  }
+  if (l.track !== undefined && typeof l.track !== 'string') errs.push('track must be a string');
+  if (errs.length) return errs;
+
   let board: Board;
   try {
-    board = Board.fromGrid(l.grid as string[]);
+    board = Board.fromGrid(l.grid as string[], l.amps ?? []);
   } catch (e) {
     return [(e as Error).message];
   }

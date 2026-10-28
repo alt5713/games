@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { beatPhase, perceivedT0, RhythmTracker, type BeatGrid, type JudgedTap } from '../core/beat';
-import { pathPoint } from '../core/conveyor';
+import { pathCell, pathPoint } from '../core/conveyor';
 import { GameEngine, type BoosterKind, type GameEvent, type LaunchResult, type LaunchSource, type Robot } from '../core/engine';
 import type { StringKey } from '../core/i18n';
 import type { LevelData } from '../core/level';
@@ -70,6 +70,9 @@ export class GameScene extends Phaser.Scene {
   private blockLayer!: Phaser.GameObjects.Container;
   private robotLayer!: Phaser.GameObjects.Container;
   private blocks: (Phaser.GameObjects.Image | null)[] = [];
+  /** 앰프 블록(2타) 덮개 */
+  private ampCovers = new Map<number, Phaser.GameObjects.Image>();
+  private gTunnel!: Phaser.GameObjects.Graphics;
   private views = new Map<number, RobotView>();
   private gStatic!: Phaser.GameObjects.Graphics;
   private gSlots!: Phaser.GameObjects.Graphics;
@@ -114,6 +117,7 @@ export class GameScene extends Phaser.Scene {
     this.lightLayer = this.add.container(0, 0);
     this.robotLayer = this.add.container(0, 0);
     this.gBeams = this.add.graphics();
+    this.gTunnel = this.add.graphics();
     this.gHint = this.add.graphics();
     this.gBeat = this.add.graphics();
     this.judgeText = this.add
@@ -122,7 +126,7 @@ export class GameScene extends Phaser.Scene {
       .setResolution(2)
       .setDepth(20)
       .setVisible(false);
-    this.root.add([this.gStatic, this.gSlots, this.blockLayer, this.lightLayer, this.robotLayer, this.gBeams, this.gBeat, this.gHint]);
+    this.root.add([this.gStatic, this.gSlots, this.blockLayer, this.lightLayer, this.robotLayer, this.gTunnel, this.gBeams, this.gBeat, this.gHint]);
     this.emitter = this.add.particles(0, 0, 'spark', {
       speed: { min: 80, max: 260 },
       lifespan: { min: 250, max: 520 },
@@ -150,6 +154,9 @@ export class GameScene extends Phaser.Scene {
     // 메뉴·광고·팝업 사유는 새 판에서 지우고, 탭 숨김·가로 화면처럼 아직 유효한 환경 사유는 유지
     for (const r of this.pauses.list()) if (!ENV_PAUSES.includes(r)) this.pauses.remove(r);
     this.rhythm = new RhythmTracker();
+    // 레벨(월드)별 배경 트랙. 음악이 꺼져 있어도 자체 박자 격자는 그 트랙 BPM 을 따른다
+    sound.setTrack(level.track);
+    if (this.freeGrid.bpm !== sound.bpm) this.setBpm(sound.bpm);
     this.pending = null;
     this.idleMs = 0;
     this.reveal = null;
@@ -175,6 +182,8 @@ export class GameScene extends Phaser.Scene {
     for (const t of this.laneMore) t.destroy();
     this.laneMore = [];
     this.blocks = [];
+    this.ampCovers.clear();
+    this.gTunnel.clear();
     this.views.clear();
     this.beams = [];
     this.gBeams.clear();
@@ -281,6 +290,7 @@ export class GameScene extends Phaser.Scene {
     );
     this.root.add(this.laneMore);
     this.drawSlots();
+    this.drawTunnels();
   }
 
   private drawSlots(): void {
@@ -310,7 +320,33 @@ export class GameScene extends Phaser.Scene {
         const img = this.add.image(L.bx + x * L.cell + L.cell / 2, L.by + y * L.cell + L.cell / 2, 'block').setScale(scale).setTint(PALETTE[c].hex);
         this.blockLayer.add(img);
         this.blocks[y * width + x] = img;
+        if (e.board.hpAt(x, y) > 1) {
+          const cover = this.add.image(img.x, img.y, 'amp').setScale(scale);
+          this.blockLayer.add(cover);
+          this.ampCovers.set(y * width + x, cover);
+        }
       }
+    }
+  }
+
+  /** 방음 터널(월드 2): 사격 불가 구간을 어두운 덮개 + 빗금으로 표시 (로봇 위에 그려 '가려진' 느낌) */
+  private drawTunnels(): void {
+    const e = this.engine!;
+    const g = this.gTunnel;
+    g.clear();
+    const { ring, cell } = this.layout;
+    for (let i = 0; i < e.pathLen; i++) {
+      if (!e.noFire[i]) continue;
+      const p = this.pathXY(i);
+      const side = pathCell(i, e.board.width, e.board.height).side;
+      // 링 폭 × 칸 너비 상자를 이어 붙여 하나의 어두운 터널 + 빗금
+      const horizontal = side === 'bottom' || side === 'top';
+      const hw = (horizontal ? cell + 1 : ring) / 2;
+      const hh = (horizontal ? ring : cell + 1) / 2;
+      g.fillStyle(0x05030f, 0.72);
+      g.fillRect(p.x - hw, p.y - hh, hw * 2, hh * 2);
+      g.lineStyle(3, 0xa9a3d9, 0.7);
+      g.lineBetween(p.x - hw * 0.6, p.y + hh * 0.6, p.x + hw * 0.6, p.y - hh * 0.6);
     }
   }
 
@@ -545,7 +581,15 @@ export class GameScene extends Phaser.Scene {
           const img = this.blocks[ev.y * e.board.width + ev.x];
           const bx = L.bx + ev.x * L.cell + L.cell / 2;
           const by = L.by + ev.y * L.cell + L.cell / 2;
-          if (img) {
+          const cover = this.ampCovers.get(ev.y * e.board.width + ev.x);
+          if (!ev.destroyed) {
+            // 앰프 블록 첫 명중: 덮개만 벗겨진다
+            if (cover) {
+              this.ampCovers.delete(ev.y * e.board.width + ev.x);
+              this.tweens.add({ targets: cover, scale: cover.scale * 1.5, alpha: 0, duration: 200, onComplete: () => cover.destroy() });
+            }
+            if (img) this.tweens.add({ targets: img, alpha: 0.55, yoyo: true, duration: 90 });
+          } else if (img) {
             img.setVisible(false);
           }
           const v = this.views.get(ev.robotId);
