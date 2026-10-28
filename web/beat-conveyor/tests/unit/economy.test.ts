@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyClear, buyBooster, BOOSTER_PRICE_STARS, claimDaily, consumeBooster, dailyState, localDateString, markInterstitialShown, payContinue, shouldShowInterstitial } from '../../src/core/economy';
+import { applyClear, RATING_STAR_BONUS, buyBooster, BOOSTER_PRICE_STARS, claimDaily, consumeBooster, dailyState, localDateString, markInterstitialShown, payContinue, shouldShowInterstitial } from '../../src/core/economy';
 import { defaultSave } from '../../src/core/save';
 
 describe('clear rewards', () => {
@@ -7,7 +7,7 @@ describe('clear rewards', () => {
     const s = defaultSave();
     const before = s.stars;
     const r = applyClear(s, 0, 40, true);
-    expect(r).toEqual({ stars: 10, perfectBonus: 5, firstClear: true, perfect: true });
+    expect(r).toEqual({ stars: 10, perfectBonus: 5, ratingBonus: 0, firstClear: true, perfect: true, rating: 1, newBest: true });
     expect(s.stars).toBe(before + 15);
     expect(s.unlocked).toBe(1);
     const again = applyClear(s, 0, 40, true);
@@ -89,5 +89,21 @@ describe('clear rewards edge cases', () => {
     expect(s.unlocked).toBe(39);
     expect(applyClear(s, 39, 40, false).stars).toBe(2);
     expect(s.stats.wins).toBe(2);
+  });
+});
+
+describe('beat rating rewards', () => {
+  it('pays a bonus only the first time each extra ★ is reached', () => {
+    const s = defaultSave();
+    const a = applyClear(s, 0, 40, false, 2);
+    expect(a.ratingBonus).toBe(RATING_STAR_BONUS);
+    expect(s.best[0]).toBe(2);
+    const b = applyClear(s, 0, 40, false, 1);
+    expect(b.ratingBonus).toBe(0);
+    expect(s.best[0]).toBe(2);
+    const c = applyClear(s, 0, 40, false, 3);
+    expect(c.ratingBonus).toBe(RATING_STAR_BONUS);
+    expect(c.newBest).toBe(true);
+    expect(applyClear(s, 0, 40, false, 9).rating).toBe(3);
   });
 });

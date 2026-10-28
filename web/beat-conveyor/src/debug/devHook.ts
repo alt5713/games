@@ -74,6 +74,9 @@ export function installDevHook(ctx: DevContext): void {
       (scene as unknown as { speed: number }).speed = Math.max(0.25, Math.min(8, m));
     },
     save: () => structuredClone(ctx.save()),
+    ticks: () => scene.engine?.ticks ?? -1,
+    rhythm: () => ({ ...scene.rhythm.counts, combo: scene.rhythm.combo, total: scene.rhythm.total }),
+    pauses: () => scene.pauses.list(),
   };
 
   if (new URLSearchParams(location.search).get('debug') === '1') {

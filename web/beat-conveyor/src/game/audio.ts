@@ -2,6 +2,7 @@
  * 프로시저럴 사운드 (Web Audio). 외부 음원 파일 없이 모든 효과음과 배경 비트를 합성한다.
  * 첫 사용자 입력 전에는 AudioContext 를 만들지 않는다 (브라우저 자동재생 정책).
  */
+import type { BeatGrid } from '../core/beat';
 
 // 색마다 펜타토닉 음을 배정해 사격 소리가 자연스럽게 멜로디가 되도록 한다.
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26];
@@ -21,9 +22,42 @@ export class SoundFx {
   private musicTimer: number | null = null;
   private nextBeatTime = 0;
   private beatIndex = 0;
-  readonly bpm = 112;
-  /** 비트마다 호출 (컨베이어 조명 연출용) */
-  onBeat: ((beat: number) => void) | null = null;
+  bpm = 112;
+  /** 배경 비트 0번 박자의 performance.now 시각 (박자 판정 기준). 음악이 꺼져 있으면 null */
+  private t0Perf: number | null = null;
+
+  /** 음악이 실제로 재생 중이면 그 박자 격자 (판정·시각 표시 기준) */
+  anchor(): BeatGrid | null {
+    if (!this.ctx || this.ctx.state !== 'running' || this.musicTimer === null || this.t0Perf === null) return null;
+    return { bpm: this.bpm, t0: this.t0Perf };
+  }
+
+  /** 기기 출력 지연(ms): 스케줄한 소리가 스피커에서 나오기까지 걸리는 시간 */
+  systemLatencyMs(): number {
+    const c = this.ctx as (AudioContext & { outputLatency?: number }) | null;
+    if (!c) return 0;
+    const l = (c.outputLatency || 0) + (c.baseLatency || 0);
+    return Math.max(0, Math.min(0.5, l)) * 1000;
+  }
+
+  /**
+   * 오디오 지연 보정용 메트로놈: 음악을 잠시 멈추고 count 번 클릭을 예약한다.
+   * 반환값은 첫 클릭 기준 박자 격자 (오디오를 쓸 수 없으면 null → 화면 깜빡임만으로 보정).
+   */
+  metronome(count: number, bpm: number): BeatGrid | null {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || ctx.state !== 'running') return null;
+    this.stopMusic();
+    const len = 60 / bpm;
+    const start = ctx.currentTime + 0.6;
+    for (let i = 0; i < count; i++) this.tone(i % 4 === 0 ? 1760 : 1320, 0.05, 'square', 0.12, start - ctx.currentTime + i * len);
+    return { bpm, t0: performance.now() + (start - ctx.currentTime) * 1000 };
+  }
+
+  /** 보정이 끝나면 음악 재개 */
+  resumeMusic(): void {
+    if (this.musicOn) this.startMusic();
+  }
 
   /** 사용자 제스처 안에서 호출. */
   unlock(): void {
@@ -162,6 +196,7 @@ export class SoundFx {
   private stopMusic() {
     if (this.musicTimer !== null) window.clearInterval(this.musicTimer);
     this.musicTimer = null;
+    this.t0Perf = null;
   }
 
   private schedule() {
@@ -174,11 +209,8 @@ export class SoundFx {
       const i = this.beatIndex;
       const when = this.nextBeatTime - ctx.currentTime;
       const step = i % 16;
-      if (step % 4 === 0) {
-        this.tone(120, 0.18, 'sine', 0.5, when, 45, this.musicGain); // kick
-        const beat = i / 2;
-        window.setTimeout(() => this.onBeat?.(beat), Math.max(0, when * 1000));
-      }
+      if (step % 4 === 0) this.tone(120, 0.18, 'sine', 0.5, when, 45, this.musicGain); // kick
+      else if (step % 2 === 0) this.tone(90, 0.08, 'sine', 0.18, when, 50, this.musicGain); // 약한 킥: 모든 박자에 들리도록
       if (step === 4 || step === 12) this.noise(0.12, 0.18, when, 1800, this.musicGain); // clap
       this.noise(0.03, step % 2 ? 0.05 : 0.09, when, 7000, this.musicGain); // hat
       const bassLine = [0, 0, 7, 0, 5, 5, 3, 5];
@@ -192,6 +224,21 @@ export class SoundFx {
       this.nextBeatTime += eighth;
       this.beatIndex++;
     }
+    this.updateAnchor(eighth);
+  }
+
+  /**
+   * 0번 박자(짝수 8분음표)의 오디오 시각을 performance.now 시각으로 환산한다.
+   * 예전에는 setTimeout 콜백으로 박자를 알렸는데, 타이머 지연(수십 ms)이 그대로 판정 오차가 됐다.
+   * 이제는 오디오 시계에서 바로 계산하고, 작은 흔들림은 평균으로 눌러 준다.
+   */
+  private updateAnchor(eighth: number) {
+    const ctx = this.ctx!;
+    // beatIndex 는 다음에 예약할 8분음표 번호 → 0번 8분음표(= 0번 박자)의 오디오 시각
+    const audioT0 = this.nextBeatTime - this.beatIndex * eighth;
+    const t0 = performance.now() + (audioT0 - ctx.currentTime) * 1000;
+    if (this.t0Perf === null || Math.abs(t0 - this.t0Perf) > 25) this.t0Perf = t0;
+    else this.t0Perf += (t0 - this.t0Perf) * 0.1;
   }
 }
 

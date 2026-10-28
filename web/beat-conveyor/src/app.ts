@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import { applyClear, BOOSTER_PRICE_STARS, BOOSTERS, buyBooster, claimDaily, consumeBooster, CONTINUE_PRICE_STARS, DAILY_REWARDS, dailyState, localDateString, markInterstitialShown, payContinue, shouldShowInterstitial } from './core/economy';
+import { calibrateOffset, CALIBRATION_MIN_TAPS, OFFSET_LIMIT_MS, rating as rateClear, type JudgedTap, type RhythmTracker } from './core/beat';
 import type { BoosterKind, GameEngine } from './core/engine';
 import { detectLang, getLang, LANGS, setLang, t, type StringKey } from './core/i18n';
 import type { LevelData } from './core/level';
+import { needsRotateHint } from './core/pause';
 import { defaultSave, loadSaveDetailed, writeSave, type SaveData, type StorageLike } from './core/save';
 import levelsJson from './data/levels.json';
 import { sound } from './game/audio';
@@ -13,6 +15,11 @@ import { createPurchaseProvider, grantPurchase, priceLabel, PRODUCT_IDS, PRODUCT
 import { artCanvas } from './ui/art';
 import { presentMockAd, presentMockPurchase } from './ui/mockOverlays';
 import { clear, h } from './ui/dom';
+
+/** ★ 등급 표시 (채운 별 + 빈 별) */
+function starsText(n: number): string {
+  return '★'.repeat(n) + '☆'.repeat(3 - n);
+}
 
 const BOOSTER_ICON: Record<BoosterKind, string> = { extraSlot: '➕', remix: '🔀', scout: '🎯' };
 const BOOSTER_KEY: Record<BoosterKind, StringKey> = { extraSlot: 'booster.extraSlot', remix: 'booster.remix', scout: 'booster.scout' };
@@ -50,9 +57,15 @@ export class App {
     clear(root);
     root.append(this.stage);
     this.ui = uiRoot;
+    this.rotateHint = h('div', { class: 'rotate-hint', 'data-rotate-hint': '', hidden: true }, h('div', { class: 'rotate-icon' }, '📱'), h('div', { 'data-rotate-text': '' }, ''));
+    this.stage.append(this.rotateHint);
     this.fit();
     window.addEventListener('resize', () => this.fit());
+    window.addEventListener('orientationchange', () => this.fit());
   }
+
+  private rotateHint: HTMLDivElement;
+
 
   private fit(): void {
     const w = Math.min(window.innerWidth, (window.innerHeight * 9) / 16);
@@ -61,6 +74,20 @@ export class App {
     this.stage.style.height = `${hgt}px`;
     document.documentElement.style.setProperty('--u', `${w / VIEW_W}px`);
     this.game?.scale.refresh();
+    this.checkOrientation();
+  }
+
+  /** 세로 전용: 터치 기기를 가로로 눕히면 안내를 띄우고 게임을 멈춘다. 다시 세우면 일시정지 메뉴에서 이어서 */
+  private checkOrientation(): void {
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    const need = needsRotateHint(window.innerWidth, window.innerHeight, coarse);
+    this.rotateHint.hidden = !need;
+    this.rotateHint.querySelector('[data-rotate-text]')!.textContent = t('rotate.hint');
+    if (!this.scene) return;
+    if (need && !this.scene.pauses.has('rotate')) {
+      if (this.screen === 'game') this.openPause();
+      this.scene.pauses.add('rotate');
+    } else if (!need) this.scene.pauses.remove('rotate');
   }
 
   async boot(): Promise<void> {
@@ -74,9 +101,14 @@ export class App {
     sound.setSfx(this.save.settings.sfx);
     sound.musicOn = this.save.settings.music;
     this.levelIndex = Math.min(this.save.unlocked, this.levels.length - 1);
-    this.ads = createAdProvider(readAdConfig(import.meta.env), (kind, placement) => {
-      this.scene?.setPaused(true);
-      return presentMockAd(this.ui, kind, placement);
+    this.ads = createAdProvider(readAdConfig(import.meta.env), async (kind, placement) => {
+      // 광고가 떠 있는 동안 게임 정지, 광고가 닫히면 이 사유만 해제 (다른 일시정지 사유는 유지)
+      this.scene?.pauses.add('ad');
+      try {
+        return await presentMockAd(this.ui, kind, placement);
+      } finally {
+        this.scene?.pauses.remove('ad');
+      }
     });
     this.iap = createPurchaseProvider(String(import.meta.env.VITE_IAP_PROVIDER ?? 'mock'), this.storage, (p) => presentMockPurchase(this.ui, p));
     await Promise.all([this.ads.init(), this.iap.init()]);
@@ -107,8 +139,13 @@ export class App {
     }
     document.addEventListener('visibilitychange', () => {
       sound.setSuspended(document.hidden);
-      if (document.hidden && this.screen === 'game' && !this.scene.isBusy()) this.openPause();
+      if (document.hidden) {
+        // 탭 전환: 일시정지 메뉴를 열어 두고(돌아왔을 때 바로 진행되지 않도록) 숨김 사유 추가
+        if (this.screen === 'game') this.openPause();
+        this.scene.pauses.add('hidden');
+      } else this.scene.pauses.remove('hidden');
     });
+    this.checkOrientation();
     this.showTitle();
   }
 
@@ -182,7 +219,7 @@ export class App {
           'button',
           { class: cls, disabled: locked, 'aria-label': `${t('hud.level', { n: i + 1 })} ${locked ? t('levels.locked') : ''}`, onclick: () => !locked && this.play(i) },
           locked ? '🔒' : String(i + 1),
-          done ? h('small', {}, this.save.perfect.includes(i) ? '★★' : '★') : '',
+          done ? h('small', { 'aria-label': t('levels.rating', { n: this.save.best[i] ?? 1 }) }, starsText(this.save.best[i] ?? 1)) : '',
         ),
       );
     });
@@ -292,12 +329,88 @@ export class App {
       toggle('settings.sfx', () => this.save.settings.sfx, (v) => { this.save.settings.sfx = v; sound.setSfx(v); }),
       toggle('settings.music', () => this.save.settings.music, (v) => { this.save.settings.music = v; sound.setMusic(v); }),
       toggle('settings.colorGlyphs', () => this.save.settings.glyphs, (v) => (this.save.settings.glyphs = v)),
+      toggle('settings.reduceMotion', () => this.save.settings.reduceMotion, (v) => (this.save.settings.reduceMotion = v)),
+      this.offsetRow(),
       h('button', { class: 'btn small', onclick: () => this.confirmReset() }, t('settings.reset')),
     );
     this.setScreen(
       'settings',
       h('div', { class: 'screen', 'data-screen': 'settings' }, this.backBar(t('settings.title')), card, h('div', { class: 'footer' }, t('app.disclaimer'), h('br'), `© StarRoad · ${t('app.company')} · v${__APP_VERSION__}`)),
     );
+  }
+
+  /** 오디오 지연 보정: −/+ 10ms 와 자동 보정 */
+  private offsetRow(): HTMLElement {
+    const val = h('span', { 'data-offset-value': '', class: 'offset-value' }, '');
+    const show = () => (val.textContent = t('settings.offsetValue', { n: (this.save.settings.audioOffsetMs > 0 ? '+' : '') + this.save.settings.audioOffsetMs }));
+    const step = (d: number) => {
+      this.save.settings.audioOffsetMs = Math.max(-OFFSET_LIMIT_MS, Math.min(OFFSET_LIMIT_MS, this.save.settings.audioOffsetMs + d));
+      this.persist();
+      show();
+    };
+    show();
+    return h(
+      'div',
+      { class: 'setting-col' },
+      h('div', { class: 'setting-row' }, h('span', {}, t('settings.audioOffset')), val),
+      h(
+        'div',
+        { class: 'setting-row' },
+        h('button', { class: 'btn small', 'aria-label': t('settings.offsetMinus'), 'data-offset': '-10', onclick: () => step(-10) }, '−10'),
+        h('button', { class: 'btn small', 'data-action': 'calibrate', onclick: () => this.openCalibration() }, t('settings.calibrate')),
+        h('button', { class: 'btn small', 'aria-label': t('settings.offsetPlus'), 'data-offset': '+10', onclick: () => step(10) }, '+10'),
+      ),
+      h('div', { class: 'muted small-note' }, t('settings.offsetHelp')),
+    );
+  }
+
+  /** 자동 보정: 클릭 소리(+화면 깜빡임) 12번에 맞춰 탭 → 중앙값으로 보정값 계산 */
+  private openCalibration(): void {
+    sound.unlock();
+    const BEATS = 12;
+    const BPM = 100;
+    const audioGrid = sound.metronome(BEATS, BPM);
+    const grid = audioGrid ?? { bpm: BPM, t0: performance.now() + 600 };
+    const latency = audioGrid ? sound.systemLatencyMs() : 0;
+    const taps: number[] = [];
+    // data-* 는 박자 격자 정보 (e2e 가 정확한 시각에 탭을 재현할 때 사용, 치트 아님)
+    const pad = h(
+      'button',
+      { class: 'calib-pad', 'data-action': 'calib-tap', 'aria-label': t('calib.tap'), 'data-t0': String(grid.t0 + latency), 'data-bpm': String(BPM) },
+      t('calib.tap'),
+    );
+    const status = h('div', { class: 'muted' }, t('calib.progress', { n: 0, total: BEATS }));
+    pad.addEventListener('pointerdown', (ev) => {
+      taps.push(ev.timeStamp || performance.now());
+      status.textContent = t('calib.progress', { n: taps.length, total: BEATS });
+    });
+    const len = 60_000 / BPM;
+    let raf = 0;
+    const flash = () => {
+      const ph = (((performance.now() - grid.t0 - latency) / len) % 1 + 1) % 1;
+      pad.classList.toggle('flash', ph < 0.15 || ph > 0.95);
+      raf = requestAnimationFrame(flash);
+    };
+    raf = requestAnimationFrame(flash);
+    const finish = () => {
+      cancelAnimationFrame(raf);
+      const off = calibrateOffset(grid, taps, latency);
+      sound.resumeMusic();
+      if (off === null) {
+        status.textContent = t('calib.failed', { n: CALIBRATION_MIN_TAPS });
+        done.textContent = t('menu.close');
+        done.onclick = () => m.remove();
+        return;
+      }
+      this.save.settings.audioOffsetMs = off;
+      this.persist();
+      m.remove();
+      this.showSettings();
+      this.toastText(t('calib.result', { n: (off > 0 ? '+' : '') + off }));
+    };
+    const timer = window.setTimeout(finish, 600 + len * (BEATS + 1));
+    const done = h('button', { class: 'btn small', onclick: () => { window.clearTimeout(timer); finish(); } }, t('calib.finish'));
+    const m = this.modal(h('h3', {}, t('calib.title')), h('div', {}, t(audioGrid ? 'calib.help' : 'calib.helpVisual')), pad, status, done);
   }
 
   private confirmReset(): void {
@@ -347,12 +460,18 @@ export class App {
     this.scene.startLevel(
       level,
       {
-        onWin: (e) => this.onWin(e),
+        onWin: (e, r) => this.onWin(e, r),
+        onJudge: (tap) => this.onJudge(tap),
         onLose: (e) => this.onLose(e),
         onChange: (e) => this.updateBoosters(e),
         onToast: (k) => this.toast(k),
       },
-      { hint: index < 3, colorGlyphs: this.save.settings.glyphs },
+      {
+        hint: index < 3,
+        colorGlyphs: this.save.settings.glyphs,
+        audioOffsetMs: this.save.settings.audioOffsetMs,
+        reduceMotion: this.save.settings.reduceMotion,
+      },
     );
     if (index === 0) this.toast('hud.tapHint');
   }
@@ -375,9 +494,15 @@ export class App {
         this.starsPill(),
       ),
       h('div', { class: 'slots-label' }, t('hud.slots')),
+      h('div', { class: 'combo', 'data-combo': '', 'aria-live': 'polite' }, ''),
       boosters,
     );
     return hud;
+  }
+
+  private onJudge(tap: JudgedTap): void {
+    const el = this.hud?.querySelector<HTMLElement>('[data-combo]');
+    if (el) el.textContent = tap.combo >= 2 ? t('hud.combo', { n: tap.combo }) : '';
   }
 
   private updateBoosters(e: GameEngine): void {
@@ -428,10 +553,10 @@ export class App {
   }
 
   private openBoosterOffer(k: BoosterKind): void {
-    this.scene.setPaused(true);
+    this.scene.pauses.add('modal');
     const close = () => {
       m.remove();
-      this.scene.setPaused(false);
+      this.scene.pauses.remove('modal');
       const e = this.scene.engine;
       if (e) this.updateBoosters(e);
       this.refreshStars();
@@ -459,13 +584,14 @@ export class App {
   }
 
   private openPause(): void {
-    // 이미 끝난 판(승리 연출/패배 대기 중)에는 일시정지를 열지 않는다: 보상 누락·모달 겹침 방지
-    if (this.ui.querySelector('.modal-bg') || this.scene.isBusy()) return;
-    this.scene.setPaused(true);
+    // 이미 끝난 판(승리 연출/패배 대기 중)이나 다른 팝업이 떠 있으면 열지 않는다: 보상 누락·모달 겹침 방지
+    const e = this.scene.engine;
+    if (!e || e.status !== 'playing' || this.ui.querySelector('.modal-bg')) return;
+    this.scene.pauses.add('menu');
     const m = this.modal(
-      h('h3', {}, t('pause.title')),
+      h('h3', { 'data-pause': '' }, t('pause.title')),
       h('div', { class: 'col' },
-        h('button', { class: 'btn primary', onclick: () => { m.remove(); this.scene.setPaused(false); } }, t('pause.resume')),
+        h('button', { class: 'btn primary', 'data-action': 'resume', onclick: () => { m.remove(); this.scene.pauses.remove('menu'); } }, t('pause.resume')),
         h('button', { class: 'btn', onclick: () => { m.remove(); this.play(this.levelIndex); } }, t('pause.restart')),
         h('button', { class: 'btn', onclick: () => { m.remove(); this.showTitle(); } }, t('pause.quit')),
       ),
@@ -473,7 +599,11 @@ export class App {
   }
 
   private toast(key: StringKey): void {
-    const el = h('div', { class: 'toast' }, t(key));
+    this.toastText(t(key));
+  }
+
+  private toastText(text: string): void {
+    const el = h('div', { class: 'toast', role: 'status' }, text);
     (this.hud ?? this.ui).append(el);
     window.setTimeout(() => el.remove(), 1700);
   }
@@ -484,10 +614,13 @@ export class App {
     return bg;
   }
 
-  private onWin(e: GameEngine): void {
+  private onWin(e: GameEngine, rhythm: RhythmTracker): void {
     const level = this.levels[this.levelIndex];
     const perfect = !this.usedHelp && e.stats.continues === 0;
-    const res = applyClear(this.save, this.levelIndex, this.levels.length, perfect);
+    const stars = rateClear(rhythm.accuracy, e.stats.continues);
+    const res = applyClear(this.save, this.levelIndex, this.levels.length, perfect, stars);
+    this.save.stats.perfectHits += rhythm.counts.perfect;
+    this.save.stats.bestCombo = Math.max(this.save.stats.bestCombo, rhythm.maxCombo);
     this.persist();
     this.refreshStars();
     const isLast = this.levelIndex === this.levels.length - 1;
@@ -500,7 +633,14 @@ export class App {
       h('h3', { 'data-result': 'won' }, t('win.title')),
       artCanvas(level.grid, 10),
       h('div', {}, this.levelName(level)),
-      h('div', { class: 'reward' }, t('win.reward', { n: res.stars }), res.perfectBonus ? h('div', { style: 'font-size:.7em' }, t('win.perfect', { n: res.perfectBonus })) : ''),
+      h('div', { class: 'rating', 'data-rating': String(stars), 'aria-label': t('levels.rating', { n: stars }) }, starsText(stars)),
+      h('div', { class: 'muted', 'data-accuracy': '' }, t('win.accuracy', { pct: Math.round(rhythm.accuracy * 100), combo: rhythm.maxCombo })),
+      h(
+        'div',
+        { class: 'reward' },
+        t('win.reward', { n: res.stars + res.ratingBonus }),
+        res.perfectBonus ? h('div', { style: 'font-size:.7em' }, t('win.perfect', { n: res.perfectBonus })) : '',
+      ),
       isLast ? h('div', {}, t('win.allClear')) : '',
       h('div', { class: 'row' },
         h('button', { class: 'btn', 'data-action': 'replay', onclick: () => { m.remove(); this.afterWin(this.levelIndex, () => this.play(this.levelIndex)); } }, t('win.replay')),
@@ -538,7 +678,6 @@ export class App {
     const resume = () => {
       m.remove();
       this.usedHelp = true;
-      this.scene.setPaused(false);
       this.scene.continueGame();
     };
     const m = this.modal(

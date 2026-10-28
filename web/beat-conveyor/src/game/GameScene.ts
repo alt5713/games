@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
+import { beatPhase, perceivedT0, RhythmTracker, type BeatGrid, type JudgedTap } from '../core/beat';
 import { pathPoint } from '../core/conveyor';
 import { GameEngine, type BoosterKind, type GameEvent, type LaunchResult, type LaunchSource, type Robot } from '../core/engine';
 import type { StringKey } from '../core/i18n';
 import type { LevelData } from '../core/level';
+import { PauseState, type PauseReason } from '../core/pause';
 import { PALETTE } from '../core/palette';
 import { suggestLaunch } from '../core/solver';
 import { sound } from './audio';
@@ -10,16 +12,25 @@ import { computeLayout, laneSlot, pathToScreen, type Layout, type Rect } from '.
 import { buildTextures } from './textures';
 
 export interface SceneHooks {
-  onWin(engine: GameEngine): void;
+  onWin(engine: GameEngine, rhythm: RhythmTracker): void;
   onLose(engine: GameEngine): void;
   onChange(engine: GameEngine): void;
   onToast(key: StringKey): void;
+  /** 출발 탭의 박자 판정 */
+  onJudge?(tap: JudgedTap): void;
 }
 
 export interface StartOptions {
   hint: boolean;
   colorGlyphs: boolean;
+  /** 사용자 오디오 지연 보정(ms) */
+  audioOffsetMs?: number;
+  /** 화면 흔들림·번쩍임 줄이기 */
+  reduceMotion?: boolean;
 }
+
+/** 레벨을 새로 시작해도 유지되는 '환경' 일시정지 사유 (탭 숨김·가로 화면) */
+const ENV_PAUSES: PauseReason[] = ['hidden', 'rotate'];
 
 type Mode = 'lane' | 'slot' | 'belt';
 
@@ -71,7 +82,15 @@ export class GameScene extends Phaser.Scene {
   private emitter!: Phaser.GameObjects.Particles.ParticleEmitter;
   private beams: Beam[] = [];
   private acc = 0;
-  private paused = false;
+  /** 일시정지 사유 집합: 모든 사유가 풀려야 진행 */
+  readonly pauses = new PauseState();
+  /** 이번 판의 박자 판정 */
+  rhythm = new RhythmTracker();
+  private gBeat!: Phaser.GameObjects.Graphics;
+  private judgeText!: Phaser.GameObjects.Text;
+  /** 음악이 없을 때 쓰는 자체 박자 격자 (소리를 꺼도 박자 표시·판정이 동작) */
+  private freeGrid: BeatGrid = { bpm: 112, t0: 0 };
+  private lastBeatNo = 0;
   private pending: LaunchSource | null = null;
   private idleMs = 0;
   private beatFlash = 0;
@@ -96,7 +115,14 @@ export class GameScene extends Phaser.Scene {
     this.robotLayer = this.add.container(0, 0);
     this.gBeams = this.add.graphics();
     this.gHint = this.add.graphics();
-    this.root.add([this.gStatic, this.gSlots, this.blockLayer, this.lightLayer, this.robotLayer, this.gBeams, this.gHint]);
+    this.gBeat = this.add.graphics();
+    this.judgeText = this.add
+      .text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '40px', color: '#ffffff', fontStyle: 'bold', stroke: '#1b1733', strokeThickness: 8 })
+      .setOrigin(0.5)
+      .setResolution(2)
+      .setDepth(20)
+      .setVisible(false);
+    this.root.add([this.gStatic, this.gSlots, this.blockLayer, this.lightLayer, this.robotLayer, this.gBeams, this.gBeat, this.gHint]);
     this.emitter = this.add.particles(0, 0, 'spark', {
       speed: { min: 80, max: 260 },
       lifespan: { min: 250, max: 520 },
@@ -107,10 +133,9 @@ export class GameScene extends Phaser.Scene {
       emitting: false,
     });
     this.emitter.setDepth(10);
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onPointer(p.x, p.y));
-    sound.onBeat = () => {
-      this.beatFlash = 1;
-    };
+    // 판정은 프레임 시각이 아니라 입력 이벤트 시각(event.timeStamp)으로 한다 (프레임 지연만큼 늦게 판정되던 문제)
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onPointer(p.x, p.y, p.event?.timeStamp || performance.now()));
+    this.freeGrid = { bpm: sound.bpm, t0: performance.now() };
     this.game.events.emit('scene-ready', this);
   }
 
@@ -122,7 +147,9 @@ export class GameScene extends Phaser.Scene {
     this.hooks = hooks;
     this.opts = opts;
     this.acc = 0;
-    this.paused = false;
+    // 메뉴·광고·팝업 사유는 새 판에서 지우고, 탭 숨김·가로 화면처럼 아직 유효한 환경 사유는 유지
+    for (const r of this.pauses.list()) if (!ENV_PAUSES.includes(r)) this.pauses.remove(r);
+    this.rhythm = new RhythmTracker();
     this.pending = null;
     this.idleMs = 0;
     this.reveal = null;
@@ -134,6 +161,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   clearLevel(): void {
+    // 재시작/나가기 시 이전 판의 트윈·파티클이 새 판(또는 파괴된 오브젝트)을 건드리지 않도록 정리
+    this.tweens.killAll();
+    this.emitter.killAll();
+    this.judgeText.setVisible(false);
+    this.gBeat.clear();
     this.loseTimer?.remove();
     this.loseTimer = null;
     this.reveal = null;
@@ -157,12 +189,28 @@ export class GameScene extends Phaser.Scene {
   /** 진행 속도 배율 (항상 1. 개발 빌드의 디버그 훅만 바꾼다) */
   private speed = 1;
 
-  setPaused(p: boolean): void {
-    this.paused = p;
+  get paused(): boolean {
+    return this.pauses.paused;
   }
 
   isBusy(): boolean {
     return !this.engine || this.ended || this.paused;
+  }
+
+  /** 지금 기준 박자 격자: 음악이 나오면 오디오 시계, 아니면 자체 격자 */
+  beatGrid(): BeatGrid {
+    return sound.anchor() ?? this.freeGrid;
+  }
+
+  /** 판정·표시에 쓰는 '들리는' 박자 격자 (지연 보정 포함). 음악이 없으면 보정하지 않는다. */
+  perceivedGrid(): BeatGrid {
+    const a = sound.anchor();
+    if (!a) return this.freeGrid;
+    return { bpm: a.bpm, t0: perceivedT0(a, sound.systemLatencyMs(), this.opts.audioOffsetMs ?? 0) };
+  }
+
+  setBpm(bpm: number): void {
+    this.freeGrid = { bpm, t0: performance.now() };
   }
 
   useBooster(kind: BoosterKind): boolean {
@@ -366,7 +414,7 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- input
 
-  private onPointer(x: number, y: number): void {
+  private onPointer(x: number, y: number, timeStamp: number): void {
     sound.unlock();
     const e = this.engine;
     if (!e || this.ended || this.paused || e.status !== 'playing') return;
@@ -376,7 +424,7 @@ export class GameScene extends Phaser.Scene {
     const inside = (r: Rect, pad = 6) => x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
     const slot = L.slots.findIndex((s) => inside(s));
     if (slot >= 0) {
-      if (e.slots[slot]) this.tryLaunch({ kind: 'slot', slot });
+      if (e.slots[slot]) this.judgeLaunch(this.tryLaunch({ kind: 'slot', slot }), timeStamp, L.slots[slot].x + L.slots[slot].w / 2, L.slots[slot].y);
       return;
     }
     const lane = L.lanes.findIndex((l) => inside(l));
@@ -393,7 +441,33 @@ export class GameScene extends Phaser.Scene {
         }
       });
     }
-    this.tryLaunch({ kind: 'lane', lane, depth });
+    this.judgeLaunch(this.tryLaunch({ kind: 'lane', lane, depth }), timeStamp, L.lanes[lane].x + L.lanes[lane].w / 2, L.lanes[lane].y);
+  }
+
+  /** 출발에 성공(또는 투입구 대기 예약)한 탭만 박자 판정 */
+  private judgeLaunch(res: LaunchResult, timeStamp: number, x: number, y: number): void {
+    if (res !== 'ok' && res !== 'entryBusy') return;
+    const a = sound.anchor();
+    const tap = a
+      ? this.rhythm.judgeTap(a, timeStamp, sound.systemLatencyMs(), this.opts.audioOffsetMs ?? 0)
+      : this.rhythm.judgeTap(this.freeGrid, timeStamp);
+    this.showJudgement(tap, x, y);
+    this.hooks?.onJudge?.(tap);
+  }
+
+  private showJudgement(tap: JudgedTap, x: number, y: number): void {
+    const colors = { perfect: '#ffd93d', great: '#4cc9f0', good: '#8be04e', miss: '#a9a3d9' };
+    const label = { perfect: 'PERFECT', great: 'GREAT', good: 'GOOD', miss: 'MISS' }[tap.judgement];
+    const t = this.judgeText;
+    this.tweens.killTweensOf(t);
+    t.setText(tap.combo >= 2 ? `${label} ×${tap.combo}` : label)
+      .setColor(colors[tap.judgement])
+      .setPosition(x, y - 10)
+      .setAlpha(1)
+      .setScale(this.opts.reduceMotion ? 1 : 1.25)
+      .setVisible(true);
+    this.tweens.add({ targets: t, y: y - 50, scale: 1, alpha: 0, delay: 250, duration: 450, onComplete: () => t.setVisible(false) });
+    if (tap.judgement === 'perfect') sound.tap();
   }
 
   tryLaunch(from: LaunchSource): LaunchResult {
@@ -407,7 +481,7 @@ export class GameScene extends Phaser.Scene {
     } else if (res === 'beltFull') {
       sound.error();
       this.hooks?.onToast('hud.beltFull');
-      this.cameras.main.shake(90, 0.004);
+      if (!this.opts.reduceMotion) this.cameras.main.shake(90, 0.004);
     } else if (res === 'locked') {
       sound.error();
       this.hooks?.onToast('hud.locked');
@@ -456,6 +530,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.updateRobots(dt);
+    this.drawBeat();
     this.drawLights(dt);
     this.drawBeams(dt);
     if (this.opts.hint) this.drawHint();
@@ -551,14 +626,14 @@ export class GameScene extends Phaser.Scene {
     }
     if (r.t >= DURATION + 500) {
       this.reveal = null;
-      this.hooks?.onWin(this.engine!);
+      this.hooks?.onWin(this.engine!, this.rhythm);
     }
   }
 
   private onLost(): void {
     this.ended = true;
     sound.lose();
-    this.cameras.main.shake(240, 0.008);
+    if (!this.opts.reduceMotion) this.cameras.main.shake(240, 0.008);
     const e = this.engine;
     this.loseTimer = this.time.delayedCall(650, () => {
       this.loseTimer = null;
@@ -595,6 +670,37 @@ export class GameScene extends Phaser.Scene {
       v.r += (v.tr - v.r) * Math.min(1, dt * 0.02);
       v.box.setScale(v.r / 32);
     }
+  }
+
+  /**
+   * 박자 시각 표시 (소리를 꺼도 플레이 가능하도록): 레인 맨 앞 로봇 둘레로 줄어드는 '접근 링'이
+   * 로봇 크기와 겹치는 순간이 박자. 박자마다 컨베이어 조명도 번쩍인다.
+   */
+  private drawBeat(): void {
+    const g = this.gBeat;
+    g.clear();
+    const e = this.engine;
+    if (!e || this.ended) return;
+    const grid = this.perceivedGrid();
+    const now = performance.now();
+    const phase = beatPhase(grid, now);
+    const beatNo = Math.floor((now - grid.t0) / (60_000 / grid.bpm));
+    if (beatNo !== this.lastBeatNo) {
+      this.lastBeatNo = beatNo;
+      this.beatFlash = this.opts.reduceMotion ? 0.5 : 1;
+    }
+    if (this.paused) return;
+    const L = this.layout;
+    const near = phase > 0.88 || phase < 0.12;
+    e.lanes.forEach((lane, li) => {
+      if (!lane[0]) return;
+      const s = laneSlot(L.lanes[li], 0);
+      const r = s.r + 6;
+      g.lineStyle(4, 0xffffff, 0.25 + phase * 0.6);
+      g.strokeCircle(s.x, s.y, r + (1 - phase) * r * 0.9);
+      g.lineStyle(near ? 6 : 3, near ? 0xffd93d : 0x8f86d9, near ? 0.95 : 0.6);
+      g.strokeCircle(s.x, s.y, r);
+    });
   }
 
   private drawLights(dt: number): void {

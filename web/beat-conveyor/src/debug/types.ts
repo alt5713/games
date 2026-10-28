@@ -15,6 +15,12 @@ export interface DebugHook {
   /** 테스트 가속: 컨베이어 진행 속도 배율 */
   setSpeed(mult: number): void;
   save(): SaveData;
+  /** 엔진 진행 tick 수 (일시정지 검사용) */
+  ticks(): number;
+  /** 이번 판 박자 판정 집계 */
+  rhythm(): { perfect: number; great: number; good: number; miss: number; combo: number; total: number };
+  /** 현재 일시정지 사유 */
+  pauses(): string[];
 }
 
 declare global {
