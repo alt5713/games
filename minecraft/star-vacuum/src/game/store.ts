@@ -33,26 +33,38 @@ interface PlayerState {
   codex: Codex;
   settings: Settings;
   progress: Progress;
+  /**
+   * The backpack save was written by a newer add-on version. It is left
+   * untouched (no vacuuming into it, no withdrawing) until the add-on is updated.
+   */
+  backpackLocked: boolean;
 }
 
 const cache = new Map<string, PlayerState>();
 
 /**
  * Reads the backpack save. Damaged or newer-format data is first copied to a
- * backup property (never overwriting an earlier backup) so nothing is lost for
- * good; older formats are re-saved in the current one.
+ * backup property so nothing is lost for good: the latest incident goes to
+ * `backpack_backup`, the one before it moves to `backpack_backup_prev`.
+ * Older formats are re-saved in the current one; newer ones are never overwritten.
  */
-function loadBackpack(player: Player): Backpack {
+function loadBackpack(player: Player): { backpack: Backpack; locked: boolean } {
   const raw = player.getDynamicProperty(PROP.backpack);
   const { backpack, status } = decode(raw);
   if (needsBackup(status)) {
-    if (player.getDynamicProperty(PROP.backpackBackup) === undefined)
-      player.setDynamicProperty(PROP.backpackBackup, String(raw));
+    const text = String(raw);
+    const previous = player.getDynamicProperty(PROP.backpackBackup);
+    if (previous !== text) {
+      if (previous !== undefined) player.setDynamicProperty(PROP.backpackBackupPrev, previous);
+      player.setDynamicProperty(PROP.backpackBackup, text);
+    }
     console.warn(`[star-vacuum] backpack save for ${player.name} was ${status}; backup kept`);
-    player.sendMessage({ translate: "starroad.data.repaired" });
+    player.sendMessage({
+      translate: status === "future" ? "starroad.data.newer" : "starroad.data.repaired",
+    });
   }
   if (rewrite(status)) player.setDynamicProperty(PROP.backpack, serialize(backpack));
-  return backpack;
+  return { backpack, locked: status === "future" };
 }
 
 /** Statuses whose data should be re-saved in the current format right away. */
@@ -61,8 +73,10 @@ const rewrite = (s: LoadStatus): boolean => s === "migrated" || s === "repaired"
 export function load(player: Player): PlayerState {
   let state = cache.get(player.id);
   if (!state) {
+    const bp = loadBackpack(player);
     state = {
-      backpack: loadBackpack(player),
+      backpack: bp.backpack,
+      backpackLocked: bp.locked,
       upgrades: deserializeUpgrades(player.getDynamicProperty(PROP.upgrades)),
       codex: deserializeCodex(player.getDynamicProperty(PROP.codex)),
       settings: deserializeSettings(player.getDynamicProperty(PROP.settings)),
@@ -79,6 +93,7 @@ export function forget(playerId: string): void {
 
 /** Writes first, then updates the cache: if the write throws, memory still matches the save. */
 export function saveBackpack(player: Player, backpack: Backpack): void {
+  if (load(player).backpackLocked) throw new Error("backpack save is from a newer version");
   player.setDynamicProperty(PROP.backpack, serialize(backpack));
   load(player).backpack = backpack;
 }

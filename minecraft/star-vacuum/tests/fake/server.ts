@@ -12,6 +12,7 @@ export const GameMode = {
   Spectator: "Spectator",
 } as const;
 export const EntityComponentTypes = { Item: "minecraft:item", Inventory: "minecraft:inventory" };
+export const BlockComponentTypes = { Inventory: "minecraft:inventory" };
 export const ItemComponentTypes = {
   Enchantable: "minecraft:enchantable",
   Durability: "minecraft:durability",
@@ -52,6 +53,18 @@ export class ItemStack {
   getDynamicPropertyIds() {
     return Object.keys(this.dynamicProps);
   }
+  /** Hidden variant (e.g. a potion effect) the real API does not expose. */
+  variant = 0;
+  isStackableWith(o: ItemStack) {
+    return (
+      this.isStackable &&
+      o.typeId === this.typeId &&
+      o.nameTag === this.nameTag &&
+      o.variant === this.variant &&
+      o.enchantments === this.enchantments &&
+      o.lore.join() === this.lore.join()
+    );
+  }
   getComponent(id: string) {
     return id === ItemComponentTypes.Enchantable
       ? { getEnchantments: () => Array(this.enchantments).fill({}) }
@@ -66,6 +79,7 @@ export class ItemStack {
     c.lore = [...this.lore];
     c.enchantments = this.enchantments;
     c.dynamicProps = { ...this.dynamicProps };
+    c.variant = this.variant;
     return c;
   }
 }
@@ -135,6 +149,12 @@ export class FakeBlock {
     this.dimension.setBlock(this.location, id);
     this.typeId = id;
   }
+  /** Blocks with an inventory in the fake: anything named *chest or barrel. */
+  getComponent(id: string) {
+    return id === BlockComponentTypes.Inventory && /chest|barrel/.test(this.typeId)
+      ? {}
+      : undefined;
+  }
 }
 
 const key = (v: Vec3) => `${Math.floor(v.x)},${Math.floor(v.y)},${Math.floor(v.z)}`;
@@ -167,7 +187,9 @@ export class FakeDimension {
     this.check(v);
     return this.blocks.get(key(v)) ?? new FakeBlock(this, v, "minecraft:air");
   }
-  getEntities(q: { location: Vec3; maxDistance: number }) {
+  queries: { closest?: number }[] = [];
+  getEntities(q: { location: Vec3; maxDistance: number; closest?: number }) {
+    this.queries.push(q);
     return this.items.filter((e) => {
       const d = Math.hypot(
         e.location.x - q.location.x,

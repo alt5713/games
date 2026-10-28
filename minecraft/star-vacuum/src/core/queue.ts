@@ -20,6 +20,8 @@ export interface QueueOptions {
 
 export class TickQueue {
   private jobs: Job[] = [];
+  /** Where the next tick starts, so every job gets a turn even with more jobs than budget. */
+  private next = 0;
 
   constructor(private readonly opts: QueueOptions) {}
 
@@ -47,10 +49,14 @@ export class TickQueue {
   tick(): number {
     let used = 0;
     while (used < this.opts.budget && this.jobs.length > 0) {
+      const start = this.next % this.jobs.length;
+      const order = [...this.jobs.slice(start), ...this.jobs.slice(0, start)];
       const finished: Job[] = [];
-      for (const job of this.jobs) {
+      let ran = 0;
+      for (const job of order) {
         if (used >= this.opts.budget) break;
         used++;
+        ran++;
         let done: boolean;
         try {
           done = job.steps.next().done === true;
@@ -60,10 +66,13 @@ export class TickQueue {
         }
         if (done) finished.push(job);
       }
-      if (finished.length) {
-        this.jobs = this.jobs.filter((j) => !finished.includes(j));
-        for (const job of finished) this.finish(job);
-      }
+      // Resume with the first job that did not run (or the next unfinished one).
+      const resume = [...order.slice(ran), ...order.slice(0, ran)].find(
+        (j) => !finished.includes(j),
+      );
+      this.jobs = this.jobs.filter((j) => !finished.includes(j));
+      this.next = resume ? this.jobs.indexOf(resume) : 0;
+      for (const job of finished) this.finish(job);
     }
     return used;
   }

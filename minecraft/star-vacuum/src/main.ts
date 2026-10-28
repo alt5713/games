@@ -1,9 +1,16 @@
-import { EntityComponentTypes, system, world, type Player } from "@minecraft/server";
+import {
+  BlockComponentTypes,
+  EntityComponentTypes,
+  system,
+  world,
+  type Block,
+  type Player,
+} from "@minecraft/server";
 import { ITEM, VACUUM_COOLDOWN_CATEGORY } from "./core/ids";
 import { TickQueue } from "./core/queue";
 import { blockRadiusFor, blocksPerUseFor, radiusFor } from "./core/upgrades";
 import { modeAllowsBlocks, modeAllowsItems } from "./core/settings";
-import { VACUUM_LIMITS, isGreenBlock, isSnowBlock } from "./core/vacuum";
+import { INTERACTIVE_BLOCK, VACUUM_LIMITS, isGreenBlock, isSnowBlock } from "./core/vacuum";
 import { maybeFindShard, openCodex, type UseSummary } from "./game/codex";
 import { useEffects } from "./game/fx";
 import { openMainMenu, registerMenuEntry } from "./game/menu";
@@ -39,6 +46,10 @@ function useVacuum(player: Player): void {
   if (now - (lastUse.get(player.id) ?? -Infinity) < VACUUM_LIMITS.cooldownTicks) return;
   if (queue.isBusy(player.id)) return;
   lastUse.set(player.id, now);
+  if (load(player).backpackLocked) {
+    player.onScreenDisplay.setActionBar({ translate: "starroad.data.newer" });
+    return;
+  }
   player.startItemCooldown(VACUUM_COOLDOWN_CATEGORY, VACUUM_LIMITS.cooldownTicks);
 
   const { upgrades, settings } = load(player);
@@ -134,9 +145,23 @@ function onUse(player: Player, typeId: string | undefined): void {
 world.afterEvents.itemUse.subscribe(({ itemStack, source }) => onUse(source, itemStack.typeId));
 // Tapping a block (common on touch screens) is a block interaction, not an item use.
 // Cooldown and the one-job-per-player rule stop a double trigger when both fire.
-world.afterEvents.playerInteractWithBlock.subscribe(({ itemStack, player, isFirstEvent }) => {
-  if (isFirstEvent) onUse(player, itemStack?.typeId);
-});
+// Blocks that do something when used (chests, doors, levers...) are left to the game.
+world.afterEvents.playerInteractWithBlock.subscribe(
+  ({ itemStack, player, block, isFirstEvent }) => {
+    if (isFirstEvent && !isInteractiveBlock(block)) onUse(player, itemStack?.typeId);
+  },
+);
+
+function isInteractiveBlock(block: Block): boolean {
+  try {
+    return (
+      INTERACTIVE_BLOCK.test(block.typeId) ||
+      block.getComponent(BlockComponentTypes.Inventory) !== undefined
+    );
+  } catch {
+    return true; // unloaded or invalid: do nothing rather than guess
+  }
+}
 
 // A player who dies mid-use stops vacuuming; what was already stored stays stored
 // (every step is saved at once) and the rest stays on the ground.

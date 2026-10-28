@@ -45,13 +45,37 @@ export interface ItemInfo {
   hasDurability: boolean;
   /** Script data other add-ons attached to the stack; would be lost as "type + count". */
   dynamicProperties: number;
+  /**
+   * The stack differs from a fresh stack of its type (hidden variant data the
+   * API does not expose). Only meaningful for stackable items.
+   */
+  differsFromPlain: boolean;
 }
 
 export type ItemRejectReason =
-  "own_item" | "container_item" | "custom_data" | "durability" | "invalid_amount";
+  "own_item" | "container_item" | "custom_data" | "variant_data" | "durability" | "invalid_amount";
 
 /** Items whose contents or data would be lost if reduced to "type + count". */
 const CONTAINER_PATTERNS = [/shulker_box$/, /(^|:)bundle$/, /_bundle$/];
+
+/**
+ * Item types whose stacks carry a variant the 2.0 API cannot read or recreate
+ * (potion effect, book text, map, firework, banner pattern, ...). A plain
+ * `new ItemStack(typeId)` would turn them into the default variant, so they stay on the ground.
+ */
+const VARIANT_PATTERNS = [
+  /(^|:)(splash_|lingering_)?potion$/,
+  /(^|:)tipped_arrow$/,
+  /(^|:)(written|writable|enchanted)_book$/,
+  /(^|:)filled_map$/,
+  /(^|:)firework_(rocket|star)$/,
+  /(^|:)([a-z_]+_)?banner$/,
+  /(^|:)goat_horn$/,
+  /(^|:)suspicious_stew$/,
+  /(^|:)ominous_bottle$/,
+  /(^|:)decorated_pot$/,
+  /(^|:)(axolotl|tropical_fish)_bucket$/,
+];
 
 export function rejectItem(info: ItemInfo): ItemRejectReason | undefined {
   if (!Number.isInteger(info.amount) || info.amount <= 0) return "invalid_amount";
@@ -59,6 +83,8 @@ export function rejectItem(info: ItemInfo): ItemRejectReason | undefined {
   if (CONTAINER_PATTERNS.some((re) => re.test(info.typeId))) return "container_item";
   if (info.hasNameTag || info.loreLines > 0 || info.enchantments > 0 || info.dynamicProperties > 0)
     return "custom_data";
+  if (VARIANT_PATTERNS.some((re) => re.test(info.typeId)) || info.differsFromPlain)
+    return "variant_data";
   if (info.hasDurability) return "durability";
   return undefined;
 }
@@ -115,6 +141,10 @@ export function isGreenBlock(typeId: string): boolean {
 export function isSnowBlock(typeId: string): boolean {
   return typeId === "minecraft:snow_layer";
 }
+
+/** Blocks the game does something with when used; tapping them never runs the vacuum. */
+export const INTERACTIVE_BLOCK =
+  /(door|gate|button|lever|chest|barrel|shulker_box|hopper|dispenser|dropper|crafter|furnace|smoker|crafting_table|table|anvil|bed|bell|note_block|noteblock|repeater|comparator|beacon|brewing_stand|cauldron|lectern|loom|grindstone|stonecutter|composter|jukebox|respawn_anchor|sign|daylight_detector|cake|candle|flower_pot|campfire|bookshelf|vault|decorated_pot|frame|lodestone|beehive|bee_nest|command_block|structure_block|jigsaw)/;
 
 /** Per-use caps; the global per-tick budget lives in the work queue. */
 export const VACUUM_LIMITS = {

@@ -79,4 +79,22 @@ describe("TickQueue", () => {
   it("does nothing when idle", () => {
     expect(new TickQueue({ budget: 5, maxJobs: 1 }).tick()).toBe(0);
   });
+
+  it("rotates the starting job so every job progresses with more jobs than budget", () => {
+    const q = new TickQueue({ budget: 2, maxJobs: 10 });
+    const progress = [0, 0, 0, 0, 0];
+    progress.forEach((_, i) =>
+      q.enqueue(
+        `p${i}`,
+        (function* () {
+          for (;;) {
+            progress[i]!++;
+            yield;
+          }
+        })(),
+      ),
+    );
+    for (let t = 0; t < 5; t++) q.tick();
+    expect(progress).toEqual([2, 2, 2, 2, 2]);
+  });
 });

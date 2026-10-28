@@ -35,4 +35,6 @@ export const PROP = {
   progress: `${NS}:progress`,
   /** Raw copy of a damaged/foreign backpack save, kept before it is overwritten. */
   backpackBackup: `${NS}:backpack_backup`,
+  /** The backup before the latest one. */
+  backpackBackupPrev: `${NS}:backpack_backup_prev`,
 } as const;

@@ -124,3 +124,4 @@ starroad.settings.fx=Sparkle effects:
 starroad.settings.sound=Sounds:
 starroad.on=ON
 starroad.off=OFF
+starroad.data.newer=This backpack was saved by a newer version of the add-on. Update the add-on to use it - nothing in it was changed.

@@ -38,24 +38,32 @@ describe("save migration and recovery", () => {
     expect(w.stored()).toEqual(new Map([["minecraft:sand", 5]]));
   });
 
-  it("never overwrites an earlier backup", async () => {
+  it("keeps the previous backup when a second incident happens", async () => {
     const w = await boot();
     w.player.setDynamicProperty(PROP.backpackBackup, "first");
     w.player.setDynamicProperty(PROP.backpack, "second");
     openMenu(w);
     await w.tick(2);
-    expect(w.player.getDynamicProperty(PROP.backpackBackup)).toBe("first");
+    expect(w.player.getDynamicProperty(PROP.backpackBackup)).toBe("second");
+    expect(w.player.getDynamicProperty(PROP.backpackBackupPrev)).toBe("first");
   });
 
-  it("keeps a copy of a save written by a newer version before overwriting it", async () => {
+  it("locks a save written by a newer version instead of overwriting it", async () => {
     const w = await boot();
     const future = JSON.stringify({ v: 7, i: [["minecraft:dirt", 3]], n: 3, extra: true });
     w.player.setDynamicProperty(PROP.backpack, future);
     w.drop(1, "minecraft:dirt", 2);
     w.use();
     await w.tick(3);
+    expect(w.player.getDynamicProperty(PROP.backpack)).toBe(future); // untouched
     expect(w.player.getDynamicProperty(PROP.backpackBackup)).toBe(future);
-    expect(w.stored().get("minecraft:dirt")).toBe(5);
+    expect(w.dim.ground("minecraft:dirt")).toBe(2);
+    expect(w.lastActionBar()).toEqual({ translate: "starroad.data.newer" });
+    w.ui.answers.push(0); // withdraw
+    openMenu(w);
+    await w.tick(2);
+    expect(w.player.inventory.count("minecraft:dirt")).toBe(0);
+    expect(w.player.getDynamicProperty(PROP.backpack)).toBe(future);
   });
 
   it("survives a world restart: state comes back from the save", async () => {
@@ -232,5 +240,77 @@ describe("dev-only debug commands", () => {
     expect(w.player.inventory.count(shardItemId("twinkle"))).toBe(0);
     debug(w, "shards 2");
     expect(w.player.inventory.count(shardItemId("aurora"))).toBe(2);
+  });
+});
+
+describe("review fixes", () => {
+  it("leaves potions and other variant items on the ground", async () => {
+    const w = await boot();
+    const potion = w.drop(1, "minecraft:potion", 1);
+    const odd = w.drop(1, "minecraft:apple", 2);
+    odd.stack.variant = 3; // hidden data the API cannot recreate
+    w.use();
+    await w.tick(3);
+    expect(potion.isValid).toBe(true);
+    expect(odd.isValid).toBe(true);
+    expect(w.stored().size).toBe(0);
+  });
+
+  it("opening a chest or door with the vacuum in hand does not vacuum", async () => {
+    const w = await boot();
+    w.drop(1, "minecraft:sand", 3);
+    for (const typeId of ["minecraft:chest", "minecraft:oak_door", "minecraft:lever"]) {
+      w.dim.setBlock({ x: 2, y: 64, z: 0 }, typeId);
+      w.mc.worldEvents.playerInteractWithBlock.fire({
+        itemStack: new w.mc.ItemStack("starroad:star_vacuum"),
+        player: w.player,
+        block: w.dim.getBlock({ x: 2, y: 64, z: 0 }),
+        isFirstEvent: true,
+      });
+      await w.tick(12);
+    }
+    expect(w.stored().size).toBe(0);
+  });
+
+  it("tapping plain ground still vacuums", async () => {
+    const w = await boot();
+    w.drop(1, "minecraft:sand", 3);
+    w.dim.setBlock({ x: 2, y: 63, z: 0 }, "minecraft:stone");
+    w.mc.worldEvents.playerInteractWithBlock.fire({
+      itemStack: new w.mc.ItemStack("starroad:star_vacuum"),
+      player: w.player,
+      block: w.dim.getBlock({ x: 2, y: 63, z: 0 }),
+      isFirstEvent: true,
+    });
+    await w.tick(3);
+    expect(w.stored().get("minecraft:sand")).toBe(3);
+  });
+
+  it("asks the game for at most the nearest 32 items", async () => {
+    const w = await boot();
+    w.drop(1, "minecraft:sand", 1);
+    w.use();
+    await w.tick(3);
+    expect(w.dim.queries[0]?.closest).toBe(32);
+  });
+
+  it("after taking everything of a kind, the list reopens without it", async () => {
+    const w = await boot();
+    w.player.setDynamicProperty(
+      PROP.backpack,
+      JSON.stringify({
+        v: 2,
+        i: [
+          ["minecraft:dirt", 5],
+          ["minecraft:sand", 1],
+        ],
+        n: 6,
+      }),
+    );
+    w.ui.answers.push(0, 0, 1); // withdraw -> dirt -> "all (5)"
+    openMenu(w);
+    await w.tick(2);
+    expect(w.player.inventory.count("minecraft:dirt")).toBe(5);
+    expect(w.lastForm()!.buttons).toEqual(["Sand x1", "starroad.menu.back"]);
   });
 });

@@ -77,6 +77,7 @@ export function itemInfo(stack: ItemStack): ItemInfo {
     enchantments: stack.getComponent(ItemComponentTypes.Enchantable)?.getEnchantments().length ?? 0,
     hasDurability: stack.hasComponent(ItemComponentTypes.Durability),
     dynamicProperties: stack.getDynamicPropertyIds().length,
+    differsFromPlain: stack.isStackable && !stackableWithPlain(stack),
   };
 }
 
@@ -110,6 +111,14 @@ function center(block: Block): Vec3 {
   return { x: block.location.x + 0.5, y: block.location.y + 0.5, z: block.location.z + 0.5 };
 }
 
+function stackableWithPlain(stack: ItemStack): boolean {
+  try {
+    return stack.isStackableWith(new ItemStack(stack.typeId, 1));
+  } catch {
+    return false; // type cannot be created from its id: not storable as type + count
+  }
+}
+
 /** Re-checked before every step: false once the job must stop. */
 type Guard = () => boolean;
 
@@ -126,6 +135,7 @@ function* vacuumItems(
     type: "minecraft:item",
     location: player.location,
     maxDistance: settings.radius,
+    closest: VACUUM_LIMITS.maxItemsPerUse, // bounded even next to a huge pile of drops
   });
   const targets = selectTargets(
     player.location,

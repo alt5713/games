@@ -53,6 +53,10 @@ export async function openMainMenu(player: Player): Promise<void> {
 setMainMenu(openMainMenu);
 
 async function openWithdraw(player: Player): Promise<void> {
+  if (load(player).backpackLocked) {
+    player.sendMessage(t("starroad.data.newer"));
+    return;
+  }
   const list = entries(load(player).backpack);
   if (list.length === 0) {
     player.sendMessage(t("starroad.withdraw.empty"));
@@ -71,6 +75,7 @@ async function openWithdraw(player: Player): Promise<void> {
 
 async function openWithdrawAmount(player: Player, typeId: string): Promise<void> {
   const have = load(player).backpack.get(typeId) ?? 0;
+  if (have === 0) return openWithdraw(player); // emptied meanwhile (e.g. another menu)
   const options = [1, 16, 64].filter((n) => n < have).concat(have);
   const form = new ActionFormData()
     .title(prettyItemName(typeId))
@@ -92,6 +97,7 @@ async function openWithdrawAmount(player: Player, typeId: string): Promise<void>
  * giving fails half-way the leftovers are dropped at the player's feet, never duplicated.
  */
 export function withdraw(player: Player, typeId: string, want: number): number {
+  if (load(player).backpackLocked) return 0;
   if (maxStackOf(typeId) === 0) {
     player.sendMessage(t("starroad.withdraw.unknown_item"));
     return 0;
