@@ -7,7 +7,7 @@ import { claimDaily, DAILY_REWARDS, dailyStatus, dayKey } from '../core/daily';
 import { isChapterUnlocked } from '../core/save';
 import { t, tk } from '../core/i18n';
 import { Button } from '../ui/button';
-import { COLORS, H, textStyle, W } from '../ui/theme';
+import { BTN, COLORS, H, MIN_TOUCH, textStyle, W } from '../ui/theme';
 
 /** Chapter button rows (also used by e2e tests: chapter i is at y = CHAPTER_Y0 + i * CHAPTER_GAP). */
 export const CHAPTER_Y0 = 296;
@@ -30,7 +30,7 @@ export class MenuScene extends Phaser.Scene {
     this.buildChapters(CHAPTER_Y0);
     this.buildFooterButtons();
     this.add.text(W / 2, H - 58, t('app.disclaimer'), { ...textStyle(14, COLORS.textDim), wordWrap: { width: W - 60 }, align: 'center' }).setOrigin(0.5);
-    this.add.text(W / 2, H - 24, t('app.company'), textStyle(13, '#6f69a8')).setOrigin(0.5);
+    this.add.text(W / 2, H - 24, t('app.company'), textStyle(13, COLORS.textFaint)).setOrigin(0.5);
     this.saveNotice();
   }
 
@@ -78,7 +78,7 @@ export class MenuScene extends Phaser.Scene {
       const label = `${t('menu.chapter', { n: i + 1 })} · ${tk(`chapter.${ch.id}`)}`;
       const y = y0 + i * CHAPTER_GAP;
       const b = new Button(this, W / 2, y, 420, 76, label, () => this.startChapter(i), {
-        color: [0x6b4dff, 0xd94f8c, 0x2bb59a, 0x2f7fd1][i], fontSize: 24, name: `chapter-${i}`,
+        color: [BTN.primary, BTN.pink, BTN.teal, BTN.blue][i], fontSize: 24, name: `chapter-${i}`,
       });
       b.setEnabled(unlocked);
       const sub = unlocked ? this.chapterSubtitle(i) : t('menu.locked');
@@ -90,15 +90,15 @@ export class MenuScene extends Phaser.Scene {
   protected buildFooterButtons(): void {
     const badge = app.save.purchases.starterPack ? `   ★ ${t('shop.badge')}` : '';
     this.add.text(W / 2, 236, `✦ ${t('menu.shards', { n: app.save.shards })}${badge}`, textStyle(20, '#ffd166', true)).setOrigin(0.5);
-    new Button(this, 95, 646, 165, 68, `✦ ${t('menu.meta')}`, () => this.scene.start('Meta'), { color: 0x3d3590, fontSize: 19, name: 'meta' });
-    new Button(this, 270, 646, 165, 68, `★ ${t('menu.achievements')}`, () => this.scene.start('Achievements'), { color: 0x3d3590, fontSize: 19, name: 'achievements' });
-    new Button(this, 445, 646, 165, 68, t('menu.shop'), () => this.scene.start('Shop'), { color: 0x3d3590, fontSize: 19, name: 'shop' });
+    new Button(this, 95, 646, 165, MIN_TOUCH, `✦ ${t('menu.meta')}`, () => this.scene.start('Meta'), { color: BTN.menu, fontSize: 19, name: 'meta' });
+    new Button(this, 270, 646, 165, MIN_TOUCH, `★ ${t('menu.achievements')}`, () => this.scene.start('Achievements'), { color: BTN.menu, fontSize: 19, name: 'achievements' });
+    new Button(this, 445, 646, 165, MIN_TOUCH, t('menu.shop'), () => this.scene.start('Shop'), { color: BTN.menu, fontSize: 19, name: 'shop' });
     const st = dailyStatus(app.save.daily, dayKey(new Date()));
-    const daily = new Button(this, W / 2, 728, 340, 64, `${st.canClaim ? '● ' : ''}${t('menu.daily')}`, () => this.openDaily(), {
-      color: st.canClaim ? 0xd98a2b : 0x3d3590, fontSize: 20, name: 'daily',
+    new Button(this, 445, 728, 165, MIN_TOUCH, `⚙ ${t('menu.settings')}`, () => this.scene.start('Settings'), { color: BTN.menu, fontSize: 19, name: 'settings' });
+    const daily = new Button(this, 182, 728, 340, MIN_TOUCH, `${st.canClaim ? '● ' : ''}${t('menu.daily')}`, () => this.openDaily(), {
+      color: st.canClaim ? BTN.warm : BTN.menu, fontSize: 20, name: 'daily',
     });
     if (st.canClaim) this.tweens.add({ targets: daily, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    this.settingsRow(806);
   }
 
   /** Daily reward popup: 7-day track, claim button. */
@@ -118,7 +118,7 @@ export class MenuScene extends Phaser.Scene {
       const claimedDay = st.canClaim ? day < st.day : day <= st.day;
       const next = st.canClaim && day === st.day;
       const box = this.add.graphics();
-      box.fillStyle(next ? 0xd98a2b : claimedDay ? 0x2d2870 : 0x15123a, 1).fillRoundedRect(x - 31, 350, 62, 108, 12);
+      box.fillStyle(next ? BTN.warm : claimedDay ? 0x2d2870 : 0x15123a, 1).fillRoundedRect(x - 31, 350, 62, 108, 12);
       box.lineStyle(2, next ? 0xffffff : 0x4a4380, next ? 1 : 0.6).strokeRoundedRect(x - 31, 350, 62, 108, 12);
       o.add(box);
       o.add(this.add.text(x, 372, t('daily.day', { n: day }), textStyle(13, COLORS.text, true)).setOrigin(0.5));
@@ -135,35 +135,11 @@ export class MenuScene extends Phaser.Scene {
       persist();
       sfx.win();
       this.scene.restart();
-    }, { color: 0xd98a2b, fontSize: 22, name: 'daily-claim' });
+    }, { color: BTN.warm, fontSize: 22, name: 'daily-claim' });
     claim.setEnabled(st.canClaim);
     o.add(claim);
-    o.add(new Button(this, W / 2, 648, 200, 60, t('common.close'), () => o.destroy(true), { fontSize: 18, name: 'daily-close' }));
+    o.add(new Button(this, W / 2, 648, 200, MIN_TOUCH, t('common.close'), () => o.destroy(true), { fontSize: 18, name: 'daily-close' }));
     o.add(this.add.text(W / 2, 694, t('daily.note'), { ...textStyle(13, COLORS.textDim), wordWrap: { width: W - 90 }, align: 'center' }).setOrigin(0.5));
-  }
-
-  protected settingsRow(y: number): void {
-    const lang = new Button(this, 110, y, 170, 56, t('settings.langName'), () => {
-      app.lang = app.lang === 'ko' ? 'en' : 'ko';
-      this.persist();
-      this.scene.restart();
-    }, { fontSize: 18, name: 'lang' });
-    const snd = new Button(this, 270, y, 140, 56, '', () => {
-      app.sound = !app.sound;
-      this.persist();
-      applySettings();
-      snd.setText(`${t('settings.sound')} ${app.sound ? '♪' : '×'}`);
-    }, { fontSize: 18, name: 'sound' });
-    snd.setText(`${t('settings.sound')} ${app.sound ? '♪' : '×'}`);
-    const mus = new Button(this, 430, y, 140, 56, '', () => {
-      app.music = !app.music;
-      this.persist();
-      applySettings();
-      sfx.unlock();
-      mus.setText(`${t('settings.music')} ${app.music ? '♪' : '×'}`);
-    }, { fontSize: 18, name: 'music' });
-    mus.setText(`${t('settings.music')} ${app.music ? '♪' : '×'}`);
-    void lang;
   }
 
   protected persist(): void {

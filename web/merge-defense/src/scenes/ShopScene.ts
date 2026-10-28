@@ -5,7 +5,7 @@ import { t } from '../core/i18n';
 import { applyOwned, displayPrice, PRODUCTS, type ProductId } from '../platform/purchases';
 import { services } from '../platform/services';
 import { Button } from '../ui/button';
-import { COLORS, textStyle, W } from '../ui/theme';
+import { BTN, COLORS, MIN_TOUCH, textStyle, W } from '../ui/theme';
 
 const INFO: Record<ProductId, { name: 'shop.removeAds' | 'shop.starter'; desc: 'shop.removeAdsDesc' | 'shop.starterDesc'; owned: () => boolean }> = {
   remove_ads: { name: 'shop.removeAds', desc: 'shop.removeAdsDesc', owned: () => app.save.purchases.removeAds },
@@ -24,10 +24,10 @@ export class ShopScene extends Phaser.Scene {
   create(): void {
     this.busy = false;
     this.cameras.main.setBackgroundColor(COLORS.bgDeep);
-    new Button(this, 70, 50, 110, 50, t('common.back'), () => this.scene.start('Menu'), { fontSize: 18, name: 'back' });
+    new Button(this, 70, 50, 120, MIN_TOUCH, t('common.back'), () => this.scene.start('Menu'), { fontSize: 18, name: 'back' });
     this.add.text(W / 2, 50, t('shop.title'), textStyle(30, COLORS.text, true)).setOrigin(0.5);
     PRODUCTS.forEach((p, i) => this.productCard(p.id, 250 + i * 230));
-    new Button(this, W / 2, 740, 260, 56, t('shop.restore'), () => void this.restore(), { fontSize: 18, name: 'restore' });
+    new Button(this, W / 2, 740, 260, MIN_TOUCH, t('shop.restore'), () => void this.restore(), { fontSize: 18, name: 'restore' });
     this.status = this.add.text(W / 2, 810, '', textStyle(20, '#7dff9b', true)).setOrigin(0.5);
     this.add.text(W / 2, 880, t('shop.note'), { ...textStyle(14, COLORS.textDim), wordWrap: { width: W - 60 }, align: 'center' }).setOrigin(0.5);
   }
@@ -47,7 +47,7 @@ export class ShopScene extends Phaser.Scene {
     this.add.text(56, y - 62, t(info.name), textStyle(26, COLORS.text, true));
     this.add.text(56, y - 22, t(info.desc), { ...textStyle(17, COLORS.textDim), wordWrap: { width: W - 120 } });
     const owned = info.owned();
-    const btn = new Button(this, 410, y + 50, 170, 60, owned ? t('shop.owned') : t('shop.buy', { price: displayPrice(product, app.lang) }), async () => {
+    const btn = new Button(this, 410, y + 46, 170, MIN_TOUCH, owned ? t('shop.owned') : t('shop.buy', { price: displayPrice(product, app.lang) }), async () => {
       if (this.busy || info.owned()) return;
       this.busy = true;
       const r = await services.iap.purchase(id);
@@ -61,7 +61,7 @@ export class ShopScene extends Phaser.Scene {
       } else {
         this.status.setText(t('shop.cancelled'));
       }
-    }, { color: owned ? 0x3a3660 : 0xd94f8c, fontSize: 18, name: `buy-${id}` });
+    }, { color: owned ? 0x3a3660 : BTN.pink, fontSize: 18, name: `buy-${id}` });
     btn.setEnabled(!owned);
     if (!owned) this.add.text(410, y + 90, t('shop.priceExample'), textStyle(12, '#ffd166')).setOrigin(0.5);
   }

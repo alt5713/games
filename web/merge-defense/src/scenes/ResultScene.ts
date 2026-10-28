@@ -7,7 +7,7 @@ import { playAd } from '../ui/adModal';
 import { ACHIEVEMENT_BY_ID } from '../core/achievements';
 import { t, tk } from '../core/i18n';
 import { Button } from '../ui/button';
-import { COLORS, H, textStyle, W } from '../ui/theme';
+import { BTN, COLORS, H, textStyle, W } from '../ui/theme';
 
 export interface ResultData {
   win: boolean;
@@ -49,10 +49,10 @@ export class ResultScene extends Phaser.Scene {
     });
     let y = 620;
     if (data.win && data.chapter + 1 < CHAPTERS.length) {
-      new Button(this, W / 2, y, 320, 80, t('result.next'), () => this.scene.start('Game', { chapter: data.chapter + 1 }), { color: 0x6b4dff, name: 'next' });
+      new Button(this, W / 2, y, 320, 80, t('result.next'), () => this.scene.start('Game', { chapter: data.chapter + 1 }), { color: BTN.primary, name: 'next' });
       y += 100;
     }
-    new Button(this, W / 2, y, 320, 80, t('result.retry'), () => this.scene.start('Game', { chapter: data.chapter }), { color: data.win ? COLORS.panelLight : 0x6b4dff, name: 'retry' });
+    new Button(this, W / 2, y, 320, 80, t('result.retry'), () => this.scene.start('Game', { chapter: data.chapter }), { color: data.win ? COLORS.panelLight : BTN.primary, name: 'retry' });
     new Button(this, W / 2, y + 100, 320, 70, t('result.menu'), () => this.scene.start('Menu'), { name: 'menu' });
     this.maybeInterstitial();
   }

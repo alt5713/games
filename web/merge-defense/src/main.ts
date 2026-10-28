@@ -7,6 +7,7 @@ import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
 import { MetaScene } from './scenes/MetaScene';
 import { ResultScene } from './scenes/ResultScene';
+import { SettingsScene } from './scenes/SettingsScene';
 import { ShopScene } from './scenes/ShopScene';
 import { needsRotateHint } from './ui/orientation';
 import { H, W } from './ui/theme';
@@ -21,7 +22,7 @@ const game = new Phaser.Game({
   render: { antialias: true, powerPreference: 'high-performance' },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
-  scene: [BootScene, MenuScene, GameScene, ResultScene, MetaScene, ShopScene, AchievementsScene],
+  scene: [BootScene, MenuScene, GameScene, ResultScene, MetaScene, ShopScene, AchievementsScene, SettingsScene],
 });
 
 /** Portrait-only game: on a phone held sideways show a hint and tell the running scene to hold. */

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { app, persist } from '../app';
+import { app, applySettings, persist } from '../app';
 import { sfx } from '../audio/sfx';
 import { CARD_BY_ID } from '../core/cards';
 import { CHAPTERS, type ChapterDef } from '../core/chapters';
@@ -17,7 +17,7 @@ import { services } from '../platform/services';
 import { playAd } from '../ui/adModal';
 import { Button, onTap } from '../ui/button';
 import { cellToPx, pxToCell, simToPx } from '../ui/layout';
-import { BOARD_X, BOARD_Y, CELL, COLORS, H, RARITY_COLOR, textStyle, TIER_COLOR, W } from '../ui/theme';
+import { BOARD_X, BOARD_Y, BTN, CELL, COLORS, H, hexColor, hpColor, MIN_TOUCH, rarityColor, textStyle, tierColor, W } from '../ui/theme';
 
 export interface GameData {
   chapter: number;
@@ -176,12 +176,12 @@ export class GameScene extends Phaser.Scene {
     const top = step === 'merge' && this.sim.units.some((u) => u.row <= 2) ? 662 : 150;
     const c = this.add.container(0, top - 150).setDepth(90);
     const bg = this.add.graphics();
-    bg.fillStyle(0x0b0920, 0.92).fillRoundedRect(30, 150, W - 60, 112, 16);
-    bg.lineStyle(3, COLORS.accent, 0.9).strokeRoundedRect(30, 150, W - 60, 112, 16);
+    bg.fillStyle(0x0b0920, 0.92).fillRoundedRect(30, 150, W - 60, 128, 16);
+    bg.lineStyle(3, COLORS.accent, 0.9).strokeRoundedRect(30, 150, W - 60, 128, 16);
     c.add(bg);
     c.add(this.add.text(50, 176, t('tutorial.step', { n: this.tutorial.index }), textStyle(16, '#ffd166', true)).setOrigin(0, 0.5));
-    c.add(this.add.text(W / 2, 222, t(`tutorial.${step}`), { ...textStyle(21, COLORS.text, true), wordWrap: { width: W - 100 }, align: 'center' }).setOrigin(0.5));
-    c.add(new Button(this, W - 98, 180, 120, 48, t('tutorial.skip'), () => this.endTutorial(), { fontSize: 16, name: 'tutorial-skip' }));
+    c.add(this.add.text(W / 2, 246, t(`tutorial.${step}`), { ...textStyle(21, COLORS.text, true), wordWrap: { width: W - 100 }, align: 'center' }).setOrigin(0.5));
+    c.add(new Button(this, W - 98, 184, 120, MIN_TOUCH, t('tutorial.skip'), () => this.endTutorial(), { fontSize: 16, name: 'tutorial-skip' }));
     // the arrow lives outside the container so it can point anywhere on screen
     this.tutorialArrow?.destroy();
     this.tutorialArrow = this.add.text(0, 0, '▼', textStyle(40, '#ffd166', true)).setOrigin(0.5).setStroke('#2a0f4a', 6).setDepth(91);
@@ -287,13 +287,13 @@ export class GameScene extends Phaser.Scene {
     this.waveText = this.add.text(W / 2, 40, '', textStyle(28, COLORS.text, true)).setOrigin(0.5);
     this.livesText = this.add.text(24, 92, '', textStyle(24, '#ff8fab', true)).setOrigin(0, 0.5);
     this.goldText = this.add.text(140, 92, '', textStyle(24, '#ffd166', true)).setOrigin(0, 0.5);
-    this.speedBtn = new Button(this, 400, 92, 84, 44, t('hud.speed', { n: 1 }), () => this.toggleSpeed(), { fontSize: 20, name: 'speed' });
-    const pauseBtn = new Button(this, 494, 92, 60, 44, 'II', () => this.openPause(), { fontSize: 20, name: 'pause' });
+    this.speedBtn = new Button(this, 398, 76, 90, MIN_TOUCH, t('hud.speed', { n: 1 }), () => this.toggleSpeed(), { fontSize: 20, name: 'speed' });
+    const pauseBtn = new Button(this, 492, 76, 80, MIN_TOUCH, 'II', () => this.openPause(), { fontSize: 22, name: 'pause' });
     hud.push(this.waveText, this.livesText, this.goldText, this.speedBtn, pauseBtn);
     for (const o of hud) (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(80);
     this.infoText = this.add.text(W / 2, 808, '', textStyle(18, COLORS.textDim)).setOrigin(0.5);
-    this.summonBtn = new Button(this, 170, 880, 290, 96, '', () => this.trySummon(), { color: 0x6b4dff, fontSize: 28, name: 'summon' });
-    this.waveBtn = new Button(this, 420, 880, 180, 96, '', () => this.startWave(), { color: 0xd94f8c, fontSize: 20, name: 'wave' });
+    this.summonBtn = new Button(this, 170, 880, 290, 96, '', () => this.trySummon(), { color: BTN.primary, fontSize: 28, name: 'summon' });
+    this.waveBtn = new Button(this, 420, 880, 180, 96, '', () => this.startWave(), { color: BTN.pink, fontSize: 20, name: 'wave' });
     this.bannerText = this.add.text(W / 2, BOARD_Y + 260, '', textStyle(44, '#ffffff', true)).setOrigin(0.5).setDepth(60).setAlpha(0);
     this.bannerText.setStroke('#2a0f4a', 8);
   }
@@ -397,7 +397,7 @@ export class GameScene extends Phaser.Scene {
   toggleSpeed(): void {
     this.clock.toggleSpeed();
     this.speedBtn.setText(t('hud.speed', { n: this.speed }));
-    this.speedBtn.setColor(this.speed === 2 ? 0xd98a2b : COLORS.panelLight);
+    this.speedBtn.setColor(this.speed === 2 ? BTN.warm : COLORS.panelLight);
   }
 
   openPause(): void {
@@ -405,9 +405,21 @@ export class GameScene extends Phaser.Scene {
     this.clock.pause('user');
     const o = this.makeOverlay();
     o.add(this.add.text(W / 2, 330, t('pause.title'), textStyle(44, COLORS.text, true)).setOrigin(0.5));
-    o.add(new Button(this, W / 2, 460, 300, 80, t('pause.resume'), () => this.closeOverlay(), { color: 0x6b4dff, name: 'resume' }));
-    o.add(new Button(this, W / 2, 570, 300, 70, t('pause.quit'), () => this.finish(false), { fontSize: 20, name: 'quit' }));
-    o.add(new Button(this, W / 2, 670, 300, 70, t('pause.restart'), () => this.restart(), { fontSize: 20, name: 'restart' }));
+    o.add(new Button(this, W / 2, 460, 300, 80, t('pause.resume'), () => this.closeOverlay(), { color: BTN.primary, name: 'resume' }));
+    o.add(new Button(this, W / 2, 570, 300, 72, t('pause.quit'), () => this.finish(false), { fontSize: 20, name: 'quit' }));
+    o.add(new Button(this, W / 2, 670, 300, 72, t('pause.restart'), () => this.restart(), { fontSize: 20, name: 'restart' }));
+    // quick mute without leaving the run
+    const snd = new Button(this, W / 2, 770, 300, 72, '', () => {
+      const on = !(app.sound || app.music);
+      app.sound = on;
+      app.music = on;
+      persist();
+      applySettings();
+      snd.setText(muteLabel());
+    }, { fontSize: 20, name: 'mute' });
+    const muteLabel = () => `${t('settings.allSound')}: ${t(app.sound || app.music ? 'settings.on' : 'settings.off')}`;
+    snd.setText(muteLabel());
+    o.add(snd);
   }
 
   /** Restart the chapter from the pause menu. The abandoned run still counts (shards for cleared waves). */
@@ -443,7 +455,7 @@ export class GameScene extends Phaser.Scene {
     offers.forEach((id, i) => {
       const card = CARD_BY_ID[id];
       const y = top + i * gap + 55;
-      const color = RARITY_COLOR[card.rarity];
+      const color = rarityColor(card.rarity);
       const panel = this.add.container(W / 2, y);
       const bg = this.add.graphics();
       bg.fillStyle(COLORS.panel, 1).fillRoundedRect(-230, -55, 460, 110, 16);
@@ -453,7 +465,7 @@ export class GameScene extends Phaser.Scene {
       panel.add(this.add.text(-196, -30, tk(`card.${id}.name`), textStyle(26, COLORS.text, true)).setOrigin(0, 0.5));
       panel.add(this.add.text(-196, 8, tk(`card.${id}.desc`), textStyle(19, COLORS.textDim)).setOrigin(0, 0.5));
       const meta = `${tk(`rarity.${card.rarity}`)} · ${t('cards.stack', { n: this.sim.cards[id] ?? 0, max: card.maxStacks })}`;
-      panel.add(this.add.text(-196, 36, meta, textStyle(15, '#' + color.toString(16).padStart(6, '0'))).setOrigin(0, 0.5));
+      panel.add(this.add.text(-196, 36, meta, textStyle(15, hexColor(color))).setOrigin(0, 0.5));
       panel.setSize(460, 110).setInteractive({ useHandCursor: true }).setName(`card-${i}`);
       onTap(panel, () => {
         sfx.unlock();
@@ -466,7 +478,7 @@ export class GameScene extends Phaser.Scene {
     });
     const btnY = top + offers.length * gap + 50;
     if (this.sim.rerolls > 0) {
-      o.add(new Button(this, W / 2, btnY, 260, 60, t('cards.reroll', { n: this.sim.rerolls }), () => this.sim.rerollCards(), { fontSize: 20, name: 'reroll' }));
+      o.add(new Button(this, W / 2, btnY, 260, MIN_TOUCH, t('cards.reroll', { n: this.sim.rerolls }), () => this.sim.rerollCards(), { fontSize: 20, name: 'reroll' }));
     }
     this.addCardExtras(o, btnY + 80);
   }
@@ -475,7 +487,7 @@ export class GameScene extends Phaser.Scene {
   protected addCardExtras(o: Phaser.GameObjects.Container, y: number): void {
     const sim = this.sim;
     if (!sim.canDoubleWaveBonus() || !services.ads.isRewardedReady()) return;
-    const btn = new Button(this, W / 2, y, 400, 64, `▶ ${t('ad.double', { n: sim.lastWaveBonus })}`, async () => {
+    const btn = new Button(this, W / 2, y, 400, MIN_TOUCH, `▶ ${t('ad.double', { n: sim.lastWaveBonus })}`, async () => {
       btn.setEnabled(false);
       const r = await playAd(this, () => services.ads.showRewarded('rewarded_double_bonus'));
       if (!this.sys.isActive() || this.ended) return;
@@ -487,7 +499,7 @@ export class GameScene extends Phaser.Scene {
         this.showInfo(t('ad.failed'));
         btn.setEnabled(!sim.bonusDoubled);
       }
-    }, { color: 0x2b8a6e, fontSize: 18, name: 'ad-double' });
+    }, { color: BTN.ad, fontSize: 18, name: 'ad-double' });
     o.add(btn);
   }
 
@@ -509,8 +521,8 @@ export class GameScene extends Phaser.Scene {
         this.showInfo(t('ad.failed'));
         this.finish(false);
       }
-    }, { color: 0x2b8a6e, fontSize: 22, name: 'ad-revive' }));
-    o.add(new Button(this, W / 2, 580, 260, 64, t('ad.giveUp'), () => this.finish(false), { fontSize: 18, name: 'give-up' }));
+    }, { color: BTN.ad, fontSize: 22, name: 'ad-revive' }));
+    o.add(new Button(this, W / 2, 580, 260, MIN_TOUCH, t('ad.giveUp'), () => this.finish(false), { fontSize: 18, name: 'give-up' }));
   }
 
   protected finish(win: boolean): void {
@@ -572,7 +584,7 @@ export class GameScene extends Phaser.Scene {
         const u = this.sim.units.find((x) => x.id === ev.unitId);
         if (!u) break;
         const p = cellToPx(u.col, u.row);
-        this.burst.setParticleTint(TIER_COLOR[ev.tier]);
+        this.burst.setParticleTint(tierColor(ev.tier));
         this.burst.explode(22, p.x, p.y);
         const v = this.unitView(u);
         v.c.setScale(1.5);
@@ -608,13 +620,15 @@ export class GameScene extends Phaser.Scene {
         this.burst.explode(ev.boss ? 60 : 10, p.x, p.y);
         this.floatText(p.x, p.y, `+${ev.gold}`, '#ffd166', 18);
         sfx.kill(ev.boss);
-        if (ev.boss) this.cameras.main.shake(300, 0.012);
+        if (ev.boss && !app.reduceMotion) this.cameras.main.shake(300, 0.012);
         break;
       }
       case 'leak':
         sfx.leak();
-        this.cameras.main.shake(140, 0.006);
-        this.cameras.main.flash(120, 120, 0, 30);
+        if (!app.reduceMotion) {
+          this.cameras.main.shake(140, 0.006);
+          this.cameras.main.flash(120, 120, 0, 30);
+        }
         break;
       case 'waveStart': {
         sfx.wave();
@@ -686,7 +700,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (v.tier !== u.tier) {
       v.tier = u.tier;
-      const col = TIER_COLOR[u.tier];
+      const col = tierColor(u.tier);
       v.ring.clear();
       v.ring.lineStyle(3, col, 0.9).strokeCircle(0, 0, 30);
       for (let i = 0; i < u.tier; i++) {
@@ -694,7 +708,7 @@ export class GameScene extends Phaser.Scene {
         v.ring.fillStyle(col, 1).fillCircle(Math.cos(a) * 31, Math.sin(a) * 31, 3.5);
       }
       v.img.setScale(0.72 + 0.04 * u.tier);
-      v.label.setText(String(u.tier)).setColor('#' + col.toString(16).padStart(6, '0'));
+      v.label.setText(String(u.tier)).setColor(hexColor(col));
     }
     return v;
   }
@@ -757,11 +771,11 @@ export class GameScene extends Phaser.Scene {
       const bw = def.boss ? 70 : 36;
       const by = p.y - (def.boss ? 50 : 30);
       this.hpBars.fillStyle(0x000000, 0.6).fillRect(p.x - bw / 2, by, bw, 5);
-      this.hpBars.fillStyle(def.boss ? 0xff4d6d : 0x7dff9b, 1).fillRect(p.x - bw / 2, by, bw * Math.max(0, e.hp / e.maxHp), 5);
+      this.hpBars.fillStyle(hpColor(!!def.boss), 1).fillRect(p.x - bw / 2, by, bw * Math.max(0, e.hp / e.maxHp), 5);
     }
     if (boss) {
       this.hpBars.fillStyle(0x000000, 0.6).fillRoundedRect(20, 114, W - 40, 10, 5);
-      this.hpBars.fillStyle(0xff4d6d, 1).fillRoundedRect(20, 114, (W - 40) * Math.max(0.02, boss.hp / boss.maxHp), 10, 5);
+      this.hpBars.fillStyle(hpColor(true), 1).fillRoundedRect(20, 114, (W - 40) * Math.max(0.02, boss.hp / boss.maxHp), 10, 5);
     }
     for (const [id, img] of this.enemyViews) {
       if (!live.has(id)) {

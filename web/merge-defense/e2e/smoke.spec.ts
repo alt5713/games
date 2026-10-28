@@ -102,8 +102,12 @@ test('language toggle persists and meta/shop screens open', async ({ page }) => 
   await page.goto('/');
   await expect.poll(() => activeScene(page)).toBe('Menu');
   const before = await page.evaluate(() => JSON.parse(localStorage.getItem('starroad.mergeDefense.save') ?? '{}').settings?.lang ?? null);
+  await tapNamed(page, 'settings');
+  await expect.poll(() => activeScene(page)).toBe('Settings');
   await tapNamed(page, 'lang');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('starroad.mergeDefense.save') ?? '{}').settings?.lang)).not.toBe(before);
+  await tapNamed(page, 'back');
+  await expect.poll(() => activeScene(page)).toBe('Menu');
   await tapNamed(page, 'meta');
   await expect.poll(() => activeScene(page)).toBe('Meta');
   await tapNamed(page, 'back');

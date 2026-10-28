@@ -43,7 +43,7 @@ export interface SaveData {
   /** Permanent upgrade levels by node id. */
   meta: Record<string, number>;
   chapters: ChapterProgress[];
-  settings: { lang: Lang | null; sound: boolean; music: boolean };
+  settings: { lang: Lang | null; sound: boolean; music: boolean; colorblind: boolean; reduceMotion: boolean };
   purchases: { removeAds: boolean; starterPack: boolean };
   stats: RunTotals;
   /** Finished runs since the last interstitial ad. */
@@ -65,8 +65,9 @@ export interface SaveV1 {
 }
 
 /** Shape written by the MVP (no checksum, three chapters). */
-export interface SaveV2 extends Omit<SaveData, 'version' | 'stats' | 'tutorialDone' | 'daily' | 'achievements'> {
+export interface SaveV2 extends Omit<SaveData, 'version' | 'stats' | 'tutorialDone' | 'daily' | 'achievements' | 'settings'> {
   version: 2;
+  settings: { lang: Lang | null; sound: boolean; music: boolean };
   stats: { runs: number; wins: number; kills: number };
 }
 
@@ -83,7 +84,7 @@ export function defaultSave(): SaveData {
     shards: 0,
     meta: {},
     chapters: Array.from({ length: CHAPTER_COUNT }, () => ({ cleared: false, bestWave: 0 })),
-    settings: { lang: null, sound: true, music: true },
+    settings: { lang: null, sound: true, music: true, colorblind: false, reduceMotion: false },
     purchases: { removeAds: false, starterPack: false },
     stats: { runs: 0, wins: 0, kills: 0, merges: 0, maxTier: 0, bossKills: 0, perfectClears: 0 },
     adCounter: 0,
@@ -198,6 +199,8 @@ export function sanitize(s: AnySave): SaveData {
       lang: LANGS.includes(st.lang as Lang) ? (st.lang as Lang) : null,
       sound: bool(st.sound, d.settings.sound),
       music: bool(st.music, d.settings.music),
+      colorblind: bool(st.colorblind, false),
+      reduceMotion: bool(st.reduceMotion, false),
     },
     purchases: { removeAds: bool(pu.removeAds, false), starterPack: bool(pu.starterPack, false) },
     stats: {

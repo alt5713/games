@@ -3,7 +3,7 @@ import { app } from '../app';
 import { ACHIEVEMENTS, statsOf } from '../core/achievements';
 import { t, tk } from '../core/i18n';
 import { Button } from '../ui/button';
-import { COLORS, textStyle, W } from '../ui/theme';
+import { COLORS, MIN_TOUCH, textStyle, W } from '../ui/theme';
 
 /** List of the 10 achievements with progress. Rewards are paid automatically on unlock. */
 export class AchievementsScene extends Phaser.Scene {
@@ -13,7 +13,7 @@ export class AchievementsScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(COLORS.bgDeep);
-    new Button(this, 70, 50, 110, 56, t('common.back'), () => this.scene.start('Menu'), { fontSize: 18, name: 'back' });
+    new Button(this, 70, 50, 120, MIN_TOUCH, t('common.back'), () => this.scene.start('Menu'), { fontSize: 18, name: 'back' });
     this.add.text(W / 2, 50, t('ach.title'), textStyle(30, COLORS.text, true)).setOrigin(0.5);
     const stats = statsOf(app.save);
     const done = new Set(app.save.achievements);
@@ -25,7 +25,7 @@ export class AchievementsScene extends Phaser.Scene {
       const prog = Math.min(a.target, a.progress(stats));
       g.fillStyle(got ? 0x2d2870 : COLORS.panel, 1).fillRoundedRect(20, y, W - 40, 72, 14);
       g.lineStyle(2, got ? COLORS.accent : 0x3a3660, got ? 0.9 : 0.6).strokeRoundedRect(20, y, W - 40, 72, 14);
-      this.add.text(48, y + 36, got ? '★' : '☆', textStyle(28, got ? '#ffd166' : '#6f69a8', true)).setOrigin(0.5);
+      this.add.text(48, y + 36, got ? '★' : '☆', textStyle(28, got ? '#ffd166' : COLORS.textFaint, true)).setOrigin(0.5);
       this.add.text(76, y + 22, tk(`ach.${a.id}.name`), textStyle(20, COLORS.text, true)).setOrigin(0, 0.5);
       this.add.text(76, y + 50, tk(`ach.${a.id}.desc`), textStyle(15, COLORS.textDim)).setOrigin(0, 0.5);
       this.add.text(W - 40, y + 22, `✦${a.reward}`, textStyle(18, '#ffd166', true)).setOrigin(1, 0.5);

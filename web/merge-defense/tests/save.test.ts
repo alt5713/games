@@ -85,7 +85,7 @@ describe('save tamper defense', () => {
     const s = defaultSave();
     s.shards = 500;
     s.purchases.removeAds = false;
-    s.settings = { lang: 'en', sound: false, music: false };
+    s.settings = { lang: 'en', sound: false, music: false, colorblind: true, reduceMotion: true };
     const forged = JSON.parse(serialize(s));
     forged.purchases.removeAds = true;
     kv.setItem(SAVE_KEY, JSON.stringify(forged));
@@ -93,7 +93,7 @@ describe('save tamper defense', () => {
     expect(r.status).toBe('tampered');
     expect(r.data.shards).toBe(0);
     expect(r.data.purchases.removeAds).toBe(false);
-    expect(r.data.settings).toEqual({ lang: 'en', sound: false, music: false });
+    expect(r.data.settings).toEqual({ lang: 'en', sound: false, music: false, colorblind: true, reduceMotion: true });
   });
 
   it('a removed checksum counts as tampering, also for forged future versions', () => {
@@ -118,7 +118,7 @@ describe('save tamper defense', () => {
     expect(s.chapters[0]).toEqual({ cleared: false, bestWave: CHAPTERS[0].waves.length });
     expect(s.chapters[1].cleared).toBe(false); // chapter 2 cannot be cleared before chapter 1
     expect(s.chapters[2]).toEqual({ cleared: false, bestWave: 0 });
-    expect(s.settings).toEqual({ lang: null, sound: true, music: false });
+    expect(s.settings).toEqual({ lang: null, sound: true, music: false, colorblind: false, reduceMotion: false });
     expect(s.purchases).toEqual({ removeAds: false, starterPack: true });
     expect(s.stats).toEqual({ runs: 3, wins: 3, kills: 0, merges: 0, maxTier: 0, bossKills: 0, perfectClears: 0 });
     expect(s.adCounter).toBe(100);

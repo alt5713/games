@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { app, persist, resetSave } from '../app';
+import { app, persist } from '../app';
 import { sfx } from '../audio/sfx';
 import { t, tk } from '../core/i18n';
 import { buyMeta, canBuyMeta, META_BY_ID, META_NODES, metaCost, metaLevel } from '../core/meta';
 import { Button, onTap } from '../ui/button';
-import { COLORS, H, textStyle, W } from '../ui/theme';
+import { BTN, COLORS, H, MIN_TOUCH, textStyle, W } from '../ui/theme';
 
 /** Permanent upgrade tree drawn as a constellation. */
 export class MetaScene extends Phaser.Scene {
@@ -16,7 +16,6 @@ export class MetaScene extends Phaser.Scene {
   private descText!: Phaser.GameObjects.Text;
   private infoText!: Phaser.GameObjects.Text;
   private buyBtn!: Button;
-  private resetArmed = false;
 
   constructor() {
     super('Meta');
@@ -24,11 +23,10 @@ export class MetaScene extends Phaser.Scene {
 
   create(): void {
     this.nodes = new Map();
-    this.resetArmed = false;
     this.cameras.main.setBackgroundColor(COLORS.bgDeep);
     const rnd = new Phaser.Math.RandomDataGenerator(['meta']);
     for (let i = 0; i < 80; i++) this.add.image(rnd.between(0, W), rnd.between(0, H), 'twinkle').setAlpha(0.1 + rnd.frac() * 0.4).setScale(0.2 + rnd.frac() * 0.5);
-    new Button(this, 70, 50, 110, 50, t('common.back'), () => this.scene.start('Menu'), { fontSize: 18, name: 'back' });
+    new Button(this, 70, 50, 120, MIN_TOUCH, t('common.back'), () => this.scene.start('Menu'), { fontSize: 18, name: 'back' });
     this.add.text(W / 2, 50, t('meta.title'), textStyle(30, COLORS.text, true)).setOrigin(0.5);
     this.shardsText = this.add.text(W / 2, 120, '', textStyle(24, '#ffd166', true)).setOrigin(0.5);
     this.lines = this.add.graphics();
@@ -51,17 +49,7 @@ export class MetaScene extends Phaser.Scene {
     this.nameText = this.add.text(44, 740, '', textStyle(24, COLORS.text, true));
     this.descText = this.add.text(44, 778, '', textStyle(18, COLORS.textDim));
     this.infoText = this.add.text(44, 812, '', textStyle(16, '#c9c1ff'));
-    this.buyBtn = new Button(this, 400, 840, 190, 60, '', () => this.buy(), { color: 0x6b4dff, fontSize: 20, name: 'buy' });
-    const reset = new Button(this, W / 2, 920, 220, 44, t('settings.reset'), () => {
-      if (!this.resetArmed) {
-        this.resetArmed = true;
-        reset.setText(t('common.ok') + '?');
-        this.infoText.setText(t('settings.resetConfirm'));
-        return;
-      }
-      resetSave();
-      this.scene.restart();
-    }, { fontSize: 14, color: 0x4a2340, name: 'reset' });
+    this.buyBtn = new Button(this, 400, 840, 190, MIN_TOUCH, '', () => this.buy(), { color: BTN.primary, fontSize: 20, name: 'buy' });
     this.refresh();
   }
 
@@ -109,9 +97,7 @@ export class MetaScene extends Phaser.Scene {
     this.descText.setText(tk(`meta.${n.id}.desc`));
     const cost = metaCost(s, n.id);
     const locked = n.requires && metaLevel(s, n.requires) < 1;
-    if (!this.resetArmed) {
-      this.infoText.setText(locked ? t('meta.needs', { name: tk(`meta.${n.requires}.name`) }) : t('meta.level', { n: metaLevel(s, n.id), max: n.maxLevel }));
-    }
+    this.infoText.setText(locked ? t('meta.needs', { name: tk(`meta.${n.requires}.name`) }) : t('meta.level', { n: metaLevel(s, n.id), max: n.maxLevel }));
     this.buyBtn.setText(cost === null ? t('meta.max') : `✦ ${cost}`);
     this.buyBtn.setEnabled(canBuyMeta(s, n.id));
   }
