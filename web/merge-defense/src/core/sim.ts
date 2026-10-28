@@ -76,7 +76,7 @@ export type SimEvent =
   | { type: 'shoot'; unitId: number; projId: number }
   | { type: 'hit'; enemyId: number; x: number; y: number; damage: number; crit: boolean; unitType: UnitType }
   | { type: 'chain'; fromX: number; fromY: number; toX: number; toY: number }
-  | { type: 'kill'; enemyId: number; x: number; y: number; gold: number; boss: boolean }
+  | { type: 'kill'; enemyId: number; def: EnemyId; x: number; y: number; gold: number; boss: boolean }
   | { type: 'bossAbility'; enemyId: number; kind: string }
   | { type: 'cards'; offers: string[] }
   | { type: 'cardPicked'; id: string }
@@ -136,6 +136,7 @@ export class GameSim {
   doubleBonusUses = 0;
   /** Speed multiplier of the active haste (set by the boss that cast it). */
   private hasteFactor = 1;
+  private pendingSpawns: { def: EnemyId; dist: number }[] = [];
   private schedule: SpawnEvent[] = [];
   private nextSpawn = 0;
   private nextId = 1;
@@ -420,6 +421,7 @@ export class GameSim {
       if (d <= stepLen + 0.1) {
         p.alive = false;
         this.resolveHit(p, t);
+        this.flushPendingSpawns();
       } else {
         p.x += (dx / d) * stepLen;
         p.y += (dy / d) * stepLen;
@@ -471,6 +473,13 @@ export class GameSim {
     }
   }
 
+  private flushPendingSpawns(): void {
+    if (this.pendingSpawns.length === 0) return;
+    const hpMul = this.waves[Math.min(this.waveIndex, this.waves.length - 1)].hpMul;
+    for (const s of this.pendingSpawns) this.spawnEnemy(s.def, hpMul, s.dist);
+    this.pendingSpawns = [];
+  }
+
   private damageEnemy(e: Enemy, raw: number, p: Projectile, critMult: number): void {
     if (!e.alive) return;
     const def = ENEMIES[e.def];
@@ -488,11 +497,10 @@ export class GameSim {
       if (def.boss) this.stats.bossKills++;
       const gold = Math.round(def.gold * this.mods.killGold * (1 + KILL_GOLD_WAVE_GROWTH * this.waveIndex));
       this.addGold(gold);
-      this.events.push({ type: 'kill', enemyId: e.id, x: e.x, y: e.y, gold, boss: !!def.boss });
-      if (def.onDeath) {
-        const hpMul = this.waves[Math.min(this.waveIndex, this.waves.length - 1)].hpMul;
-        for (let i = 0; i < def.onDeath.count; i++) this.spawnEnemy(def.onDeath.spawn, hpMul, Math.max(0, e.dist - 0.25 * i));
-      }
+      this.events.push({ type: 'kill', enemyId: e.id, def: e.def, x: e.x, y: e.y, gold, boss: !!def.boss });
+      // Split children appear after the current hit resolves, so the splash/chain that
+      // killed the parent cannot also damage them on the frame they spawn.
+      if (def.onDeath) for (let i = 0; i < def.onDeath.count; i++) this.pendingSpawns.push({ def: def.onDeath.spawn, dist: Math.max(0, e.dist - 0.25 * i) });
     }
   }
 

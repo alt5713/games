@@ -107,7 +107,6 @@ export class GameScene extends Phaser.Scene {
     this.drag = new DragTracker();
     this.infoUnit = null;
     this.infoTimer = 0;
-    this.enemyViewDefs = new Map();
   }
 
   /** Builds the run simulation with permanent (meta) upgrades applied. */
@@ -301,6 +300,8 @@ export class GameScene extends Phaser.Scene {
   private setupInput(): void {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.overlay || this.ended || this.sim.over || this.drag.active) return;
+      // taps on the tutorial bubble (e.g. Skip) must not also grab a unit underneath
+      if (this.tutorialUI && p.y >= this.tutorialUI.y + 150 && p.y <= this.tutorialUI.y + 278) return;
       const u = this.sim.unitAt(pxToCell(p.x, p.y));
       const view = u && this.unitViews.get(u.id);
       if (!u || !view) return;
@@ -615,7 +616,7 @@ export class GameScene extends Phaser.Scene {
       }
       case 'kill': {
         const p = this.toPx(ev.x, ev.y);
-        const def = ENEMIES[this.enemyDefOf(ev.enemyId) ?? 'buzz'];
+        const def = ENEMIES[ev.def];
         this.burst.setParticleTint(def.color);
         this.burst.explode(ev.boss ? 60 : 10, p.x, p.y);
         this.floatText(p.x, p.y, `+${ev.gold}`, '#ffd166', 18);
@@ -657,12 +658,6 @@ export class GameScene extends Phaser.Scene {
       default:
         break;
     }
-  }
-
-  private enemyViewDefs = new Map<number, string>();
-
-  private enemyDefOf(id: number): keyof typeof ENEMIES | undefined {
-    return this.enemyViewDefs.get(id) as keyof typeof ENEMIES | undefined;
   }
 
   private banner(text: string): void {
@@ -755,7 +750,6 @@ export class GameScene extends Phaser.Scene {
       if (!img) {
         img = this.add.image(0, 0, `enemy_${e.def}`).setDepth(20);
         this.enemyViews.set(e.id, img);
-        this.enemyViewDefs.set(e.id, e.def);
       }
       const p = this.toPx(e.x, e.y);
       img.setPosition(p.x, p.y);
@@ -781,7 +775,6 @@ export class GameScene extends Phaser.Scene {
       if (!live.has(id)) {
         img.destroy();
         this.enemyViews.delete(id);
-        this.enemyViewDefs.delete(id);
       }
     }
 

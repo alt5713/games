@@ -118,7 +118,8 @@ export const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
   // v3 -> v4: retention features. Players who already finished a run skip the tutorial.
   3: (raw) => {
     const s = raw as unknown as SaveV3;
-    const played = num(s.stats?.runs, 0) > 0;
+    // v1 saves carry no run count, so any recorded progress also counts as "has played".
+    const played = num(s.stats?.runs, 0) > 0 || (Array.isArray(s.chapters) && s.chapters.some((c) => c?.cleared || num(c?.bestWave, 0) > 0));
     return { ...raw, version: 4, tutorialDone: played, daily: defaultDaily(), achievements: [] } as unknown as AnySave;
   },
 };
@@ -301,8 +302,8 @@ export function loadSaveDetailed(store: KV | undefined): LoadResult {
   }
   const main = parse(mainText);
   if (main.kind === 'ok') return main.result;
-  if (main.kind === 'missing') return { data: defaultSave(), status: 'new' };
   const backup = parse(backupText);
+  if (main.kind === 'missing') return backup.kind === 'ok' ? { data: backup.result.data, status: 'restoredBackup' } : { data: defaultSave(), status: 'new' };
   if (backup.kind === 'ok') return { data: backup.result.data, status: 'restoredBackup' };
   const fresh = defaultSave();
   const settings = salvageSettings(mainText);

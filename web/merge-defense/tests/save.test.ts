@@ -200,13 +200,13 @@ describe('save version migration', () => {
   });
 
   it('migrates v3 (signed, pre-retention) saves to v4', () => {
-    const v3: SaveV3 = { ...v2Sample(), version: 3, stats: { runs: 0, wins: 0, kills: 0 } };
+    const v3: SaveV3 = { ...v2Sample(), version: 3, stats: { runs: 0, wins: 0, kills: 0 }, chapters: [0, 1, 2].map(() => ({ cleared: false, bestWave: 0 })) };
     const kv = new MemoryKV();
     kv.setItem(SAVE_KEY, JSON.stringify({ ...v3, sum: checksum(v3 as never) }));
     const r = loadSaveDetailed(kv);
     expect(r.status).toBe('migrated');
     expect(r.data.version).toBe(4);
-    expect(r.data.tutorialDone).toBe(false); // never finished a run -> show tutorial
+    expect(r.data.tutorialDone).toBe(false); // no runs, no progress -> show tutorial
     expect(r.data.daily).toEqual(defaultDaily());
     expect(r.data.achievements).toEqual([]);
     expect(r.data.stats).toEqual({ runs: 0, wins: 0, kills: 0, merges: 0, maxTier: 0, bossKills: 0, perfectClears: 0 });
