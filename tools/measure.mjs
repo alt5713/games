@@ -66,7 +66,7 @@ const st = page => page.evaluate(() => {
 // ---- 1) Load time (3 cold loads, median) + bytes + console ----
 const loads = [];
 let first;
-for (let i = 0; i < 3; i++) {
+for (let i = 0; i < 5; i++) {
   const s = await newPage();
   const t0 = Date.now();
   await s.page.goto(URL0, { waitUntil: 'load' });
@@ -75,8 +75,8 @@ for (let i = 0; i < 3; i++) {
   loads.push({ ...nav, readyWall: Date.now() - t0 });
   if (i === 0) first = s; else await s.ctx.close();
 }
-const med = k => loads.map(l => l[k]).sort((a, b) => a - b)[1];
-result.load = { runs: loads, medianLoadEventMs: med('load'), medianDclMs: med('dcl'), medianGameReadyWallMs: med('readyWall') };
+const med = k => loads.map(l => l[k]).sort((a, b) => a - b)[2];
+result.load = { coldLoads: 5, runs: loads, medianLoadEventMs: med('load'), medianDclMs: med('dcl'), medianGameReadyWallMs: med('readyWall') };
 
 // ---- 2) 30s scripted play (desktop) ----
 const { page, log } = first;
@@ -117,7 +117,7 @@ await wait(1000);
 let s = await st(page);
 bugs.staleGameOverModal = { modalShownWhileAlive: s.modal !== 'none' && !s.over };
 // B) walking backwards past generated lanes
-await page.evaluate(() => window.gameInstance.resetGame(false));
+await page.evaluate(() => { const g = window.gameInstance; g.resetGame(false); for (const l of g.lanes.values()) if (l.index <= 0) l.trees = []; });
 await wait(200);
 for (let i = 0; i < 8; i++) { await page.keyboard.press('ArrowDown'); await wait(230); }
 s = await st(page);
@@ -148,11 +148,20 @@ await m.page.waitForFunction(() => window.gameInstance);
 await wait(600);
 await m.page.screenshot({ path: `${shotsDir}/${label}-4-mobile.png` });
 const dpadVisible = await m.page.evaluate(() => { const e = document.getElementById('mobile-controls'); return !!e && getComputedStyle(e).display !== 'none'; });
-const z0 = (await st(m.page)).z;
-await m.page.touchscreen.tap(195, 330); // tap on the playfield (upper middle)
+// count move() calls so a tree blocking lane 1 does not hide whether a tap is handled
+await m.page.evaluate(() => { const g = window.gameInstance; g.__moves = 0; const orig = g.move.bind(g); g.move = (...a) => { g.__moves++; return orig(...a); }; });
+await m.page.touchscreen.tap(195, 380); // tap on the playfield
 await wait(400);
-const z1 = (await st(m.page)).z;
-result.mobile = { dpadVisible, tapOnPlayfieldMovesForward: z1 > z0, mobileConsole: m.log.console, mobilePageErrors: m.log.pageErrors };
+const tapMoves = await m.page.evaluate(() => window.gameInstance.__moves);
+const overlaps = vp => m.page.evaluate(() => {
+  const sel = ['.score-badge', '#theme-badge', '.stage-badge', '.highscore-badge', '.char-dock', '#mobile-controls'];
+  const R = sel.map(s => { const e = document.querySelector(s); const r = e.getBoundingClientRect(); return { s, x: r.left, y: r.top, r: r.right, b: r.bottom }; });
+  const out = [];
+  for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const a = R[i], b = R[j]; if (a.x < b.r && b.x < a.r && a.y < b.b && b.y < a.b) out.push(a.s + ' x ' + b.s); }
+  const off = R.filter(a => a.x < 0 || a.y < 0 || a.r > innerWidth + 0.5 || a.b > innerHeight + 0.5).map(a => a.s);
+  return { overlappingPairs: out, offScreen: off };
+});
+result.mobile = { viewport: '390x844', dpadVisible, tapCallsMove: tapMoves > 0, layout: await overlaps(), mobileConsole: m.log.console, mobilePageErrors: m.log.pageErrors };
 await m.ctx.close();
 
 await browser.close();

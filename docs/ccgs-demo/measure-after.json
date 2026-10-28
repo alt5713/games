@@ -1,0 +1,136 @@
+{
+  "label": "after",
+  "date": "2026-10-28T00:35:21.430Z",
+  "url": "local static server",
+  "notes": [],
+  "load": {
+    "coldLoads": 5,
+    "runs": [
+      {
+        "dcl": 114,
+        "load": 378,
+        "readyWall": 742
+      },
+      {
+        "dcl": 367,
+        "load": 368,
+        "readyWall": 1513
+      },
+      {
+        "dcl": 430,
+        "load": 1018,
+        "readyWall": 1673
+      },
+      {
+        "dcl": 293,
+        "load": 294,
+        "readyWall": 1383
+      },
+      {
+        "dcl": 376,
+        "load": 909,
+        "readyWall": 1598
+      }
+    ],
+    "medianLoadEventMs": 378,
+    "medianDclMs": 367,
+    "medianGameReadyWallMs": 1513
+  },
+  "play30s": {
+    "keyPresses": 44,
+    "deaths": 6,
+    "deathLog": [
+      {
+        "atMs": 3676,
+        "score": 2,
+        "reason": "달리는 차에 부딪혔습니다!"
+      },
+      {
+        "atMs": 13003,
+        "score": 9,
+        "reason": "강물에 빠져 익사했습니다!"
+      },
+      {
+        "atMs": 16759,
+        "score": 3,
+        "reason": "강물에 빠져 익사했습니다!"
+      },
+      {
+        "atMs": 19244,
+        "score": 2,
+        "reason": "강물에 빠져 익사했습니다!"
+      },
+      {
+        "atMs": 26300,
+        "score": 8,
+        "reason": "달리는 차에 부딪혔습니다!"
+      },
+      {
+        "atMs": 29011,
+        "score": 2,
+        "reason": "강물에 빠져 익사했습니다!"
+      }
+    ],
+    "maxScore": 9,
+    "geometriesAtEnd": 236
+  },
+  "bugs": {
+    "staleGameOverModal": {
+      "modalShownWhileAlive": false
+    },
+    "walkIntoVoid": {
+      "z": -3,
+      "laneExistsUnderPlayer": true,
+      "alive": true
+    },
+    "themeKeyWipesRun": {
+      "scoreAfterT": 20,
+      "bestSaved": "0",
+      "lostRun": false
+    },
+    "geometryLeak": {
+      "geometriesBefore": 228,
+      "geometriesAfter20Restarts": 231,
+      "leaked": false
+    }
+  },
+  "console": [
+    "[warning] [.WebGL-0x9ac00193e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x9ac00193e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x9ac00193e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x9ac00193e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ],
+  "pageErrors": [],
+  "failedRequests": [],
+  "bytes": {
+    "local": 116319,
+    "external": 0,
+    "three": 603445
+  },
+  "files": [
+    "200 4482 /",
+    "200 11198 /css/style.css",
+    "200 547 /js/config.js",
+    "200 9905 /js/logic.js",
+    "200 2650 /js/constants.js",
+    "200 6938 /js/lane.js",
+    "200 18074 /js/models.js",
+    "200 1864 /js/ads.js",
+    "200 6814 /js/sound.js",
+    "200 128 /js/main.js",
+    "200 38123 /js/game.js",
+    "200 603445 /vendor/three.min.js",
+    "200 15596 /fonts/fredoka-one.woff2"
+  ],
+  "mobile": {
+    "viewport": "390x844",
+    "dpadVisible": true,
+    "tapCallsMove": true,
+    "layout": {
+      "overlappingPairs": [],
+      "offScreen": []
+    },
+    "mobileConsole": [],
+    "mobilePageErrors": []
+  }
+}
