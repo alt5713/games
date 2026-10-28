@@ -39,7 +39,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   orbit: {
     id: 'orbit', nameKey: 'weapon.orbit.name', descKey: 'weapon.orbit.desc', usesAmount: true,
     // area = 궤도 반경, speed = 회전 속도(rad/s)
-    levels: [L(8, 0.45, 2, 70, 3), L(10, 0.45, 3, 75, 3.2), L(12, 0.42, 3, 82, 3.4), L(14, 0.4, 4, 88, 3.6), L(17, 0.38, 5, 96, 4)],
+    levels: [L(11, 0.45, 2, 70, 3), L(13, 0.45, 3, 75, 3.2), L(16, 0.42, 3, 82, 3.4), L(19, 0.4, 4, 88, 3.6), L(23, 0.38, 5, 96, 4)],
   },
   ring: {
     id: 'ring', nameKey: 'weapon.ring.name', descKey: 'weapon.ring.desc', usesAmount: false,
@@ -64,7 +64,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   aura: {
     id: 'aura', nameKey: 'weapon.aura.name', descKey: 'weapon.aura.desc', usesAmount: false,
     // cooldown = 피해 간격, area = 반경
-    levels: [L(5, 0.5, 1, 55, 0), L(6, 0.48, 1, 62, 0), L(8, 0.45, 1, 70, 0), L(10, 0.42, 1, 78, 0), L(13, 0.4, 1, 88, 0)],
+    levels: [L(7, 0.5, 1, 55, 0), L(9, 0.48, 1, 62, 0), L(11, 0.45, 1, 70, 0), L(14, 0.42, 1, 78, 0), L(18, 0.4, 1, 88, 0)],
   },
   spark: {
     id: 'spark', nameKey: 'weapon.spark.name', descKey: 'weapon.spark.desc', usesAmount: true,

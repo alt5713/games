@@ -48,5 +48,5 @@ export function baseStats(): PlayerStats {
 /** 레벨 L → L+1 에 필요한 경험치 */
 export function xpToNext(level: number): number {
   const l = level - 1;
-  return Math.round(4 + 4 * l + 0.4 * l * l);
+  return Math.round(5 + 3.5 * l + 0.25 * l * l);
 }
