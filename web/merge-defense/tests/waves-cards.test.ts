@@ -4,7 +4,7 @@ import { CHAPTERS } from '../src/core/chapters';
 import { ENEMIES } from '../src/core/enemies';
 import { defaultMods } from '../src/core/mods';
 import { Rng } from '../src/core/rng';
-import { GameSim, MAX_DOUBLE_BONUS, TICK_RATE } from '../src/core/sim';
+import { GameSim, MAX_DOUBLE_BONUS, REVIVE_SHOCK_BOSS, TICK_RATE } from '../src/core/sim';
 import { spawnSchedule, WAVES } from '../src/core/waves';
 
 describe('wave data', () => {
@@ -165,7 +165,7 @@ describe('roguelite flow in sim', () => {
     expect(boss.alive).toBe(true);
     expect(s.enemies).toContain(boss);
     expect(boss.dist).toBeLessThan(ch.layout.length - 2);
-    expect(boss.hp).toBeCloseTo(boss.maxHp * 0.75);
+    expect(boss.hp).toBeCloseTo(boss.maxHp * (1 - REVIVE_SHOCK_BOSS));
   });
 
   it('boss abilities fire', () => {

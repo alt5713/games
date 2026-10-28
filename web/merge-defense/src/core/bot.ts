@@ -1,7 +1,8 @@
 import { CARD_BY_ID } from './cards';
 import type { ChapterDef } from './chapters';
 import { cellKey, type Cell } from './grid';
-import { metaEffects } from './meta';
+import { buyMeta, canBuyMeta, META_NODES, metaCost, metaEffects, recordRun, runShards } from './meta';
+import { PREP_FIRST, PREP_NEXT } from './clock';
 import { Rng } from './rng';
 import { defaultSave, type SaveData } from './save';
 import { GameSim, TICK_RATE } from './sim';
@@ -31,6 +32,10 @@ export interface BotRunResult {
   kills: number;
   livesLeft: number;
   revived: boolean;
+  /** Sim seconds at which each wave was cleared. */
+  waveTimes: number[];
+  shards: number;
+  cardsPicked: number;
 }
 
 const CARD_PRIORITY = [
@@ -49,6 +54,8 @@ export function runBot(o: BotRunOptions): BotRunResult {
   const coverage = slotCoverage(sim);
   const think = o.thinkEvery ?? (o.skill === 'expert' ? 15 : 45);
   let revived = false;
+  let cardsPicked = 0;
+  const waveTimes: number[] = [];
   const maxTicks = TICK_RATE * 60 * 30;
 
   while (!sim.over || (o.useRevive && sim.phase === 'lost' && !revived)) {
@@ -61,7 +68,7 @@ export function runBot(o: BotRunOptions): BotRunResult {
     }
     if (sim.phase === 'cardPick') {
       if (o.useDoubleBonus && sim.waveIndex >= 4) sim.doubleWaveBonus();
-      sim.chooseCard(pickCard(sim, o.skill, brain));
+      if (sim.chooseCard(pickCard(sim, o.skill, brain))) cardsPicked++;
       continue;
     }
     if (sim.phase === 'prep') {
@@ -69,13 +76,100 @@ export function runBot(o: BotRunOptions): BotRunResult {
       sim.startWave();
     }
     if (sim.tick % think === 0) act(sim, o.skill, brain, coverage);
+    const before = sim.waveIndex;
     sim.step();
+    if (sim.waveIndex > before) waveTimes.push(sim.time);
     if (sim.tick > maxTicks) break;
   }
   return {
     win: sim.phase === 'won', wavesCleared: sim.waveIndex, seconds: Math.round(sim.time), maxTier: sim.stats.maxTier,
-    kills: sim.stats.kills, livesLeft: sim.lives, revived,
+    kills: sim.stats.kills, livesLeft: sim.lives, revived, waveTimes, cardsPicked,
+    shards: runShards(o.chapter.index, sim.waveIndex, sim.phase === 'won', o.chapter.clearShards, sim.phase === 'won' && !save.chapters[o.chapter.index]?.cleared),
   };
+}
+
+// ---------------------------------------------------------------- first-session model
+
+/** Real-time overheads a human adds on top of simulated combat time (seconds). */
+export const HUMAN_TIME = {
+  /** Fraction of each prep countdown a player waits before starting the wave. */
+  prepWait: { expert: 0.4, casual: 0.9 } as Record<BotSkill, number>,
+  cardPick: 4,
+  /** Menu + result screens between runs. */
+  betweenRuns: 12,
+};
+
+export interface SessionSample {
+  minute: number;
+  runs: number;
+  wins: number;
+  chapter: number;
+  wavesCleared: number;
+  shards: number;
+  metaLevels: number;
+}
+
+/**
+ * Model a new player's first minutes: play the highest unlocked chapter again
+ * and again, spend shards on the cheapest available upgrade after each run.
+ * Samples cumulative progress once per real-time minute.
+ */
+export function runSession(o: { skill: BotSkill; seed: number; minutes: number; chapters: ChapterDef[] }): SessionSample[] {
+  const save = defaultSave();
+  const samples: SessionSample[] = [];
+  let clock = 0;
+  let runs = 0;
+  let wins = 0;
+  let waves = 0;
+  let metaLevels = 0;
+  const end = o.minutes * 60;
+  const sample = (upTo: number, partial: { chapter: number; waves: number }) => {
+    while (samples.length < o.minutes && (samples.length + 1) * 60 <= upTo) {
+      samples.push({ minute: samples.length + 1, runs, wins, chapter: partial.chapter + 1, wavesCleared: waves + partial.waves, shards: save.shards, metaLevels });
+    }
+  };
+  for (let r = 0; clock < end && r < 50; r++) {
+    let chapter = 0;
+    while (chapter + 1 < o.chapters.length && save.chapters[chapter]?.cleared) chapter++;
+    const ch = o.chapters[chapter];
+    const res = runBot({ chapter: ch, seed: o.seed + r * 104729, skill: o.skill, save });
+    // convert sim time to real time wave by wave
+    const prep = (i: number) => (i === 0 ? PREP_FIRST : PREP_NEXT) * HUMAN_TIME.prepWait[o.skill];
+    let t = clock;
+    let prevSim = 0;
+    res.waveTimes.forEach((wt, i) => {
+      t += prep(i) + (wt - prevSim) + (i < res.waveTimes.length - 1 || !res.win ? HUMAN_TIME.cardPick : 0);
+      prevSim = wt;
+      sample(t, { chapter, waves: i + 1 });
+    });
+    t += Math.max(0, res.seconds - prevSim) + HUMAN_TIME.betweenRuns;
+    runs++;
+    if (res.win) wins++;
+    waves += res.wavesCleared;
+    recordRun(save, { chapter, wavesCleared: res.wavesCleared, win: res.win, kills: res.kills, clearShards: ch.clearShards });
+    metaLevels += buyCheapest(save);
+    clock = t;
+    sample(clock, { chapter, waves: 0 });
+  }
+  return samples;
+}
+
+/** Spend shards on the cheapest purchasable upgrade until nothing is affordable. Returns levels bought. */
+export function buyCheapest(save: SaveData): number {
+  let bought = 0;
+  for (;;) {
+    let best: string | null = null;
+    let bestCost = Infinity;
+    for (const n of META_NODES) {
+      const c = metaCost(save, n.id);
+      if (c !== null && c < bestCost && canBuyMeta(save, n.id)) {
+        best = n.id;
+        bestCost = c;
+      }
+    }
+    if (!best || !buyMeta(save, best)) return bought;
+    bought++;
+  }
 }
 
 /** How many path cells each slot can reach with a typical range. */

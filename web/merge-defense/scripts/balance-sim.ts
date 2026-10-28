@@ -3,7 +3,7 @@
  * profiles and report clear rates. Usage: npm run balance [-- --runs 40]
  */
 import { writeFileSync } from 'node:fs';
-import { runBot, type BotSkill } from '../src/core/bot';
+import { HUMAN_TIME, runBot, runSession, type BotSkill, type SessionSample } from '../src/core/bot';
 import { CHAPTERS } from '../src/core/chapters';
 import { META_NODES } from '../src/core/meta';
 import { defaultSave, type SaveData } from '../src/core/save';
@@ -67,6 +67,23 @@ for (const ch of CHAPTERS) {
   }
 }
 
+// ---- first 10 minutes of a brand-new player (averaged over seeds)
+const SESSION_SEEDS = 20;
+const curve: Record<BotSkill, SessionSample[]> = { expert: [], casual: [] };
+for (const skill of ['expert', 'casual'] as BotSkill[]) {
+  const all = Array.from({ length: SESSION_SEEDS }, (_, i) => runSession({ skill, seed: 77 + i * 31, minutes: 10, chapters: CHAPTERS }));
+  for (let m = 0; m < 10; m++) {
+    const avg = (f: (x: SessionSample) => number) => all.reduce((a, s) => a + f(s[m]), 0) / all.length;
+    curve[skill].push({ minute: m + 1, runs: avg((x) => x.runs), wins: avg((x) => x.wins), chapter: avg((x) => x.chapter), wavesCleared: avg((x) => x.wavesCleared), shards: avg((x) => x.shards), metaLevels: avg((x) => x.metaLevels) });
+  }
+}
+
+const summary = CHAPTERS.map((ch) => {
+  const pick = (skill: BotSkill, meta: MetaProfile, ads: AdUse = 'none') => rows.find((r) => r.chapter === ch.id && r.skill === skill && r.meta === meta && r.ads === ads)!;
+  const pct = (r: Row) => `${(r.clear * 100).toFixed(0)}%`;
+  return `| ${ch.index + 1} ${ch.id} | ${pct(pick('expert', 'none'))} | ${pct(pick('casual', 'none'))} | ${pct(pick('expert', 'low'))} | ${pct(pick('casual', 'low'))} | ${pct(pick('casual', 'mid'))} | ${pct(pick('casual', 'none', 'revive'))} | ${pct(pick('casual', 'none', 'both'))} | ${pick('casual', 'none').avgMin.toFixed(1)} |`;
+});
+
 const md = [
   `# Balance simulation report`,
   ``,
@@ -77,11 +94,30 @@ const md = [
   `- **meta** (permanent upgrades; shard cost): none = new player (0), low = 1 level in every node (${profileCost('low')}), mid = half of every node (${profileCost('mid')}), max = everything (${profileCost('max')}).`,
   `- **ads**: rewarded ads used — revive (1/run), double (wave bonus x2, up to 3/run), both.`,
   ``,
+  `## Summary (clear rate)`,
+  ``,
+  `| Chapter | expert / no meta | casual / no meta | expert / low | casual / low | casual / mid | casual + revive ad | casual + both ads | casual run (min, sim) |`,
+  `|---|---|---|---|---|---|---|---|---|`,
+  ...summary,
+  ``,
+  `## First 10 minutes of a new player (avg of ${SESSION_SEEDS} seeds)`,
+  ``,
+  `Real time = simulated combat + waiting part of each prep countdown (expert ${HUMAN_TIME.prepWait.expert * 100}%, casual ${HUMAN_TIME.prepWait.casual * 100}%) + ${HUMAN_TIME.cardPick}s per card pick + ${HUMAN_TIME.betweenRuns}s between runs. After each run the bot buys the cheapest upgrade it can afford. Shards = unspent balance.`,
+  ``,
+  `| Minute | expert: chapter | expert: waves cleared (total) | expert: runs finished | expert: upgrades bought | casual: chapter | casual: waves cleared (total) | casual: runs finished | casual: upgrades bought |`,
+  `|---|---|---|---|---|---|---|---|---|`,
+  ...curve.expert.map((e, i) => {
+    const c = curve.casual[i];
+    return `| ${e.minute} | ${e.chapter.toFixed(1)} | ${e.wavesCleared.toFixed(1)} | ${e.runs.toFixed(1)} | ${e.metaLevels.toFixed(1)} | ${c.chapter.toFixed(1)} | ${c.wavesCleared.toFixed(1)} | ${c.runs.toFixed(1)} | ${c.metaLevels.toFixed(1)} |`;
+  }),
+  ``,
+  `## All rows`,
+  ``,
   `| Chapter | Bot | Meta | Rewarded ads | Clear rate | Avg waves cleared | Avg run (min, sim time) | Avg best tier |`,
   `|---|---|---|---|---|---|---|---|`,
   ...rows.map((r) => `| ${r.chapter} | ${r.skill} | ${r.meta} | ${r.ads} | ${(r.clear * 100).toFixed(0)}% | ${r.avgWave.toFixed(1)} | ${r.avgMin.toFixed(1)} | ${r.avgTier.toFixed(1)} |`),
   ``,
 ].join('\n');
 writeFileSync('docs/balance-report.md', md);
-writeFileSync('docs/balance-report.json', JSON.stringify({ runs: RUNS, rows }, null, 2));
+writeFileSync('docs/balance-report.json', JSON.stringify({ runs: RUNS, rows, firstTenMinutes: curve }, null, 2));
 console.info('\nwrote docs/balance-report.md');

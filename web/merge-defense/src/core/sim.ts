@@ -17,6 +17,8 @@ export const REVIVE_LIVES = 10;
 export const REVIVE_PUSHBACK = 4;
 /** Revive shockwave: fraction of max HP removed from every enemy on the board. */
 export const REVIVE_SHOCK = 0.25;
+/** Bosses take a smaller shock so a revive ad does not decide boss fights on its own (balance phase 4). */
+export const REVIVE_SHOCK_BOSS = 0.08;
 /** Rewarded "double wave bonus" uses per run (limits ad fatigue and ad dependence). */
 export const MAX_DOUBLE_BONUS = 3;
 
@@ -541,7 +543,7 @@ export class GameSim {
     this.lives = Math.max(1, Math.min(this.maxLives, REVIVE_LIVES));
     for (const e of this.enemies) {
       e.dist = Math.max(0, e.dist - REVIVE_PUSHBACK);
-      e.hp = Math.max(1, e.hp - e.maxHp * REVIVE_SHOCK);
+      e.hp = Math.max(1, e.hp - e.maxHp * (ENEMIES[e.def].boss ? REVIVE_SHOCK_BOSS : REVIVE_SHOCK));
     }
     this.phase = 'wave';
     this.events.push({ type: 'revive' });
