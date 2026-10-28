@@ -4,3 +4,6 @@ declare const console: {
   warn(...args: unknown[]): void;
   error(...args: unknown[]): void;
 };
+
+/** True only in dev builds (`npm run build:dev`) and tests; release builds compile it to false. */
+declare const __DEV__: boolean;

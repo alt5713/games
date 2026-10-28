@@ -38,3 +38,20 @@ describe(".mcaddon build", () => {
     expect(names.filter((n) => /\.(ts|mjs|map)$|node_modules|tests\//.test(n))).toEqual([]);
   });
 });
+
+describe("debug commands", () => {
+  const script = (file: string) =>
+    new TextDecoder().decode(
+      unzipSync(readFileSync(new URL(`dist/${file}`, root)))["star_vacuum_BP/scripts/main.js"],
+    );
+
+  it("are compiled out of the release build", () => {
+    execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+    expect(script("star-vacuum.mcaddon")).not.toContain("starroad:debug");
+  });
+
+  it("are present in the dev build", () => {
+    execFileSync("node", ["scripts/build.mjs", "--dev"], { cwd: root });
+    expect(script("star-vacuum-dev.mcaddon")).toContain("starroad:debug");
+  });
+});

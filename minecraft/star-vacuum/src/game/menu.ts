@@ -11,7 +11,7 @@ import {
   type ShardCounts,
   type UpgradeKind,
 } from "../core/upgrades";
-import { countItem, giveItems, inventoryFree, takeItem } from "./inventory";
+import { countItem, giveItems, inventoryFree, maxStackOf, takeItem } from "./inventory";
 import { effectiveCapacity, load, saveBackpack, saveUpgrades } from "./store";
 
 const t = (key: string, ...params: (string | number)[]): RawMessage => ({
@@ -47,7 +47,7 @@ export async function openMainMenu(player: Player): Promise<void> {
     .button(t("starroad.menu.upgrade"), "textures/items/star_vacuum");
   for (const e of extraEntries) form.button(e.label, e.icon);
   const res = await form.show(player);
-  if (res.canceled || res.selection === undefined) return;
+  if (res.canceled || res.selection === undefined || !player.isValid) return;
   if (res.selection === 0) return openWithdraw(player);
   if (res.selection === 1) return openUpgrades(player);
   await extraEntries[res.selection - 2]?.open(player);
@@ -64,7 +64,7 @@ async function openWithdraw(player: Player): Promise<void> {
     .body(t("starroad.withdraw.body"));
   for (const [id, n] of list) form.button(`${prettyItemName(id)} x${n}`);
   const res = await form.show(player);
-  if (res.canceled || res.selection === undefined) return;
+  if (res.canceled || res.selection === undefined || !player.isValid) return;
   const picked = list[res.selection];
   if (picked) await openWithdrawAmount(player, picked[0]);
 }
@@ -78,19 +78,33 @@ async function openWithdrawAmount(player: Player, typeId: string): Promise<void>
   for (const n of options)
     form.button(n === have ? t("starroad.withdraw.all", n) : t("starroad.withdraw.some", n));
   const res = await form.show(player);
-  if (res.canceled || res.selection === undefined) return;
-  const want = options[res.selection] ?? 0;
-  // Only hand out what fits; the rest stays safely in the backpack.
+  if (res.canceled || res.selection === undefined || !player.isValid) return;
+  withdraw(player, typeId, options[res.selection] ?? 0);
+}
+
+/**
+ * Moves items from the backpack to the inventory. Re-reads the backpack (it may
+ * have changed while the form was open) and only hands out what fits, so the
+ * rest stays safely stored. The backpack is saved before items are given: if
+ * giving fails half-way the leftovers are dropped at the player's feet, never duplicated.
+ */
+export function withdraw(player: Player, typeId: string, want: number): number {
+  if (maxStackOf(typeId) === 0) {
+    player.sendMessage(t("starroad.withdraw.unknown_item"));
+    return 0;
+  }
   const amount = Math.min(want, inventoryFree(player, typeId));
   if (amount <= 0) {
     player.sendMessage(t("starroad.withdraw.inventory_full"));
-    return;
+    return 0;
   }
   const { backpack, removed } = remove(load(player).backpack, typeId, amount);
+  if (removed === 0) return 0;
   saveBackpack(player, backpack);
   giveItems(player, typeId, removed);
   player.playSound("random.pop");
   player.sendMessage(t("starroad.withdraw.done", removed, prettyItemName(typeId)));
+  return removed;
 }
 
 function costText(level: number): RawMessage {
@@ -121,11 +135,11 @@ async function openUpgrades(player: Player): Promise<void> {
       ],
     });
   const res = await form.show(player);
-  if (res.canceled || res.selection === undefined) return;
+  if (res.canceled || res.selection === undefined || !player.isValid) return;
   buyUpgrade(player, res.selection === 0 ? "range" : "capacity");
 }
 
-function buyUpgrade(player: Player, kind: UpgradeKind): void {
+export function buyUpgrade(player: Player, kind: UpgradeKind): void {
   const upgrades = load(player).upgrades;
   const cost = upgradeCost(upgrades[kind]);
   if (!cost) {
@@ -142,7 +156,22 @@ function buyUpgrade(player: Player, kind: UpgradeKind): void {
     player.playSound("note.bass");
     return;
   }
-  for (const [id, n] of Object.entries(plan)) takeItem(player, shardItemId(id as ShardId), n ?? 0);
+  // Take the shards, verified by recounting; if anything comes up short,
+  // give back what was taken and charge nothing.
+  const taken: [ShardId, number][] = [];
+  let short = false;
+  for (const [id, n] of Object.entries(plan) as [ShardId, number][]) {
+    const before = countItem(player, shardItemId(id));
+    takeItem(player, shardItemId(id), n);
+    const got = before - countItem(player, shardItemId(id));
+    taken.push([id, got]);
+    if (got !== n) short = true;
+  }
+  if (short) {
+    for (const [id, got] of taken) if (got > 0) giveItems(player, shardItemId(id), got);
+    player.sendMessage(t("starroad.upgrade.not_enough"));
+    return;
+  }
   const next = applyUpgrade(upgrades, kind);
   saveUpgrades(player, next);
   player.playSound("random.levelup");

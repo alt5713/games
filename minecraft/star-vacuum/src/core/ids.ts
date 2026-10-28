@@ -20,4 +20,6 @@ export const PROP = {
   backpack: `${NS}:backpack`,
   upgrades: `${NS}:upgrades`,
   codex: `${NS}:codex`,
+  /** Raw copy of a damaged/foreign backpack save, kept before it is overwritten. */
+  backpackBackup: `${NS}:backpack_backup`,
 } as const;

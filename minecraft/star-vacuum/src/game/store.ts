@@ -1,5 +1,13 @@
 import type { Player } from "@minecraft/server";
-import { add, deserialize, freeFor, serialize, type Backpack } from "../core/backpack";
+import {
+  add,
+  decode,
+  freeFor,
+  needsBackup,
+  serialize,
+  type Backpack,
+  type LoadStatus,
+} from "../core/backpack";
 import { PROP } from "../core/ids";
 import {
   capacityFor,
@@ -14,7 +22,8 @@ import { gameModeKind, type VacuumSink } from "./vacuum";
 
 /**
  * Per-player state backed by dynamic properties, with an in-memory cache so a
- * vacuum use does not re-parse JSON. Every change is written through at once.
+ * vacuum use does not re-parse JSON. Every change is written through at once,
+ * so a crash, world restart or disconnect never loses more than the step in flight.
  */
 interface PlayerState {
   backpack: Backpack;
@@ -24,11 +33,32 @@ interface PlayerState {
 
 const cache = new Map<string, PlayerState>();
 
+/**
+ * Reads the backpack save. Damaged or newer-format data is first copied to a
+ * backup property (never overwriting an earlier backup) so nothing is lost for
+ * good; older formats are re-saved in the current one.
+ */
+function loadBackpack(player: Player): Backpack {
+  const raw = player.getDynamicProperty(PROP.backpack);
+  const { backpack, status } = decode(raw);
+  if (needsBackup(status)) {
+    if (player.getDynamicProperty(PROP.backpackBackup) === undefined)
+      player.setDynamicProperty(PROP.backpackBackup, String(raw));
+    console.warn(`[star-vacuum] backpack save for ${player.name} was ${status}; backup kept`);
+    player.sendMessage({ translate: "starroad.data.repaired" });
+  }
+  if (rewrite(status)) player.setDynamicProperty(PROP.backpack, serialize(backpack));
+  return backpack;
+}
+
+/** Statuses whose data should be re-saved in the current format right away. */
+const rewrite = (s: LoadStatus): boolean => s === "migrated" || s === "repaired" || s === "corrupt";
+
 export function load(player: Player): PlayerState {
   let state = cache.get(player.id);
   if (!state) {
     state = {
-      backpack: deserialize(player.getDynamicProperty(PROP.backpack)),
+      backpack: loadBackpack(player),
       upgrades: deserializeUpgrades(player.getDynamicProperty(PROP.upgrades)),
       codex: deserializeCodex(player.getDynamicProperty(PROP.codex)),
     };
@@ -41,6 +71,7 @@ export function forget(playerId: string): void {
   cache.delete(playerId);
 }
 
+/** Writes first, then updates the cache: if the write throws, memory still matches the save. */
 export function saveBackpack(player: Player, backpack: Backpack): void {
   player.setDynamicProperty(PROP.backpack, serialize(backpack));
   load(player).backpack = backpack;
@@ -72,7 +103,9 @@ export function backpackSink(player: Player): VacuumSink {
   return {
     free: (typeId) => freeFor(load(player).backpack, typeId, capacity),
     add(typeId, amount) {
-      saveBackpack(player, add(load(player).backpack, typeId, amount, capacity).backpack);
+      const r = add(load(player).backpack, typeId, amount, capacity);
+      if (r.accepted > 0) saveBackpack(player, r.backpack);
+      return r.accepted;
     },
   };
 }

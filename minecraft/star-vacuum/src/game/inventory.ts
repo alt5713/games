@@ -1,12 +1,11 @@
 import { EntityComponentTypes, ItemStack, type Container, type Player } from "@minecraft/server";
-import type { VacuumSink } from "./vacuum";
 
 function containerOf(player: Player): Container | undefined {
   return player.getComponent(EntityComponentTypes.Inventory)?.container;
 }
 
 /** Max stack size, or 0 when the item type no longer exists (e.g. removed by a game update). */
-function maxStackOf(typeId: string): number {
+export function maxStackOf(typeId: string): number {
   try {
     return new ItemStack(typeId).maxAmount;
   } catch {
@@ -69,12 +68,4 @@ export function takeItem(player: Player, typeId: string, amount: number): number
     left -= use;
   }
   return amount - left;
-}
-
-/** Sink that fills the player's inventory (used when no backpack logic applies). */
-export function inventorySink(player: Player): VacuumSink {
-  return {
-    free: (typeId) => inventoryFree(player, typeId),
-    add: (typeId, amount) => giveItems(player, typeId, amount),
-  };
 }

@@ -75,8 +75,9 @@ export class FakeContainer {
   get size() {
     return this.slots.length;
   }
+  /** Like the real API: a copy, so changing it does nothing until setItem. */
   getItem(i: number) {
-    return this.slots[i];
+    return this.slots[i]?.clone();
   }
   setItem(i: number, s?: ItemStack) {
     this.slots[i] = s;
@@ -197,6 +198,7 @@ let nextPlayer = 1;
 
 export class FakePlayer {
   id = `p${nextPlayer++}`;
+  typeId = "minecraft:player";
   name = this.id;
   isValid = true;
   isSneaking = false;
@@ -234,6 +236,9 @@ export class FakePlayer {
     if (typeof v === "string" && v.length > this.propLimit) throw new Error("property too long");
     if (v === undefined) this.props.delete(k);
     else this.props.set(k, v);
+  }
+  getDynamicPropertyIds() {
+    return [...this.props.keys()];
   }
   getComponent(id: string) {
     return id === EntityComponentTypes.Inventory ? { container: this.inventory } : undefined;

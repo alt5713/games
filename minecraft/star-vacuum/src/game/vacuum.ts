@@ -2,9 +2,9 @@ import {
   EntityComponentTypes,
   GameMode,
   ItemComponentTypes,
+  ItemStack,
   type Block,
   type Entity,
-  type ItemStack,
   type Player,
 } from "@minecraft/server";
 import {
@@ -24,7 +24,8 @@ import type { Vec3 } from "../core/vector";
 export interface VacuumSink {
   /** How many more of `typeId` can be stored right now. */
   free(typeId: string): number;
-  add(typeId: string, amount: number): void;
+  /** Stores up to `amount`; returns how many were actually stored. */
+  add(typeId: string, amount: number): number;
 }
 
 export interface VacuumSettings {
@@ -68,7 +69,34 @@ export function itemInfo(stack: ItemStack): ItemInfo {
     loreLines: stack.getLore().length,
     enchantments: stack.getComponent(ItemComponentTypes.Enchantable)?.getEnchantments().length ?? 0,
     hasDurability: stack.hasComponent(ItemComponentTypes.Durability),
+    dynamicProperties: stack.getDynamicPropertyIds().length,
   };
+}
+
+/** Stores into the sink; a failing save counts as nothing stored. */
+function safeAdd(sink: VacuumSink, typeId: string, amount: number): number {
+  try {
+    return sink.add(typeId, amount);
+  } catch (e) {
+    console.warn(`[star-vacuum] could not store ${typeId}: ${e}`);
+    return 0;
+  }
+}
+
+/**
+ * Drops items that were taken but could not be stored back into the world:
+ * at `location`, or at the player's feet if that spot is no longer loaded.
+ */
+function putBack(player: Player, stack: ItemStack, location: Vec3): void {
+  try {
+    player.dimension.spawnItem(stack, location);
+  } catch {
+    try {
+      player.dimension.spawnItem(stack, player.location);
+    } catch (e) {
+      console.warn(`[star-vacuum] could not return ${stack.amount} ${stack.typeId}: ${e}`);
+    }
+  }
 }
 
 function center(block: Block): Vec3 {
@@ -101,21 +129,29 @@ function* vacuumItems(
     if (!player.isValid || !entity.isValid) continue;
     const stack = entity.getComponent(EntityComponentTypes.Item)?.itemStack;
     if (!stack || rejectItem(itemInfo(stack))) continue;
-    const { take, leave } = splitIntake(stack.amount, sink.free(stack.typeId));
+    const { take } = splitIntake(stack.amount, sink.free(stack.typeId));
     if (take === 0) {
       report.full = true;
       continue;
     }
     const location = entity.location;
-    sink.add(stack.typeId, take);
-    entity.remove();
-    if (leave > 0) {
+    // Remove first, store second: an item that cannot be removed is never
+    // stored (no duplicate), and anything not stored is put back (no loss).
+    try {
+      entity.remove();
+    } catch {
+      continue;
+    }
+    const stored = safeAdd(sink, stack.typeId, take);
+    const back = stack.amount - stored;
+    if (back > 0) {
       const rest = stack.clone();
-      rest.amount = leave;
-      player.dimension.spawnItem(rest, location);
+      rest.amount = back;
+      putBack(player, rest, location);
       report.full = true;
     }
-    report.items += take;
+    if (stored === 0) continue;
+    report.items += stored;
     onAbsorb({ kind: "item", typeId: stack.typeId, location });
   }
 }
@@ -149,16 +185,25 @@ function* vacuumBlocks(
     if (!block?.isValid) continue;
     const drop = blockDrop(block.typeId);
     if (drop === undefined) continue;
-    if (withDrops && drop) {
-      if (sink.free(drop.typeId) < drop.amount) {
-        report.full = true;
-        continue;
-      }
-      sink.add(drop.typeId, drop.amount);
+    if (withDrops && drop && sink.free(drop.typeId) < drop.amount) {
+      report.full = true;
+      continue;
     }
     const typeId = block.typeId;
     const location = center(block);
-    block.setType("minecraft:air");
+    // Break first, store second: a block that cannot be broken gives nothing.
+    try {
+      block.setType("minecraft:air");
+    } catch {
+      continue;
+    }
+    if (withDrops && drop) {
+      const stored = safeAdd(sink, drop.typeId, drop.amount);
+      if (stored < drop.amount) {
+        putBack(player, new ItemStack(drop.typeId, drop.amount - stored), location);
+        report.full = true;
+      }
+    }
     removed++;
     report.blocks++;
     onAbsorb({ kind: "block", typeId, location });

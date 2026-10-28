@@ -43,6 +43,8 @@ export interface ItemInfo {
   enchantments: number;
   /** Item has a durability component (tools, armor): never stored, the backpack keeps only type + count. */
   hasDurability: boolean;
+  /** Script data other add-ons attached to the stack; would be lost as "type + count". */
+  dynamicProperties: number;
 }
 
 export type ItemRejectReason =
@@ -55,7 +57,8 @@ export function rejectItem(info: ItemInfo): ItemRejectReason | undefined {
   if (!Number.isInteger(info.amount) || info.amount <= 0) return "invalid_amount";
   if (info.typeId.startsWith(`${NS}:`)) return "own_item";
   if (CONTAINER_PATTERNS.some((re) => re.test(info.typeId))) return "container_item";
-  if (info.hasNameTag || info.loreLines > 0 || info.enchantments > 0) return "custom_data";
+  if (info.hasNameTag || info.loreLines > 0 || info.enchantments > 0 || info.dynamicProperties > 0)
+    return "custom_data";
   if (info.hasDurability) return "durability";
   return undefined;
 }

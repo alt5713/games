@@ -55,3 +55,5 @@ starroad.codex.found=You found a star shard:
 starroad.codex.complete_title=Codex complete!
 starroad.codex.complete_subtitle=You found all five star shards. You are a Star Keeper!
 starroad.vacuum.busy=The vacuum is busy, try again in a moment.
+starroad.data.repaired=Part of your Starlight Backpack save was damaged. Everything readable was kept, and a backup copy was saved.
+starroad.withdraw.unknown_item=This item no longer exists in this game version, so it stays in the backpack.

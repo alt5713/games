@@ -9,8 +9,16 @@ export type Backpack = ReadonlyMap<string, number>;
 export const MAX_KINDS = 64;
 /** Hard ceiling for the serialized form (dynamic-property strings max out at 32 767 chars). */
 export const MAX_SERIALIZED_CHARS = 30_000;
+/** Longest item id stored; with MAX_KINDS this bounds the saved size (see worstCaseSize test). */
+export const MAX_ID_LENGTH = 128;
 const TYPE_ID = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
-const FORMAT_VERSION = 1;
+const isTypeId = (id: string): boolean => id.length <= MAX_ID_LENGTH && TYPE_ID.test(id);
+/**
+ * Save format history:
+ * - v1 (MVP): {"v":1,"i":[[id,n],...]}
+ * - v2: adds "n" (total item count) so a damaged save can be told from a valid one.
+ */
+export const FORMAT_VERSION = 2;
 
 export const emptyBackpack = (): Backpack => new Map();
 
@@ -33,7 +41,7 @@ export function add(
   capacity: number,
 ): { backpack: Backpack; accepted: number } {
   const accepted = Math.max(0, Math.min(Math.floor(amount), freeFor(bp, typeId, capacity)));
-  if (accepted === 0 || !TYPE_ID.test(typeId)) return { backpack: bp, accepted: 0 };
+  if (accepted === 0 || !isTypeId(typeId)) return { backpack: bp, accepted: 0 };
   const next = new Map(bp);
   next.set(typeId, (next.get(typeId) ?? 0) + accepted);
   return { backpack: next, accepted };
@@ -59,36 +67,70 @@ export function entries(bp: Backpack): [string, number][] {
 }
 
 export function serialize(bp: Backpack): string {
-  const out = JSON.stringify({ v: FORMAT_VERSION, i: entries(bp) });
+  const out = JSON.stringify({ v: FORMAT_VERSION, i: entries(bp), n: total(bp) });
   if (out.length > MAX_SERIALIZED_CHARS) throw new Error("backpack too large to save");
   return out;
 }
 
 /**
- * Parses whatever is in the property. Never throws: corrupt or foreign data
- * yields an empty (or partially recovered) backpack. Over-limit data is trimmed.
+ * How a saved value was read:
+ * - empty: nothing saved yet
+ * - ok: current format, intact
+ * - migrated: older format, converted (save again to upgrade it)
+ * - repaired: some entries were damaged and dropped, the rest kept
+ * - corrupt: unreadable, nothing recovered
+ * - future: written by a newer add-on version; read best-effort
+ * Anything but empty/ok/migrated should be backed up before it is overwritten.
  */
-export function deserialize(raw: unknown): Backpack {
-  if (typeof raw !== "string" || raw.length > MAX_SERIALIZED_CHARS) return emptyBackpack();
+export type LoadStatus = "empty" | "ok" | "migrated" | "repaired" | "corrupt" | "future";
+
+export const needsBackup = (s: LoadStatus): boolean =>
+  s === "repaired" || s === "corrupt" || s === "future";
+
+/**
+ * Parses whatever is in the property. Never throws: corrupt or foreign data
+ * yields an empty (or partially recovered) backpack and says so in `status`.
+ */
+export function decode(raw: unknown): { backpack: Backpack; status: LoadStatus } {
+  if (raw === undefined) return { backpack: emptyBackpack(), status: "empty" };
+  if (typeof raw !== "string" || raw.length > MAX_SERIALIZED_CHARS)
+    return { backpack: emptyBackpack(), status: "corrupt" };
   let data: unknown;
   try {
     data = JSON.parse(raw);
   } catch {
-    return emptyBackpack();
+    return { backpack: emptyBackpack(), status: "corrupt" };
   }
-  const list = (data as { i?: unknown })?.i;
-  if (!Array.isArray(list)) return emptyBackpack();
+  const obj = (typeof data === "object" && data !== null ? data : {}) as {
+    v?: unknown;
+    i?: unknown;
+    n?: unknown;
+  };
+  if (!Array.isArray(obj.i)) return { backpack: emptyBackpack(), status: "corrupt" };
+  const version = typeof obj.v === "number" ? obj.v : 1; // pre-versioned saves look like v1
   const bp = new Map<string, number>();
-  for (const entry of list) {
-    if (bp.size >= MAX_KINDS) break;
-    if (!Array.isArray(entry) || entry.length !== 2) continue;
-    const [id, n] = entry as unknown[];
-    if (typeof id !== "string" || !TYPE_ID.test(id)) continue;
-    if (typeof n !== "number" || !Number.isSafeInteger(n) || n <= 0) continue;
-    bp.set(id, (bp.get(id) ?? 0) + n);
+  let dropped = 0;
+  for (const entry of obj.i) {
+    const e = bp.size < MAX_KINDS ? parseEntry(entry) : undefined;
+    if (!e) dropped++;
+    else bp.set(e[0], (bp.get(e[0]) ?? 0) + e[1]);
   }
-  return bp;
+  if (version > FORMAT_VERSION) return { backpack: bp, status: "future" };
+  if (dropped > 0) return { backpack: bp, status: "repaired" };
+  if (version < FORMAT_VERSION) return { backpack: bp, status: "migrated" };
+  // v2+: the stored total must match, or entries went missing.
+  return { backpack: bp, status: obj.n === total(bp) ? "ok" : "repaired" };
 }
+
+function parseEntry(entry: unknown): [string, number] | undefined {
+  if (!Array.isArray(entry) || entry.length !== 2) return undefined;
+  const [id, n] = entry as unknown[];
+  if (typeof id !== "string" || !isTypeId(id)) return undefined;
+  if (typeof n !== "number" || !Number.isSafeInteger(n) || n <= 0) return undefined;
+  return [id, n];
+}
+
+export const deserialize = (raw: unknown): Backpack => decode(raw).backpack;
 
 /** Splits an amount into stacks of at most `maxStack`. */
 export function toStacks(amount: number, maxStack: number): number[] {

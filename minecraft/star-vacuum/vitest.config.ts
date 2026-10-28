@@ -5,6 +5,7 @@ const fake = (f: string) => fileURLToPath(new URL(`./tests/fake/${f}`, import.me
 
 export default defineConfig({
   test: { include: ["tests/**/*.test.ts"], environment: "node" },
+  define: { __DEV__: "true" },
   // Scripts run against a fake game in Node (see tests/fake/).
   resolve: {
     alias: {

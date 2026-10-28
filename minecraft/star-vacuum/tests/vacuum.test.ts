@@ -20,6 +20,7 @@ const plain = (over: Partial<ItemInfo> = {}): ItemInfo => ({
   loreLines: 0,
   enchantments: 0,
   hasDurability: false,
+  dynamicProperties: 0,
   ...over,
 });
 
@@ -60,6 +61,7 @@ describe("item filter", () => {
     [{ hasNameTag: true }, "custom_data"],
     [{ loreLines: 1 }, "custom_data"],
     [{ enchantments: 2 }, "custom_data"],
+    [{ dynamicProperties: 1 }, "custom_data"],
     [{ hasDurability: true, typeId: "minecraft:iron_pickaxe" }, "durability"],
     [{ amount: 0 }, "invalid_amount"],
     [{ amount: 1.5 }, "invalid_amount"],

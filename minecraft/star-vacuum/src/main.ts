@@ -6,6 +6,7 @@ import { VACUUM_LIMITS, isGreenBlock } from "./core/vacuum";
 import { maybeFindShard, openCodex } from "./game/codex";
 import { useEffects } from "./game/fx";
 import { openMainMenu, registerMenuEntry } from "./game/menu";
+import { registerDebugCommands } from "./game/debug";
 import { backpackSink, forget, load } from "./game/store";
 import { vacuumSteps, type VacuumReport } from "./game/vacuum";
 
@@ -91,8 +92,19 @@ world.afterEvents.playerInteractWithBlock.subscribe(({ itemStack, player, isFirs
   if (isFirstEvent) onUse(player, itemStack?.typeId);
 });
 
+// A player who dies mid-use stops vacuuming; what was already stored stays stored
+// (every step is saved at once) and the rest stays on the ground.
+world.afterEvents.entityDie.subscribe(
+  ({ deadEntity }) => {
+    if (deadEntity.typeId === "minecraft:player") queue.cancel(deadEntity.id);
+  },
+  { entityTypes: ["minecraft:player"] },
+);
+
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
   queue.cancel(playerId);
   menuOpenTick.delete(playerId);
   forget(playerId);
 });
+
+if (__DEV__) registerDebugCommands();

@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  FORMAT_VERSION,
+  MAX_ID_LENGTH,
   MAX_KINDS,
   MAX_SERIALIZED_CHARS,
   add,
+  decode,
   deserialize,
   emptyBackpack,
   entries,
   freeFor,
+  needsBackup,
   prettyItemName,
   remove,
   serialize,
@@ -137,5 +141,99 @@ describe("helpers", () => {
   it("prettifies ids", () => {
     expect(prettyItemName("minecraft:oak_log")).toBe("Oak Log");
     expect(prettyItemName("dirt")).toBe("Dirt");
+  });
+});
+
+describe("save format versions", () => {
+  const v1 = JSON.stringify({
+    v: 1,
+    i: [
+      ["minecraft:dirt", 120],
+      ["minecraft:oak_log", 12],
+    ],
+  });
+
+  it("writes v2 with a total check", () => {
+    const raw = serialize(new Map([["minecraft:dirt", 3]]));
+    expect(JSON.parse(raw)).toEqual({ v: FORMAT_VERSION, i: [["minecraft:dirt", 3]], n: 3 });
+    expect(FORMAT_VERSION).toBe(2);
+  });
+
+  it("migrates v1 (MVP) saves without losing anything", () => {
+    const r = decode(v1);
+    expect(r.status).toBe("migrated");
+    expect(r.backpack).toEqual(
+      new Map([
+        ["minecraft:dirt", 120],
+        ["minecraft:oak_log", 12],
+      ]),
+    );
+    expect(decode(serialize(r.backpack))).toEqual({ backpack: r.backpack, status: "ok" });
+  });
+
+  it("reads pre-versioned saves (no v field) as v1", () => {
+    expect(decode('{"i":[["minecraft:sand",4]]}')).toEqual({
+      backpack: new Map([["minecraft:sand", 4]]),
+      status: "migrated",
+    });
+  });
+
+  it("flags a v2 save whose total does not match as repaired", () => {
+    const raw = JSON.stringify({ v: 2, i: [["minecraft:dirt", 5]], n: 50 });
+    expect(decode(raw).status).toBe("repaired");
+    expect(decode(raw).backpack.get("minecraft:dirt")).toBe(5);
+  });
+
+  it("reads a save from a newer add-on version best-effort and flags it", () => {
+    const raw = JSON.stringify({ v: 9, i: [["minecraft:dirt", 5]], extra: { x: 1 } });
+    expect(decode(raw)).toEqual({
+      backpack: new Map([["minecraft:dirt", 5]]),
+      status: "future",
+    });
+  });
+
+  it.each([
+    ["not json", "corrupt"],
+    ["{}", "corrupt"],
+    ["null", "corrupt"],
+    [42, "corrupt"],
+    ["x".repeat(MAX_SERIALIZED_CHARS + 1), "corrupt"],
+    [undefined, "empty"],
+  ] as const)("classifies %j as %s", (raw, status) => {
+    expect(decode(raw).status).toBe(status);
+  });
+
+  it("marks partly damaged data as repaired and keeps the good part", () => {
+    const raw = JSON.stringify({
+      v: 2,
+      i: [
+        ["minecraft:dirt", 5],
+        ["bad id", 1],
+      ],
+      n: 6,
+    });
+    expect(decode(raw)).toEqual({
+      backpack: new Map([["minecraft:dirt", 5]]),
+      status: "repaired",
+    });
+  });
+
+  it("only damaged or foreign data needs a backup", () => {
+    expect(["empty", "ok", "migrated"].some((s) => needsBackup(s as never))).toBe(false);
+    expect(["repaired", "corrupt", "future"].every((s) => needsBackup(s as never))).toBe(true);
+  });
+});
+
+describe("size limits", () => {
+  it("worst case (max kinds, longest ids, huge counts) still fits the property", () => {
+    const id = (i: number) => `a:${String(i).padStart(MAX_ID_LENGTH - 2, "x")}`;
+    const bp = new Map(Array.from({ length: MAX_KINDS }, (_, i) => [id(i), 2 ** 52]));
+    expect(id(0)).toHaveLength(MAX_ID_LENGTH);
+    expect(serialize(bp).length).toBeLessThan(MAX_SERIALIZED_CHARS);
+  });
+
+  it("refuses ids longer than the limit", () => {
+    const long = `a:${"x".repeat(MAX_ID_LENGTH)}`;
+    expect(add(emptyBackpack(), long, 1, 10).accepted).toBe(0);
   });
 });
