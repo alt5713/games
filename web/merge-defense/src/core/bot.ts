@@ -1,4 +1,6 @@
+import { awardAchievements } from './achievements';
 import { CARD_BY_ID } from './cards';
+import { claimDaily } from './daily';
 import type { ChapterDef } from './chapters';
 import { cellKey, type Cell } from './grid';
 import { buyMeta, canBuyMeta, META_NODES, metaCost, metaEffects, recordRun, runShards } from './meta';
@@ -123,6 +125,7 @@ export function runSession(o: { skill: BotSkill; seed: number; minutes: number; 
   let waves = 0;
   let metaLevels = 0;
   const end = o.minutes * 60;
+  save.shards += claimDaily(save.daily, '2026-01-01'); // day-1 login reward
   const sample = (upTo: number, partial: { chapter: number; waves: number }) => {
     while (samples.length < o.minutes && (samples.length + 1) * 60 <= upTo) {
       samples.push({ minute: samples.length + 1, runs, wins, chapter: partial.chapter + 1, wavesCleared: waves + partial.waves, shards: save.shards, metaLevels });
@@ -147,6 +150,7 @@ export function runSession(o: { skill: BotSkill; seed: number; minutes: number; 
     if (res.win) wins++;
     waves += res.wavesCleared;
     recordRun(save, { chapter, wavesCleared: res.wavesCleared, win: res.win, kills: res.kills, clearShards: ch.clearShards });
+    awardAchievements(save);
     metaLevels += buyCheapest(save);
     clock = t;
     sample(clock, { chapter, waves: 0 });

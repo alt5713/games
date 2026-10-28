@@ -101,6 +101,7 @@ export interface RunStats {
   maxTier: number;
   damage: number;
   goldEarned: number;
+  bossKills: number;
 }
 
 export class GameSim {
@@ -120,7 +121,9 @@ export class GameSim {
   units: Unit[] = [];
   projectiles: Projectile[] = [];
   events: SimEvent[] = [];
-  stats: RunStats = { kills: 0, leaks: 0, summons: 0, merges: 0, maxTier: 0, damage: 0, goldEarned: 0 };
+  stats: RunStats = { kills: 0, leaks: 0, summons: 0, merges: 0, maxTier: 0, damage: 0, goldEarned: 0, bossKills: 0 };
+  /** Unit types the next summons must use (first-play tutorial). */
+  forcedSummons: UnitType[] = [];
   /** Cards taken this run, by id -> stack count. */
   cards: Record<string, number> = {};
   offers: string[] = [];
@@ -203,8 +206,9 @@ export class GameSim {
     this.gold -= cost;
     this.stats.summons++;
     const cell = this.rng.pick(empty);
-    const type = this.rng.pick(UNIT_TYPES);
-    const tier = this.rng.chance(this.mods.luckySummon) ? 2 : 1;
+    const forced = this.forcedSummons.shift();
+    const type = forced ?? this.rng.pick(UNIT_TYPES);
+    const tier = !forced && this.rng.chance(this.mods.luckySummon) ? 2 : 1;
     const u = this.placeUnit(type, tier, cell);
     this.events.push({ type: 'summon', unitId: u.id });
     return u;
@@ -481,6 +485,7 @@ export class GameSim {
     if (e.hp <= 0) {
       e.alive = false;
       this.stats.kills++;
+      if (def.boss) this.stats.bossKills++;
       const gold = Math.round(def.gold * this.mods.killGold * (1 + KILL_GOLD_WAVE_GROWTH * this.waveIndex));
       this.addGold(gold);
       this.events.push({ type: 'kill', enemyId: e.id, x: e.x, y: e.y, gold, boss: !!def.boss });

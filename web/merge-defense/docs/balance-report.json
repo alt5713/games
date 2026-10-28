@@ -570,7 +570,7 @@
         "wins": 0,
         "chapter": 1,
         "wavesCleared": 2.8,
-        "shards": 0,
+        "shards": 10,
         "metaLevels": 0
       },
       {
@@ -579,7 +579,7 @@
         "wins": 0,
         "chapter": 1,
         "wavesCleared": 4.7,
-        "shards": 0,
+        "shards": 10,
         "metaLevels": 0
       },
       {
@@ -588,7 +588,7 @@
         "wins": 0,
         "chapter": 1,
         "wavesCleared": 6.65,
-        "shards": 0,
+        "shards": 10,
         "metaLevels": 0
       },
       {
@@ -597,7 +597,7 @@
         "wins": 0,
         "chapter": 1,
         "wavesCleared": 8.25,
-        "shards": 0,
+        "shards": 10,
         "metaLevels": 0
       },
       {
@@ -606,8 +606,8 @@
         "wins": 0.05,
         "chapter": 1,
         "wavesCleared": 9.75,
-        "shards": 0.5,
-        "metaLevels": 0.2
+        "shards": 10,
+        "metaLevels": 0.25
       },
       {
         "minute": 6,
@@ -615,8 +615,8 @@
         "wins": 0.65,
         "chapter": 1.5,
         "wavesCleared": 10.7,
-        "shards": 6.5,
-        "metaLevels": 2.6
+        "shards": 10,
+        "metaLevels": 3.25
       },
       {
         "minute": 7,
@@ -625,16 +625,16 @@
         "chapter": 2,
         "wavesCleared": 13.05,
         "shards": 10,
-        "metaLevels": 4
+        "metaLevels": 5
       },
       {
         "minute": 8,
         "runs": 1,
         "wins": 1,
         "chapter": 2,
-        "wavesCleared": 15.15,
+        "wavesCleared": 15.2,
         "shards": 10,
-        "metaLevels": 4
+        "metaLevels": 5
       },
       {
         "minute": 9,
@@ -643,16 +643,16 @@
         "chapter": 2,
         "wavesCleared": 17.15,
         "shards": 10,
-        "metaLevels": 4
+        "metaLevels": 5
       },
       {
         "minute": 10,
         "runs": 1,
         "wins": 1,
         "chapter": 2,
-        "wavesCleared": 18.65,
+        "wavesCleared": 18.75,
         "shards": 10,
-        "metaLevels": 4
+        "metaLevels": 5
       }
     ],
     "casual": [
@@ -662,7 +662,7 @@
         "wins": 0,
         "chapter": 1,
         "wavesCleared": 2,
-        "shards": 0,
+        "shards": 10,
         "metaLevels": 0
       },
       {
@@ -671,7 +671,7 @@
         "wins": 0,
         "chapter": 1,
         "wavesCleared": 3.9,
-        "shards": 0,
+        "shards": 10,
         "metaLevels": 0
       },
       {
@@ -680,7 +680,7 @@
         "wins": 0,
         "chapter": 1,
         "wavesCleared": 5.4,
-        "shards": 0,
+        "shards": 10,
         "metaLevels": 0
       },
       {
@@ -689,7 +689,7 @@
         "wins": 0,
         "chapter": 1,
         "wavesCleared": 6.85,
-        "shards": 0,
+        "shards": 10,
         "metaLevels": 0
       },
       {
@@ -698,7 +698,7 @@
         "wins": 0,
         "chapter": 1,
         "wavesCleared": 8.35,
-        "shards": 0,
+        "shards": 10,
         "metaLevels": 0
       },
       {
@@ -707,7 +707,7 @@
         "wins": 0,
         "chapter": 1,
         "wavesCleared": 9.35,
-        "shards": 0,
+        "shards": 10,
         "metaLevels": 0
       },
       {
@@ -716,8 +716,8 @@
         "wins": 0.25,
         "chapter": 1.15,
         "wavesCleared": 10.15,
-        "shards": 2.5,
-        "metaLevels": 1
+        "shards": 10,
+        "metaLevels": 1.25
       },
       {
         "minute": 8,
@@ -726,25 +726,25 @@
         "chapter": 1.95,
         "wavesCleared": 11.4,
         "shards": 10,
-        "metaLevels": 4
+        "metaLevels": 5
       },
       {
         "minute": 9,
         "runs": 1,
         "wins": 1,
         "chapter": 2,
-        "wavesCleared": 13.25,
+        "wavesCleared": 13.3,
         "shards": 10,
-        "metaLevels": 4
+        "metaLevels": 5
       },
       {
         "minute": 10,
         "runs": 1,
         "wins": 1,
         "chapter": 2,
-        "wavesCleared": 15,
+        "wavesCleared": 15.25,
         "shards": 10,
-        "metaLevels": 4
+        "metaLevels": 5
       }
     ]
   }

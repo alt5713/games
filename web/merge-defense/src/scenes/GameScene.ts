@@ -6,7 +6,9 @@ import { CHAPTERS, type ChapterDef } from '../core/chapters';
 import { ENEMIES } from '../core/enemies';
 import { COLS, positionAt, ROWS } from '../core/grid';
 import { t, tk } from '../core/i18n';
+import { awardAchievements } from '../core/achievements';
 import { metaEffects, recordRun } from '../core/meta';
+import { Tutorial, TUTORIAL_UNIT } from '../core/tutorial';
 import { RunClock } from '../core/clock';
 import { DragTracker } from '../core/drag';
 import { GameSim, type SimEvent, type Unit } from '../core/sim';
@@ -37,6 +39,9 @@ export class GameScene extends Phaser.Scene {
   sim!: GameSim;
   chapter!: ChapterDef;
   clock = new RunClock();
+  tutorial = new Tutorial(false);
+  private tutorialUI: Phaser.GameObjects.Container | null = null;
+  private tutorialArrow: Phaser.GameObjects.Text | null = null;
   private ended = false;
   private restarting = false;
   private overlay: Phaser.GameObjects.Container | null = null;
@@ -82,6 +87,13 @@ export class GameScene extends Phaser.Scene {
     const seed = data.seed ?? (Date.now() & 0x7fffffff);
     this.sim = this.createSim(seed);
     this.clock = new RunClock();
+    this.tutorial = new Tutorial(!app.save.tutorialDone);
+    this.tutorialUI = null;
+    this.tutorialArrow = null;
+    if (this.tutorial.active) {
+      this.sim.forcedSummons = [TUTORIAL_UNIT, TUTORIAL_UNIT];
+      this.clock.pause('tutorial'); // the prep countdown waits while the player learns
+    }
     this.ended = false;
     this.restarting = false;
     this.overlay = null;
@@ -149,6 +161,85 @@ export class GameScene extends Phaser.Scene {
     if (this.game.registry.get('needsRotate')) onRotate(true);
     if (import.meta.env.DEV && app.debug) void import('../debug').then((m) => m.exposeGameScene(this));
     this.showInfo(t('hud.dragHint'));
+    if (this.tutorial.active) this.drawTutorial();
+  }
+
+  // ------------------------------------------------------------------ tutorial
+
+  /** Non-modal hint bubble + bouncing arrow for the current tutorial step. */
+  private drawTutorial(): void {
+    this.tutorialUI?.destroy(true);
+    this.tutorialUI = null;
+    if (!this.tutorial.active) return;
+    const step = this.tutorial.step as 'summon' | 'merge' | 'wave';
+    // keep the bubble away from the units the player has to drag
+    const top = step === 'merge' && this.sim.units.some((u) => u.row <= 2) ? 662 : 150;
+    const c = this.add.container(0, top - 150).setDepth(90);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x0b0920, 0.92).fillRoundedRect(30, 150, W - 60, 112, 16);
+    bg.lineStyle(3, COLORS.accent, 0.9).strokeRoundedRect(30, 150, W - 60, 112, 16);
+    c.add(bg);
+    c.add(this.add.text(50, 176, t('tutorial.step', { n: this.tutorial.index }), textStyle(16, '#ffd166', true)).setOrigin(0, 0.5));
+    c.add(this.add.text(W / 2, 222, t(`tutorial.${step}`), { ...textStyle(21, COLORS.text, true), wordWrap: { width: W - 100 }, align: 'center' }).setOrigin(0.5));
+    c.add(new Button(this, W - 98, 180, 120, 48, t('tutorial.skip'), () => this.endTutorial(), { fontSize: 16, name: 'tutorial-skip' }));
+    // the arrow lives outside the container so it can point anywhere on screen
+    this.tutorialArrow?.destroy();
+    this.tutorialArrow = this.add.text(0, 0, '▼', textStyle(40, '#ffd166', true)).setOrigin(0.5).setStroke('#2a0f4a', 6).setDepth(91);
+    this.tutorialUI = c;
+    this.dragHL.clear();
+  }
+
+  private onTutorialStep(): void {
+    if (this.tutorial.step === 'wave') this.clock.resume('tutorial');
+    if (!this.tutorial.active) {
+      this.endTutorial();
+      return;
+    }
+    sfx.card();
+    this.drawTutorial();
+  }
+
+  /** Finish or skip: never show the tutorial again. */
+  endTutorial(): void {
+    const wasActive = this.tutorial.active;
+    this.tutorial.skip();
+    this.sim.forcedSummons = [];
+    this.clock.resume('tutorial');
+    this.tutorialUI?.destroy(true);
+    this.tutorialUI = null;
+    this.tutorialArrow?.destroy();
+    this.tutorialArrow = null;
+    this.dragHL?.clear();
+    if (!app.save.tutorialDone) {
+      app.save.tutorialDone = true;
+      persist();
+    }
+    if (wasActive) this.showInfo(t('tutorial.done'));
+  }
+
+  /** Test hook used by e2e (dev only via window.__md). */
+  skipTutorial(): void {
+    this.endTutorial();
+  }
+
+  private tutorialTarget(): { x: number; y: number } | null {
+    switch (this.tutorial.step) {
+      case 'summon':
+        return { x: 170, y: 806 };
+      case 'wave':
+        return { x: 420, y: 806 };
+      case 'merge': {
+        const beats = this.sim.units.filter((u) => u.type === TUTORIAL_UNIT && u.tier === 1);
+        if (beats.length < 2) return null;
+        const a = cellToPx(beats[0].col, beats[0].row);
+        const b = cellToPx(beats[1].col, beats[1].row);
+        this.dragHL.clear();
+        for (const p of [a, b]) this.dragHL.lineStyle(4, COLORS.accent, 0.9).strokeRoundedRect(p.x - 32, p.y - 32, 64, 64, 12);
+        return { x: a.x, y: a.y - 46 };
+      }
+      default:
+        return null;
+    }
   }
 
   // ------------------------------------------------------------------ setup
@@ -431,9 +522,12 @@ export class GameScene extends Phaser.Scene {
     if (win) sfx.win();
     else sfx.lose();
     app.save.adCounter++;
+    const st = this.sim.stats;
     const shards = recordRun(app.save, {
-      chapter: this.chapter.index, wavesCleared: this.sim.waveIndex, win, kills: this.sim.stats.kills, clearShards: this.chapter.clearShards,
+      chapter: this.chapter.index, wavesCleared: this.sim.waveIndex, win, kills: st.kills, clearShards: this.chapter.clearShards,
+      merges: st.merges, maxTier: st.maxTier, bossKills: st.bossKills, leaks: st.leaks,
     });
+    const achievements = awardAchievements(app.save).map((a) => a.id);
     persist();
     if (this.restarting) {
       this.scene.restart({ chapter: this.chapter.index });
@@ -442,7 +536,7 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(win ? 1200 : 600, () => {
       this.scene.start('Result', {
         win, chapter: this.chapter.index, wave: Math.min(this.sim.waveIndex + (win ? 0 : 1), this.sim.waves.length),
-        kills: this.sim.stats.kills, maxTier: this.sim.stats.maxTier, shards,
+        kills: this.sim.stats.kills, maxTier: this.sim.stats.maxTier, shards, achievements,
       });
     });
   }
@@ -462,6 +556,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onEvent(ev: SimEvent): void {
+    if (this.tutorial.active && this.tutorial.onEvent(ev, this.sim.units.length)) this.onTutorialStep();
     switch (ev.type) {
       case 'summon': {
         sfx.summon();
@@ -723,6 +818,12 @@ export class GameScene extends Phaser.Scene {
         const p = cellToPx(u.col, u.row);
         this.dragHL.lineStyle(4, COLORS.accent, 0.6 + 0.4 * Math.sin(now * 10)).strokeRoundedRect(p.x - 32, p.y - 32, 64, 64, 12);
       }
+    }
+
+    if (this.tutorialUI) {
+      const target = this.tutorialTarget();
+      this.tutorialArrow?.setVisible(!!target);
+      if (target) this.tutorialArrow?.setPosition(target.x, target.y + Math.sin(now * 6) * 8);
     }
 
     // HUD

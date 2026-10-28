@@ -1,20 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Win = Window & { __game: any; __md: any };
-const GW = 540;
-const GH = 960;
-
-async function at(page: Page, x: number, y: number) {
-  const box = (await page.locator('canvas').boundingBox())!;
-  return { x: box.x + (x / GW) * box.width, y: box.y + (y / GH) * box.height };
-}
-async function tap(page: Page, x: number, y: number) {
-  const p = await at(page, x, y);
-  await page.mouse.click(p.x, p.y);
-}
-const md = <T>(page: Page, fn: (m: any) => T) => page.evaluate(`(${fn.toString()})(window.__md)`) as Promise<T>;
-const scene = (page: Page) => page.evaluate(() => (window as unknown as Win).__game.scene.getScenes(true).map((s: any) => s.scene.key).join(','));
+import { at, GW, md, activeScene as scene, tap, type Win } from './helpers';
 
 async function startChapter1(page: Page) {
   await page.goto('/?debug=1');
@@ -22,6 +9,7 @@ async function startChapter1(page: Page) {
   await tap(page, GW / 2, 296);
   await expect.poll(() => scene(page)).toBe('Game');
   await expect.poll(() => page.evaluate(() => !!(window as unknown as Win).__md?.sim)).toBe(true);
+  await md(page, (m) => m.skipTutorial());
 }
 
 /** Place two matching units and return their pixel centers. */
@@ -109,6 +97,7 @@ test.describe('phone rotation', () => {
     await expect.poll(() => scene(page)).toBe('Menu');
     await page.evaluate(() => (window as unknown as Win).__game.scene.start('Game', { chapter: 0 }));
     await expect.poll(() => page.evaluate(() => !!(window as unknown as Win).__md?.sim)).toBe(true);
+    await md(page, (m) => m.skipTutorial());
     await expect(page.locator('#rotate')).toBeHidden();
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(page.locator('#rotate')).toBeVisible();

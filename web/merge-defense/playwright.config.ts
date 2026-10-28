@@ -13,7 +13,7 @@ export default defineConfig({
   workers: 1,
   use: { headless: true, viewport: { width: 405, height: 720 } },
   projects: [
-    { name: 'dev', testMatch: /(smoke|edge)\.spec\.ts/, use: { baseURL: 'http://localhost:5173' } },
+    { name: 'dev', testMatch: /(smoke|edge|retention)\.spec\.ts/, use: { baseURL: 'http://localhost:5173' } },
     { name: 'prod', testMatch: /prod\.spec\.ts/, use: { baseURL: 'http://localhost:4173' } },
   ],
   webServer: [

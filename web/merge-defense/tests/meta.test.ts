@@ -43,6 +43,8 @@ describe('meta upgrade tree', () => {
     const b = recordRun(s, { chapter: 0, wavesCleared: 10, win: true, kills: 100, clearShards: 30 });
     expect(a - b).toBe(20);
     expect(s.chapters[0].cleared).toBe(true);
-    expect(s.stats).toEqual({ runs: 2, wins: 2, kills: 200 });
+    expect(s.stats).toMatchObject({ runs: 2, wins: 2, kills: 200 });
+    recordRun(s, { chapter: 0, wavesCleared: 10, win: true, kills: 5, clearShards: 30, merges: 7, maxTier: 5, bossKills: 1, leaks: 0 });
+    expect(s.stats).toEqual({ runs: 3, wins: 3, kills: 205, merges: 7, maxTier: 5, bossKills: 1, perfectClears: 1 });
   });
 });

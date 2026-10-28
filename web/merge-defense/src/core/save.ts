@@ -1,4 +1,6 @@
+import { ACHIEVEMENT_BY_ID } from './achievements';
 import { CHAPTERS } from './chapters';
+import { defaultDaily, isDayKey, DAILY_REWARDS, type DailyState } from './daily';
 import { LANGS, type Lang } from './i18n';
 import { META_BY_ID } from './meta';
 
@@ -14,7 +16,7 @@ import { META_BY_ID } from './meta';
  */
 export const SAVE_KEY = 'starroad.mergeDefense.save';
 export const BACKUP_KEY = 'starroad.mergeDefense.save.bak';
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export const MAX_SHARDS = 999_999;
 export const MAX_COUNTER = 1_000_000_000;
@@ -24,17 +26,32 @@ export interface ChapterProgress {
   bestWave: number;
 }
 
+export interface RunTotals {
+  runs: number;
+  wins: number;
+  kills: number;
+  merges: number;
+  maxTier: number;
+  bossKills: number;
+  /** Chapter clears without losing a single life. */
+  perfectClears: number;
+}
+
 export interface SaveData {
-  version: 3;
+  version: 4;
   shards: number;
   /** Permanent upgrade levels by node id. */
   meta: Record<string, number>;
   chapters: ChapterProgress[];
   settings: { lang: Lang | null; sound: boolean; music: boolean };
   purchases: { removeAds: boolean; starterPack: boolean };
-  stats: { runs: number; wins: number; kills: number };
+  stats: RunTotals;
   /** Finished runs since the last interstitial ad. */
   adCounter: number;
+  tutorialDone: boolean;
+  daily: DailyState;
+  /** Unlocked achievement ids (rewards already paid). */
+  achievements: string[];
 }
 
 /** Shape written by the 0.0.x prototype (kept for migration tests). */
@@ -48,22 +65,31 @@ export interface SaveV1 {
 }
 
 /** Shape written by the MVP (no checksum, three chapters). */
-export interface SaveV2 extends Omit<SaveData, 'version'> {
+export interface SaveV2 extends Omit<SaveData, 'version' | 'stats' | 'tutorialDone' | 'daily' | 'achievements'> {
   version: 2;
+  stats: { runs: number; wins: number; kills: number };
+}
+
+/** Polish phase 2: signed, before retention features. */
+export interface SaveV3 extends Omit<SaveV2, 'version'> {
+  version: 3;
 }
 
 export const CHAPTER_COUNT = CHAPTERS.length;
 
 export function defaultSave(): SaveData {
   return {
-    version: 3,
+    version: 4,
     shards: 0,
     meta: {},
     chapters: Array.from({ length: CHAPTER_COUNT }, () => ({ cleared: false, bestWave: 0 })),
     settings: { lang: null, sound: true, music: true },
     purchases: { removeAds: false, starterPack: false },
-    stats: { runs: 0, wins: 0, kills: 0 },
+    stats: { runs: 0, wins: 0, kills: 0, merges: 0, maxTier: 0, bossKills: 0, perfectClears: 0 },
     adCounter: 0,
+    tutorialDone: false,
+    daily: defaultDaily(),
+    achievements: [],
   };
 }
 
@@ -88,6 +114,12 @@ export const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
   },
   // v2 -> v3: checksum introduced (added on next write); range checks happen in sanitize().
   2: (raw) => ({ ...raw, version: 3 }),
+  // v3 -> v4: retention features. Players who already finished a run skip the tutorial.
+  3: (raw) => {
+    const s = raw as unknown as SaveV3;
+    const played = num(s.stats?.runs, 0) > 0;
+    return { ...raw, version: 4, tutorialDone: played, daily: defaultDaily(), achievements: [] } as unknown as AnySave;
+  },
 };
 
 function num(v: unknown, fallback: number): number {
@@ -154,8 +186,11 @@ export function sanitize(s: AnySave): SaveData {
   const pu = (src.purchases ?? {}) as Partial<SaveData['purchases']>;
   const sx = (src.stats ?? {}) as Partial<SaveData['stats']>;
   const runs = int(sx.runs, 0, MAX_COUNTER);
+  const dy = (src.daily ?? {}) as Partial<DailyState>;
+  const streak = int(dy.streak, 0, DAILY_REWARDS.length);
+  const achievements = Array.isArray(src.achievements) ? [...new Set(src.achievements.filter((id) => typeof id === 'string' && ACHIEVEMENT_BY_ID[id]))] : [];
   return {
-    version: 3,
+    version: 4,
     shards: int(src.shards, 0, MAX_SHARDS),
     meta,
     chapters,
@@ -165,8 +200,24 @@ export function sanitize(s: AnySave): SaveData {
       music: bool(st.music, d.settings.music),
     },
     purchases: { removeAds: bool(pu.removeAds, false), starterPack: bool(pu.starterPack, false) },
-    stats: { runs, wins: int(sx.wins, 0, runs), kills: int(sx.kills, 0, MAX_COUNTER) },
+    stats: {
+      runs,
+      wins: int(sx.wins, 0, runs),
+      kills: int(sx.kills, 0, MAX_COUNTER),
+      merges: int(sx.merges, 0, MAX_COUNTER),
+      maxTier: int(sx.maxTier, 0, 7),
+      bossKills: int(sx.bossKills, 0, MAX_COUNTER),
+      perfectClears: int(sx.perfectClears, 0, runs),
+    },
     adCounter: int(src.adCounter, 0, 100),
+    tutorialDone: bool(src.tutorialDone, false),
+    daily: {
+      lastClaim: isDayKey(dy.lastClaim) ? dy.lastClaim : null,
+      streak,
+      bestStreak: Math.max(streak, int(dy.bestStreak, 0, DAILY_REWARDS.length)),
+      claims: int(dy.claims, 0, MAX_COUNTER),
+    },
+    achievements,
   };
 }
 

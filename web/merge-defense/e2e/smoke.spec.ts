@@ -1,34 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Win = Window & { __game: any; __md: any };
-
-const GW = 540;
-const GH = 960;
-
-/** Convert game coordinates to page coordinates using the canvas box. */
-async function at(page: Page, x: number, y: number) {
-  const box = (await page.locator('canvas').boundingBox())!;
-  return { x: box.x + (x / GW) * box.width, y: box.y + (y / GH) * box.height };
-}
-
-async function tap(page: Page, x: number, y: number) {
-  const p = await at(page, x, y);
-  await page.mouse.click(p.x, p.y);
-}
-
-async function activeScene(page: Page): Promise<string> {
-  return page.evaluate(() => (window as unknown as Win).__game.scene.getScenes(true).map((s: any) => s.scene.key).join(','));
-}
-
-function collectErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
-  return errors;
-}
+import { activeScene, at, collectErrors, GW, tap, tapNamed, type Win } from './helpers';
 
 test('boots to the menu with manifest and icons', async ({ page, request }) => {
   const errors = collectErrors(page);
@@ -116,7 +89,7 @@ test('plays a run: summon, drag-merge, speed, pause, wave, card pick, results', 
   await tap(page, GW / 2, 570);
   await expect.poll(() => activeScene(page)).toBe('Result');
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('starroad.mergeDefense.save') ?? 'null'));
-  expect(save.version).toBe(3);
+  expect(save.version).toBe(4);
   expect(typeof save.sum).toBe("string");
   expect(save.stats.runs).toBe(1);
   expect(save.chapters[0].bestWave).toBe(1);
@@ -129,13 +102,13 @@ test('language toggle persists and meta/shop screens open', async ({ page }) => 
   await page.goto('/');
   await expect.poll(() => activeScene(page)).toBe('Menu');
   const before = await page.evaluate(() => JSON.parse(localStorage.getItem('starroad.mergeDefense.save') ?? '{}').settings?.lang ?? null);
-  await tap(page, 110, 740);
+  await tapNamed(page, 'lang');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('starroad.mergeDefense.save') ?? '{}').settings?.lang)).not.toBe(before);
-  await tap(page, 175, 646);
+  await tapNamed(page, 'meta');
   await expect.poll(() => activeScene(page)).toBe('Meta');
-  await tap(page, 70, 50);
+  await tapNamed(page, 'back');
   await expect.poll(() => activeScene(page)).toBe('Menu');
-  await tap(page, 405, 646);
+  await tapNamed(page, 'shop');
   await expect.poll(() => activeScene(page)).toBe('Shop');
   await tap(page, 410, 300); // buy "remove ads" (mock)
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('starroad.mergeDefense.save') ?? '{}').purchases?.removeAds)).toBe(true);

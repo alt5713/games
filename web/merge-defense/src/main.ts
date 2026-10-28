@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { app } from './app';
 import { t } from './core/i18n';
+import { AchievementsScene } from './scenes/AchievementsScene';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
@@ -20,7 +21,7 @@ const game = new Phaser.Game({
   render: { antialias: true, powerPreference: 'high-performance' },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
-  scene: [BootScene, MenuScene, GameScene, ResultScene, MetaScene, ShopScene],
+  scene: [BootScene, MenuScene, GameScene, ResultScene, MetaScene, ShopScene, AchievementsScene],
 });
 
 /** Portrait-only game: on a phone held sideways show a hint and tell the running scene to hold. */

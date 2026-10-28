@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/core/chapters';
 import { META_NODES } from '../src/core/meta';
+import { defaultDaily } from '../src/core/daily';
 import {
   BACKUP_KEY, canonical, checksum, defaultSave, isChapterUnlocked, loadSave, loadSaveDetailed, MAX_SHARDS, MemoryKV, migrate, MIGRATIONS,
-  SAVE_KEY, SAVE_VERSION, sanitize, serialize, writeSave, type SaveV1, type SaveV2,
+  SAVE_KEY, SAVE_VERSION, sanitize, serialize, writeSave, type SaveV1, type SaveV2, type SaveV3,
 } from '../src/core/save';
 
 const v2Sample = (): SaveV2 => ({
@@ -119,7 +120,7 @@ describe('save tamper defense', () => {
     expect(s.chapters[2]).toEqual({ cleared: false, bestWave: 0 });
     expect(s.settings).toEqual({ lang: null, sound: true, music: false });
     expect(s.purchases).toEqual({ removeAds: false, starterPack: true });
-    expect(s.stats).toEqual({ runs: 3, wins: 3, kills: 0 });
+    expect(s.stats).toEqual({ runs: 3, wins: 3, kills: 0, merges: 0, maxTier: 0, bossKills: 0, perfectClears: 0 });
     expect(s.adCounter).toBe(100);
   });
 
@@ -161,7 +162,8 @@ describe('save version migration', () => {
     expect(r.data.chapters[1].bestWave).toBe(6);
     expect(r.data.settings.lang).toBe('en');
     expect(r.data.purchases.removeAds).toBe(true);
-    expect(r.data.stats).toEqual({ runs: 9, wins: 2, kills: 400 });
+    expect(r.data.stats).toMatchObject({ runs: 9, wins: 2, kills: 400, merges: 0 });
+    expect(r.data.tutorialDone).toBe(true); // existing players skip the new tutorial
     expect(r.data.chapters.length).toBe(4); // chapter 4 was added after v2
     expect(r.data.chapters[3]).toEqual({ cleared: false, bestWave: 0 });
     // the next write signs it
@@ -195,5 +197,36 @@ describe('save version migration', () => {
     const r = loadSaveDetailed(kv);
     expect(r.status).toBe('future');
     expect(r.data.shards).toBe(33);
+  });
+
+  it('migrates v3 (signed, pre-retention) saves to v4', () => {
+    const v3: SaveV3 = { ...v2Sample(), version: 3, stats: { runs: 0, wins: 0, kills: 0 } };
+    const kv = new MemoryKV();
+    kv.setItem(SAVE_KEY, JSON.stringify({ ...v3, sum: checksum(v3 as never) }));
+    const r = loadSaveDetailed(kv);
+    expect(r.status).toBe('migrated');
+    expect(r.data.version).toBe(4);
+    expect(r.data.tutorialDone).toBe(false); // never finished a run -> show tutorial
+    expect(r.data.daily).toEqual(defaultDaily());
+    expect(r.data.achievements).toEqual([]);
+    expect(r.data.stats).toEqual({ runs: 0, wins: 0, kills: 0, merges: 0, maxTier: 0, bossKills: 0, perfectClears: 0 });
+    expect(r.data.shards).toBe(120);
+  });
+
+  it('a tampered v3 save is rejected before migration', () => {
+    const v3: SaveV3 = { ...v2Sample(), version: 3 };
+    const kv = new MemoryKV();
+    kv.setItem(SAVE_KEY, JSON.stringify({ ...v3, shards: 99999, sum: checksum(v3 as never) }));
+    expect(loadSaveDetailed(kv).status).toBe('tampered');
+  });
+
+  it('v4 retention fields are range-checked', () => {
+    const s = sanitize({
+      version: 4, achievements: ['firstWin', 'firstWin', 'madeUp', 3], tutorialDone: 'y',
+      daily: { lastClaim: '2026-13-45', streak: 99, bestStreak: -2, claims: 5 },
+    });
+    expect(s.achievements).toEqual(['firstWin']);
+    expect(s.tutorialDone).toBe(false);
+    expect(s.daily).toEqual({ lastClaim: null, streak: 7, bestStreak: 7, claims: 5 });
   });
 });

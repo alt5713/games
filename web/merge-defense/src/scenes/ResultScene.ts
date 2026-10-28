@@ -4,7 +4,8 @@ import { CHAPTERS } from '../core/chapters';
 import { shouldShowInterstitial } from '../platform/ads';
 import { services } from '../platform/services';
 import { playAd } from '../ui/adModal';
-import { t } from '../core/i18n';
+import { ACHIEVEMENT_BY_ID } from '../core/achievements';
+import { t, tk } from '../core/i18n';
 import { Button } from '../ui/button';
 import { COLORS, H, textStyle, W } from '../ui/theme';
 
@@ -15,6 +16,8 @@ export interface ResultData {
   kills: number;
   maxTier: number;
   shards?: number;
+  /** Achievement ids unlocked by this run. */
+  achievements?: string[];
 }
 
 export class ResultScene extends Phaser.Scene {
@@ -38,8 +41,13 @@ export class ResultScene extends Phaser.Scene {
     this.tweens.add({ targets: title, scale: 1, duration: 500, ease: 'Back.Out' });
     const lines = [t('result.wave', { n: data.wave }), t('result.kills', { n: data.kills }), t('result.tier', { n: data.maxTier })];
     if (data.shards !== undefined) lines.push(t('result.shards', { n: data.shards }));
-    lines.forEach((l, i) => this.add.text(W / 2, 330 + i * 48, l, textStyle(26, i === 3 ? '#ffd166' : COLORS.text)).setOrigin(0.5));
-    let y = 600;
+    lines.forEach((l, i) => this.add.text(W / 2, 310 + i * 44, l, textStyle(26, i === 3 ? '#ffd166' : COLORS.text)).setOrigin(0.5));
+    (data.achievements ?? []).slice(0, 3).forEach((id, i) => {
+      const a = ACHIEVEMENT_BY_ID[id];
+      const txt = this.add.text(W / 2, 500 + i * 30, `★ ${t('ach.unlocked', { name: tk(`ach.${id}.name`), n: a.reward })}`, textStyle(18, '#ffe08a', true)).setOrigin(0.5).setAlpha(0);
+      this.tweens.add({ targets: txt, alpha: 1, delay: 600 + i * 250, duration: 300 });
+    });
+    let y = 620;
     if (data.win && data.chapter + 1 < CHAPTERS.length) {
       new Button(this, W / 2, y, 320, 80, t('result.next'), () => this.scene.start('Game', { chapter: data.chapter + 1 }), { color: 0x6b4dff, name: 'next' });
       y += 100;

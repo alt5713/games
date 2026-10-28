@@ -82,8 +82,20 @@ export function runShards(chapterIndex: number, wavesCleared: number, win: boole
   return s;
 }
 
-/** Apply a finished run to the save. Returns shards earned. */
-export function recordRun(save: SaveData, r: { chapter: number; wavesCleared: number; win: boolean; kills: number; clearShards: number }): number {
+export interface RunRecord {
+  chapter: number;
+  wavesCleared: number;
+  win: boolean;
+  kills: number;
+  clearShards: number;
+  merges?: number;
+  maxTier?: number;
+  bossKills?: number;
+  leaks?: number;
+}
+
+/** Apply a finished run to the save. Returns shards earned (achievement rewards are separate). */
+export function recordRun(save: SaveData, r: RunRecord): number {
   const ch = save.chapters[r.chapter];
   const firstClear = r.win && !ch.cleared;
   const shards = runShards(r.chapter, r.wavesCleared, r.win, r.clearShards, firstClear);
@@ -93,5 +105,9 @@ export function recordRun(save: SaveData, r: { chapter: number; wavesCleared: nu
   save.stats.runs++;
   if (r.win) save.stats.wins++;
   save.stats.kills += r.kills;
+  save.stats.merges += r.merges ?? 0;
+  save.stats.maxTier = Math.max(save.stats.maxTier, r.maxTier ?? 0);
+  save.stats.bossKills += r.bossKills ?? 0;
+  if (r.win && r.leaks === 0) save.stats.perfectClears++;
   return shards;
 }

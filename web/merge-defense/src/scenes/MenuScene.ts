@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { app, applySettings, persist } from '../app';
 import { sfx } from '../audio/sfx';
 import { CHAPTERS } from '../core/chapters';
+import { awardAchievements } from '../core/achievements';
+import { claimDaily, DAILY_REWARDS, dailyStatus, dayKey } from '../core/daily';
 import { isChapterUnlocked } from '../core/save';
 import { t, tk } from '../core/i18n';
 import { Button } from '../ui/button';
@@ -88,9 +90,56 @@ export class MenuScene extends Phaser.Scene {
   protected buildFooterButtons(): void {
     const badge = app.save.purchases.starterPack ? `   ★ ${t('shop.badge')}` : '';
     this.add.text(W / 2, 236, `✦ ${t('menu.shards', { n: app.save.shards })}${badge}`, textStyle(20, '#ffd166', true)).setOrigin(0.5);
-    new Button(this, 175, 646, 250, 70, `✦ ${t('menu.meta')}`, () => this.scene.start('Meta'), { color: 0x3d3590, fontSize: 22, name: 'meta' });
-    new Button(this, 405, 646, 170, 70, t('menu.shop'), () => this.scene.start('Shop'), { color: 0x3d3590, fontSize: 22, name: 'shop' });
-    this.settingsRow(740);
+    new Button(this, 95, 646, 165, 68, `✦ ${t('menu.meta')}`, () => this.scene.start('Meta'), { color: 0x3d3590, fontSize: 19, name: 'meta' });
+    new Button(this, 270, 646, 165, 68, `★ ${t('menu.achievements')}`, () => this.scene.start('Achievements'), { color: 0x3d3590, fontSize: 19, name: 'achievements' });
+    new Button(this, 445, 646, 165, 68, t('menu.shop'), () => this.scene.start('Shop'), { color: 0x3d3590, fontSize: 19, name: 'shop' });
+    const st = dailyStatus(app.save.daily, dayKey(new Date()));
+    const daily = new Button(this, W / 2, 728, 340, 64, `${st.canClaim ? '● ' : ''}${t('menu.daily')}`, () => this.openDaily(), {
+      color: st.canClaim ? 0xd98a2b : 0x3d3590, fontSize: 20, name: 'daily',
+    });
+    if (st.canClaim) this.tweens.add({ targets: daily, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    this.settingsRow(806);
+  }
+
+  /** Daily reward popup: 7-day track, claim button. */
+  protected openDaily(): void {
+    const today = dayKey(new Date());
+    const st = dailyStatus(app.save.daily, today);
+    const o = this.add.container(0, 0).setDepth(100);
+    o.add(this.add.rectangle(W / 2, H / 2, W, H, 0x05031a, 0.85).setInteractive());
+    const g = this.add.graphics();
+    g.fillStyle(COLORS.panel, 1).fillRoundedRect(24, 250, W - 48, 470, 20);
+    g.lineStyle(3, COLORS.accent, 0.8).strokeRoundedRect(24, 250, W - 48, 470, 20);
+    o.add(g);
+    o.add(this.add.text(W / 2, 296, t('daily.title'), textStyle(30, COLORS.text, true)).setOrigin(0.5));
+    DAILY_REWARDS.forEach((r, i) => {
+      const x = 62 + i * 69;
+      const day = i + 1;
+      const claimedDay = st.canClaim ? day < st.day : day <= st.day;
+      const next = st.canClaim && day === st.day;
+      const box = this.add.graphics();
+      box.fillStyle(next ? 0xd98a2b : claimedDay ? 0x2d2870 : 0x15123a, 1).fillRoundedRect(x - 31, 350, 62, 108, 12);
+      box.lineStyle(2, next ? 0xffffff : 0x4a4380, next ? 1 : 0.6).strokeRoundedRect(x - 31, 350, 62, 108, 12);
+      o.add(box);
+      o.add(this.add.text(x, 372, t('daily.day', { n: day }), textStyle(13, COLORS.text, true)).setOrigin(0.5));
+      o.add(this.add.text(x, 408, claimedDay ? '✓' : '✦', textStyle(26, claimedDay ? '#7dff9b' : '#ffd166', true)).setOrigin(0.5));
+      o.add(this.add.text(x, 440, String(r), textStyle(18, '#ffd166', true)).setOrigin(0.5));
+    });
+    const msg = this.add.text(W / 2, 498, st.canClaim ? '' : t('daily.claimed'), textStyle(17, '#7dff9b', true)).setOrigin(0.5);
+    o.add(msg);
+    const claim = new Button(this, W / 2, 560, 280, 72, t('daily.claim', { n: st.reward }), () => {
+      const got = claimDaily(app.save.daily, today);
+      if (got <= 0) return;
+      app.save.shards += got;
+      awardAchievements(app.save);
+      persist();
+      sfx.win();
+      this.scene.restart();
+    }, { color: 0xd98a2b, fontSize: 22, name: 'daily-claim' });
+    claim.setEnabled(st.canClaim);
+    o.add(claim);
+    o.add(new Button(this, W / 2, 648, 200, 60, t('common.close'), () => o.destroy(true), { fontSize: 18, name: 'daily-close' }));
+    o.add(this.add.text(W / 2, 694, t('daily.note'), { ...textStyle(13, COLORS.textDim), wordWrap: { width: W - 90 }, align: 'center' }).setOrigin(0.5));
   }
 
   protected settingsRow(y: number): void {
