@@ -8,6 +8,7 @@ const KO = {
   'app.title': '별길 서바이버',
   'app.subtitle': '(가칭) · StarRoad 게임개발센터',
   'app.disclaimer': '이 게임은 특정 기획사·아티스트와 무관한 팬메이드 오리지널 작품입니다.',
+  'app.workingTitle': '(가칭)',
   'app.rotate': '화면을 세로로 돌려 주세요. 게임은 잠시 멈춰 있어요.',
   'common.loading': '불러오는 중…',
   'common.close': '닫기',
@@ -135,7 +136,9 @@ const KO = {
   'settings.title': '설정',
   'settings.lang': '언어 / Language',
   'settings.sound': '효과음',
-  'settings.shake': '화면 흔들림',
+  'settings.shake': '화면 흔들림·번쩍임·진동',
+  'settings.colorblind': '색약 모드 (고대비 색·모양 구분)',
+  'settings.a11y': '접근성',
   'settings.lowfx': '저사양 모드 (효과 줄이기)',
   'settings.on': '켜기',
   'settings.off': '끄기',
@@ -273,6 +276,7 @@ const EN: Record<StringKey, string> = {
   'app.title': 'Starroad Survivor',
   'app.subtitle': '(working title) · StarRoad Game Studio',
   'app.disclaimer': 'This is an original fan-made work, not affiliated with any agency or artist.',
+  'app.workingTitle': '(working title)',
   'app.rotate': 'Please rotate your device to portrait. The game is paused.',
   'common.loading': 'Loading…',
   'common.close': 'Close',
@@ -400,7 +404,9 @@ const EN: Record<StringKey, string> = {
   'settings.title': 'Settings',
   'settings.lang': 'Language / 언어',
   'settings.sound': 'Sound effects',
-  'settings.shake': 'Screen shake',
+  'settings.shake': 'Screen shake, flashes & vibration',
+  'settings.colorblind': 'Color-blind mode (high-contrast colors & shapes)',
+  'settings.a11y': 'Accessibility',
   'settings.lowfx': 'Low-spec mode (fewer effects)',
   'settings.on': 'On',
   'settings.off': 'Off',
@@ -493,10 +499,10 @@ const EN: Record<StringKey, string> = {
   'mission.kills': 'Defeat {n} enemies (total)',
   'mission.survive': 'Survive {t} in one run',
   'mission.level': 'Reach level {n} in one run',
-  'mission.bosses': 'Defeat {n} boss(es)',
+  'mission.bosses': 'Defeat bosses ({n})',
   'mission.runs': 'Play {n} runs',
-  'mission.wins': 'Clear a stage {n} time(s)',
-  'mission.evolve': 'Evolve a weapon {n} time(s)',
+  'mission.wins': 'Clear any stage ({n})',
+  'mission.evolve': 'Evolve weapons ({n})',
   'mission.claim': 'Claim +{n}',
   'mission.claimed': 'Claimed',
   'mission.doneToast': 'Mission complete: {name}',
@@ -531,6 +537,9 @@ const EN: Record<StringKey, string> = {
   'stage.locked': 'Clear Starlight Street once to unlock',
   'stage.unlockedToast': 'New stage unlocked: Aurora Rooftop!',
 };
+
+/** 언어 선택 버튼 이름 (각 언어 고유 표기 — 번역하지 않는다) */
+export const LANG_NAMES: Record<Lang, string> = { ko: '한국어', en: 'English' };
 
 export const TABLES: Record<Lang, Record<StringKey, string>> = { ko: KO, en: EN };
 

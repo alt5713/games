@@ -33,6 +33,8 @@ export interface Settings {
   sound: boolean;
   shake: boolean;
   lowFx: boolean;
+  /** 색약 모드: 고대비 색·모양 구분 (폴리싱 P8) */
+  colorblind: boolean;
 }
 
 export interface SaveData {
@@ -87,7 +89,7 @@ export function defaultSave(now: number, lang: Lang = 'ko'): SaveData {
     stats: { runs: 0, wins: 0, totalKills: 0, totalShards: 0, bosses: 0, evolutions: 0, missionsDone: 0 },
     ads: { removed: false, runsSinceInterstitial: 0 },
     purchases: [],
-    settings: { lang, sound: true, shake: true, lowFx: false },
+    settings: { lang, sound: true, shake: true, lowFx: false, colorblind: false },
     stage: { selected: 'street', cleared: [] },
     tutorial: { step: 0, done: false },
     daily: newDaily(dayKey(now)),
@@ -215,6 +217,7 @@ export function sanitize(r: Raw, now: number): SaveData {
       sound: bool(st.sound, true),
       shake: bool(st.shake, true),
       lowFx: bool(st.lowFx, false),
+      colorblind: bool(st.colorblind, false),
     },
     stage: { selected: selStage, cleared },
     tutorial: sanitizeTutorial(r.tutorial, int(stats.runs, 0)),

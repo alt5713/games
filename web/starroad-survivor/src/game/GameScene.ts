@@ -41,13 +41,16 @@ export interface SceneHooks {
 
 export interface RenderOptions {
   lowFx: boolean;
+  /** false 면 화면 흔들림·번쩍임 모두 끔 (접근성) */
   shake: boolean;
+  /** 색약 모드: 적 탄·보스 표시를 고대비 색과 모양으로 */
+  colorblind?: boolean;
 }
 
 export class GameScene extends Phaser.Scene {
   world: World | null = null;
   hooks: SceneHooks = {};
-  opts: RenderOptions = { lowFx: false, shake: true };
+  opts: RenderOptions = { lowFx: false, shake: true, colorblind: false };
   paused = false;
   readonly stick = new VirtualStick(70, 0.12);
   readonly touches = new StickController(this.stick);
@@ -263,7 +266,8 @@ export class GameScene extends Phaser.Scene {
       const g = w.gems.items[i];
       const im = this.gemImgs[i];
       const tex = g.kind === 'xp' ? (g.value >= 10 ? 'gem2' : g.value >= 3 ? 'gem1' : 'gem0') : `item_${g.kind}`;
-      if (im.texture.key !== tex) im.setTexture(tex);
+      // 보석 단계는 색뿐 아니라 크기로도 구분 (색약 배려)
+      if (im.texture.key !== tex) im.setTexture(tex).setScale(tex === 'gem2' ? 1.35 : tex === 'gem1' ? 1.15 : 1);
       im.setVisible(true).setPosition(g.x, g.y);
     }
     for (let i = gc; i < this.prevCounts.g; i++) this.gemImgs[i].setVisible(false);
@@ -273,7 +277,10 @@ export class GameScene extends Phaser.Scene {
     const sc = w.shots.count;
     for (let i = 0; i < sc; i++) {
       const s = w.shots.items[i];
-      this.shotImgs[i].setVisible(true).setPosition(s.x, s.y);
+      const im = this.shotImgs[i];
+      const key = this.opts.colorblind ? 'shot_cb' : 'shot';
+      if (im.texture.key !== key) im.setTexture(key);
+      im.setVisible(true).setPosition(s.x, s.y);
     }
     for (let i = sc; i < this.prevCounts.s; i++) this.shotImgs[i].setVisible(false);
     this.prevCounts.s = sc;
@@ -360,7 +367,7 @@ export class GameScene extends Phaser.Scene {
       g.fillRect(e.x - bw / 2, e.y - e.radius - 30, (bw * Math.max(0, e.hp)) / e.maxHp, 7);
       if (e.kindIndex === CROWN && e.aiState === 1) {
         // 돌진 예고선
-        g.lineStyle(3, 0xff5252, 0.5);
+        g.lineStyle(this.opts.colorblind ? 5 : 3, this.opts.colorblind ? 0xffd400 : 0xff5252, this.opts.colorblind ? 0.85 : 0.5);
         g.lineBetween(e.x, e.y, e.x + e.aiX * 0.6, e.y + e.aiY * 0.6);
       }
     }
@@ -413,8 +420,10 @@ export class GameScene extends Phaser.Scene {
           if (this.opts.shake && !this.opts.lowFx) cam.shake(60, 0.002);
           break;
         case 'hurt':
-          if (this.opts.shake) cam.shake(100, 0.006);
-          cam.flash(80, 120, 20, 40);
+          if (this.opts.shake) {
+            cam.shake(100, 0.006);
+            cam.flash(80, 120, 20, 40);
+          }
           break;
         case 'evolve':
           this.burst(w.player.x, w.player.y, 0xffd54f, 24, 220);
@@ -487,8 +496,18 @@ export class GameScene extends Phaser.Scene {
       if (sx > 0 && sx < VIEW_W && sy > 0 && sy < VIEW_H) continue;
       const cx = Phaser.Math.Clamp(sx, 24, VIEW_W - 24);
       const cy = Phaser.Math.Clamp(sy, 110, VIEW_H - 24);
-      g.fillStyle(0xff5252, 0.9);
-      g.fillCircle(cx, cy, 10);
+      if (this.opts.colorblind) {
+        // 색 대신 모양: 보스 쪽을 가리키는 노란 삼각형 + 검은 테두리
+        const a = Math.atan2(sy - cy, sx - cx);
+        const pts = [0, 2.4, -2.4].map((o) => new Phaser.Math.Vector2(cx + Math.cos(a + o) * 14, cy + Math.sin(a + o) * 14));
+        g.fillStyle(0xffd400, 1);
+        g.fillTriangle(pts[0].x, pts[0].y, pts[1].x, pts[1].y, pts[2].x, pts[2].y);
+        g.lineStyle(2, 0x000000, 1);
+        g.strokeTriangle(pts[0].x, pts[0].y, pts[1].x, pts[1].y, pts[2].x, pts[2].y);
+      } else {
+        g.fillStyle(0xff5252, 0.9);
+        g.fillCircle(cx, cy, 10);
+      }
     }
   }
 }

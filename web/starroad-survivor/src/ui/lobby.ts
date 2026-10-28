@@ -1,5 +1,5 @@
 /** 로비: 홈(캐릭터·출발) / 연습실 / 강화 / 상점 / 설정 탭 */
-import { fmtTime, t, type Lang, type StringKey } from '../core/i18n';
+import { LANG_NAMES, fmtTime, t, type Lang, type StringKey } from '../core/i18n';
 import type { SaveData } from '../core/save';
 import { CHARACTERS, getCharacter, type CharacterId } from '../data/characters';
 import { STAGES, STAGE_IDS, stageUnlocked, type StageId } from '../data/stages';
@@ -38,7 +38,7 @@ export interface LobbyCtx {
   claimIdle: (double: boolean) => void;
   upgradeIdle: () => void;
   setLang: (l: Lang) => void;
-  toggle: (k: 'sound' | 'shake' | 'lowFx') => void;
+  toggle: (k: 'sound' | 'shake' | 'lowFx' | 'colorblind') => void;
   reset: () => void;
   renderShop: () => HTMLElement;
   claimMission: (id: string) => void;
@@ -251,20 +251,25 @@ export class Lobby {
 
   private settings(): HTMLElement {
     const s = this.ctx.save.settings;
-    const toggle = (k: 'sound' | 'shake' | 'lowFx', label: StringKey) =>
-      h('div', { class: 'set-row' }, h('span', {}, this.L(label)),
-        h('button', { class: `btn tog${s[k] ? ' on' : ''}`, 'data-testid': `set-${k}`, onclick: () => this.ctx.toggle(k) }, this.L(s[k] ? 'settings.on' : 'settings.off')));
+    const toggle = (k: 'sound' | 'shake' | 'lowFx' | 'colorblind', label: StringKey) =>
+      h('div', { class: 'set-row' }, h('span', { id: `lbl-${k}` }, this.L(label)),
+        h('button', {
+          class: `btn tog${s[k] ? ' on' : ''}`, 'data-testid': `set-${k}`, role: 'switch', 'aria-checked': s[k] ? 'true' : 'false', 'aria-labelledby': `lbl-${k}`,
+          onclick: () => this.ctx.toggle(k),
+        }, this.L(s[k] ? 'settings.on' : 'settings.off')));
     return h(
       'div',
       { class: 'settings' },
       h('h3', {}, this.L('settings.title')),
       h('div', { class: 'set-row' }, h('span', {}, this.L('settings.lang')),
         h('div', { class: 'seg' },
-          h('button', { class: `btn tog${this.ctx.lang === 'ko' ? ' on' : ''}`, 'data-testid': 'lang-ko', onclick: () => this.ctx.setLang('ko') }, '한국어'),
-          h('button', { class: `btn tog${this.ctx.lang === 'en' ? ' on' : ''}`, 'data-testid': 'lang-en', onclick: () => this.ctx.setLang('en') }, 'English'))),
+          h('button', { class: `btn tog${this.ctx.lang === 'ko' ? ' on' : ''}`, 'data-testid': 'lang-ko', onclick: () => this.ctx.setLang('ko') }, LANG_NAMES.ko),
+          h('button', { class: `btn tog${this.ctx.lang === 'en' ? ' on' : ''}`, 'data-testid': 'lang-en', onclick: () => this.ctx.setLang('en') }, LANG_NAMES.en))),
       toggle('sound', 'settings.sound'),
-      toggle('shake', 'settings.shake'),
       toggle('lowFx', 'settings.lowfx'),
+      h('div', { class: 'section-title' }, this.L('settings.a11y')),
+      toggle('shake', 'settings.shake'),
+      toggle('colorblind', 'settings.colorblind'),
       h('button', { class: 'btn wide danger', 'data-testid': 'reset', onclick: () => this.ctx.reset() }, this.L('settings.reset')),
       h('p', { class: 'muted small' }, this.L('settings.credits')),
       h('p', { class: 'disclaimer' }, this.L('app.disclaimer')),

@@ -64,6 +64,8 @@ export class App {
     const res = loadSave(storage, now(), detectLang(typeof navigator !== 'undefined' ? navigator.language : undefined));
     this.save = res.data;
     this.loadStatus = res.status;
+    // 처음 시작: 기기에서 '동작 줄이기'를 켰다면 화면 흔들림·번쩍임을 기본으로 끈다
+    if (res.status === 'new' && typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) this.save.settings.shake = false;
     if (res.status === 'corrupt') console.warn('[save] corrupt save backed up and reset');
     if (res.status === 'tampered') console.warn('[save] save checksum mismatch; backed up and reset');
     scene.hooks.onFrame = (w) => this.onFrame(w);
@@ -109,10 +111,11 @@ export class App {
   private applySettings(): void {
     const s = this.save.settings;
     this.audio.enabled = s.sound;
-    this.scene.opts = { lowFx: s.lowFx, shake: s.shake };
+    this.scene.opts = { lowFx: s.lowFx, shake: s.shake, colorblind: s.colorblind };
     document.documentElement.lang = s.lang;
+    this.root.classList.toggle('cb', s.colorblind);
     this.root.parentElement?.querySelector('.rotate-hint')?.replaceChildren(this.L('app.rotate'));
-    document.title = `${this.L('app.title')} ${this.lang === 'ko' ? '(가칭)' : '(working title)'} - StarRoad`;
+    document.title = `${this.L('app.title')} ${this.L('app.workingTitle')} - StarRoad`;
   }
 
   sfx(s: Sfx): void {

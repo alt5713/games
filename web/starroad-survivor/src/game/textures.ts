@@ -239,6 +239,15 @@ export function bakeTextures(scene: Phaser.Scene): void {
     g.fillStyle(0x1b1f3b, 1);
     g.fillCircle(9, 9, 5);
   });
+  // 색약 모드용 적 탄: 밝은 노랑 + 검은 테 (배경·적 색과 명도 대비가 큼)
+  bake(scene, 'shot_cb', 20, 20, (g) => {
+    g.fillStyle(0x000000, 1);
+    g.fillCircle(10, 10, 10);
+    g.fillStyle(0xffd400, 1);
+    g.fillCircle(10, 10, 7);
+    g.fillStyle(0x000000, 1);
+    g.fillCircle(10, 10, 2.5);
+  });
   // 경험치 보석 3단계
   const gemCols = [0x64ffda, 0x448aff, 0xff4081];
   gemCols.forEach((col, i) =>

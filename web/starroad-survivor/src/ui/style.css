@@ -49,7 +49,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hud .hp > i { display: block; height: 100%; background: linear-gradient(90deg, #ff5252, var(--pink)); width: 100%; }
 .hud .timer { font-size: 26px; font-weight: 800; text-align: center; margin-top: 4px; text-shadow: 0 2px 4px #000; letter-spacing: 1px; }
 .hud .small { font-size: 13px; color: var(--muted); text-shadow: 0 1px 2px #000; min-width: 52px; }
-.hud .pause { pointer-events: auto; width: 40px; height: 40px; border-radius: 12px; border: 1px solid #fff4; background: #0006; font-size: 18px; }
+.hud .pause { pointer-events: auto; width: 48px; height: 48px; border-radius: 12px; border: 1px solid #fff4; background: #0006; font-size: 18px; }
 .hud .slots { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 4px; }
 .hud .slots span { font-size: 11px; background: #0007; border: 1px solid #fff2; border-radius: 6px; padding: 1px 5px; }
 .banner { position: absolute; left: 0; right: 0; top: 26%; text-align: center; font-size: 22px; font-weight: 800; color: #fff; text-shadow: 0 0 12px var(--danger), 0 2px 3px #000; pointer-events: none; animation: banner 2.4s ease forwards; }
@@ -64,7 +64,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn.primary { background: linear-gradient(180deg, #ffe082, #ffb300); color: #2a1a00; border-color: #ffca28; }
 .btn.pink { background: linear-gradient(180deg, #ff8fb8, #e0457f); border-color: #ff6fa5; }
 .btn.mint { background: linear-gradient(180deg, #7ff5dc, #22b89a); color: #002a22; border-color: #5ee6c8; }
-.btn:disabled { opacity: .45; cursor: default; }
+.btn:disabled { opacity: .4; filter: grayscale(.7); cursor: default; }
 .btn.wide { width: 100%; max-width: 360px; }
 .cards { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 380px; }
 .card { display: flex; gap: 12px; align-items: center; text-align: left; padding: 12px 14px; border-radius: 16px; background: var(--panel); border: 2px solid var(--line); min-height: 72px; }
@@ -105,7 +105,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .start-w { display: flex; align-items: center; gap: 6px; color: var(--gold); }
 .swatches { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .swatches small { color: var(--muted); margin-right: 4px; }
-.sw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff3; }
+.sw { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff3; }
 .sw.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
 .sw.lock { opacity: .35; }
 .btn.big { width: 100%; font-size: 20px; padding: 16px; margin: 4px 0 8px; }
@@ -133,7 +133,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .maxed { color: var(--gold); font-weight: 800; padding: 0 10px; }
 .set-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px dashed #ffffff1a; }
 .seg { display: flex; gap: 6px; }
-.btn.tog { min-height: 40px; padding: 8px 14px; }
+.btn.tog { min-height: 44px; min-width: 64px; padding: 8px 14px; }
 .btn.tog.on { background: var(--mint); color: #002a22; border-color: var(--mint); }
 .btn.danger { margin-top: 16px; background: #5a1530; border-color: var(--danger); }
 .toast { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); background: #000c; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; z-index: 50; font-size: 14px; max-width: 90%; text-align: center; animation: fadein .2s ease; }
@@ -179,3 +179,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .coach small { display: block; color: var(--mint); font-size: 12px; margin-bottom: 2px; }
 .coach .btn { min-height: 44px; padding: 8px 12px; font-size: 13px; }
 .product small.sample { color: var(--gold); opacity: .85; }
+
+/* 접근성 (폴리싱 P8) */
+button:focus-visible, .tab:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+/* 색약 모드: 체력=주황·경험치=파랑 (Okabe-Ito 계열), 위험 표시는 노랑+검정 */
+#ui-root.cb .hud .hp > i { background: linear-gradient(90deg, #e69f00, #f0c419); }
+#ui-root.cb .hud .xp > i { background: linear-gradient(90deg, #56b4e9, #0072b2); }
+#ui-root.cb .banner { color: #ffd400; text-shadow: 0 0 2px #000, 0 2px 3px #000; }
+#ui-root.cb .tab .dot { background: #ffd400; box-shadow: 0 0 0 2px #000; }
+/* 한 손 조작: 터치 기기에서는 모달의 버튼·카드를 엄지가 닿는 아래쪽으로 */
+@media (pointer: coarse) and (orientation: portrait) {
+  .modal[data-testid=levelup], .modal[data-testid=results], .modal[data-testid=dead], .modal[data-testid=pause-modal] {
+    justify-content: flex-end; padding-bottom: calc(env(safe-area-inset-bottom) + 32px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trainee, .modal, .toast { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
+}
