@@ -13,6 +13,7 @@ import {
 } from "../core/upgrades";
 import { countItem, giveItems, inventoryFree, maxStackOf, takeItem } from "./inventory";
 import { effectiveCapacity, load, saveBackpack, saveUpgrades } from "./store";
+import { checkGoals } from "./progress";
 import { t } from "./text";
 
 /** Extra menu pages registered by later features (e.g. the codex). */
@@ -170,6 +171,7 @@ export function buyUpgrade(player: Player, kind: UpgradeKind): void {
   }
   const next = applyUpgrade(upgrades, kind);
   saveUpgrades(player, next);
+  checkGoals(player);
   player.playSound("random.levelup");
   player.sendMessage(
     kind === "range"

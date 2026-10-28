@@ -1,4 +1,4 @@
-import { system, world, type Player } from "@minecraft/server";
+import { EntityComponentTypes, system, world, type Player } from "@minecraft/server";
 import { ITEM, VACUUM_COOLDOWN_CATEGORY } from "./core/ids";
 import { TickQueue } from "./core/queue";
 import { blockRadiusFor, blocksPerUseFor, radiusFor } from "./core/upgrades";
@@ -7,6 +7,7 @@ import { VACUUM_LIMITS, isGreenBlock, isSnowBlock } from "./core/vacuum";
 import { maybeFindShard, openCodex, type UseSummary } from "./game/codex";
 import { useEffects } from "./game/fx";
 import { openMainMenu, registerMenuEntry } from "./game/menu";
+import { afterUse, openGoals, showGuide, startGuideWatcher } from "./game/progress";
 import { openSettings } from "./game/settings-menu";
 import { registerDebugCommands } from "./game/debug";
 import { backpackSink, forget, load } from "./game/store";
@@ -68,6 +69,7 @@ function useVacuum(player: Player): void {
     if (!player.isValid) return;
     fx.finish();
     maybeFindShard(player, found);
+    afterUse(player, found.absorbed);
     if (report.full) {
       player.onScreenDisplay.setActionBar({ translate: "starroad.vacuum.full" });
       player.playSound("note.bass");
@@ -97,10 +99,27 @@ registerMenuEntry({
   open: openCodex,
 });
 registerMenuEntry({
+  label: { translate: "starroad.menu.goals" },
+  icon: "textures/items/star_trophy",
+  open: openGoals,
+});
+registerMenuEntry({
   label: { translate: "starroad.menu.settings" },
   icon: "textures/items/star_vacuum",
   open: openSettings,
 });
+registerMenuEntry({
+  label: { translate: "starroad.menu.help" },
+  open: showGuide,
+});
+
+/** Item in the hotbar slot the player is holding. */
+function heldItem(player: Player): string | undefined {
+  return player
+    .getComponent(EntityComponentTypes.Inventory)
+    ?.container?.getItem(player.selectedSlotIndex)?.typeId;
+}
+startGuideWatcher(heldItem, () => world.getAllPlayers());
 
 function onUse(player: Player, typeId: string | undefined): void {
   if (typeId === ITEM.vacuum) {

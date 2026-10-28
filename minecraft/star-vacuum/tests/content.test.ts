@@ -11,7 +11,7 @@ import {
   nextMode,
   serializeSettings,
 } from "../src/core/settings";
-import { boot, type World } from "./harness";
+import { MENU, boot, type World } from "./harness";
 
 beforeEach(() => {
   vi.spyOn(Math, "random").mockReturnValue(0.99);
@@ -21,7 +21,6 @@ const settingsOf = (w: World) => deserializeSettings(w.player.getDynamicProperty
 const setSettings = (w: World, s: object) =>
   w.player.setDynamicProperty(PROP.settings, serializeSettings({ ...defaultSettings(), ...s }));
 const openMenu = (w: World) => w.use(w.player, "starroad:star_backpack");
-const MENU = { withdraw: 0, upgrade: 1, codex: 2, settings: 3 };
 
 describe("settings (core)", () => {
   it("cycles all -> items -> blocks -> all", () => {

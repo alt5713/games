@@ -31,6 +31,9 @@
     },
     "starroad_shard_aurora": {
       "textures": "textures/items/shard_aurora"
+    },
+    "starroad_star_trophy": {
+      "textures": "textures/items/star_trophy"
     }
   }
 }

@@ -153,7 +153,7 @@ for (const f of existsSync(particleDir) ? walk(particleDir) : []) {
 const fxSource = existsSync(join(root, "src/game/fx.ts"))
   ? readFileSync(join(root, "src/game/fx.ts"), "utf8")
   : "";
-for (const m of fxSource.matchAll(/SPARKLE = "([^"]+)"/g))
+for (const m of fxSource.matchAll(/SPARKLE\w* = "([^"]+)"/g))
   if (!particleIds.has(m[1])) fail(`src/game/fx.ts: particle ${m[1]} not defined in RP`);
 
 // 7. Literal translate keys used in scripts exist in the RP lang.

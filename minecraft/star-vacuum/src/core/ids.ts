@@ -4,6 +4,8 @@ export const NS = "starroad";
 export const ITEM = {
   vacuum: `${NS}:star_vacuum`,
   backpack: `${NS}:star_backpack`,
+  /** Cosmetic reward for completing the codex; does nothing. */
+  trophy: `${NS}:star_trophy`,
 } as const;
 
 /** Item cooldown category; must match the vacuum item's minecraft:cooldown component. */
@@ -30,6 +32,7 @@ export const PROP = {
   upgrades: `${NS}:upgrades`,
   codex: `${NS}:codex`,
   settings: `${NS}:settings`,
+  progress: `${NS}:progress`,
   /** Raw copy of a damaged/foreign backpack save, kept before it is overwritten. */
   backpackBackup: `${NS}:backpack_backup`,
 } as const;

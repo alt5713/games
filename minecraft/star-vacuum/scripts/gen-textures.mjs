@@ -146,6 +146,34 @@ const BACKPACK = [
 ];
 const BACKPACK_PAL = { k: "#1d1838", p: "#3a4fa8", d: "#26357a", y: "#ffd84a" };
 
+// Star Keeper Trophy: a cup holding a star (cosmetic codex reward).
+const TROPHY = [
+  "................",
+  ".......ss.......",
+  "......swws......",
+  ".....ssssss.....",
+  "...kkkssssskk...",
+  "..kyykkssskyyk..",
+  "..ky.kyyyyk.yk..",
+  "..ky.kyhyyk.yk..",
+  "...kykyyyykyk...",
+  "....kkyyyykk....",
+  "......kyyk......",
+  "......kyyk......",
+  ".....kyyyyk.....",
+  "....kppppppk....",
+  "....kkkkkkkk....",
+  "................",
+];
+const TROPHY_PAL = {
+  k: "#5a3d00",
+  y: "#ffc83d",
+  h: "#fff2b0",
+  s: "#ffd84a",
+  w: "#fffbe0",
+  p: "#7b4fd6",
+};
+
 const SPARKLE = [
   "................",
   ".......w........",
@@ -216,6 +244,7 @@ function write(rel, img) {
 for (const [name, pal] of Object.entries(SHARDS))
   write(`packs/RP/textures/items/${name}.png`, fromMap(name, STAR, pal));
 write("packs/RP/textures/items/star_vacuum.png", fromMap("vacuum", VACUUM, VACUUM_PAL));
+write("packs/RP/textures/items/star_trophy.png", fromMap("trophy", TROPHY, TROPHY_PAL));
 write("packs/RP/textures/items/star_backpack.png", fromMap("backpack", BACKPACK, BACKPACK_PAL));
 write("packs/RP/textures/particle/star_sparkle.png", fromMap("sparkle", SPARKLE, { w: "#ffffff" }));
 const icon = packIcon();

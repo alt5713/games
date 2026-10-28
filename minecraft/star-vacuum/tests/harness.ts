@@ -5,6 +5,9 @@
 import { vi } from "vitest";
 import { PROP } from "../src/core/ids";
 
+/** Main menu button order. */
+export const MENU = { withdraw: 0, upgrade: 1, codex: 2, goals: 3, settings: 4, help: 5 };
+
 export async function boot() {
   vi.resetModules();
   const mc = await import("./fake/server");

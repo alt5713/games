@@ -11,6 +11,7 @@ import {
   type CodexEntry,
 } from "../core/shards";
 import { giveItems } from "./inventory";
+import { giveTrophy } from "./progress";
 import { load, saveCodex } from "./store";
 import { t } from "./text";
 
@@ -66,6 +67,7 @@ export function maybeFindShard(player: Player, use: UseSummary): void {
     });
     player.playSound("random.levelup");
     saveCodex(player, { ...codex, celebrated: true });
+    giveTrophy(player);
   } else {
     saveCodex(player, codex);
   }
