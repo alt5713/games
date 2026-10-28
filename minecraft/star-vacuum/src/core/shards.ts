@@ -58,8 +58,11 @@ export function shardChance(absorbed: number): number {
   return Math.min(0.25, 0.02 * Math.max(0, Math.floor(absorbed)));
 }
 
-/** Minimum gap between two shard finds for one player (20 s). */
-export const SHARD_COOLDOWN_TICKS = 400;
+/**
+ * Minimum gap between two shard finds for one player (60 s). This caps how fast
+ * farming can go (at most 30 shards in 30 minutes); see the README balance tables.
+ */
+export const SHARD_COOLDOWN_TICKS = 1200;
 
 /**
  * Rolls for a shard after a vacuum use. `rng` returns [0, 1).

@@ -24,10 +24,25 @@ export function blockRadiusFor(level: number): number {
   return clampLevel(level) >= 3 ? 2 : 1;
 }
 
-/** Backpack capacity in items: 256, 512, 1024, 2048, 4096, 8192. */
-export function capacityFor(level: number): number {
-  return 256 * 2 ** clampLevel(level);
+/**
+ * Blocks pulled per use: 2, 2, 3, 3, 4, 5. With the 0.5 s cooldown that is
+ * 4 -> 10 blocks/s, i.e. a stone shovel at the start and never faster than a
+ * plain diamond shovel (see the balance tables in the README).
+ */
+export function blocksPerUseFor(level: number): number {
+  return BLOCKS_PER_USE[clampLevel(level)]!;
 }
+const BLOCKS_PER_USE = [2, 2, 3, 3, 4, 5];
+
+/**
+ * Backpack capacity in items: 4, 7, 11, 17, 25, 36 stacks (256 -> 2304).
+ * The top tier equals one extra player inventory: handy, but no replacement
+ * for chests or shulker boxes.
+ */
+export function capacityFor(level: number): number {
+  return 64 * CAPACITY_STACKS[clampLevel(level)]!;
+}
+const CAPACITY_STACKS = [4, 7, 11, 17, 25, 36];
 
 export interface UpgradeCost {
   /** Star shards of any kind. */

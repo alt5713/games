@@ -4,6 +4,7 @@ import {
   applyUpgrade,
   baseUpgrades,
   blockRadiusFor,
+  blocksPerUseFor,
   capacityFor,
   deserializeUpgrades,
   planPayment,
@@ -16,8 +17,11 @@ describe("upgrade curves", () => {
   it("range grows 4 -> 14 in steps of 2", () => {
     expect([0, 1, 2, 3, 4, 5].map(radiusFor)).toEqual([4, 6, 8, 10, 12, 14]);
   });
-  it("capacity doubles from 256 to 8192", () => {
-    expect([0, 1, 2, 3, 4, 5].map(capacityFor)).toEqual([256, 512, 1024, 2048, 4096, 8192]);
+  it("capacity grows from 4 to 36 stacks (one extra inventory at most)", () => {
+    expect([0, 1, 2, 3, 4, 5].map(capacityFor)).toEqual([256, 448, 704, 1088, 1600, 2304]);
+  });
+  it("blocks per use grow 2 -> 5", () => {
+    expect([0, 1, 2, 3, 4, 5].map(blocksPerUseFor)).toEqual([2, 2, 3, 3, 4, 5]);
   });
   it("block patch widens at range level 3", () => {
     expect([0, 1, 2, 3, 4, 5].map(blockRadiusFor)).toEqual([1, 1, 1, 2, 2, 2]);

@@ -10,6 +10,7 @@
     "build": "node scripts/build.mjs",
     "build:dev": "node scripts/build.mjs --dev",
     "textures": "node scripts/gen-textures.mjs",
+    "sim": "node scripts/sim.mjs",
     "validate": "node scripts/validate.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
     "lint": "eslint . && prettier --check .",

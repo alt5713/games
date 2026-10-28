@@ -7,7 +7,9 @@ beforeEach(() => {
   vi.spyOn(Math, "random").mockReturnValue(0.99);
 });
 
+/** A plus-shaped patch of 5 blocks; range Lv 5 pulls up to 5 blocks per use. */
 const patch = (w: World, y: number, typeId = "minecraft:sand", dim = w.dim) => {
+  w.player.setDynamicProperty(PROP.upgrades, JSON.stringify({ v: 1, range: 5, capacity: 0 }));
   for (const [x, z] of [
     [3, 0],
     [4, 0],

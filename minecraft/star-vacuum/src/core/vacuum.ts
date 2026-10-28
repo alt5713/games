@@ -115,8 +115,6 @@ export function isGreenBlock(typeId: string): boolean {
 export const VACUUM_LIMITS = {
   /** Dropped item entities pulled by one use. */
   maxItemsPerUse: 32,
-  /** Blocks pulled by one use. */
-  maxBlocksPerUse: 9,
   /** How far the player can aim at a block to vacuum it. */
   blockReach: 6,
   /** Cooldown between uses, in ticks (20 = 1 s). */

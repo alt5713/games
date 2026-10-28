@@ -1,7 +1,7 @@
 import { system, world, type Player } from "@minecraft/server";
 import { ITEM, VACUUM_COOLDOWN_CATEGORY } from "./core/ids";
 import { TickQueue } from "./core/queue";
-import { blockRadiusFor, radiusFor } from "./core/upgrades";
+import { blockRadiusFor, blocksPerUseFor, radiusFor } from "./core/upgrades";
 import { VACUUM_LIMITS, isGreenBlock } from "./core/vacuum";
 import { maybeFindShard, openCodex } from "./game/codex";
 import { useEffects } from "./game/fx";
@@ -45,7 +45,11 @@ function useVacuum(player: Player): void {
   let absorbedGreen = false;
   const steps = vacuumSteps(
     player,
-    { radius: radiusFor(range), blockRadius: blockRadiusFor(range) },
+    {
+      radius: radiusFor(range),
+      blockRadius: blockRadiusFor(range),
+      maxBlocks: blocksPerUseFor(range),
+    },
     sink,
     (e) => {
       absorbed++;

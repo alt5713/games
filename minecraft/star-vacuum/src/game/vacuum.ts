@@ -33,6 +33,8 @@ export interface VacuumSettings {
   radius: number;
   /** Radius of the block patch around the aimed-at block. */
   blockRadius: number;
+  /** Most blocks one use may pull. */
+  maxBlocks: number;
 }
 
 export interface AbsorbEvent {
@@ -193,7 +195,7 @@ function* vacuumBlocks(
     .filter((p) => p.y >= min && p.y <= max); // nothing to vacuum outside the world
   let removed = 0;
   for (const at of offsets) {
-    if (removed >= VACUUM_LIMITS.maxBlocksPerUse) break;
+    if (removed >= settings.maxBlocks) break;
     yield;
     if (!ok()) return;
     let block: Block | undefined;
