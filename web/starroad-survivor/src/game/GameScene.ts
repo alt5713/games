@@ -3,7 +3,7 @@
  */
 import Phaser from 'phaser';
 import { World, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_ENEMY_SHOTS, type GameEvent } from '../core/world';
-import { VirtualStick, keysToVector } from '../core/joystick';
+import { StickController, VirtualStick, keysToVector } from '../core/joystick';
 import { ENEMIES, ENEMY_KINDS } from '../data/enemies';
 import { bakeTextures, charKey, enemyKey } from './textures';
 
@@ -48,6 +48,7 @@ export class GameScene extends Phaser.Scene {
   opts: RenderOptions = { lowFx: false, shake: true };
   paused = false;
   readonly stick = new VirtualStick(70, 0.12);
+  readonly touches = new StickController(this.stick);
   /** 최근 프레임들의 로직(step 묶음) 비용 ms (지수 이동 평균) */
   logicMs = 0;
   /** step 1회 평균 비용 ms (지수 이동 평균). 60fps 에선 프레임당 1회 */
@@ -103,25 +104,39 @@ export class GameScene extends Phaser.Scene {
       w: kb.addKey(K.W, false), a: kb.addKey(K.A, false), s: kb.addKey(K.S, false), d: kb.addKey(K.D, false),
     };
     this.input.addPointer(2);
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (!this.world || this.paused || this.stick.active) return;
-      this.stick.start(p.x, p.y, p.id);
-    });
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.stick.move(p.x, p.y, p.id));
-    const end = (p: Phaser.Input.Pointer) => this.stick.end(p.id);
+    // 멀티터치: 조이스틱은 한 손가락만, 그 손가락이 떨어지면 남은 손가락이 이어받는다 (StickController)
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.touches.pointerDown(p.id, p.x, p.y, this.canMove()));
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.touches.pointerMove(p.id, p.x, p.y));
+    // touchcancel 도 Phaser 에선 pointerup 으로 온다
+    const end = (p: Phaser.Input.Pointer) => this.touches.pointerUp(p.id, this.canMove());
     this.input.on('pointerup', end);
     this.input.on('pointerupoutside', end);
-    this.game.events.on(Phaser.Core.Events.BLUR, () => this.stick.end(this.stick.pointerId));
+    const cancel = () => this.touches.cancelAll();
+    this.game.events.on(Phaser.Core.Events.BLUR, cancel);
+    this.game.events.on(Phaser.Core.Events.HIDDEN, cancel);
+    // 화면 회전·크기 변경: 좌표계가 바뀌므로 잡고 있던 조이스틱을 놓는다
+    this.scale.on(Phaser.Scale.Events.RESIZE, cancel);
+    this.scale.on(Phaser.Scale.Events.ORIENTATION_CHANGE, cancel);
 
     this.ready = true;
     this.onReady?.();
+  }
+
+  private canMove(): boolean {
+    return !!this.world && !this.paused && this.world.state === 'playing';
+  }
+
+  /** 일시정지 해제 (누르고 있던 손가락이 있으면 바로 조이스틱으로) */
+  resume(): void {
+    this.paused = false;
+    this.touches.resume();
   }
 
   startRun(world: World, character: string, costume: number): void {
     this.world = world;
     this.paused = false;
     this.acc = 0;
-    this.stick.end(this.stick.pointerId);
+    this.touches.cancelAll();
     this.playerImg.setTexture(charKey(character, costume)).setVisible(true);
     this.cameras.main.setScroll(world.player.x - VIEW_W / 2, world.player.y - VIEW_H / 2);
     this.clearFx();
@@ -130,7 +145,7 @@ export class GameScene extends Phaser.Scene {
   endRun(): void {
     this.world = null;
     this.playerImg.setVisible(false);
-    this.stick.end(this.stick.pointerId);
+    this.touches.cancelAll();
     for (const arr of [this.enemyImgs, this.projImgs, this.gemImgs, this.shotImgs]) for (const im of arr) im.setVisible(false);
     this.prevCounts = { e: 0, p: 0, g: 0, s: 0 };
     this.clearFx();

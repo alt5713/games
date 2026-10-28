@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VirtualStick, keysToVector } from '../../src/core/joystick';
+import { StickController, VirtualStick, keysToVector } from '../../src/core/joystick';
 import { SpatialGrid } from '../../src/core/spatial';
 import { World, MAX_ENEMIES, SPAWN_RADIUS } from '../../src/core/world';
 import { RUN_DURATION, segmentAt, WAVES } from '../../src/data/waves';
@@ -42,6 +42,46 @@ describe('VirtualStick', () => {
     expect(s.active).toBe(true);
     s.end(1);
     expect(s.active).toBe(false);
+  });
+  it('멀티터치: 두 번째 손가락은 조이스틱을 빼앗지 않고, 첫 손가락이 떨어지면 이어받는다', () => {
+    const c = new StickController(new VirtualStick(100, 0.1));
+    c.pointerDown(1, 0, 0, true);
+    c.pointerMove(1, 100, 0);
+    c.pointerDown(2, 300, 300, true);
+    expect(c.stick.pointerId).toBe(1);
+    c.pointerMove(2, 300, 200); // 두 번째 손가락 움직임은 무시
+    expect(c.stick.vector().x).toBeCloseTo(1);
+    c.pointerUp(1);
+    // 두 번째 손가락이 그 자리에서 새 중심으로 이어받는다 (멈춘 상태에서 시작)
+    expect(c.stick.active).toBe(true);
+    expect(c.stick.pointerId).toBe(2);
+    expect(c.stick.vector()).toEqual({ x: 0, y: 0 });
+    c.pointerMove(2, 300, 100);
+    expect(c.stick.vector().y).toBeLessThan(-0.9);
+    c.pointerUp(2);
+    expect(c.stick.active).toBe(false);
+    expect(c.touching).toBe(0);
+  });
+  it('멀티터치: 조이스틱이 아닌 손가락을 떼도 조이스틱은 유지, 취소하면 모두 해제', () => {
+    const c = new StickController(new VirtualStick(100, 0.1));
+    c.pointerDown(1, 0, 0, true);
+    c.pointerDown(2, 50, 50, true);
+    c.pointerUp(2);
+    expect(c.stick.pointerId).toBe(1);
+    c.pointerDown(3, 10, 10, true);
+    c.cancelAll();
+    expect(c.stick.active).toBe(false);
+    expect(c.touching).toBe(0);
+    c.pointerMove(1, 90, 0); // 취소 뒤 늦게 온 move 는 무시
+    expect(c.stick.vector()).toEqual({ x: 0, y: 0 });
+  });
+  it('멀티터치: 일시정지 중 누른 손가락은 기억했다가 재개 시 조이스틱이 된다', () => {
+    const c = new StickController(new VirtualStick(100, 0.1));
+    c.pointerDown(7, 20, 30, false);
+    expect(c.stick.active).toBe(false);
+    c.resume();
+    expect(c.stick.pointerId).toBe(7);
+    expect(c.stick.originX).toBe(20);
   });
   it('키보드 대각선도 길이 1', () => {
     const v = keysToVector(true, false, false, true);

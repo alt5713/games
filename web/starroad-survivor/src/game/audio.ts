@@ -47,6 +47,11 @@ export class Audio {
     }
   }
 
+  /** 탭이 가려졌을 때 소리 장치를 쉬게 한다 (다음 play 에서 자동 재개) */
+  suspend(): void {
+    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
+  }
+
   play(name: Sfx): void {
     if (!this.enabled || !this.ctx) return;
     const ctx = this.ctx;

@@ -56,7 +56,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes banner { 0% { opacity: 0; transform: scale(1.3); } 15% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* 공통 모달/카드 */
-.modal { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0b0820d9; padding: 20px; z-index: 20; animation: fadein .15s ease; }
+.modal { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; justify-content: safe center; gap: 12px; background: #0b0820d9; padding: 20px; z-index: 20; animation: fadein .15s ease; overflow-y: auto; touch-action: pan-y; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 .modal h2 { margin: 0 0 4px; font-size: 28px; color: var(--gold); text-shadow: 0 2px 0 #0008; }
 .modal p { margin: 0; color: var(--muted); text-align: center; line-height: 1.45; }
@@ -152,3 +152,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .build { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 360px; }
 .build span { display: inline-flex; align-items: center; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; font-size: 13px; }
 .build svg { width: 18px; height: 18px; }
+
+/* 터치 기기 가로 회전 안내 (app.ts LANDSCAPE_QUERY 와 같은 조건) */
+.rotate-hint { display: none; position: fixed; inset: 0; z-index: 200; align-items: center; justify-content: center; text-align: center; padding: 24px; background: #0b0820f2; color: var(--text); font-size: 18px; font-weight: 800; }
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 540px) {
+  .rotate-hint { display: flex; }
+}

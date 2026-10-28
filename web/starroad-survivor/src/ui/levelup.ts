@@ -24,24 +24,34 @@ export function choiceText(lang: Lang, c: Choice): { name: string; desc: string;
   }
 }
 
+/** 모달이 뜬 직후 이 시간 동안은 카드를 누를 수 없다 (이동하던 손가락·연타로 원치 않는 카드가 골라지는 것 방지) */
+export const LEVELUP_INPUT_DELAY_MS = 350;
+
 export function levelUpModal(lang: Lang, w: World, onPick: (i: number) => void, onReroll: () => void): HTMLElement {
+  let ready = false;
   const title: StringKey = w.choiceSource === 'chest' ? 'levelup.chest' : 'levelup.title';
   const cards = (w.choices ?? []).map((c, i) => {
     const x = choiceText(lang, c);
     return h(
       'button',
-      { class: 'card', 'data-testid': `choice-${i}`, onclick: () => onPick(i) },
+      { class: 'card', 'data-testid': `choice-${i}`, disabled: true, 'aria-keyshortcuts': String(i + 1), onclick: () => ready && onPick(i) },
       h('span', { class: 'ic', html: x.icon }),
       h('span', {},
         h('div', { class: 'nm' }, x.name, x.lv ? h('span', { class: `lv${x.isNew ? ' new' : ''}` }, x.isNew ? t(lang, 'levelup.new') : x.lv) : null),
         h('div', { class: 'ds' }, x.desc)),
     );
   });
+  const reroll = w.rerollsLeft > 0 ? h('button', { class: 'btn', disabled: true, onclick: () => ready && onReroll(), 'data-testid': 'reroll' }, t(lang, 'levelup.reroll', { n: w.rerollsLeft })) : null;
+  setTimeout(() => {
+    ready = true;
+    for (const c of cards) c.disabled = false;
+    if (reroll) reroll.disabled = false;
+  }, LEVELUP_INPUT_DELAY_MS);
   return h(
     'div',
     { class: 'modal', 'data-testid': 'levelup' },
     h('h2', {}, t(lang, title)),
     h('div', { class: 'cards' }, ...cards),
-    w.rerollsLeft > 0 ? h('button', { class: 'btn', onclick: onReroll, 'data-testid': 'reroll' }, t(lang, 'levelup.reroll', { n: w.rerollsLeft })) : null,
+    reroll,
   );
 }

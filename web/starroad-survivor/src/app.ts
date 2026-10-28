@@ -25,6 +25,8 @@ import { createAdProvider, readAdConfig, shouldShowInterstitial, type AdPlacemen
 import { createPurchaseProvider, grantPurchase, type PurchaseProvider } from './services/purchases';
 
 const ONLINE_TICK_MS = 5000;
+/** 터치 기기를 가로로 눕힌 상태 (style.css 의 .rotate-hint 와 같은 조건) */
+export const LANDSCAPE_QUERY = '(orientation: landscape) and (pointer: coarse) and (max-height: 540px)';
 const AUTOSAVE_MS = 30_000;
 
 export class App {
@@ -38,6 +40,7 @@ export class App {
   private monoAt = performance.now();
   private lastSave = 0;
   private imgCache = new Map<string, string>();
+  private landscape: MediaQueryList | null = null;
   readonly ads: AdProvider;
   readonly iap: PurchaseProvider;
   /** 저장을 불러온 결과 (변조 탐지 시 로비에서 안내) */
@@ -66,6 +69,11 @@ export class App {
     window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
     document.addEventListener('visibilitychange', () => this.onVisibility());
+    window.addEventListener('keydown', (e) => this.onKey(e));
+    // 모바일 가로 회전: 런 중이면 일시정지하고 '세로로 돌려 주세요' 안내 (CSS 가 .rotate-hint 를 보여 줌)
+    this.landscape = typeof matchMedia !== 'undefined' ? matchMedia(LANDSCAPE_QUERY) : null;
+    this.landscape?.addEventListener?.('change', () => this.onOrientation());
+    root.parentElement?.append(h('div', { class: 'rotate-hint', role: 'alert', 'data-testid': 'rotate-hint' }, this.L('app.rotate')));
     window.addEventListener('pagehide', () => this.persist());
     setInterval(() => this.onlineTick(), ONLINE_TICK_MS);
   }
@@ -99,6 +107,7 @@ export class App {
     this.audio.enabled = s.sound;
     this.scene.opts = { lowFx: s.lowFx, shake: s.shake };
     document.documentElement.lang = s.lang;
+    this.root.parentElement?.querySelector('.rotate-hint')?.replaceChildren(this.L('app.rotate'));
     document.title = `${this.L('app.title')} ${this.lang === 'ko' ? '(가칭)' : '(working title)'} - StarRoad`;
   }
 
@@ -126,10 +135,31 @@ export class App {
     if (mono - this.lastSave > AUTOSAVE_MS) this.persist();
   }
 
+  private onOrientation(): void {
+    if (this.landscape?.matches) this.pause();
+  }
+
+  /** 데스크톱 키: Esc/P 일시정지·재개, 레벨업 1~4 선택·R 다시 뽑기 */
+  private onKey(e: KeyboardEvent): void {
+    const w = this.world;
+    if (!w || e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === 'escape' || k === 'p') {
+      if (this.scene.paused && this.modal?.dataset.testid === 'pause-modal') this.resume();
+      else this.pause();
+      return;
+    }
+    if (w.state === 'levelup' && this.modal?.dataset.testid === 'levelup') {
+      const btn = k === 'r' ? this.modal.querySelector<HTMLButtonElement>('[data-testid=reroll]') : this.modal.querySelector<HTMLButtonElement>(`[data-testid=choice-${Number(k) - 1}]`);
+      if (btn && !btn.disabled) btn.click();
+    }
+  }
+
   private onVisibility(): void {
     if (document.visibilityState === 'hidden') {
       this.onlineTick();
       this.persist();
+      this.audio.suspend();
       if (this.world && this.world.state === 'playing') this.pause();
     } else {
       const r = accrueOffline(this.save.idle, this.now(), this.save.best.time);
@@ -314,10 +344,23 @@ export class App {
         h('h2', {}, this.L('pause.title')),
         h('p', {}, this.L('pause.build')),
         buildList(this.lang, this.world),
-        h('button', { class: 'btn primary wide', 'data-testid': 'resume', onclick: () => { this.scene.paused = false; this.showModal(null); } }, this.L('pause.resume')),
-        h('button', { class: 'btn wide', 'data-testid': 'quit', onclick: () => { this.scene.paused = false; this.showModal(null); this.world?.giveUp(); this.gaveUp = true; } }, this.L('pause.quit')),
+        h('button', { class: 'btn primary wide', 'data-testid': 'resume', onclick: () => this.resume() }, this.L('pause.resume')),
+        h('button', { class: 'btn wide', 'data-testid': 'quit', onclick: () => this.quit() }, this.L('pause.quit')),
       ),
     );
+  }
+
+  resume(): void {
+    if (!this.scene.paused) return;
+    this.showModal(null);
+    this.scene.resume();
+  }
+
+  private quit(): void {
+    this.gaveUp = true;
+    this.scene.paused = false;
+    this.showModal(null);
+    this.world?.giveUp();
   }
 
   private gaveUp = false;
@@ -380,9 +423,16 @@ export class App {
     const { newBest } = applyRunResult(this.save, s, r);
     this.gaveUp = false;
     this.persist();
-    this.showModal(
-      resultsModal(this.lang, s, r, newBest, () => void this.afterResults(() => this.showLobby()), () => void this.afterResults(() => this.startRun())),
-    );
+    // 결과 화면 버튼은 한 번만 동작 (연타 시 전면 광고 계산·새 런이 두 번 일어나던 문제)
+    let leaving = false;
+    const leave = (next: () => void) => {
+      if (leaving) return;
+      leaving = true;
+      modal.querySelectorAll('button').forEach((b) => (b.disabled = true));
+      void this.afterResults(next);
+    };
+    const modal = resultsModal(this.lang, s, r, newBest, () => leave(() => this.showLobby()), () => leave(() => this.startRun()));
+    this.showModal(modal);
   }
 
   /** 결과 화면을 닫은 뒤: 정책에 맞으면 전면 광고 1회 (광고 제거 구매 시 없음) */
@@ -399,22 +449,23 @@ export class App {
 
   private showLevelUp(w: World): void {
     this.sfx('levelup');
-    this.showModal(
-      levelUpModal(
+    const modal: HTMLElement = levelUpModal(
         this.lang,
         w,
         (i) => {
+          // 이미 닫혔거나 다른 모달로 바뀐 뒤 늦게 온 클릭은 무시 (연타로 다음 레벨업 카드가 골라지는 것 방지)
+          if (this.modal !== modal || w.state !== 'levelup' || this.world !== w) return;
           w.choose(i);
           this.sfx('click');
           this.showModal(null);
           this.lastState = '';
         },
         () => {
-          w.reroll();
+          if (this.modal !== modal || !w.reroll()) return;
           this.showLevelUp(w);
         },
-      ),
-    );
+      );
+    this.showModal(modal);
   }
 
   private onEvents(events: GameEvent[]): void {

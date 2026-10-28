@@ -1,5 +1,6 @@
 /** 런 결과 → 별조각 보상 계산 (순수 함수) */
 import type { World } from './world';
+import { RUN_DURATION } from '../data/waves';
 
 export interface RunSummary {
   won: boolean;
@@ -32,7 +33,7 @@ export const REWARD = {
 export function summarize(w: World): RunSummary {
   return {
     won: w.state === 'won',
-    time: Math.floor(w.time),
+    time: Math.floor(Math.min(RUN_DURATION, w.time)),
     level: w.level,
     kills: w.kills,
     bossesDefeated: w.bossesDefeated,

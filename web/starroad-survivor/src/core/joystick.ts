@@ -59,6 +59,61 @@ export class VirtualStick {
   }
 }
 
+/**
+ * 여러 손가락(멀티터치) 처리. 조이스틱은 한 손가락만 따라가며,
+ * - 조이스틱을 잡은 손가락이 떨어져도 다른 손가락이 화면에 남아 있으면 그 손가락이 이어받는다(그 자리에서 새 중심).
+ * - 두 번째 손가락이 눌려도 조이스틱을 빼앗지 않는다.
+ * - 터치 취소·창 포커스 잃음·화면 회전 시 cancelAll() 로 모두 해제(손가락이 '눌린 채' 남는 문제 방지).
+ */
+export class StickController {
+  /** 화면에 닿아 있는 포인터의 마지막 위치 (누른 순서 유지) */
+  private readonly down = new Map<number, { x: number; y: number }>();
+
+  constructor(readonly stick: VirtualStick) {}
+
+  get touching(): number {
+    return this.down.size;
+  }
+
+  /** canStart=false(일시정지·로비 등)여도 손가락 위치는 기억해 두어 나중에 이어받을 수 있게 한다 */
+  pointerDown(id: number, x: number, y: number, canStart: boolean): void {
+    this.down.set(id, { x, y });
+    if (canStart && !this.stick.active) this.stick.start(x, y, id);
+  }
+
+  pointerMove(id: number, x: number, y: number): void {
+    const p = this.down.get(id);
+    if (!p) return;
+    p.x = x;
+    p.y = y;
+    this.stick.move(x, y, id);
+  }
+
+  pointerUp(id: number, canStart = true): void {
+    this.down.delete(id);
+    if (this.stick.pointerId !== id) return;
+    this.stick.end(id);
+    if (!canStart) return;
+    // 가장 최근에 누른 남은 손가락이 이어받는다
+    let last: [number, { x: number; y: number }] | null = null;
+    for (const e of this.down) last = e;
+    if (last) this.stick.start(last[1].x, last[1].y, last[0]);
+  }
+
+  /** 일시정지 해제 등으로 다시 움직일 수 있게 되었을 때, 누르고 있던 손가락이 있으면 바로 조이스틱으로 */
+  resume(): void {
+    if (this.stick.active) return;
+    let last: [number, { x: number; y: number }] | null = null;
+    for (const e of this.down) last = e;
+    if (last) this.stick.start(last[1].x, last[1].y, last[0]);
+  }
+
+  cancelAll(): void {
+    this.down.clear();
+    this.stick.end(this.stick.pointerId);
+  }
+}
+
 /** 키보드 방향(WASD/화살표)을 합친 벡터. 대각선도 길이 1. */
 export function keysToVector(up: boolean, down: boolean, left: boolean, right: boolean): { x: number; y: number } {
   const x = (right ? 1 : 0) - (left ? 1 : 0);
