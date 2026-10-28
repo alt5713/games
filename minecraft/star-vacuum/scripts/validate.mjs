@@ -1,5 +1,5 @@
 // Static checks for the pack sources: JSON schemas, cross-file references,
-// lang parity (ko_KR <-> en_US) and content-policy word checks.
+// lang parity (ko_KR <-> en_US) and content-policy word checks (packs, src, README).
 // Exit code 1 on any problem. Run: npm run validate
 import Ajv from "ajv";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -163,22 +163,31 @@ for (const f of walk(join(root, "src")).filter((f) => f.endsWith(".ts"))) {
     if (!rpKeys.has(m[1])) fail(`${rel(f)}: translate key ${m[1]} missing in RP lang`);
 }
 
-// 8. Content policy on shipped text (packs + scripts). The required disclaimer
-//    ("비공식" / "Unofficial") is the only allowed use of the restricted words.
-const DISCLAIMER_OK = /비공식|unofficial/gi;
-const BANNED = [/official/i, /공식/, /\blego\b/i, /레고/, /mojang logo/i];
-const textFiles = [...walk(BP), ...walk(RP), ...walk(join(root, "src"))].filter((f) =>
-  /\.(json|lang|ts)$/.test(f),
-);
+// 8. Content policy on shipped text and docs. Company rule: the words below are
+//    banned everywhere, disclaimer included (built from parts so this file stays clean).
+const BANNED = [
+  new RegExp(["of", "fi", "cial"].join(""), "i"),
+  new RegExp(["공", "식"].join("")),
+  /\blego\b/i,
+  /레고/,
+  /mojang logo/i,
+];
+const textFiles = [
+  ...walk(BP),
+  ...walk(RP),
+  ...walk(join(root, "src")),
+  join(root, "README.md"),
+  join(root, "package.json"),
+].filter((f) => /\.(json|lang|ts|md)$/.test(f));
 for (const f of textFiles) {
-  const text = readFileSync(f, "utf8").replace(DISCLAIMER_OK, "");
+  const text = readFileSync(f, "utf8");
   for (const re of BANNED) if (re.test(text)) fail(`${rel(f)}: restricted word ${re}`);
 }
 for (const pack of ["BP", "RP"])
   for (const [code, map] of Object.entries(langs[pack])) {
     const desc = map.get("pack.description") ?? "";
-    if (!/Mojang/.test(desc) || !/Microsoft/.test(desc))
-      fail(`${pack} ${code}.lang pack.description must carry the not-affiliated disclaimer`);
+    if (!/Mojang/.test(desc) || !/Microsoft/.test(desc) || !/팬 제작|Fan-made/.test(desc))
+      fail(`${pack} ${code}.lang pack.description must carry the fan-made / not-affiliated notice`);
   }
 
 if (errors.length) {

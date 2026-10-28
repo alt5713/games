@@ -2,7 +2,7 @@
   "name": "star-vacuum",
   "version": "1.0.0",
   "private": true,
-  "description": "StarRoad 별빛 진공청소기 (가칭) — Minecraft Bedrock 무료 애드온. Minecraft 비공식 애드온, Mojang·Microsoft와 무관.",
+  "description": "StarRoad 별빛 진공청소기 (가칭) — Minecraft Bedrock 무료 애드온. Mojang·Microsoft와 무관한 팬 제작 애드온.",
   "author": "StarRoad",
   "license": "UNLICENSED",
   "type": "module",

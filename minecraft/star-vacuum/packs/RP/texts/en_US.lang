@@ -1,5 +1,5 @@
 pack.name=Starlight Vacuum RP (working title) - StarRoad
-pack.description=Free fan add-on by StarRoad. Unofficial Minecraft add-on, not affiliated with Mojang or Microsoft.
+pack.description=Free add-on by StarRoad. Fan-made, not affiliated with Mojang or Microsoft.
 item.starroad.star_vacuum.name=Starlight Vacuum
 starroad.vacuum.collected=Vacuumed %s item(s), %s block(s)
 item.starroad.star_backpack.name=Starlight Backpack
