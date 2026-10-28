@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { seedSave, waitLobby } from './helpers';
 
 /**
- * 저사양 성능: 적 300 + 무기 8종을 띄우고 CPU 4배 감속(저가형 안드로이드 가정)에서
+ * 저사양 성능: 적 300 + 무기 11종을 띄우고 CPU 4배 감속(저가형 안드로이드 가정)에서
  * 로직 프레임 비용(World.step 묶음)을 측정한다. 헤드리스는 GPU 가 없어 렌더 fps 는 참고치로만 기록한다.
  */
-test('적 300 + 무기 8종, CPU 4배 감속에서 로직 비용 측정', async ({ page }, info) => {
+test('적 300 + 무기 11종, CPU 4배 감속에서 로직 비용 측정', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile-portrait', '모바일 프로젝트에서만 측정');
   await seedSave(page, { settings: { lang: 'ko', sound: false, shake: false, lowFx: true } });
   await waitLobby(page);
@@ -19,7 +19,9 @@ test('적 300 + 무기 8종, CPU 4배 감속에서 로직 비용 측정', async 
     const w = window.__app!.world!;
     w.god = true;
     w.spawningEnabled = false;
-    for (const id of ['orbit', 'ring', 'comet', 'beam', 'ribbon', 'aura', 'spark'] as const) w.addWeapon(id);
+    // 무기 슬롯은 6칸이지만 부하 측정을 위해 11종 모두 붙인다
+    for (const id of ['orbit', 'ring', 'comet', 'beam', 'ribbon', 'aura', 'spark', 'mine', 'slash', 'homing'] as const) w.addWeapon(id);
+    w.enemies.clear(); // 시작 직후 생긴 적을 비우고 정확히 300 마리
     // 적 체력을 크게 해서 300 마리가 유지되게 한다
     for (let i = 0; i < 300; i++) {
       const a = (i / 300) * Math.PI * 2;

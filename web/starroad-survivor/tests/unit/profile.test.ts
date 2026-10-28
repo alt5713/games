@@ -34,7 +34,7 @@ describe('프로필 규칙', () => {
   });
   it('런 결과 반영: 별조각·통계·최고 기록', () => {
     const s = defaultSave(0);
-    const sum = { won: false, time: 120, level: 9, kills: 400, bossesDefeated: 0, bonusShards: 0 };
+    const sum = { won: false, time: 120, level: 9, kills: 400, bossesDefeated: 0, bonusShards: 0, stage: 'street' as const, evolutions: 0 };
     const r = computeReward(sum, 1);
     expect(applyRunResult(s, sum, r).newBest).toBe(true);
     expect(s.shards).toBe(r.total);

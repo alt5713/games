@@ -7,9 +7,10 @@ import { Rng } from './rng';
 import { Pool } from './pool';
 import { SpatialGrid } from './spatial';
 import { baseStats, xpToNext, type PlayerStats } from './stats';
-import { ENEMIES, ENEMY_KINDS, type EnemyKind } from '../data/enemies';
-import { BOSS_EVENTS, RUN_DURATION, SWARMS, hpScale, segmentAt } from '../data/waves';
-import { WEAPONS, type WeaponId } from '../data/weapons';
+import { ENEMIES, ENEMY_KINDS, PIPER, type EnemyKind } from '../data/enemies';
+import { RUN_DURATION, hpScale, segmentAt } from '../data/waves';
+import { STAGES, type StageDef, type StageId } from '../data/stages';
+import { WEAPONS, WEAPON_IDS, type WeaponId } from '../data/weapons';
 import { PASSIVES, PASSIVE_IDS, type PassiveId } from '../data/passives';
 import { newWeaponState, refreshPersistent, stepProjectile, updateWeapons, type WeaponState } from './weapons';
 import { rollChoices, type Choice, type Loadout } from './levelup';
@@ -18,7 +19,8 @@ export const MAX_ENEMIES = 400;
 export const MAX_PROJECTILES = 300;
 export const MAX_GEMS = 400;
 export const MAX_ENEMY_SHOTS = 160;
-export const WEAPON_SLOTS = 8;
+/** 적의 무기별 재피격 대기 배열 크기 (무기 종류 수) */
+export const WEAPON_SLOTS = WEAPON_IDS.length;
 /** 화면(540x960) 반 대각선보다 조금 바깥 */
 export const SPAWN_RADIUS = 620;
 export const DESPAWN_RADIUS = 950;
@@ -53,7 +55,7 @@ export interface Enemy {
   aiY: number;
 }
 
-export type ProjectileKind = 'bolt' | 'orbit' | 'ring' | 'comet' | 'beam' | 'ribbon' | 'aura';
+export type ProjectileKind = 'bolt' | 'orbit' | 'ring' | 'comet' | 'beam' | 'ribbon' | 'aura' | 'mine' | 'slash' | 'homing';
 
 export interface Projectile {
   poolIndex: number;
@@ -113,7 +115,8 @@ export type GameEventType =
   | 'boom'
   | 'swarm'
   | 'chest'
-  | 'revive';
+  | 'revive'
+  | 'evolve';
 
 export interface GameEvent {
   type: GameEventType;
@@ -139,6 +142,8 @@ export interface WorldOptions {
   seed?: number;
   stats?: PlayerStats;
   startWeapon?: WeaponId;
+  /** 스테이지 (기본 'street') */
+  stage?: StageId;
 }
 
 export type LevelSource = 'level' | 'chest';
@@ -148,9 +153,15 @@ export const SHARD_POUCH = 15;
 export const HEAL_CHOICE = 30;
 
 const MAX_EVENTS_PER_FRAME = 96;
+const PIPER_INDEX = ENEMY_KINDS.indexOf('piper');
+const SPLIT_INDEX = ENEMY_KINDS.indexOf('split');
+const CROWN_INDEX = ENEMY_KINDS.indexOf('crown');
 
 export class World {
   readonly rng: Rng;
+  readonly stage: StageDef;
+  /** 런 중 진화한 무기 수 (업적·미션용) */
+  evolutions = 0;
   time = 0;
   state: RunState = 'playing';
   readonly player: Player;
@@ -196,6 +207,7 @@ export class World {
 
   constructor(opts: WorldOptions = {}) {
     this.rng = new Rng(opts.seed ?? 1);
+    this.stage = STAGES[opts.stage ?? 'street'] ?? STAGES.street;
     this.baseStats = { ...(opts.stats ?? baseStats()) };
     this.stats = { ...this.baseStats };
     this.player = { x: 0, y: 0, hp: this.stats.maxHp, radius: 14, invuln: 0, faceX: 1, faceY: 0, moving: false };
@@ -218,8 +230,12 @@ export class World {
 
   get loadout(): Loadout {
     const weapons: Loadout['weapons'] = {};
-    for (const w of this.weapons) weapons[w.id] = w.level;
-    return { weapons, passives: { ...this.passives } };
+    const evolved: WeaponId[] = [];
+    for (const w of this.weapons) {
+      weapons[w.id] = w.level;
+      if (w.evolved) evolved.push(w.id);
+    }
+    return { weapons, passives: { ...this.passives }, evolved };
   }
 
   addWeapon(id: WeaponId): void {
@@ -232,6 +248,18 @@ export class World {
       this.weapons.push(w);
       refreshPersistent(this, w);
     }
+  }
+
+  /** 진화: Lv5 무기 + 짝 패시브가 있으면 진화 무기로 바뀐다 (같은 슬롯) */
+  evolveWeapon(id: WeaponId): boolean {
+    const w = this.weapons.find((x) => x.id === id);
+    const evo = WEAPONS[id].evolution;
+    if (!w || !evo || w.evolved || w.level < WEAPONS[id].levels.length || !this.passives[evo.with]) return false;
+    w.evolved = true;
+    this.evolutions++;
+    refreshPersistent(this, w);
+    this.emit('evolve', this.player.x, this.player.y, w.slot);
+    return true;
   }
 
   addPassive(id: PassiveId): void {
@@ -277,6 +305,9 @@ export class World {
       case 'shards':
         this.bonusShards += SHARD_POUCH;
         break;
+      case 'evolve':
+        this.evolveWeapon(c.id);
+        break;
     }
     this.levelQueue.shift();
     this.choices = null;
@@ -290,6 +321,11 @@ export class World {
     this.rerollsLeft--;
     this.choices = rollChoices(this.rng, this.loadout, this.stats.choices);
     return true;
+  }
+
+  /** 이번 스테이지의 다음 보스 등장 시각 (없으면 null) */
+  get nextBossAt(): number | null {
+    return this.bossIdx < this.stage.bosses.length ? this.stage.bosses[this.bossIdx].at : null;
   }
 
   get remaining(): number {
@@ -360,8 +396,9 @@ export class World {
 
   private updateDirector(dt: number): void {
     // 보스는 스폰 토글과 무관하게 정해진 시각에 등장
-    while (this.bossIdx < BOSS_EVENTS.length && this.time >= BOSS_EVENTS[this.bossIdx].at) {
-      const b = BOSS_EVENTS[this.bossIdx++];
+    const st = this.stage;
+    while (this.bossIdx < st.bosses.length && this.time >= st.bosses[this.bossIdx].at) {
+      const b = st.bosses[this.bossIdx++];
       const a = this.rng.next() * Math.PI * 2;
       const e = this.spawnEnemy(b.kind, this.player.x + Math.cos(a) * 420, this.player.y + Math.sin(a) * 420);
       if (e) {
@@ -370,15 +407,15 @@ export class World {
       }
     }
     if (!this.spawningEnabled) return;
-    while (this.swarmIdx < SWARMS.length && this.time >= SWARMS[this.swarmIdx].at) {
-      const s = SWARMS[this.swarmIdx++];
+    while (this.swarmIdx < st.swarms.length && this.time >= st.swarms[this.swarmIdx].at) {
+      const s = st.swarms[this.swarmIdx++];
       for (let i = 0; i < s.count; i++) {
         const a = (i / s.count) * Math.PI * 2;
         this.spawnEnemy(s.kind, this.player.x + Math.cos(a) * 520, this.player.y + Math.sin(a) * 520);
       }
       this.emit('swarm', this.player.x, this.player.y, s.count);
     }
-    const seg = segmentAt(this.time);
+    const seg = segmentAt(this.time, st.waves);
     this.spawnAcc += seg.rate * dt;
     const kinds = Object.keys(seg.weights) as EnemyKind[];
     const weights = kinds.map((k) => seg.weights[k] ?? 0);
@@ -420,7 +457,7 @@ export class World {
     e.flash = 0;
     e.kx = e.ky = 0;
     e.immune.fill(0);
-    e.aiTimer = 2;
+    e.aiTimer = kind === 'piper' ? PIPER.shotEvery * (0.5 + this.rng.next()) : 2;
     e.aiState = 0;
     e.aiX = e.aiY = 0;
     return e;
@@ -450,7 +487,8 @@ export class World {
       dy /= d;
       let speed = e.speed;
       if (e.boss) speed = this.bossAi(e, dt, dx, dy);
-      if (e.boss && e.aiState === 2) {
+      else if (e.kindIndex === PIPER_INDEX) speed = this.piperAi(e, dt, d, dx, dy);
+      if (e.kindIndex === CROWN_INDEX && e.aiState === 2) {
         e.x += e.aiX * dt;
         e.y += e.aiY * dt;
       } else {
@@ -507,6 +545,7 @@ export class World {
    * 보스 행동. 이번 프레임 추적 속도를 반환한다 (aiState 2 = 돌진은 aiX/aiY 속도로 따로 이동).
    * - 잡음 왕관: 추적 → 0.8초 예고(정지, 빨간 선) → 0.6초 돌진. 체력 절반 이하면 돌진 후 탄막 8발.
    * - 침묵 지휘자: 느린 추적, 3초마다 원형 탄막, 7초마다 엇박 날개 소환. 절반 이하면 탄막 강화.
+   * - 폭주 메트로놈(스테이지 2): 진자처럼 흔들리며 접근, 4초마다 부채꼴 5발. 절반 이하면 나선 탄막 + 갈라진 화음 소환.
    */
   private bossAi(e: Enemy, dt: number, dx: number, dy: number): number {
     e.aiTimer -= dt;
@@ -535,6 +574,46 @@ export class World {
       }
       return 0;
     }
+    if (e.kind === 'metronome') {
+      // 좌우로 흔들리며 다가온다 (진자). 4초마다 플레이어 쪽 부채꼴 5발.
+      // 분노: 2.5초마다 나선 탄막(0.15초 간격 12발) + 갈라진 화음 4마리 소환
+      e.aiX += dt;
+      const swing = Math.sin(e.aiX * 3) * 0.9;
+      e.x += -dy * swing * e.speed * dt;
+      e.y += dx * swing * e.speed * dt;
+      if (e.aiState >= 100) {
+        // 나선 진행 중: aiState = 100 + 남은 발 수
+        if (e.aiTimer <= 0) {
+          const left = e.aiState - 100;
+          const a = e.aiY + left * 0.55;
+          this.fireShot(e.x, e.y, Math.cos(a) * 165, Math.sin(a) * 165, e.damage * 0.55);
+          this.fireShot(e.x, e.y, -Math.cos(a) * 165, -Math.sin(a) * 165, e.damage * 0.55);
+          e.aiTimer = 0.15;
+          e.aiState = left > 1 ? e.aiState - 1 : 0;
+          if (e.aiState === 0) e.aiTimer = 2.5;
+        }
+        return e.speed * 0.3;
+      }
+      if (e.aiTimer <= 0) {
+        if (enraged) {
+          e.aiState = 112;
+          e.aiY = this.rng.next() * Math.PI * 2;
+          e.aiTimer = 0;
+          for (let i = 0; i < 4; i++) {
+            const a = (i / 4) * Math.PI * 2;
+            this.spawnEnemy('split', e.x + Math.cos(a) * 80, e.y + Math.sin(a) * 80);
+          }
+        } else {
+          const base = Math.atan2(dy, dx);
+          for (let i = -2; i <= 2; i++) {
+            const a = base + i * 0.22;
+            this.fireShot(e.x, e.y, Math.cos(a) * 190, Math.sin(a) * 190, e.damage * 0.6);
+          }
+          e.aiTimer = 4;
+        }
+      }
+      return e.speed;
+    }
     if (e.kind === 'conductor') {
       if (e.aiTimer <= 0) {
         e.aiState++;
@@ -550,6 +629,22 @@ export class World {
       return e.speed;
     }
     return e.speed;
+  }
+
+  /** 삑사리 피리: 일정 거리를 유지하며 맴돌고, 주기적으로 플레이어를 향해 느린 탄 */
+  private piperAi(e: Enemy, dt: number, d: number, dx: number, dy: number): number {
+    e.aiTimer -= dt;
+    if (e.aiTimer <= 0) {
+      e.aiTimer = PIPER.shotEvery;
+      if (d < 520) this.fireShot(e.x, e.y, dx * PIPER.shotSpeed, dy * PIPER.shotSpeed, e.damage * PIPER.shotDamage, 7, 4);
+    }
+    if (d < PIPER.keepMin) return -e.speed; // 물러선다
+    if (d > PIPER.keepMax) return e.speed;
+    // 거리 안에서는 옆으로 돈다 (방향은 uid 로 고정)
+    const side = e.uid % 2 === 0 ? 1 : -1;
+    e.x += -dy * side * e.speed * 0.7 * dt;
+    e.y += dx * side * e.speed * 0.7 * dt;
+    return 0;
   }
 
   private radialShots(e: Enemy, n: number, speed: number, offset: number): void {
@@ -622,11 +717,17 @@ export class World {
     } else {
       this.emit('kill', e.x, e.y, e.kindIndex);
       const r = this.rng.next();
-      if (r < 0.006) this.dropGem('heal', e.x, e.y, 25);
-      else if (r < 0.009) this.dropGem('magnet', e.x, e.y, 0);
+      const luck = this.stats.luck;
+      if (r < 0.006 * luck) this.dropGem('heal', e.x, e.y, 25);
+      else if (r < 0.009 * luck) this.dropGem('magnet', e.x, e.y, 0);
       else this.dropGem('xp', e.x, e.y, e.xp);
     }
+    const splitAt = e.kindIndex === SPLIT_INDEX ? { x: e.x, y: e.y } : null;
     this.enemies.release(e);
+    if (splitAt) {
+      // 갈라진 화음: 엇박 날개 둘로 갈라진다
+      for (const side of [-1, 1]) this.spawnEnemy('wing', splitAt.x + side * 14, splitAt.y);
+    }
   }
 
   // ---------------------------------------------------------------- 투사체

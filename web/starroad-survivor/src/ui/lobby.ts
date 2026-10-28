@@ -2,6 +2,7 @@
 import { fmtTime, t, type Lang, type StringKey } from '../core/i18n';
 import type { SaveData } from '../core/save';
 import { CHARACTERS, getCharacter, type CharacterId } from '../data/characters';
+import { STAGES, STAGE_IDS, stageUnlocked, type StageId } from '../data/stages';
 import { META, metaCost } from '../data/meta';
 import { WEAPONS } from '../data/weapons';
 import { ownsCostumes } from '../core/profile';
@@ -29,6 +30,7 @@ export interface LobbyCtx {
   adFree: () => boolean;
   start: () => void;
   select: (id: CharacterId) => void;
+  selectStage: (id: StageId) => void;
   unlock: (id: CharacterId) => void;
   costume: (id: CharacterId, c: number) => void;
   buyMeta: (id: (typeof META)[number]['id']) => void;
@@ -126,10 +128,31 @@ export class Lobby {
           this.L('char.start', { w: this.L(WEAPONS[sel.startWeapon].nameKey) })),
         h('div', { class: 'swatches' }, h('small', {}, this.L('home.costume')), ...swatches),
       ),
+      h('div', { class: 'section-title' }, this.L('stage.select')),
+      h('div', { class: 'stages' }, ...STAGE_IDS.map((id) => this.stageCard(id))),
       h('button', { class: 'btn primary big', 'data-testid': 'start', onclick: () => this.ctx.start() }, this.L('home.start')),
       h('p', { class: 'muted small' }, this.L('home.best', { time: fmtTime(save.best.time), kills: save.best.kills })),
       h('p', { class: 'muted small' }, this.L('home.howto')),
       h('p', { class: 'disclaimer' }, this.L('app.disclaimer')),
+    );
+  }
+
+  private stageCard(id: StageId): HTMLElement {
+    const { save } = this.ctx;
+    const def = STAGES[id];
+    const open = stageUnlocked(id, save.stage.cleared);
+    const sel = save.stage.selected === id;
+    return h(
+      'button',
+      {
+        class: `stage-card ${id}${sel ? ' sel' : ''}${open ? '' : ' locked'}`,
+        'data-testid': `stage-${id}`,
+        'aria-pressed': sel ? 'true' : 'false',
+        disabled: !open,
+        onclick: () => this.ctx.selectStage(id),
+      },
+      h('b', {}, this.L(def.nameKey), save.stage.cleared.includes(id) ? h('span', { class: 'clear-mark', 'aria-label': 'clear' }, ' ★') : null),
+      h('small', {}, this.L(open ? def.descKey : 'stage.locked')),
     );
   }
 

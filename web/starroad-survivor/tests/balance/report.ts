@@ -30,11 +30,12 @@ describe('balance report', () => {
         );
       }
     }
-    lines.push('', '## 강화 정도별 완주율 (모든 빌드 × 실력 2단계)', '', '| 강화 (별조각 어치) | 생존 중앙값 | 완주율 |', '|---|---|---|');
-    for (const budget of [0, 1500, 4000]) {
+    lines.push('', '## 스테이지·강화 정도별 완주율 (모든 빌드 × 실력 2단계)', '', '| 스테이지 | 강화 (별조각 어치) | 생존 중앙값 | 완주율 | 보스 격파(평균) | 진화(런당 평균) |', '|---|---|---|---|---|---|');
+    for (const [stage, budget] of [['street', 0], ['street', 1500], ['street', 4000], ['rooftop', 1500], ['rooftop', 4000]] as const) {
       const save = budget ? saveWithBudget(budget) : undefined;
-      const rs = BUILDS.flatMap((b) => (['casual', 'skilled'] as Skill[]).flatMap((sk) => Array.from({ length: Math.max(2, Math.floor(SEEDS / 2)) }, (_, i) => simulateRun(b, sk, 5000 + i * 104729, save).stats)));
-      lines.push(`| ${budget} | ${fmt(median(rs.map((r) => r.time)))} | ${Math.round((100 * rs.filter((r) => r.won).length) / rs.length)}% |`);
+      const rs = BUILDS.flatMap((b) => (['casual', 'skilled'] as Skill[]).flatMap((sk) => Array.from({ length: Math.max(2, Math.floor(SEEDS / 2)) }, (_, i) => simulateRun(b, sk, 5000 + i * 104729, save, stage).stats)));
+      const avg = (f: (r: (typeof rs)[number]) => number) => (rs.reduce((a, r) => a + f(r), 0) / rs.length).toFixed(2);
+      lines.push(`| ${stage === 'street' ? '1 별빛 거리' : '2 오로라 옥상'} | ${budget} | ${fmt(median(rs.map((r) => r.time)))} | ${Math.round((100 * rs.filter((r) => r.won).length) / rs.length)}% | ${avg((r) => r.bosses)} | ${avg((r) => r.evolutions)} |`);
     }
     lines.push('', '## 사망 시각 분포 (모든 빌드·실력)', '', '| 구간 | 사망 수 |', '|---|---|');
     for (let s = 0; s < 300; s += 30) lines.push(`| ${fmt(s)}~${fmt(s + 30)} | ${deaths.filter((d) => d >= s && d < s + 30).length} |`);

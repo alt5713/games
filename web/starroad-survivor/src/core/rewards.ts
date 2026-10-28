@@ -1,6 +1,7 @@
 /** 런 결과 → 별조각 보상 계산 (순수 함수) */
 import type { World } from './world';
 import { RUN_DURATION } from '../data/waves';
+import { STAGES, type StageId } from '../data/stages';
 
 export interface RunSummary {
   won: boolean;
@@ -10,6 +11,9 @@ export interface RunSummary {
   bossesDefeated: number;
   /** 런 중 '별조각 주머니' 선택 보상 */
   bonusShards: number;
+  stage: StageId;
+  /** 이번 런에서 진화한 무기 수 */
+  evolutions: number;
 }
 
 export interface RunReward {
@@ -18,7 +22,7 @@ export interface RunReward {
   bosses: number;
   clear: number;
   bonus: number;
-  /** 메타 업그레이드 '팬레터' 배율 반영 전 합계 */
+  /** 메타 업그레이드 '팬레터'·스테이지 배율 반영 전 합계 */
   subtotal: number;
   total: number;
 }
@@ -38,6 +42,8 @@ export function summarize(w: World): RunSummary {
     kills: w.kills,
     bossesDefeated: w.bossesDefeated,
     bonusShards: w.bonusShards,
+    stage: w.stage.id,
+    evolutions: w.evolutions,
   };
 }
 
@@ -48,5 +54,6 @@ export function computeReward(s: RunSummary, goldMult: number): RunReward {
   const clear = s.won ? REWARD.clear : 0;
   const bonus = Math.max(0, s.bonusShards);
   const subtotal = kills + time + bosses + clear + bonus;
-  return { kills, time, bosses, clear, bonus, subtotal, total: Math.round(subtotal * Math.max(1, goldMult)) };
+  const stageMult = STAGES[s.stage]?.rewardMult ?? 1;
+  return { kills, time, bosses, clear, bonus, subtotal, total: Math.round(subtotal * Math.max(1, goldMult) * stageMult) };
 }

@@ -51,10 +51,33 @@ export const BOSS_EVENTS: BossEvent[] = [
   { at: 270, kind: 'conductor' },
 ];
 
-export function segmentAt(t: number): WaveSegment {
-  for (const s of WAVES) if (t >= s.from && t < s.to) return s;
-  return WAVES[WAVES.length - 1];
+export function segmentAt(t: number, waves: WaveSegment[] = WAVES): WaveSegment {
+  for (const s of waves) if (t >= s.from && t < s.to) return s;
+  return waves[waves.length - 1];
 }
+
+/**
+ * 스테이지 2 '오로라 옥상' (폴리싱 P5). 원거리 적(삑사리 피리)·분열 적(갈라진 화음)이 섞이고
+ * 4:00 에 보스 '폭주 메트로놈' 1명이 나온다. 스테이지 1 보다 전체적으로 빡빡하다.
+ */
+export const ROOFTOP_WAVES: WaveSegment[] = [
+  { from: 0, to: 30, rate: 2.6, maxAlive: 45, weights: { drop: 3, wing: 1 } },
+  { from: 30, to: 70, rate: 4, maxAlive: 80, weights: { drop: 2, wing: 2, split: 1 } },
+  { from: 70, to: 120, rate: 5.5, maxAlive: 120, weights: { wing: 3, split: 2, piper: 0.8, wisp: 1 } },
+  { from: 120, to: 180, rate: 7, maxAlive: 170, weights: { wing: 3, split: 2, piper: 1.2, wisp: 2, hulk: 1 } },
+  { from: 180, to: 240, rate: 9, maxAlive: 230, weights: { wing: 3, split: 3, piper: 1.5, hulk: 2, thick: 1 } },
+  { from: 240, to: 300, rate: 11, maxAlive: 300, weights: { wing: 4, split: 3, piper: 1.5, hulk: 2, thick: 1.5 } },
+];
+
+export const ROOFTOP_SWARMS: SwarmEvent[] = [
+  { at: 45, kind: 'split', count: 14 },
+  { at: 100, kind: 'wing', count: 30 },
+  { at: 165, kind: 'piper', count: 8 },
+  { at: 215, kind: 'split', count: 32 },
+  { at: 275, kind: 'wing', count: 48 },
+];
+
+export const ROOFTOP_BOSSES: BossEvent[] = [{ at: 240, kind: 'metronome' }];
 
 /** 시간에 따른 적 체력 배율 (보스 제외) */
 export function hpScale(t: number): number {

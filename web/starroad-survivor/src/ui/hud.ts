@@ -43,13 +43,13 @@ export class Hud {
     setText(this.lv, t(this.lang, 'hud.level', { n: w.level }));
     setText(this.kills, t(this.lang, 'hud.kills', { n: w.kills }));
     setText(this.timer, fmtTime(w.remaining));
-    const sig = w.weapons.map((x) => x.id + x.level).join();
+    const sig = w.weapons.map((x) => x.id + x.level + (x.evolved ? '*' : '')).join();
     if (sig !== this.slotSig) {
       this.slotSig = sig;
       this.slots.innerHTML = '';
       for (const x of w.weapons) {
-        const s = h('span', { html: WEAPON_ICONS[x.id].replace(/width="32" height="32"/, 'width="14" height="14"') });
-        s.append(` ${x.level}`);
+        const s = h('span', { class: x.evolved ? 'evo' : '', html: WEAPON_ICONS[x.id].replace(/width="32" height="32"/, 'width="14" height="14"') });
+        s.append(x.evolved ? ' ★' : ` ${x.level}`);
         this.slots.append(s);
       }
     }
@@ -66,7 +66,11 @@ export function hint(root: HTMLElement, text: string): void {
 /** 일시정지 화면용 현재 무기·패시브 목록 */
 export function buildList(lang: Lang, w: World): HTMLElement {
   const items = [
-    ...w.weapons.map((x) => ({ icon: WEAPON_ICONS[x.id], name: t(lang, WEAPONS[x.id].nameKey), lv: x.level })),
+    ...w.weapons.map((x) => ({
+      icon: WEAPON_ICONS[x.id],
+      name: t(lang, x.evolved && WEAPONS[x.id].evolution ? WEAPONS[x.id].evolution!.nameKey : WEAPONS[x.id].nameKey),
+      lv: x.evolved ? '★' : x.level,
+    })),
     ...PASSIVE_IDS.filter((id) => w.passives[id]).map((id) => ({ icon: PASSIVE_ICONS[id], name: t(lang, PASSIVES[id].nameKey), lv: w.passives[id]! })),
   ];
   return h('div', { class: 'build' }, ...items.map((i) => h('span', { html: i.icon }, `${i.name} ${i.lv}`)));

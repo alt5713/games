@@ -12,6 +12,8 @@ export const VIEW_H = 960;
 const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 5;
 const MAX_PARTICLES = 140;
+const CROWN = ENEMY_KINDS.indexOf('crown');
+const METRONOME = ENEMY_KINDS.indexOf('metronome');
 
 interface Particle {
   img: Phaser.GameObjects.Image;
@@ -134,6 +136,8 @@ export class GameScene extends Phaser.Scene {
 
   startRun(world: World, character: string, costume: number): void {
     this.world = world;
+    this.bg2.setTexture(world.stage.bgFar);
+    this.cameras.main.setBackgroundColor(world.stage.bgColor);
     this.paused = false;
     this.acc = 0;
     this.touches.cancelAll();
@@ -144,6 +148,8 @@ export class GameScene extends Phaser.Scene {
 
   endRun(): void {
     this.world = null;
+    this.bg2.setTexture('stars_bg2');
+    this.cameras.main.setBackgroundColor(0x0f0c24);
     this.playerImg.setVisible(false);
     this.touches.cancelAll();
     for (const arr of [this.enemyImgs, this.projImgs, this.gemImgs, this.shotImgs]) for (const im of arr) im.setVisible(false);
@@ -235,7 +241,7 @@ export class GameScene extends Phaser.Scene {
       const e = w.enemies.items[i];
       const im = this.enemyImgs[i];
       if (this.enemyImgKind[i] !== e.kindIndex || !im.visible) {
-        im.setTexture(enemyKey(e.kind));
+        im.setTexture(enemyKey(e.kind)).setRotation(0);
         this.enemyImgKind[i] = e.kindIndex;
         im.setVisible(true);
       }
@@ -245,7 +251,8 @@ export class GameScene extends Phaser.Scene {
       im.setScale(bob, 2 - bob);
       if (e.flash > 0) im.setTintFill(0xffffff);
       else if (im.isTinted) im.clearTint();
-      if (e.boss && e.aiState === 1) im.setTint(0xff8a80); // 돌진 예고
+      if (e.kindIndex === CROWN && e.aiState === 1) im.setTint(0xff8a80); // 돌진 예고
+      else if (e.kindIndex === METRONOME) im.setRotation(Math.sin(e.aiX * 3) * 0.25);
     }
     for (let i = ec; i < this.prevCounts.e; i++) this.enemyImgs[i].setVisible(false);
     this.prevCounts.e = ec;
@@ -296,24 +303,47 @@ export class GameScene extends Phaser.Scene {
           const fall = Math.max(0, 1 - pr.age / pr.a);
           g.fillStyle(0xff7043, 0.25);
           g.fillCircle(pr.x, pr.y, pr.radius * (1 - fall * 0.5));
-          im.setTexture('p_comet').setVisible(fall > 0).setPosition(pr.x + fall * 120, pr.y - fall * 380).setRotation(0).setScale(1);
+          im.setTexture('p_comet').setVisible(fall > 0).setPosition(pr.x + fall * 120, pr.y - fall * 380).setRotation(0).setScale(1).setAlpha(1);
           continue;
         }
+        case 'mine': {
+          if (im.texture.key !== 'p_mine') im.setTexture('p_mine');
+          // 무장 전엔 흐리게, 무장 후엔 깜빡임
+          const armed = pr.age >= 0.4;
+          im.setVisible(true).setPosition(pr.x, pr.y).setRotation(0).setScale(1).setAlpha(armed ? 0.75 + Math.sin(pr.age * 12) * 0.25 : 0.45);
+          continue;
+        }
+        case 'slash': {
+          im.setVisible(false);
+          const k = Math.max(0, 1 - pr.age / pr.life);
+          g.fillStyle(0xe0f7fa, 0.35 * k);
+          g.slice(pr.x, pr.y, pr.radius, pr.b - Math.PI / 2, pr.b + Math.PI / 2, false);
+          g.fillPath();
+          g.lineStyle(4, 0xffffff, 0.8 * k);
+          g.beginPath();
+          g.arc(pr.x, pr.y, pr.radius * (0.7 + 0.3 * (1 - k)), pr.b - Math.PI / 2, pr.b + Math.PI / 2, false);
+          g.strokePath();
+          continue;
+        }
+        case 'homing':
+          if (im.texture.key !== 'p_note') im.setTexture('p_note');
+          im.setVisible(true).setPosition(pr.x, pr.y).setRotation(Math.atan2(pr.vy, pr.vx) * 0.3).setScale(pr.radius / 9).setAlpha(1);
+          continue;
         case 'beam':
           if (im.texture.key !== 'p_beam') im.setTexture('p_beam');
-          im.setVisible(true).setPosition(pr.x, pr.y).setRotation(Math.atan2(pr.vy, pr.vx)).setScale(1.4, pr.radius / 6);
+          im.setVisible(true).setPosition(pr.x, pr.y).setRotation(Math.atan2(pr.vy, pr.vx)).setScale(1.4, pr.radius / 6).setAlpha(1);
           continue;
         case 'orbit':
           if (im.texture.key !== 'p_orbit') im.setTexture('p_orbit');
-          im.setVisible(true).setPosition(pr.x, pr.y).setRotation(t * 6).setScale(pr.radius / 11);
+          im.setVisible(true).setPosition(pr.x, pr.y).setRotation(t * 6).setScale(pr.radius / 11).setAlpha(1);
           continue;
         case 'ribbon':
           if (im.texture.key !== 'p_ribbon') im.setTexture('p_ribbon');
-          im.setVisible(true).setPosition(pr.x, pr.y).setRotation(pr.age * 14).setScale(pr.radius / 13);
+          im.setVisible(true).setPosition(pr.x, pr.y).setRotation(pr.age * 14).setScale(pr.radius / 13).setAlpha(1);
           continue;
         default:
           if (im.texture.key !== 'p_bolt') im.setTexture('p_bolt');
-          im.setVisible(true).setPosition(pr.x, pr.y).setRotation(pr.age * 10).setScale(pr.radius / 8);
+          im.setVisible(true).setPosition(pr.x, pr.y).setRotation(pr.age * 10).setScale(pr.radius / 8).setAlpha(1);
       }
     }
     for (let i = pc; i < this.prevCounts.p; i++) this.projImgs[i].setVisible(false);
@@ -328,7 +358,7 @@ export class GameScene extends Phaser.Scene {
       g.fillRect(e.x - bw / 2, e.y - e.radius - 30, bw, 7);
       g.fillStyle(0xff5252, 1);
       g.fillRect(e.x - bw / 2, e.y - e.radius - 30, (bw * Math.max(0, e.hp)) / e.maxHp, 7);
-      if (e.aiState === 1) {
+      if (e.kindIndex === CROWN && e.aiState === 1) {
         // 돌진 예고선
         g.lineStyle(3, 0xff5252, 0.5);
         g.lineBetween(e.x, e.y, e.x + e.aiX * 0.6, e.y + e.aiY * 0.6);
@@ -385,6 +415,10 @@ export class GameScene extends Phaser.Scene {
         case 'hurt':
           if (this.opts.shake) cam.shake(100, 0.006);
           cam.flash(80, 120, 20, 40);
+          break;
+        case 'evolve':
+          this.burst(w.player.x, w.player.y, 0xffd54f, 24, 220);
+          this.fx.push({ kind: 'pulse', x: w.player.x, y: w.player.y, x2: 0, y2: 0, r: 220, life: 0.7, max: 0.7, color: 0xffd54f });
           break;
         case 'levelup':
         case 'chest':

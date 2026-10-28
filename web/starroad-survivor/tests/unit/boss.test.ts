@@ -107,7 +107,7 @@ describe('부활·포기', () => {
 
 describe('보상', () => {
   it('처치·시간·보스·완주·보너스 합계와 배율', () => {
-    const r = computeReward({ won: true, time: 300, level: 20, kills: 800, bossesDefeated: 2, bonusShards: 15 }, 1.2);
+    const r = computeReward({ won: true, time: 300, level: 20, kills: 800, bossesDefeated: 2, bonusShards: 15, stage: 'street' as const, evolutions: 0 }, 1.2);
     expect(r.kills).toBe(800 / REWARD.killsPerShard);
     expect(r.time).toBe(30);
     expect(r.bosses).toBe(80);
@@ -116,9 +116,9 @@ describe('보상', () => {
     expect(r.total).toBe(Math.round(285 * 1.2));
   });
   it('음수/비정상 입력은 0 으로, 배율은 1 미만으로 내려가지 않는다', () => {
-    const r = computeReward({ won: false, time: -5, level: 1, kills: -3, bossesDefeated: -1, bonusShards: -9 }, 0.5);
+    const r = computeReward({ won: false, time: -5, level: 1, kills: -3, bossesDefeated: -1, bonusShards: -9, stage: 'street' as const, evolutions: 0 }, 0.5);
     expect(r.total).toBe(0);
-    expect(computeReward({ won: false, time: 9999, level: 1, kills: 0, bossesDefeated: 0, bonusShards: 0 }, 1).time).toBe(30);
+    expect(computeReward({ won: false, time: 9999, level: 1, kills: 0, bossesDefeated: 0, bonusShards: 0, stage: 'street' as const, evolutions: 0 }, 1).time).toBe(30);
   });
   it('World → 요약', () => {
     const w = quiet();
@@ -126,6 +126,6 @@ describe('보상', () => {
     w.bonusShards = 15;
     w.time = 123.7;
     const s = summarize(w);
-    expect(s).toMatchObject({ won: false, time: 123, kills: 17, bonusShards: 15 });
+    expect(s).toMatchObject({ won: false, time: 123, kills: 17, bonusShards: 15, stage: 'street' as const, evolutions: 0 });
   });
 });

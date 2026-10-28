@@ -121,6 +121,36 @@ function drawEnemy(g: G, k: EnemyKind, S: number): void {
       g.fillCircle(c, c, r * 0.72);
       eyes(g, c, c, 6, 3.5, 0xffffff, 0x8b0000);
       break;
+    case 'piper': // 삑사리 피리: 기울어진 피리 몸통 + 구멍
+      g.fillStyle(dark, 1);
+      g.fillRoundedRect(c - 5, c - r - 2, 10, r * 2 + 4, 5);
+      g.fillStyle(col, 1);
+      g.fillCircle(c, c - 1, r * 0.72);
+      g.fillStyle(0x1a1030, 1);
+      for (let i = -1; i <= 1; i++) g.fillCircle(c + i * 5, c + r * 0.45, 1.8);
+      eyes(g, c, c - 3, 4, 2.6);
+      break;
+    case 'split': // 갈라진 화음: 가운데 금이 간 두 반쪽
+      g.fillStyle(col, 1);
+      g.fillCircle(c - 4, c + 1, r * 0.8);
+      g.fillStyle(dark, 1);
+      g.fillCircle(c + 4, c + 1, r * 0.8);
+      g.lineStyle(2, 0x1a1030, 1);
+      g.lineBetween(c, c - r * 0.8, c - 3, c);
+      g.lineBetween(c - 3, c, c + 2, c + r * 0.8);
+      eyes(g, c, c, 6, 2.8);
+      break;
+    case 'metronome': // 보스: 폭주 메트로놈 (사다리꼴 몸통 + 흔들리는 추)
+      g.fillStyle(0x6d4c41, 1);
+      g.fillPoints([new Phaser.Math.Vector2(c - r * 0.55, c - r), new Phaser.Math.Vector2(c + r * 0.55, c - r), new Phaser.Math.Vector2(c + r, c + r), new Phaser.Math.Vector2(c - r, c + r)], true);
+      g.fillStyle(col, 1);
+      g.fillPoints([new Phaser.Math.Vector2(c - r * 0.4, c - r * 0.8), new Phaser.Math.Vector2(c + r * 0.4, c - r * 0.8), new Phaser.Math.Vector2(c + r * 0.75, c + r * 0.85), new Phaser.Math.Vector2(c - r * 0.75, c + r * 0.85)], true);
+      g.lineStyle(4, 0xfff8e1, 1);
+      g.lineBetween(c, c + r * 0.6, c + r * 0.45, c - r * 0.75);
+      g.fillStyle(0xff7043, 1);
+      g.fillCircle(c + r * 0.3, c - r * 0.35, 6);
+      eyes(g, c, c + r * 0.2, 10, 6, 0xffffff, 0x4e2600);
+      break;
     case 'crown': // 보스: 잡음 왕관
       g.fillStyle(dark, 1);
       g.fillCircle(c, c + 4, r);
@@ -188,6 +218,21 @@ export function bakeTextures(scene: Phaser.Scene): void {
     g.fillStyle(0xffffff, 1);
     g.fillCircle(15, 15, 4);
   });
+  bake(scene, 'p_mine', 24, 24, (g) => {
+    g.fillStyle(0xffb74d, 0.3);
+    g.fillCircle(12, 12, 11);
+    g.fillStyle(0xffb74d, 1);
+    g.fillCircle(11, 10, 5);
+    g.fillTriangle(14, 11, 15, 20, 9, 22);
+  });
+  bake(scene, 'p_note', 20, 20, (g) => {
+    g.fillStyle(0xa5d6a7, 0.35);
+    g.fillCircle(10, 10, 9);
+    g.fillStyle(0xe8f5e9, 1);
+    g.fillCircle(8, 13, 4);
+    g.fillRect(11, 3, 2, 10);
+    g.fillTriangle(13, 3, 17, 6, 13, 8);
+  });
   bake(scene, 'shot', 18, 18, (g) => {
     g.fillStyle(0x9be7ff, 0.4);
     g.fillCircle(9, 9, 9);
@@ -239,6 +284,23 @@ export function bakeTextures(scene: Phaser.Scene): void {
     for (let i = 0; i < 70; i++) {
       g.fillStyle(0xffffff, 0.15 + rnd() * 0.5);
       g.fillCircle(rnd() * 256, rnd() * 256, rnd() < 0.85 ? 1 : 1.8);
+    }
+  });
+  // 스테이지 2 '오로라 옥상' 먼 배경: 초록·청록 오로라 띠 + 옥상 격자 (이음매 없는 타일)
+  bake(scene, 'aurora_bg2', 512, 512, (g) => {
+    let s = 4242;
+    const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < 14; i++) {
+      g.fillStyle([0x00e5a0, 0x40c4ff, 0xb388ff][i % 3], 0.03);
+      const x = rnd() * 512;
+      const y = rnd() * 512;
+      const w = 160 + rnd() * 200;
+      for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) g.fillEllipse(x + ox, y + oy, w, 40 + rnd() * 30);
+    }
+    g.lineStyle(1, 0x80deea, 0.06);
+    for (let i = 0; i <= 512; i += 64) {
+      g.lineBetween(i, 0, i, 512);
+      g.lineBetween(0, i, 512, i);
     }
   });
   bake(scene, 'stars_bg2', 512, 512, (g) => {

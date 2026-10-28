@@ -11,6 +11,7 @@ import { newIdleState, capAmount, IDLE_MAX_LEVEL, type IdleState } from './idle'
 import type { Lang } from './i18n';
 import { CHARACTERS, type CharacterId } from '../data/characters';
 import { META_IDS, metaMax, type MetaId } from '../data/meta';
+import { STAGE_IDS, stageUnlocked, type StageId } from '../data/stages';
 
 export const SAVE_KEY = 'starroad.survivor.save';
 export const SAVE_VERSION = 3;
@@ -48,6 +49,8 @@ export interface SaveData {
   /** 구매한 비소모성 상품 ID */
   purchases: string[];
   settings: Settings;
+  /** 스테이지 선택·완주 기록 (폴리싱 P5) */
+  stage: { selected: StageId; cleared: StageId[] };
 }
 
 /** 예전(v1) 프로토타입 형식 — 마이그레이션 테스트용으로 형태를 남겨 둔다 */
@@ -78,6 +81,7 @@ export function defaultSave(now: number, lang: Lang = 'ko'): SaveData {
     ads: { removed: false, runsSinceInterstitial: 0 },
     purchases: [],
     settings: { lang, sound: true, shake: true, lowFx: false },
+    stage: { selected: 'street', cleared: [] },
   };
 }
 
@@ -164,6 +168,11 @@ export function sanitize(r: Raw, now: number): SaveData {
   const stats = isObj(r.stats) ? r.stats : {};
   const ads = isObj(r.ads) ? r.ads : {};
   const st = isObj(r.settings) ? r.settings : {};
+  const sg = isObj(r.stage) ? r.stage : {};
+  const cleared = Array.isArray(sg.cleared) ? [...new Set(sg.cleared.filter((x): x is StageId => STAGE_IDS.includes(x as StageId)))] : [];
+  // 예전 저장(스테이지 기록 없음)이라도 완주한 적이 있으면 스테이지 1 완주로 본다
+  if (int(stats.wins, 0) > 0 && !cleared.includes('street')) cleared.unshift('street');
+  const selStage = STAGE_IDS.includes(sg.selected as StageId) && stageUnlocked(sg.selected as StageId, cleared) ? (sg.selected as StageId) : 'street';
   return {
     version: SAVE_VERSION,
     shards: int(r.shards, 0, 0, LIMITS.shards),
@@ -194,6 +203,7 @@ export function sanitize(r: Raw, now: number): SaveData {
       shake: bool(st.shake, true),
       lowFx: bool(st.lowFx, false),
     },
+    stage: { selected: selStage, cleared },
   };
 }
 

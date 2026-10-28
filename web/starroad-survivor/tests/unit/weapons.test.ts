@@ -15,8 +15,8 @@ function quietWorld(seed = 1, startWeapon?: WeaponId) {
 }
 
 describe('무기 데이터', () => {
-  it('8종, 모두 Lv5 표, 레벨이 오를수록 피해가 줄지 않는다', () => {
-    expect(WEAPON_IDS).toHaveLength(8);
+  it('11종(폴리싱 P5 +3), 모두 Lv5 표, 레벨이 오를수록 피해가 줄지 않는다', () => {
+    expect(WEAPON_IDS).toHaveLength(11);
     for (const id of WEAPON_IDS) {
       const ls = WEAPONS[id].levels;
       expect(ls).toHaveLength(5);
@@ -25,14 +25,15 @@ describe('무기 데이터', () => {
         expect(ls[i].cooldown).toBeLessThanOrEqual(ls[i - 1].cooldown);
       }
     }
-    expect(PASSIVE_IDS).toHaveLength(8);
+    expect(PASSIVE_IDS).toHaveLength(11);
   });
 
   it.each(WEAPON_IDS)('%s 는 근처 적을 실제로 처치한다', (id) => {
     const w = quietWorld(3, id);
     // 무기 특성상 거리가 다르므로 근처 여러 곳에 배치
     const targets = [w.spawnEnemy('drop', 60, 0)!, w.spawnEnemy('drop', -40, 50)!, w.spawnEnemy('drop', 0, -90)!];
-    for (const t of targets) t.speed = 0;
+    // 쉼표 지뢰는 적이 밟아야 터지므로 다가오게 둔다
+    if (id !== 'mine') for (const t of targets) t.speed = 0;
     w.player.faceX = 1;
     w.player.faceY = 0;
     for (let i = 0; i < 60 * 8 && w.kills === 0; i++) w.step(1 / 60);
@@ -95,7 +96,7 @@ describe('레벨업 선택', () => {
   it('모두 최대면 회복/별조각으로 채운다', () => {
     const weapons = Object.fromEntries(WEAPON_IDS.slice(0, 6).map((id) => [id, 5]));
     const passives = Object.fromEntries(PASSIVE_IDS.slice(0, 6).map((id) => [id, 5]));
-    const c = rollChoices(new Rng(1), { weapons, passives }, 3);
+    const c = rollChoices(new Rng(1), { weapons, passives, evolved: ['bolt', 'orbit'] }, 3);
     expect(c.map(choiceKey)).toEqual(['heal', 'shards']);
   });
 

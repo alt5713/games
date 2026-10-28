@@ -6,10 +6,11 @@ import { detectLang, t, type Lang, type StringKey } from './core/i18n';
 import { loadSave, writeSave, defaultSave, type SaveData, type StorageLike } from './core/save';
 import { buildStats } from './core/build';
 import { computeReward, summarize } from './core/rewards';
-import { applyRunResult, buyMeta, selectCharacter, setCostume, unlockCharacter } from './core/profile';
+import { applyRunResult, buyMeta, selectCharacter, selectStage, setCostume, unlockCharacter } from './core/profile';
 import { accrueOffline, accrueOnline, capAmount, capHours, claim, ratePerHour, upgrade, upgradeCost } from './core/idle';
 import { ENEMIES, ENEMY_KINDS } from './data/enemies';
 import { getCharacter, type CharacterId } from './data/characters';
+import { STAGE_IDS } from './data/stages';
 import type { MetaId } from './data/meta';
 import type { GameScene } from './game/GameScene';
 import { charKey } from './game/textures';
@@ -256,6 +257,7 @@ export class App {
       adFree: () => this.save.ads.removed,
       start: () => this.startRun(),
       select: (id) => this.act(() => selectCharacter(this.save, id)),
+      selectStage: (id) => this.act(() => selectStage(this.save, id)),
       unlock: (id) => this.act(() => unlockCharacter(this.save, id), 'coin'),
       costume: (id, c) => this.act(() => setCostume(this.save, id, c)),
       buyMeta: (id: MetaId) => this.act(() => buyMeta(this.save, id), 'coin'),
@@ -316,7 +318,7 @@ export class App {
     this.showModal(null);
     this.root.querySelectorAll('.hud').forEach((e) => e.remove());
     const ch = getCharacter(this.save.selected);
-    const w = new World({ seed: (this.now() & 0x7fffffff) | 1, stats: buildStats(ch.id, this.save.meta), startWeapon: ch.startWeapon });
+    const w = new World({ seed: (this.now() & 0x7fffffff) | 1, stats: buildStats(ch.id, this.save.meta), startWeapon: ch.startWeapon, stage: this.save.stage.selected });
     this.world = w;
     this.runFinished = false;
     this.hud = new Hud(this.lang, () => this.pause());
@@ -420,7 +422,9 @@ export class App {
     this.runFinished = true;
     const s = summarize(w);
     const r = computeReward(s, w.stats.goldMult);
+    const clearedBefore = this.save.stage.cleared.length;
     const { newBest } = applyRunResult(this.save, s, r);
+    if (this.save.stage.cleared.length > clearedBefore && this.save.stage.cleared.length < STAGE_IDS.length) this.toast(this.L('stage.unlockedToast'));
     this.gaveUp = false;
     this.persist();
     // 결과 화면 버튼은 한 번만 동작 (연타 시 전면 광고 계산·새 런이 두 번 일어나던 문제)

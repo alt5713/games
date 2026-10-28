@@ -9,17 +9,22 @@ export interface WeaponState {
   /** 적 immune 배열 인덱스 */
   slot: number;
   level: number;
+  /** 진화했는지 (진화 표의 수치를 쓴다) */
+  evolved: boolean;
+  /** 박자 가르기: 다음에 벨 쪽 (1 / -1) */
+  side: number;
   cd: number;
   /** 궤도 별·오라처럼 계속 떠 있는 투사체 */
   persistent: Projectile[];
 }
 
 export function newWeaponState(id: WeaponId): WeaponState {
-  return { id, slot: WEAPON_IDS.indexOf(id), level: 1, cd: 0.3, persistent: [] };
+  return { id, slot: WEAPON_IDS.indexOf(id), level: 1, evolved: false, side: 1, cd: 0.3, persistent: [] };
 }
 
 export function levelStats(w: WeaponState): WeaponLevel {
-  return WEAPONS[w.id].levels[w.level - 1];
+  const d = WEAPONS[w.id];
+  return w.evolved && d.evolution ? d.evolution.level : d.levels[w.level - 1];
 }
 
 function countOf(world: World, w: WeaponState): number {
@@ -249,6 +254,57 @@ function fire(world: World, w: WeaponState, L: WeaponLevel): void {
       }
       break;
     }
+    case 'mine': {
+      // 발밑(여러 개면 주변)에 쉼표 지뢰. 0.4초 뒤 무장, 감지 반경 안에 적이 오면 폭발
+      const n = countOf(world, w);
+      for (let i = 0; i < n; i++) {
+        const pr = newProjectile(world, w, 'mine');
+        if (!pr) return;
+        const a = (i / n) * Math.PI * 2 + world.rng.next();
+        const off = n > 1 ? 36 : 0;
+        pr.x = p.x + Math.cos(a) * off;
+        pr.y = p.y + Math.sin(a) * off;
+        pr.life = 6;
+        pr.radius = L.area * area;
+        pr.a = L.speed * Math.sqrt(area); // 감지 반경
+        pr.knock = 140;
+        pr.pierce = 9999;
+      }
+      break;
+    }
+    case 'slash': {
+      // 바라보는 방향의 왼쪽/오른쪽 반원을 번갈아(Lv3+ 양쪽 동시) 벤다
+      const base = Math.atan2(p.faceY, p.faceX);
+      const sides = L.count >= 2 ? [1, -1] : [w.side];
+      w.side = -w.side;
+      for (const side of sides) {
+        const pr = newProjectile(world, w, 'slash');
+        if (!pr) return;
+        pr.b = base + (side * Math.PI) / 2; // 베는 방향
+        pr.radius = L.area * area;
+        pr.knock = L.speed;
+        pr.life = 0.2;
+        pr.a = 0; // 0 = 아직 판정 전
+      }
+      break;
+    }
+    case 'homing': {
+      const n = countOf(world, w);
+      const base = Math.atan2(p.faceY, p.faceX);
+      for (let i = 0; i < n; i++) {
+        const pr = newProjectile(world, w, 'homing');
+        if (!pr) return;
+        const a = base + (i - (n - 1) / 2) * 0.7 + world.rng.range(-0.2, 0.2);
+        pr.vx = Math.cos(a) * L.speed;
+        pr.vy = Math.sin(a) * L.speed;
+        pr.radius = L.area * Math.sqrt(area);
+        pr.life = 3;
+        pr.pierce = 1;
+        pr.b = L.speed;
+        pr.knock = 50;
+      }
+      break;
+    }
     default:
       break;
   }
@@ -349,6 +405,57 @@ export function stepProjectile(world: World, pr: Projectile, dt: number): boolea
         return false;
       }
       return true;
+    case 'mine': {
+      if (pr.age < 0.4) return true;
+      let trig = false;
+      const tr = pr.a;
+      world.grid.query(pr.x, pr.y, tr + 30, (e) => {
+        if (trig || e.hp <= 0) return;
+        const rr = tr + e.radius;
+        if ((e.x - pr.x) ** 2 + (e.y - pr.y) ** 2 <= rr * rr) trig = true;
+      });
+      if (!trig) return true;
+      hitCircle(world, pr, pr.x, pr.y, pr.radius);
+      world.emit('boom', pr.x, pr.y, pr.radius);
+      return false;
+    }
+    case 'slash': {
+      pr.x = p.x;
+      pr.y = p.y;
+      if (pr.a === 0) {
+        pr.a = 1;
+        const cx = Math.cos(pr.b);
+        const cy = Math.sin(pr.b);
+        world.grid.query(p.x, p.y, pr.radius + 30, (e) => {
+          if (e.hp <= 0) return;
+          const dx = e.x - p.x;
+          const dy = e.y - p.y;
+          const rr = pr.radius + e.radius;
+          if (dx * dx + dy * dy > rr * rr) return;
+          // 베는 쪽 반원 (몸에 붙은 적은 방향과 무관하게 맞는다)
+          if (dx * cx + dy * cy < -e.radius && dx * dx + dy * dy > (e.radius + 16) ** 2) return;
+          world.damageEnemy(e, pr.damage, pr.knock, p.x, p.y);
+        });
+      }
+      return true;
+    }
+    case 'homing': {
+      // 가장 가까운 적 쪽으로 초당 최대 6 라디안 회전
+      const t = world.nearestEnemy(pr.x, pr.y, 520);
+      if (t) {
+        const want = Math.atan2(t.y - pr.y, t.x - pr.x);
+        const cur = Math.atan2(pr.vy, pr.vx);
+        let da = want - cur;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        const turn = Math.max(-6 * dt, Math.min(6 * dt, da));
+        pr.vx = Math.cos(cur + turn) * pr.b;
+        pr.vy = Math.sin(cur + turn) * pr.b;
+      }
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+      return hitCircle(world, pr, pr.x, pr.y, pr.radius);
+    }
     case 'ribbon': {
       const L = 0.55; // 나가는 시간
       if (pr.a === 0) {

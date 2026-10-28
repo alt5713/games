@@ -158,3 +158,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (orientation: landscape) and (pointer: coarse) and (max-height: 540px) {
   .rotate-hint { display: flex; }
 }
+
+/* 스테이지 선택 (폴리싱 P5) */
+.stages { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.stage-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 10px 12px; min-height: 76px; border-radius: 14px; border: 2px solid var(--line); background: linear-gradient(160deg, #2b2370, #1a1440); }
+.stage-card.rooftop { background: linear-gradient(160deg, #0f3b45, #0b1a2a); }
+.stage-card.sel { border-color: var(--gold); box-shadow: 0 0 0 3px #ffd54f33; }
+.stage-card b { font-size: 15px; }
+.stage-card small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.stage-card.locked { opacity: .6; }
+.clear-mark { color: var(--gold); }
+.card.evo { border-color: var(--gold); background: linear-gradient(160deg, #3a2d00, var(--panel)); }
+.hud .slots span.evo { border-color: var(--gold); color: var(--gold); }

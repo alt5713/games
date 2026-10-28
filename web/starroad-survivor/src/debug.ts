@@ -8,7 +8,7 @@
  *     G 무적 토글 · K 화면 적 모두 처치 · L 레벨업 · T 30초 앞으로 · B 다음 보스 시각으로
  */
 import type { App } from './app';
-import { BOSS_EVENTS, RUN_DURATION } from './data/waves';
+import { RUN_DURATION } from './data/waves';
 
 /** dist 검사용 표식 (배포 빌드에 이 문자열이 있으면 빌드 실패) */
 export const DEBUG_MARKER = 'SR_DEBUG_HOOKS';
@@ -54,7 +54,7 @@ export function installDebug(app: App, search: string): void {
         for (let i = 0; i < 30 * 60 && w.state === 'playing'; i++) w.step(1 / 60);
         break;
       case 'b':
-        w.time = Math.max(w.time, (BOSS_EVENTS.find((b) => b.at > w.time)?.at ?? RUN_DURATION) - 1);
+        w.time = Math.max(w.time, (w.nextBossAt ?? RUN_DURATION) - 1);
         break;
     }
   });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILDS, median, saveWithBudget, simulateRun } from '../balance/sim';
 import { hpScale } from '../../src/data/waves';
 import { xpToNext } from '../../src/core/stats';
+import { MAX_ENEMIES } from '../../src/core/world';
 
 /**
  * 밸런스 회귀 방지 (폴리싱 P4 에서 정한 목표 구간). 전체 표는 `npm run balance` → balance-report.md.
@@ -27,12 +28,20 @@ describe('밸런스 목표 구간', () => {
     expect(meta).toBeGreaterThanOrEqual(base);
   }, 180_000);
 
-  it('적 밀도: 4분대에 200마리 이상 (서바이버 손맛), 상한 300', () => {
+  it('적 밀도: 4분대에 200마리 이상 (서바이버 손맛), 스폰 상한 300 + 무리 이벤트 여유(풀 400) 이내', () => {
     const r = simulateRun(BUILDS[1], 'skilled', 42, saveWithBudget(3000)).stats;
     const at240 = r.curve.find((c) => c[0] === 240);
     expect(at240?.[1]).toBeGreaterThan(200);
-    for (const c of r.curve) expect(c[1]).toBeLessThanOrEqual(300);
+    for (const c of r.curve) expect(c[1]).toBeLessThanOrEqual(MAX_ENEMIES);
   }, 120_000);
+
+  it('스테이지 2 는 같은 강화에서 스테이지 1 보다 어렵다 (생존 중앙값)', () => {
+    const save = saveWithBudget(1500);
+    const t1 = median(seeds.map((s) => simulateRun(BUILDS[4], 'casual', s, save, 'street').stats.time));
+    const t2 = median(seeds.map((s) => simulateRun(BUILDS[4], 'casual', s, save, 'rooftop').stats.time));
+    expect(t2).toBeLessThanOrEqual(t1);
+    expect(t2).toBeGreaterThan(90); // 그래도 1분 반은 버틴다
+  }, 180_000);
 
   it('곡선 수치 (조정값 고정)', () => {
     expect(xpToNext(1)).toBe(5);

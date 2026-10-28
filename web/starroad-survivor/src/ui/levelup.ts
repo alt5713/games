@@ -17,6 +17,10 @@ export function choiceText(lang: Lang, c: Choice): { name: string; desc: string;
       const d = PASSIVES[c.id];
       return { name: t(lang, d.nameKey), desc: t(lang, d.descKey), icon: PASSIVE_ICONS[c.id], lv: `Lv.${c.level}`, isNew: c.level === 1 };
     }
+    case 'evolve': {
+      const evo = WEAPONS[c.id].evolution!;
+      return { name: t(lang, evo.nameKey), desc: t(lang, evo.descKey), icon: WEAPON_ICONS[c.id], lv: t(lang, 'levelup.evolve'), isNew: true };
+    }
     case 'heal':
       return { name: t(lang, 'levelup.heal'), desc: t(lang, 'levelup.healDesc'), icon: PASSIVE_ICONS.vitality, lv: '', isNew: false };
     case 'shards':
@@ -34,10 +38,10 @@ export function levelUpModal(lang: Lang, w: World, onPick: (i: number) => void, 
     const x = choiceText(lang, c);
     return h(
       'button',
-      { class: 'card', 'data-testid': `choice-${i}`, disabled: true, 'aria-keyshortcuts': String(i + 1), onclick: () => ready && onPick(i) },
+      { class: `card${c.type === 'evolve' ? ' evo' : ''}`, 'data-testid': `choice-${i}`, disabled: true, 'aria-keyshortcuts': String(i + 1), onclick: () => ready && onPick(i) },
       h('span', { class: 'ic', html: x.icon }),
       h('span', {},
-        h('div', { class: 'nm' }, x.name, x.lv ? h('span', { class: `lv${x.isNew ? ' new' : ''}` }, x.isNew ? t(lang, 'levelup.new') : x.lv) : null),
+        h('div', { class: 'nm' }, x.name, x.lv ? h('span', { class: `lv${x.isNew ? ' new' : ''}` }, x.isNew && c.type !== 'evolve' ? t(lang, 'levelup.new') : x.lv) : null),
         h('div', { class: 'ds' }, x.desc)),
     );
   });

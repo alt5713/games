@@ -25,6 +25,8 @@ export interface PlayerStats {
   choices: number;
   /** 레벨업 다시 뽑기 횟수 */
   rerolls: number;
+  /** 회복·자석 아이템이 떨어질 확률 배율 */
+  luck: number;
 }
 
 export function baseStats(): PlayerStats {
@@ -42,6 +44,7 @@ export function baseStats(): PlayerStats {
     goldMult: 1,
     choices: 3,
     rerolls: 0,
+    luck: 1,
   };
 }
 

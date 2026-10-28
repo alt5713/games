@@ -13,6 +13,7 @@ import { META, metaCost } from '../../src/data/meta';
 import type { WeaponId } from '../../src/data/weapons';
 import type { PassiveId } from '../../src/data/passives';
 import type { Choice } from '../../src/core/levelup';
+import type { StageId } from '../../src/data/stages';
 
 export type Skill = 'casual' | 'skilled';
 
@@ -29,6 +30,8 @@ export const BUILDS: BuildPlan[] = [
   { name: '리본+빔 (비비)', character: 'bibi', weapons: ['ribbon', 'beam', 'spark'], passives: ['swift', 'encore', 'power'] },
   { name: '광역 (루미: 혜성+링)', character: 'lumi', weapons: ['bolt', 'comet', 'ring', 'aura'], passives: ['reach', 'tempo', 'magnet'] },
   { name: '무작위 선택 (루미)', character: 'lumi', weapons: [], passives: [] },
+  { name: '신규 무기 (지뢰+가르기+유도탄)', character: 'lumi', weapons: ['bolt', 'mine', 'slash', 'homing'], passives: ['growth', 'guard', 'power'] },
+  { name: '진화 노림 (별빛 탄+궤도 별)', character: 'lumi', weapons: ['bolt', 'orbit'], passives: ['tempo', 'reach', 'power'] },
 ];
 
 /** 봇 입력: 가까운 적(보스·탄 가중)을 피하고 보석으로 향한다 */
@@ -81,6 +84,7 @@ export function botInput(w: World, skill: Skill): void {
 export function botChoose(w: World, plan: BuildPlan): void {
   const c = w.choices!;
   const score = (x: Choice, i: number): number => {
+    if (x.type === 'evolve') return 1000;
     if (plan.weapons.length === 0) return -i; // 무작위 = 첫 카드 (카드 순서가 이미 섞여 있음)
     if (x.type === 'weapon') {
       const r = plan.weapons.indexOf(x.id);
@@ -108,11 +112,12 @@ export interface RunStats {
   /** 30초마다 [시각, 살아 있는 적 수, 레벨, 체력%] */
   curve: [number, number, number, number][];
   deathAt: number | null;
+  evolutions: number;
 }
 
-export function simulateRun(plan: BuildPlan, skill: Skill, seed: number, save?: SaveData, stage?: string): { world: World; stats: RunStats } {
+export function simulateRun(plan: BuildPlan, skill: Skill, seed: number, save?: SaveData, stage: StageId = 'street'): { world: World; stats: RunStats } {
   const ch = getCharacter(plan.character);
-  const w = new World({ seed, stats: buildStats(ch.id, save?.meta ?? {}), startWeapon: ch.startWeapon, ...(stage ? { stage } : {}) } as never);
+  const w = new World({ seed, stats: buildStats(ch.id, save?.meta ?? {}), startWeapon: ch.startWeapon, stage });
   const curve: RunStats['curve'] = [];
   let next = 0;
   let frames = 0;
@@ -131,7 +136,7 @@ export function simulateRun(plan: BuildPlan, skill: Skill, seed: number, save?: 
   }
   return {
     world: w,
-    stats: { time: w.time, won: w.state === 'won', level: w.level, kills: w.kills, bosses: w.bossesDefeated, curve, deathAt: w.state === 'dead' ? w.time : null },
+    stats: { time: w.time, won: w.state === 'won', level: w.level, kills: w.kills, bosses: w.bossesDefeated, curve, deathAt: w.state === 'dead' ? w.time : null, evolutions: w.evolutions },
   };
 }
 

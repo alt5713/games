@@ -3,6 +3,7 @@ import type { SaveData } from './save';
 import type { RunReward, RunSummary } from './rewards';
 import { metaCost, type MetaId } from '../data/meta';
 import { getCharacter, type CharacterId } from '../data/characters';
+import { stageUnlocked, type StageId } from '../data/stages';
 
 export function buyMeta(s: SaveData, id: MetaId): boolean {
   const cost = metaCost(id, s.meta[id]);
@@ -24,6 +25,13 @@ export function unlockCharacter(s: SaveData, id: CharacterId): boolean {
 export function selectCharacter(s: SaveData, id: CharacterId): boolean {
   if (!s.unlocked.includes(id)) return false;
   s.selected = id;
+  return true;
+}
+
+/** 스테이지 선택 (열린 스테이지만) */
+export function selectStage(s: SaveData, id: StageId): boolean {
+  if (!stageUnlocked(id, s.stage.cleared)) return false;
+  s.stage.selected = id;
   return true;
 }
 
@@ -56,5 +64,6 @@ export function applyRunResult(s: SaveData, sum: RunSummary, reward: RunReward):
   if (sum.time > s.best.time) s.best.time = sum.time;
   if (sum.kills > s.best.kills) s.best.kills = sum.kills;
   if (sum.level > s.best.level) s.best.level = sum.level;
+  if (sum.won && !s.stage.cleared.includes(sum.stage)) s.stage.cleared.push(sum.stage);
   return { newBest };
 }
