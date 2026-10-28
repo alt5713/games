@@ -162,6 +162,10 @@ export class World {
   readonly stage: StageDef;
   /** 런 중 진화한 무기 수 (업적·미션용) */
   evolutions = 0;
+  /** 튜토리얼 판정용: 이동 거리(px)·주운 경험치 보석 수·고른 레벨업 카드 수 */
+  distance = 0;
+  gemsCollected = 0;
+  choicesMade = 0;
   time = 0;
   state: RunState = 'playing';
   readonly player: Player;
@@ -310,6 +314,7 @@ export class World {
         break;
     }
     this.levelQueue.shift();
+    this.choicesMade++;
     this.choices = null;
     this.state = 'playing';
     this.processLevelUps();
@@ -384,6 +389,7 @@ export class World {
     if (p.moving) {
       p.x += ix * this.stats.speed * dt;
       p.y += iy * this.stats.speed * dt;
+      this.distance += Math.sqrt(ix * ix + iy * iy) * this.stats.speed * dt;
       const fm = Math.sqrt(ix * ix + iy * iy);
       p.faceX = ix / fm;
       p.faceY = iy / fm;
@@ -838,6 +844,7 @@ export class World {
     const p = this.player;
     switch (g.kind) {
       case 'xp':
+        this.gemsCollected++;
         this.addXp(g.value);
         this.emit('pickup', g.x, g.y, g.value);
         break;

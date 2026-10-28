@@ -58,13 +58,15 @@ test('런: 가상 조이스틱으로 이동 → 자동 공격 처치 → 레벨�
   await page.getByTestId('to-lobby').click();
   await page.getByTestId('lobby').waitFor();
   const saved = await readSave(page);
-  expect(saved.shards).toBe(reward);
+  // 이 런에서 튜토리얼 3단계(이동·보석·레벨업)를 마쳤으므로 튜토리얼 보상 30 이 더해진다
+  expect(saved.tutorial.done).toBe(true);
+  expect(saved.shards).toBe(reward + 30);
   expect(saved.stats.runs).toBe(1);
 
   // 새로고침해도 유지
   await page.reload();
   await page.getByTestId('lobby').waitFor();
-  await expect(page.getByTestId('shards')).toHaveText(String(reward));
+  await expect(page.getByTestId('shards')).toHaveText(String(reward + 30));
 });
 
 test('5분 완주: 보스 2종 등장 → 완주 결과 → 최고 기록', async ({ page }) => {

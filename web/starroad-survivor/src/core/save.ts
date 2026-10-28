@@ -12,6 +12,7 @@ import type { Lang } from './i18n';
 import { CHARACTERS, type CharacterId } from '../data/characters';
 import { META_IDS, metaMax, type MetaId } from '../data/meta';
 import { STAGE_IDS, stageUnlocked, type StageId } from '../data/stages';
+import { MISSIONS, TUTORIAL_STEPS, dayKey, newDaily, type DailyState, type TutorialState } from './retention';
 
 export const SAVE_KEY = 'starroad.survivor.save';
 export const SAVE_VERSION = 3;
@@ -44,13 +45,19 @@ export interface SaveData {
   costume: Record<CharacterId, number>;
   idle: IdleState;
   best: { time: number; kills: number; level: number };
-  stats: { runs: number; wins: number; totalKills: number; totalShards: number };
+  stats: { runs: number; wins: number; totalKills: number; totalShards: number; bosses: number; evolutions: number; missionsDone: number };
   ads: { removed: boolean; runsSinceInterstitial: number };
   /** 구매한 비소모성 상품 ID */
   purchases: string[];
   settings: Settings;
   /** 스테이지 선택·완주 기록 (폴리싱 P5) */
   stage: { selected: StageId; cleared: StageId[] };
+  /** 첫 플레이 튜토리얼 (폴리싱 P6) */
+  tutorial: TutorialState;
+  /** 오늘의 미션 */
+  daily: DailyState;
+  /** 보상을 받은 업적 ID */
+  achievements: string[];
 }
 
 /** 예전(v1) 프로토타입 형식 — 마이그레이션 테스트용으로 형태를 남겨 둔다 */
@@ -77,11 +84,14 @@ export function defaultSave(now: number, lang: Lang = 'ko'): SaveData {
     costume: { lumi: 0, harang: 0, bibi: 0 },
     idle: newIdleState(now),
     best: { time: 0, kills: 0, level: 0 },
-    stats: { runs: 0, wins: 0, totalKills: 0, totalShards: 0 },
+    stats: { runs: 0, wins: 0, totalKills: 0, totalShards: 0, bosses: 0, evolutions: 0, missionsDone: 0 },
     ads: { removed: false, runsSinceInterstitial: 0 },
     purchases: [],
     settings: { lang, sound: true, shake: true, lowFx: false },
     stage: { selected: 'street', cleared: [] },
+    tutorial: { step: 0, done: false },
+    daily: newDaily(dayKey(now)),
+    achievements: [],
   };
 }
 
@@ -194,6 +204,9 @@ export function sanitize(r: Raw, now: number): SaveData {
       wins: int(stats.wins, 0, 0, int(stats.runs, 0, 0, LIMITS.runs)),
       totalKills: int(stats.totalKills, 0, 0, LIMITS.kills * 100),
       totalShards: int(stats.totalShards, 0, 0, LIMITS.shards * 100),
+      bosses: int(stats.bosses, 0, 0, LIMITS.runs * 10),
+      evolutions: int(stats.evolutions, 0, 0, LIMITS.runs * 10),
+      missionsDone: int(stats.missionsDone, 0, 0, LIMITS.runs * 10),
     },
     ads: { removed: bool(ads.removed, false), runsSinceInterstitial: int(ads.runsSinceInterstitial, 0, 0, 100) },
     purchases,
@@ -204,7 +217,28 @@ export function sanitize(r: Raw, now: number): SaveData {
       lowFx: bool(st.lowFx, false),
     },
     stage: { selected: selStage, cleared },
+    tutorial: sanitizeTutorial(r.tutorial, int(stats.runs, 0)),
+    daily: sanitizeDaily(r.daily, now),
+    achievements: Array.isArray(r.achievements) ? [...new Set(r.achievements.filter((x): x is string => typeof x === 'string'))].slice(0, 64) : [],
   };
+}
+
+function sanitizeTutorial(v: unknown, runs: number): TutorialState {
+  // 튜토리얼 기록이 없는 예전 저장이라도 이미 플레이했다면 끝낸 것으로 본다
+  if (!isObj(v)) return runs > 0 ? { step: TUTORIAL_STEPS, done: true } : { step: 0, done: false };
+  const done = bool(v.done, false);
+  return { step: done ? TUTORIAL_STEPS : int(v.step, 0, 0, TUTORIAL_STEPS - 1), done };
+}
+
+function sanitizeDaily(v: unknown, now: number): DailyState {
+  if (!isObj(v) || typeof v.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v.day)) return newDaily(dayKey(now));
+  const ids = Array.isArray(v.ids) ? v.ids.filter((x): x is string => MISSIONS.some((m) => m.id === x)).slice(0, 3) : [];
+  if (ids.length === 0) return newDaily(v.day);
+  const progress: Record<string, number> = {};
+  const raw = isObj(v.progress) ? v.progress : {};
+  for (const id of ids) if (raw[id] !== undefined) progress[id] = int(raw[id], 0, 0, MISSIONS.find((m) => m.id === id)!.target);
+  const claimed = Array.isArray(v.claimed) ? [...new Set(v.claimed.filter((x): x is string => ids.includes(x as string)))] : [];
+  return { day: v.day, ids, progress, claimed };
 }
 
 export interface LoadResult {

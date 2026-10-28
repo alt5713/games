@@ -24,6 +24,8 @@ import { shopView } from './ui/shop';
 import { mockAdPresenter, mockPurchasePresenter } from './ui/mockOverlays';
 import { createAdProvider, readAdConfig, shouldShowInterstitial, type AdPlacement, type AdProvider } from './services/ads';
 import { createPurchaseProvider, grantPurchase, type PurchaseProvider } from './services/purchases';
+import { TUTORIAL_KEYS, TUTORIAL_REWARD, advanceTutorial, claimAchievement, claimMission, missionDef, recordDaily, recordLifetime, refreshDaily, skipTutorial } from './core/retention';
+import { missionText } from './ui/lobby';
 
 const ONLINE_TICK_MS = 5000;
 /** 터치 기기를 가로로 눕힌 상태 (style.css 의 .rotate-hint 와 같은 조건) */
@@ -91,6 +93,7 @@ export class App {
   boot(): void {
     this.applySettings();
     const r = accrueOffline(this.save.idle, this.now(), this.save.best.time);
+    refreshDaily(this.save.daily, this.now());
     this.persist();
     this.showLobby();
     if (this.loadStatus === 'tampered') this.toast(this.L('save.tampered'));
@@ -164,6 +167,8 @@ export class App {
       if (this.world && this.world.state === 'playing') this.pause();
     } else {
       const r = accrueOffline(this.save.idle, this.now(), this.save.best.time);
+      // 시계를 되돌린 경우엔 미션도 바꾸지 않는다
+      if (r.clock === 'ok') refreshDaily(this.save.daily, this.now());
       this.monoAt = performance.now();
       if (r.clock === 'backward') this.toast(this.L('practice.clockWarn'));
       else if (r.gained >= 1 && !this.world) this.toast(this.L('practice.welcome', { n: Math.floor(r.gained) }));
@@ -245,6 +250,9 @@ export class App {
 
   showLobby(tab?: Parameters<Lobby['show']>[0]): void {
     this.world = null;
+    this.coach?.remove();
+    this.coach = null;
+    refreshDaily(this.save.daily, this.now());
     this.hud = null;
     this.showModal(null);
     this.scene.endRun();
@@ -291,6 +299,8 @@ export class App {
         this.showLobby('home');
       },
       renderShop: () => this.renderShop(),
+      claimMission: (id) => this.act(() => claimMission(this.save, id) > 0, 'coin'),
+      claimAchievement: (id) => this.act(() => claimAchievement(this.save, id) > 0, 'coin'),
       click: () => this.sfx('click'),
     });
     if (tab) this.lobby.tab = tab;
@@ -326,10 +336,45 @@ export class App {
     this.lastState = '';
     this.scene.startRun(w, ch.id, this.save.costume[ch.id]);
     this.sfx('click');
-    if (this.save.stats.runs < 3) {
+    if (!this.save.tutorial.done) this.showCoach();
+    else if (this.save.stats.runs < 3) {
       const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
       hint(this.root, this.L(touch ? 'hud.hint' : 'hud.hintDesktop'));
     }
+  }
+
+  // ------------------------------------------------------------ 튜토리얼 (첫 플레이 3단계)
+
+  private coach: HTMLElement | null = null;
+
+  private showCoach(): void {
+    this.coach?.remove();
+    const tu = this.save.tutorial;
+    const txt = h('div', { class: 'txt' }, h('small', {}, this.L('tutorial.title', { n: tu.step + 1 })), this.L(TUTORIAL_KEYS[tu.step]));
+    this.coach = h('div', { class: 'coach', role: 'status', 'aria-live': 'polite', 'data-testid': 'coach', 'data-step': String(tu.step) },
+      txt,
+      h('button', { class: 'btn', 'data-testid': 'coach-skip', onclick: () => {
+        skipTutorial(this.save.tutorial);
+        this.coach?.remove();
+        this.coach = null;
+        this.persist();
+      } }, this.L('tutorial.skip')),
+    );
+    this.root.append(this.coach);
+  }
+
+  private tickTutorial(w: World): void {
+    const tu = this.save.tutorial;
+    if (tu.done || !this.coach) return;
+    if (!advanceTutorial(tu, w)) return;
+    if (tu.done) {
+      this.coach.remove();
+      this.coach = null;
+      this.save.shards += TUTORIAL_REWARD;
+      this.sfx('coin');
+      this.toast(this.L('tutorial.done', { n: TUTORIAL_REWARD }));
+    } else this.showCoach();
+    this.persist();
   }
 
   private showModal(el: HTMLElement | null): void {
@@ -371,6 +416,7 @@ export class App {
 
   private onFrame(w: World): void {
     this.hud?.update(w);
+    this.tickTutorial(w);
     if (w.state === this.lastState) return;
     const prev = this.lastState;
     this.lastState = w.state;
@@ -424,6 +470,12 @@ export class App {
     const r = computeReward(s, w.stats.goldMult);
     const clearedBefore = this.save.stage.cleared.length;
     const { newBest } = applyRunResult(this.save, s, r);
+    recordLifetime(this.save, s);
+    refreshDaily(this.save.daily, this.now());
+    const done = recordDaily(this.save.daily, s);
+    if (done.length) this.toast(done.map((id) => this.L('mission.doneToast', { name: missionText(this.lang, missionDef(id)!) })).join(' · '));
+    this.coach?.remove();
+    this.coach = null;
     if (this.save.stage.cleared.length > clearedBefore && this.save.stage.cleared.length < STAGE_IDS.length) this.toast(this.L('stage.unlockedToast'));
     this.gaveUp = false;
     this.persist();

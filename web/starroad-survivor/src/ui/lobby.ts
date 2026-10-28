@@ -8,9 +8,10 @@ import { WEAPONS } from '../data/weapons';
 import { ownsCostumes } from '../core/profile';
 import { h } from './dom';
 import { WEAPON_ICONS } from './icons';
+import { ACHIEVEMENTS, achievementReady, claimableCount, missionDef, type MissionDef } from '../core/retention';
 
-export type Tab = 'home' | 'practice' | 'upgrade' | 'shop' | 'settings';
-const TABS: Tab[] = ['home', 'practice', 'upgrade', 'shop', 'settings'];
+export type Tab = 'home' | 'practice' | 'missions' | 'upgrade' | 'shop' | 'settings';
+const TABS: Tab[] = ['home', 'practice', 'missions', 'upgrade', 'shop', 'settings'];
 
 export interface IdleView {
   level: number;
@@ -40,6 +41,8 @@ export interface LobbyCtx {
   toggle: (k: 'sound' | 'shake' | 'lowFx') => void;
   reset: () => void;
   renderShop: () => HTMLElement;
+  claimMission: (id: string) => void;
+  claimAchievement: (id: string) => void;
   click: () => void;
 }
 
@@ -79,10 +82,10 @@ export class Lobby {
       ...TABS.map((tb) =>
         h('button', { class: `tab${tb === this.tab ? ' on' : ''}`, 'data-testid': `tab-${tb}`, onclick: () => { this.ctx.click(); this.show(tb); } },
           this.L(`tab.${tb}` as StringKey),
-          tb === 'practice' && this.ctx.idle().stored >= 1 ? h('i', { class: 'dot' }) : null),
+          (tb === 'practice' && this.ctx.idle().stored >= 1) || (tb === 'missions' && claimableCount(save) > 0) ? h('i', { class: 'dot' }) : null),
       ),
     );
-    const view = { home: () => this.home(), practice: () => this.practice(), upgrade: () => this.upgrade(), shop: () => this.ctx.renderShop(), settings: () => this.settings() }[this.tab]();
+    const view = { home: () => this.home(), practice: () => this.practice(), missions: () => this.missions(), upgrade: () => this.upgrade(), shop: () => this.ctx.renderShop(), settings: () => this.settings() }[this.tab]();
     this.body.replaceChildren(view);
   }
 
@@ -187,6 +190,47 @@ export class Lobby {
     );
   }
 
+  private missions(): HTMLElement {
+    const { save } = this.ctx;
+    const d = save.daily;
+    const daily = d.ids.map((id) => {
+      const m = missionDef(id)!;
+      const v = d.progress[id] ?? 0;
+      const claimed = d.claimed.includes(id);
+      return h(
+        'div',
+        { class: 'meta-row', 'data-testid': `mission-${id}` },
+        h('div', {}, h('b', {}, missionText(this.ctx.lang, m)), h('small', {}, `${m.kind === 'survive' ? fmtTime(v) : v} / ${m.kind === 'survive' ? fmtTime(m.target) : m.target}`),
+          h('div', { class: 'bar' }, h('i', { style: `width:${((100 * v) / m.target).toFixed(0)}%` }))),
+        claimed
+          ? h('span', { class: 'maxed' }, this.L('mission.claimed'))
+          : h('button', { class: 'btn mint', disabled: v < m.target, 'data-testid': `claim-${id}`, onclick: () => this.ctx.claimMission(id) }, this.L('mission.claim', { n: m.reward })),
+      );
+    });
+    const ach = ACHIEVEMENTS.map((a) => {
+      const [v, goal] = a.progress(save);
+      const got = save.achievements.includes(a.id);
+      const ready = achievementReady(save, a);
+      return h(
+        'div',
+        { class: `meta-row${got ? ' got' : ''}`, 'data-testid': `ach-${a.id}` },
+        h('div', {}, h('b', {}, this.L(a.nameKey)), h('small', {}, `${this.L(a.descKey)} · ${v.toLocaleString()} / ${goal.toLocaleString()}`)),
+        got
+          ? h('span', { class: 'maxed' }, this.L('ach.done'))
+          : h('button', { class: 'btn', disabled: !ready, 'data-testid': `claim-ach-${a.id}`, onclick: () => this.ctx.claimAchievement(a.id) }, this.L('ach.claim', { n: a.reward })),
+      );
+    });
+    return h(
+      'div',
+      { class: 'upgrade missions' },
+      h('h3', {}, this.L('mission.title')),
+      h('p', { class: 'muted small' }, this.L('mission.reset')),
+      ...daily,
+      h('h3', {}, this.L('ach.title'), h('span', { class: 'lvtag' }, `${save.achievements.length}/${ACHIEVEMENTS.length}`)),
+      ...ach,
+    );
+  }
+
   private upgrade(): HTMLElement {
     const { save } = this.ctx;
     const rows = META.map((m) => {
@@ -226,4 +270,8 @@ export class Lobby {
       h('p', { class: 'disclaimer' }, this.L('app.disclaimer')),
     );
   }
+}
+
+export function missionText(lang: Lang, m: MissionDef): string {
+  return t(lang, m.textKey, { n: m.target, t: fmtTime(m.target) });
 }
