@@ -122,9 +122,39 @@ export function newDaily(day: string): DailyState {
  */
 export function refreshDaily(d: DailyState, now: number): boolean {
   const today = dayKey(now);
+  // 저장된 날짜가 7일 넘게 미래면(시계가 크게 틀렸다가 바로잡힘) 오늘 미션으로 되돌린다 — 영원히 멈추지 않게.
+  // 며칠 정도 되돌린 시계는 그대로 둔다(되돌렸다 앞당기기로 미션을 새로 뽑는 이득 방지).
+  if (d.day > dayKey(now + 7 * 86_400_000)) {
+    Object.assign(d, newDaily(today));
+    return true;
+  }
   if (today <= d.day) return false;
   Object.assign(d, newDaily(today));
   return true;
+}
+
+/**
+ * 날짜 넘김 처리: 바뀌기 전에 달성했지만 받지 않은 미션 보상은 자동으로 지급한다(자정을 넘겨 사라지지 않게).
+ * 자동 지급한 별조각 합계를 돌려준다.
+ */
+export function rolloverDaily(save: SaveData, now: number): number {
+  const d = save.daily;
+  const pending = d.ids.filter((id) => {
+    const m = missionDef(id);
+    return m && !d.claimed.includes(id) && (d.progress[id] ?? 0) >= m.target;
+  });
+  const before = { ...d, claimed: [...d.claimed] };
+  if (!refreshDaily(d, now)) return 0;
+  // refresh 전 상태로 보상 계산
+  let got = 0;
+  for (const id of pending) {
+    if (before.claimed.includes(id)) continue;
+    const m = missionDef(id)!;
+    save.shards += m.reward;
+    save.stats.missionsDone++;
+    got += m.reward;
+  }
+  return got;
 }
 
 export function missionDef(id: string): MissionDef | undefined {

@@ -192,13 +192,23 @@ describe('저장 변조 방어 (v3 체크섬·범위 검사)', () => {
     expect(r.data).toMatchObject({ version: 3, shards: 50, meta: { hp: 1 }, best: { time: 30 } });
   });
 
-  it('이 기기에서 v3 를 쓴 뒤 예전 형식으로 되돌리면(다운그레이드) 변조', () => {
+  it('v3 를 쓴 뒤 옛 탭(v2 코드)이 체크섬 없이 덮어써도 진행을 잃지 않는다 (셀프 리뷰 #1)', () => {
     const st = new MemoryStorage();
     writeSave(st, defaultSave(NOW));
-    st.setItem(SAVE_KEY, JSON.stringify({ ...v2, shards: 5_000_000 }));
+    st.setItem(SAVE_KEY, JSON.stringify({ ...v2, shards: 5000, stats: { ...v2.stats, runs: 40 } }));
     const r = loadSave(st, NOW);
-    expect(r.status).toBe('tampered');
-    expect(r.data.shards).toBe(0);
+    expect(r.status).toBe('migrated');
+    expect(r.data.shards).toBe(5000);
+    expect(r.data.stats.runs).toBe(40);
+  });
+
+  it('봉투를 떼어 낸 v3 본문·깨진 봉투는 변조 (셀프 리뷰 #2)', () => {
+    const st = new MemoryStorage();
+    st.setItem(SAVE_KEY, JSON.stringify({ ...defaultSave(NOW), shards: 9_999_999 }));
+    expect(loadSave(st, NOW)).toMatchObject({ status: 'tampered', data: { shards: 0 } });
+    st.setItem(SAVE_KEY, JSON.stringify({ version: 3, sum: 'abc', data: 'oops' }));
+    expect(loadSave(st, NOW).status).toBe('tampered');
+    expect(st.getItem(`${SAVE_KEY}.tampered`)).toContain('oops');
   });
 
   it('체크섬이 맞아도 범위 밖 값은 잘린다 (별조각 상한·완주 ≤ 판 수·연습실 한도)', () => {

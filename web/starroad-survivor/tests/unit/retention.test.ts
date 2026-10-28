@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACHIEVEMENTS, DAILY_COUNT, MISSIONS, TUTORIAL_MOVE_PX, TUTORIAL_STEPS, advanceTutorial, claimAchievement, claimMission, claimableCount,
-  dayKey, missionDef, newDaily, pickDaily, recordDaily, recordLifetime, refreshDaily, skipTutorial,
+  dayKey, missionDef, newDaily, pickDaily, recordDaily, recordLifetime, refreshDaily, rolloverDaily, skipTutorial,
 } from '../../src/core/retention';
 import { defaultSave, sanitize, loadSave, writeSave, MemoryStorage } from '../../src/core/save';
 import type { RunSummary } from '../../src/core/rewards';
@@ -81,6 +81,22 @@ describe('일일 미션 3개', () => {
     expect(refreshDaily(d, DAY + 86400_000)).toBe(true);
     expect(d.day).toBe(dayKey(DAY + 86400_000));
     expect(d.progress).toEqual({});
+  });
+  it('저장된 날짜가 7일 넘게 미래면 오늘 미션으로 되돌린다 (셀프 리뷰 #3)', () => {
+    const d = newDaily('2027-10-28');
+    expect(refreshDaily(d, DAY)).toBe(true);
+    expect(d.day).toBe(dayKey(DAY));
+    const soon = newDaily(dayKey(DAY + 3 * 86_400_000)); // 며칠 정도는 시계 되돌림으로 보고 유지
+    expect(refreshDaily(soon, DAY)).toBe(false);
+  });
+  it('자정을 넘기면 달성했지만 받지 않은 보상은 자동 지급 (셀프 리뷰 #5)', () => {
+    const s = defaultSave(DAY);
+    s.daily = { day: dayKey(DAY), ids: ['wins1', 'kills300', 'runs2'], progress: { wins1: 1, kills300: 300 }, claimed: ['kills300'] };
+    expect(rolloverDaily(s, DAY + 3600_000)).toBe(0); // 같은 날
+    expect(rolloverDaily(s, DAY + 86_400_000)).toBe(100);
+    expect(s.shards).toBe(100);
+    expect(s.daily.claimed).toEqual([]);
+    expect(s.daily.day).toBe(dayKey(DAY + 86_400_000));
   });
   it('저장 검증: 모르는 미션·범위 밖 진행값·이상한 날짜를 고친다', () => {
     const v = sanitize({ daily: { day: '2026-10-28', ids: ['kills300', 'ghost'], progress: { kills300: 1e9 }, claimed: ['ghost', 'kills300'] } }, DAY).daily;

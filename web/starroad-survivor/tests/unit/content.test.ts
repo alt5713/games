@@ -102,6 +102,10 @@ describe('새 적', () => {
     const w = quiet();
     const e = w.spawnEnemy('split', 300, 300)!;
     w.damageEnemy(e, 9999);
+    // 같은 스텝에서는 쓰러진 객체를 재사용하지 않는다 (셀프 리뷰 #4)
+    expect(w.enemies.count).toBe(0);
+    expect(e.kind).toBe('split');
+    w.step(1 / 60);
     const kinds = w.enemies.items.slice(0, w.enemies.count).map((x) => x.kind);
     expect(kinds).toEqual(['wing', 'wing']);
   });

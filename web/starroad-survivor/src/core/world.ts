@@ -162,6 +162,8 @@ export class World {
   readonly stage: StageDef;
   /** 런 중 진화한 무기 수 (업적·미션용) */
   evolutions = 0;
+  /** 이번 스텝에 쓰러진 갈라진 화음 위치 [x, y, ...] — 스텝 끝에서 날개 생성 */
+  private pendingSplits: number[] = [];
   /** 튜토리얼 판정용: 이동 거리(px)·주운 경험치 보석 수·고른 레벨업 카드 수 */
   distance = 0;
   gemsCollected = 0;
@@ -349,6 +351,12 @@ export class World {
     return e;
   }
 
+  private flushSplits(): void {
+    const q = this.pendingSplits;
+    for (let i = 0; i < q.length; i += 2) for (const side of [-1, 1]) this.spawnEnemy('wing', q[i] + side * 14, q[i + 1]);
+    q.length = 0;
+  }
+
   private isGod(): boolean {
     return import.meta.env.DEV && this.god === true;
   }
@@ -366,6 +374,7 @@ export class World {
     this.updateProjectiles(dt);
     this.updateShots(dt);
     this.updateGems(dt);
+    this.flushSplits();
     this.processLevelUps();
     if (this.player.hp <= 0 && !this.isGod()) {
       this.player.hp = 0;
@@ -728,12 +737,10 @@ export class World {
       else if (r < 0.009 * luck) this.dropGem('magnet', e.x, e.y, 0);
       else this.dropGem('xp', e.x, e.y, e.xp);
     }
-    const splitAt = e.kindIndex === SPLIT_INDEX ? { x: e.x, y: e.y } : null;
+    // 갈라진 화음: 엇박 날개 둘로 갈라진다. 방금 놓은 객체를 같은 스텝에 재사용하면 무기 판정(연쇄 스파크·격자)이
+    // 옛 참조로 새 적을 건드리므로, 스텝 끝에서 생성한다.
+    if (e.kindIndex === SPLIT_INDEX) this.pendingSplits.push(e.x, e.y);
     this.enemies.release(e);
-    if (splitAt) {
-      // 갈라진 화음: 엇박 날개 둘로 갈라진다
-      for (const side of [-1, 1]) this.spawnEnemy('wing', splitAt.x + side * 14, splitAt.y);
-    }
   }
 
   // ---------------------------------------------------------------- 투사체

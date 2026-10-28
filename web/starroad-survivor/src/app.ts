@@ -24,7 +24,7 @@ import { shopView } from './ui/shop';
 import { mockAdPresenter, mockPurchasePresenter } from './ui/mockOverlays';
 import { createAdProvider, readAdConfig, shouldShowInterstitial, type AdPlacement, type AdProvider } from './services/ads';
 import { createPurchaseProvider, grantPurchase, type PurchaseProvider } from './services/purchases';
-import { TUTORIAL_KEYS, TUTORIAL_REWARD, advanceTutorial, claimAchievement, claimMission, missionDef, recordDaily, recordLifetime, refreshDaily, skipTutorial } from './core/retention';
+import { TUTORIAL_KEYS, TUTORIAL_REWARD, advanceTutorial, claimAchievement, claimMission, missionDef, recordDaily, recordLifetime, rolloverDaily, skipTutorial } from './core/retention';
 import { missionText } from './ui/lobby';
 
 const ONLINE_TICK_MS = 5000;
@@ -95,12 +95,18 @@ export class App {
   boot(): void {
     this.applySettings();
     const r = accrueOffline(this.save.idle, this.now(), this.save.best.time);
-    refreshDaily(this.save.daily, this.now());
+    this.rollDaily();
     this.persist();
     this.showLobby();
     if (this.loadStatus === 'tampered') this.toast(this.L('save.tampered'));
     else if (r.clock === 'backward') this.toast(this.L('practice.clockWarn'));
     else if (r.gained >= 1) this.toast(this.L('practice.welcome', { n: Math.floor(r.gained) }));
+  }
+
+  /** 날짜가 바뀌었으면 새 미션으로 (받지 않은 달성 보상은 자동 지급 + 알림) */
+  private rollDaily(): void {
+    const got = rolloverDaily(this.save, this.now());
+    if (got > 0) this.toast(`+${got} ${this.L('common.shards')} (${this.L('mission.title')})`);
   }
 
   persist(): void {
@@ -150,7 +156,7 @@ export class App {
   private onKey(e: KeyboardEvent): void {
     const w = this.world;
     if (!w || e.repeat) return;
-    const k = e.key.toLowerCase();
+    const k = (e.key ?? '').toLowerCase();
     if (k === 'escape' || k === 'p') {
       if (this.scene.paused && this.modal?.dataset.testid === 'pause-modal') this.resume();
       else this.pause();
@@ -171,7 +177,7 @@ export class App {
     } else {
       const r = accrueOffline(this.save.idle, this.now(), this.save.best.time);
       // 시계를 되돌린 경우엔 미션도 바꾸지 않는다
-      if (r.clock === 'ok') refreshDaily(this.save.daily, this.now());
+      if (r.clock === 'ok') this.rollDaily();
       this.monoAt = performance.now();
       if (r.clock === 'backward') this.toast(this.L('practice.clockWarn'));
       else if (r.gained >= 1 && !this.world) this.toast(this.L('practice.welcome', { n: Math.floor(r.gained) }));
@@ -255,7 +261,7 @@ export class App {
     this.world = null;
     this.coach?.remove();
     this.coach = null;
-    refreshDaily(this.save.daily, this.now());
+    this.rollDaily();
     this.hud = null;
     this.showModal(null);
     this.scene.endRun();
@@ -474,7 +480,7 @@ export class App {
     const clearedBefore = this.save.stage.cleared.length;
     const { newBest } = applyRunResult(this.save, s, r);
     recordLifetime(this.save, s);
-    refreshDaily(this.save.daily, this.now());
+    this.rollDaily();
     const done = recordDaily(this.save.daily, s);
     if (done.length) this.toast(done.map((id) => this.L('mission.doneToast', { name: missionText(this.lang, missionDef(id)!) })).join(' · '));
     this.coach?.remove();

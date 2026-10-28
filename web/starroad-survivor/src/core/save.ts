@@ -3,7 +3,7 @@
  * 손상된 데이터는 지우지 않고 '<키>.corrupt' 로 백업한 뒤 새로 시작한다.
  *
  * 변조 방어(v3~): 저장 본문은 { version, sum, data } 봉투에 담고 sum = 체크섬(소금 + JSON(data)).
- * 체크섬이 맞지 않거나, 이 기기에서 v3 를 쓴 적이 있는데 예전 형식(체크섬 없음)으로 바뀌었으면 '변조'로 보고
+ * 체크섬이 맞지 않거나 봉투를 떼어 낸 v3+ 본문이면 '변조'로 보고
  * '<키>.tampered' 로 백업한 뒤 설정만 남기고 새로 시작한다. 클라이언트 체크섬이라 단순 편집을 막는 수준이며
  * (소금이 번들에 들어 있음) 서버 검증은 README 'Open questions' 참고.
  */
@@ -16,7 +16,7 @@ import { MISSIONS, TUTORIAL_STEPS, dayKey, newDaily, type DailyState, type Tutor
 
 export const SAVE_KEY = 'starroad.survivor.save';
 export const SAVE_VERSION = 3;
-/** 이 기기에서 마지막으로 쓴 저장 형식 버전 (다운그레이드 변조 탐지용) */
+/** 이 기기에서 마지막으로 쓴 저장 형식 버전 (진단용) */
 export const SAVE_VER_KEY = `${SAVE_KEY}.v`;
 const SALT = 'starroad-survivor/save/v3';
 /** 값의 상한 (범위 검사) */
@@ -253,10 +253,8 @@ export function loadSave(storage: StorageLike | null, now: number, defaultLang: 
   const fresh = () => defaultSave(now, defaultLang);
   if (!storage) return { data: fresh(), status: 'new' };
   let text: string | null = null;
-  let lastVer = 0;
   try {
     text = storage.getItem(SAVE_KEY);
-    lastVer = Number(storage.getItem(SAVE_VER_KEY)) || 0;
   } catch {
     return { data: fresh(), status: 'new' };
   }
@@ -280,14 +278,20 @@ export function loadSave(storage: StorageLike | null, now: number, defaultLang: 
     return { data: fresh(), status: 'corrupt' };
   }
   let body: Raw;
-  if (typeof raw.sum === 'string' && isObj(raw.data)) {
-    // v3+ 봉투: 체크섬 확인
-    if (raw.sum !== checksum(JSON.stringify(raw.data))) return tampered(raw.data, fresh(), backup);
+  if ('sum' in raw || 'data' in raw) {
+    // v3+ 봉투: 체크섬 확인 (봉투 모양이 깨졌거나 체크섬이 다르면 변조)
+    if (typeof raw.sum !== 'string' || !isObj(raw.data) || raw.sum !== checksum(JSON.stringify(raw.data))) return tampered(raw.data ?? raw, fresh(), backup);
     body = raw.data;
-  } else {
-    // 체크섬 없는 예전 형식(v1/v2). 이 기기에서 이미 v3 를 썼다면 되돌린 것 → 변조
-    if (lastVer >= 3) return tampered(raw, fresh(), backup);
+  } else if (raw.version === 1 || raw.version === 2) {
+    // 체크섬 없는 예전 형식(v1/v2). 배포 직후 아직 열려 있던 옛 탭·롤백 배포가 쓴 정상 데이터일 수 있으므로
+    // 변조로 보지 않고 마이그레이션한다 (값은 sanitize 범위 검사를 거친다). 출시 후 이 경로를 막을지는 README 질문 참고.
     body = raw;
+  } else if (raw.version === SAVE_VERSION) {
+    // 봉투 없는 v3 본문 = 체크섬을 떼어 낸 것 → 변조
+    return tampered(raw, fresh(), backup);
+  } else {
+    backup('corrupt');
+    return { data: fresh(), status: 'corrupt' };
   }
   const fromVersion = body.version;
   const m = migrate(body, now);
