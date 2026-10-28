@@ -1,7 +1,7 @@
 import { CARD_BY_ID, offerCards } from './cards';
 import { ENEMIES, type EnemyId } from './enemies';
 import { cellKey, positionAt, type Cell, type Layout } from './grid';
-import { defaultMods, type RunMods } from './mods';
+import { defaultMods, HIGH_TIER, INTEREST_CAP, type RunMods } from './mods';
 import { Rng } from './rng';
 import { baseStats, canMergeUnits, computeDamage, MAX_TIER, UNIT_TYPES, type UnitStats, type UnitType } from './units';
 import { spawnSchedule, type SpawnEvent, type WaveDef } from './waves';
@@ -38,6 +38,7 @@ export interface Enemy {
   slowUntil: number;
   abilityTimer: number;
   shieldUntil: number;
+  hasteUntil: number;
   alive: boolean;
 }
 
@@ -69,7 +70,7 @@ export type SimEvent =
   | { type: 'spawn'; enemyId: number }
   | { type: 'leak'; enemyId: number; lives: number }
   | { type: 'waveStart'; wave: number }
-  | { type: 'waveClear'; wave: number; bonus: number }
+  | { type: 'waveClear'; wave: number; bonus: number; interest: number }
   | { type: 'summon'; unitId: number }
   | { type: 'merge'; unitId: number; tier: number }
   | { type: 'shoot'; unitId: number; projId: number }
@@ -130,6 +131,8 @@ export class GameSim {
   lastWaveBonus = 0;
   bonusDoubled = false;
   doubleBonusUses = 0;
+  /** Speed multiplier of the active haste (set by the boss that cast it). */
+  private hasteFactor = 1;
   private schedule: SpawnEvent[] = [];
   private nextSpawn = 0;
   private nextId = 1;
@@ -169,7 +172,7 @@ export class GameSim {
     const p = positionAt(this.layout, dist);
     const e: Enemy = {
       id: this.nextId++, def, hp: d.hp * hpMul, maxHp: d.hp * hpMul, dist, x: p.x, y: p.y,
-      armor: d.armor, slowFactor: 1, slowUntil: 0, abilityTimer: 0, shieldUntil: 0, alive: true,
+      armor: d.armor, slowFactor: 1, slowUntil: 0, abilityTimer: 0, shieldUntil: 0, hasteUntil: 0, alive: true,
     };
     this.enemies.push(e);
     this.events.push({ type: 'spawn', enemyId: e.id });
@@ -267,7 +270,7 @@ export class GameSim {
   statsFor(type: UnitType, tier: number): UnitStats {
     const m = this.mods;
     const s = baseStats(type, tier);
-    s.damage *= m.dmg * m.typeDmg[type];
+    s.damage *= m.dmg * m.typeDmg[type] * (tier >= HIGH_TIER ? 1 + m.highTierDmg : 1);
     s.interval /= m.atkSpeed;
     s.range *= m.range;
     s.crit = Math.min(1, s.crit + m.critChance);
@@ -324,7 +327,8 @@ export class GameSim {
       const def = ENEMIES[e.def];
       if (def.ability) this.bossAbility(e);
       const slow = now < e.slowUntil ? 1 - (1 - e.slowFactor) * (1 - def.slowResist) : 1;
-      e.dist += def.speed * slow * DT;
+      const haste = now < e.hasteUntil && def.ability?.kind !== 'haste' ? this.hasteFactor : 1;
+      e.dist += def.speed * slow * haste * DT;
       if (e.dist >= this.layout.length) {
         this.stats.leaks++;
         this.lives = Math.max(0, this.lives - def.livesCost);
@@ -353,6 +357,9 @@ export class GameSim {
     if (ab.kind === 'spawn') {
       const hpMul = this.waves[Math.min(this.waveIndex, this.waves.length - 1)].hpMul;
       for (let i = 0; i < ab.count; i++) this.spawnEnemy(ab.spawn, hpMul, Math.max(0, e.dist - 0.3 * (i + 1)));
+    } else if (ab.kind === 'haste') {
+      this.hasteFactor = ab.factor;
+      for (const o of this.enemies) if (o.alive) o.hasteUntil = this.time + ab.duration;
     } else {
       e.shieldUntil = this.time + ab.duration;
     }
@@ -477,6 +484,10 @@ export class GameSim {
       const gold = Math.round(def.gold * this.mods.killGold * (1 + KILL_GOLD_WAVE_GROWTH * this.waveIndex));
       this.addGold(gold);
       this.events.push({ type: 'kill', enemyId: e.id, x: e.x, y: e.y, gold, boss: !!def.boss });
+      if (def.onDeath) {
+        const hpMul = this.waves[Math.min(this.waveIndex, this.waves.length - 1)].hpMul;
+        for (let i = 0; i < def.onDeath.count; i++) this.spawnEnemy(def.onDeath.spawn, hpMul, Math.max(0, e.dist - 0.25 * i));
+      }
     }
   }
 
@@ -484,8 +495,9 @@ export class GameSim {
     if (this.nextSpawn < this.schedule.length || this.enemies.length > 0) return;
     const wave = this.waves[this.waveIndex];
     const bonus = wave.bonus + this.mods.waveGold;
-    this.addGold(bonus);
-    this.events.push({ type: 'waveClear', wave: this.waveIndex + 1, bonus });
+    const interest = Math.floor(Math.min(this.gold * this.mods.interest, INTEREST_CAP * this.mods.interest));
+    this.addGold(bonus + interest);
+    this.events.push({ type: 'waveClear', wave: this.waveIndex + 1, bonus, interest });
     this.lastWaveBonus = bonus;
     this.bonusDoubled = false;
     this.waveIndex++;

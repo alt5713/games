@@ -20,7 +20,7 @@ export interface CardDef {
 
 export const RARITY_WEIGHT: Record<Rarity, number> = { common: 60, rare: 30, epic: 10 };
 
-/** 20 roguelite upgrade cards. Names/descriptions live in the string table (card.<id>.name/desc). */
+/** 25 roguelite upgrade cards (20 MVP + 5 added with chapter 4). Names/descriptions live in the string table (card.<id>.name/desc). */
 export const CARDS: CardDef[] = [
   { id: 'beatUp', rarity: 'common', maxStacks: 3, apply: (t) => void (t.mods.typeDmg.beat += 0.35) },
   { id: 'chordUp', rarity: 'common', maxStacks: 3, apply: (t) => void (t.mods.typeDmg.chord += 0.35) },
@@ -42,6 +42,11 @@ export const CARDS: CardDef[] = [
   { id: 'piercing', rarity: 'rare', maxStacks: 2, apply: (t) => void (t.mods.pierce += 3) },
   { id: 'bigSplash', rarity: 'common', maxStacks: 2, apply: (t) => void (t.mods.splash += 0.3) },
   { id: 'bossHunter', rarity: 'epic', maxStacks: 2, apply: (t) => void (t.mods.bossDmg += 0.4) },
+  { id: 'chainReaction', rarity: 'rare', maxStacks: 2, apply: (t) => void (t.mods.chain += 1) },
+  { id: 'longNote', rarity: 'common', maxStacks: 2, apply: (t) => void (t.mods.slow += 0.1) },
+  { id: 'headliner', rarity: 'rare', maxStacks: 2, apply: (t) => void (t.mods.highTierDmg += 0.3) },
+  { id: 'savings', rarity: 'common', maxStacks: 2, apply: (t) => void (t.mods.interest += 0.1) },
+  { id: 'goldenMic', rarity: 'epic', maxStacks: 1, apply: (t) => { t.mods.dmg += 0.1; t.mods.critMult += 0.25; } },
 ];
 
 export const CARD_BY_ID: Record<string, CardDef> = Object.fromEntries(CARDS.map((c) => [c.id, c]));

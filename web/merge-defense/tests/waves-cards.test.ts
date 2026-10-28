@@ -8,8 +8,8 @@ import { GameSim, MAX_DOUBLE_BONUS, REVIVE_SHOCK_BOSS, TICK_RATE } from '../src/
 import { spawnSchedule, WAVES } from '../src/core/waves';
 
 describe('wave data', () => {
-  it('has 30 waves with a boss every 10th wave', () => {
-    expect(WAVES.length).toBe(30);
+  it('has 40 waves with a boss every 10th wave', () => {
+    expect(WAVES.length).toBe(40);
     WAVES.forEach((w, i) => {
       const hasBoss = w.groups.some((g) => ENEMIES[g.enemy].boss);
       expect(hasBoss).toBe((i + 1) % 10 === 0);
@@ -33,16 +33,16 @@ describe('wave data', () => {
     }
   });
 
-  it('3 chapters x 10 waves', () => {
-    expect(CHAPTERS.length).toBe(3);
+  it('4 chapters x 10 waves', () => {
+    expect(CHAPTERS.length).toBe(4);
     for (const c of CHAPTERS) expect(c.waves.length).toBe(10);
   });
 });
 
 describe('upgrade cards', () => {
-  it('has 20 unique cards', () => {
-    expect(CARDS.length).toBe(20);
-    expect(new Set(CARDS.map((c) => c.id)).size).toBe(20);
+  it('has 25 unique cards', () => {
+    expect(CARDS.length).toBe(25);
+    expect(new Set(CARDS.map((c) => c.id)).size).toBe(25);
   });
 
   it('every card changes something', () => {

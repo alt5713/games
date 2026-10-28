@@ -39,9 +39,9 @@ export interface BotRunResult {
 }
 
 const CARD_PRIORITY = [
-  'powerChord', 'quickTempo', 'bossHunter', 'discount', 'luckyStar', 'encore', 'piercing', 'sharpNote',
-  'beatUp', 'sparkUp', 'chordUp', 'echoUp', 'tempoUp', 'jackpot', 'tipJar', 'sponsor', 'wideStage',
-  'harmonyBonus', 'bigSplash', 'secondWind',
+  'goldenMic', 'powerChord', 'quickTempo', 'headliner', 'bossHunter', 'discount', 'luckyStar', 'encore', 'piercing', 'sharpNote',
+  'beatUp', 'sparkUp', 'chordUp', 'echoUp', 'tempoUp', 'chainReaction', 'jackpot', 'tipJar', 'savings', 'sponsor', 'wideStage',
+  'harmonyBonus', 'bigSplash', 'longNote', 'secondWind',
 ];
 
 export function runBot(o: BotRunOptions): BotRunResult {

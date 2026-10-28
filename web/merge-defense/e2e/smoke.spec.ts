@@ -45,7 +45,7 @@ test('plays a run: summon, drag-merge, speed, pause, wave, card pick, results', 
   const errors = collectErrors(page);
   await page.goto('/?debug=1');
   await expect.poll(() => activeScene(page)).toBe('Menu');
-  await tap(page, GW / 2, 330); // chapter 1
+  await tap(page, GW / 2, 296); // chapter 1
   await expect.poll(() => activeScene(page)).toBe('Game');
 
   // summon with the real button (start gold 60, cost 10+)

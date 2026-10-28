@@ -89,16 +89,39 @@ export class BootScene extends Phaser.Scene {
     const cx = S / 2;
     const cy = S / 2;
     const r = S * 0.42;
-    const spikes = d.boss ? 22 : 14;
+    const shape = d.shape ?? 'spiky';
     const pts: Phaser.Math.Vector2[] = [];
-    for (let i = 0; i < spikes * 2; i++) {
-      const a = (i / (spikes * 2)) * Math.PI * 2;
-      const rr = i % 2 === 0 ? r : r * (0.78 + 0.08 * Math.sin(i * 1.7));
-      pts.push(new Phaser.Math.Vector2(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr));
+    if (shape === 'cymbal') {
+      // round metal disc with a domed bell and ridge rings
+      for (let i = 0; i < 32; i++) {
+        const a = (i / 32) * Math.PI * 2;
+        pts.push(new Phaser.Math.Vector2(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.82));
+      }
+    } else if (shape === 'wave') {
+      // wobbly sound-wave outline
+      const lobes = d.boss ? 9 : 6;
+      for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const rr = r * (0.86 + 0.14 * Math.sin(a * lobes));
+        pts.push(new Phaser.Math.Vector2(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr));
+      }
+    } else {
+      const spikes = d.boss ? 22 : 14;
+      for (let i = 0; i < spikes * 2; i++) {
+        const a = (i / (spikes * 2)) * Math.PI * 2;
+        const rr = i % 2 === 0 ? r : r * (0.78 + 0.08 * Math.sin(i * 1.7));
+        pts.push(new Phaser.Math.Vector2(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr));
+      }
     }
     g.clear();
     g.fillStyle(d.color, 1).fillPoints(pts, true);
     g.lineStyle(2, 0x000000, 0.35).strokePoints(pts, true, true);
+    if (shape === 'cymbal') {
+      g.lineStyle(2, 0xffffff, 0.45).strokeEllipse(cx, cy, r * 1.5, r * 1.2).strokeEllipse(cx, cy, r * 0.9, r * 0.7);
+    } else if (shape === 'wave') {
+      g.lineStyle(2, 0xffffff, 0.35);
+      for (const k of [0.55, 0.75]) g.beginPath().arc(cx, cy, r * k, -2.4, -0.7).strokePath();
+    }
     const e = d.boss ? 9 : 6;
     g.fillStyle(0xffffff, 1).fillCircle(cx - e * 1.3, cy - e * 0.4, e).fillCircle(cx + e * 1.3, cy - e * 0.4, e);
     g.fillStyle(0x140f2b, 1).fillCircle(cx - e * 1.1, cy - e * 0.2, e * 0.5).fillCircle(cx + e * 1.5, cy - e * 0.2, e * 0.5);

@@ -19,7 +19,7 @@ const scene = (page: Page) => page.evaluate(() => (window as unknown as Win).__g
 async function startChapter1(page: Page) {
   await page.goto('/?debug=1');
   await expect.poll(() => scene(page)).toBe('Menu');
-  await tap(page, GW / 2, 330);
+  await tap(page, GW / 2, 296);
   await expect.poll(() => scene(page)).toBe('Game');
   await expect.poll(() => page.evaluate(() => !!(window as unknown as Win).__md?.sim)).toBe(true);
 }

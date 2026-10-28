@@ -162,6 +162,8 @@ describe('save version migration', () => {
     expect(r.data.settings.lang).toBe('en');
     expect(r.data.purchases.removeAds).toBe(true);
     expect(r.data.stats).toEqual({ runs: 9, wins: 2, kills: 400 });
+    expect(r.data.chapters.length).toBe(4); // chapter 4 was added after v2
+    expect(r.data.chapters[3]).toEqual({ cleared: false, bestWave: 0 });
     // the next write signs it
     writeSave(kv, r.data);
     expect(loadSaveDetailed(kv).status).toBe('ok');

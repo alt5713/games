@@ -35,7 +35,7 @@ const g = (enemy: EnemyId, count: number, interval: number, delay = 0): SpawnGro
 const w = (hpMul: number, bonus: number, ...groups: SpawnGroup[]): WaveDef => ({ hpMul, bonus, groups });
 
 /**
- * Example wave data (30 waves = 3 chapters x 10). Every 10th wave is a boss wave.
+ * Example wave data (40 waves = 4 chapters x 10). Every 10th wave is a boss wave.
  * Values are tuning placeholders validated by scripts/balance-sim.ts.
  */
 export const WAVES: WaveDef[] = [
@@ -58,8 +58,8 @@ export const WAVES: WaveDef[] = [
   w(8.5, 30, g('buzz', 18, 0.45), g('screech', 10, 0.35, 5)),
   w(11.5, 32, g('static', 14, 0.5), g('thud', 5, 1.2, 4)),
   w(16, 34, g('thud', 8, 1.0), g('screech', 16, 0.3, 4)),
-  w(23, 36, g('buzz', 20, 0.4), g('static', 10, 0.5, 4), g('thud', 6, 1.0, 8)),
-  w(32, 40, g('screech', 24, 0.25), g('thud', 8, 0.9, 4), g('static', 10, 0.5, 9)),
+  w(22, 36, g('buzz', 20, 0.4), g('static', 10, 0.5, 4), g('thud', 6, 1.0, 8)),
+  w(30.5, 40, g('screech', 24, 0.25), g('thud', 8, 0.9, 4), g('static', 10, 0.5, 9)),
   w(22, 90, g('bossGlitch', 1, 1, 3), g('static', 10, 0.9, 0)),
   // Chapter 3 — storm stage
   w(2.38, 24, g('buzz', 12, 0.7), g('static', 6, 0.7, 3)),
@@ -72,4 +72,15 @@ export const WAVES: WaveDef[] = [
   w(17.1, 40, g('static', 18, 0.4), g('thud', 8, 0.9, 5), g('buzz', 12, 0.4, 9)),
   w(22.5, 44, g('screech', 28, 0.22), g('thud', 10, 0.8, 4), g('static', 14, 0.4, 9)),
   w(6.5, 140, g('bossDiscord', 1, 1, 3), g('thud', 6, 1.5, 0), g('screech', 12, 0.5, 6)),
+  // Chapter 4 — aurora rooftop (adds clang: armored, hiss: splits into two screechies)
+  w(2.2, 26, g('buzz', 12, 0.6), g('hiss', 4, 1.2, 3)),
+  w(2.9, 28, g('clang', 4, 1.6), g('screech', 12, 0.4, 2)),
+  w(2.9, 30, g('hiss', 10, 0.7), g('static', 8, 0.6, 4)),
+  w(4.6, 32, g('clang', 8, 1.0), g('buzz', 14, 0.45, 3)),
+  w(5.9, 34, g('hiss', 14, 0.5), g('thud', 4, 1.3, 5)),
+  w(8.7, 36, g('clang', 10, 0.8), g('static', 12, 0.45, 4)),
+  w(10.4, 38, g('hiss', 16, 0.45), g('clang', 8, 0.8, 5), g('screech', 10, 0.35, 9)),
+  w(13.6, 42, g('thud', 8, 0.9), g('hiss', 14, 0.4, 4), g('clang', 8, 0.7, 9)),
+  w(17.8, 46, g('clang', 14, 0.55), g('hiss', 16, 0.35, 4), g('static', 12, 0.4, 10)),
+  w(6.8, 180, g('bossHowl', 1, 1, 3), g('clang', 6, 1.4, 0), g('hiss', 10, 0.6, 6)),
 ];

@@ -18,7 +18,15 @@ export interface RunMods {
   slow: number;
   chain: number;
   mergeGold: number;
+  /** Extra damage multiplier for units of tier >= HIGH_TIER (0 = none). */
+  highTierDmg: number;
+  /** Wave clear pays this fraction of held gold (capped by INTEREST_CAP per 0.1). */
+  interest: number;
 }
+
+export const HIGH_TIER = 4;
+/** Interest cap: 30 gold per 0.1 of interest. */
+export const INTEREST_CAP = 300;
 
 export function defaultMods(): RunMods {
   return {
@@ -38,5 +46,7 @@ export function defaultMods(): RunMods {
     slow: 0,
     chain: 0,
     mergeGold: 0,
+    highTierDmg: 0,
+    interest: 0,
   };
 }

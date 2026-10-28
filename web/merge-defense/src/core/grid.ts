@@ -80,5 +80,7 @@ const W = (col: number, row: number): Cell => ({ col, row });
 export const LAYOUTS: Record<string, Layout> = {
   dawn: buildLayout('dawn', [W(0, -1), W(0, 1), W(6, 1), W(6, 4), W(0, 4), W(0, 7), W(6, 7), W(6, 9)]),
   neon: buildLayout('neon', [W(6, -1), W(6, 2), W(1, 2), W(1, 5), W(5, 5), W(5, 7), W(0, 7), W(0, 9)]),
+  // Chapter 4: the road hooks back on itself, leaving a 6-slot pocket enclosed by the path.
+  aurora: buildLayout('aurora', [W(0, -1), W(0, 3), W(3, 3), W(3, 1), W(6, 1), W(6, 6), W(2, 6), W(2, 9)]),
   storm: buildLayout('storm', [W(1, -1), W(1, 1), W(5, 1), W(5, 3), W(1, 3), W(1, 5), W(5, 5), W(5, 7), W(1, 7), W(1, 9)]),
 };

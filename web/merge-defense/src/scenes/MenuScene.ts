@@ -7,6 +7,10 @@ import { t, tk } from '../core/i18n';
 import { Button } from '../ui/button';
 import { COLORS, H, textStyle, W } from '../ui/theme';
 
+/** Chapter button rows (also used by e2e tests: chapter i is at y = CHAPTER_Y0 + i * CHAPTER_GAP). */
+export const CHAPTER_Y0 = 296;
+export const CHAPTER_GAP = 86;
+
 export class MenuScene extends Phaser.Scene {
   constructor() {
     super('Menu');
@@ -16,12 +20,12 @@ export class MenuScene extends Phaser.Scene {
     applySettings();
     this.cameras.main.setBackgroundColor(COLORS.bg);
     this.drawSky();
-    const title = this.add.text(W / 2, 150, t('app.title'), textStyle(56, '#ffffff', true)).setOrigin(0.5);
+    const title = this.add.text(W / 2, 128, t('app.title'), textStyle(56, '#ffffff', true)).setOrigin(0.5);
     title.setStroke('#5b3cc4', 10);
     if (title.width > W - 40) title.setScale((W - 40) / title.width);
-    this.tweens.add({ targets: title, y: 160, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    this.add.text(W / 2, 222, t('app.subtitle'), textStyle(20, COLORS.textDim)).setOrigin(0.5);
-    this.buildChapters(330);
+    this.tweens.add({ targets: title, y: 136, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    this.add.text(W / 2, 192, t('app.subtitle'), textStyle(20, COLORS.textDim)).setOrigin(0.5);
+    this.buildChapters(CHAPTER_Y0);
     this.buildFooterButtons();
     this.add.text(W / 2, H - 58, t('app.disclaimer'), { ...textStyle(14, COLORS.textDim), wordWrap: { width: W - 60 }, align: 'center' }).setOrigin(0.5);
     this.add.text(W / 2, H - 24, t('app.company'), textStyle(13, '#6f69a8')).setOrigin(0.5);
@@ -70,19 +74,20 @@ export class MenuScene extends Phaser.Scene {
     CHAPTERS.forEach((ch, i) => {
       const unlocked = this.isUnlocked(i);
       const label = `${t('menu.chapter', { n: i + 1 })} · ${tk(`chapter.${ch.id}`)}`;
-      const b = new Button(this, W / 2, y0 + i * 108, 420, 88, label, () => this.startChapter(i), {
-        color: [0x6b4dff, 0xd94f8c, 0x2bb59a][i], fontSize: 24, name: `chapter-${i}`,
+      const y = y0 + i * CHAPTER_GAP;
+      const b = new Button(this, W / 2, y, 420, 76, label, () => this.startChapter(i), {
+        color: [0x6b4dff, 0xd94f8c, 0x2bb59a, 0x2f7fd1][i], fontSize: 24, name: `chapter-${i}`,
       });
       b.setEnabled(unlocked);
       const sub = unlocked ? this.chapterSubtitle(i) : t('menu.locked');
-      if (sub) this.add.text(W / 2, y0 + i * 108 + 30, sub, textStyle(14, '#e8e4ff')).setOrigin(0.5);
+      if (sub) this.add.text(W / 2, y + 24, sub, textStyle(14, '#e8e4ff')).setOrigin(0.5);
       if (sub) b.label.setY(-10);
     });
   }
 
   protected buildFooterButtons(): void {
     const badge = app.save.purchases.starterPack ? `   ★ ${t('shop.badge')}` : '';
-    this.add.text(W / 2, 266, `✦ ${t('menu.shards', { n: app.save.shards })}${badge}`, textStyle(20, '#ffd166', true)).setOrigin(0.5);
+    this.add.text(W / 2, 236, `✦ ${t('menu.shards', { n: app.save.shards })}${badge}`, textStyle(20, '#ffd166', true)).setOrigin(0.5);
     new Button(this, 175, 646, 250, 70, `✦ ${t('menu.meta')}`, () => this.scene.start('Meta'), { color: 0x3d3590, fontSize: 22, name: 'meta' });
     new Button(this, 405, 646, 170, 70, t('menu.shop'), () => this.scene.start('Shop'), { color: 0x3d3590, fontSize: 22, name: 'shop' });
     this.settingsRow(740);

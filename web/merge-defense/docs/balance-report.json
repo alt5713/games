@@ -6,10 +6,10 @@
       "skill": "expert",
       "meta": "none",
       "ads": "none",
-      "clear": 1,
-      "avgWave": 10,
-      "avgMin": 4.3654166666666665,
-      "avgTier": 4.125
+      "clear": 0.95,
+      "avgWave": 9.95,
+      "avgMin": 4.407916666666667,
+      "avgTier": 4.1
     },
     {
       "chapter": "dawn",
@@ -18,8 +18,8 @@
       "ads": "revive",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 4.3654166666666665,
-      "avgTier": 4.125
+      "avgMin": 4.408333333333333,
+      "avgTier": 4.1
     },
     {
       "chapter": "dawn",
@@ -28,8 +28,8 @@
       "ads": "double",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 4.310833333333333,
-      "avgTier": 4.125
+      "avgMin": 4.288333333333333,
+      "avgTier": 4.15
     },
     {
       "chapter": "dawn",
@@ -38,8 +38,8 @@
       "ads": "both",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 4.310833333333333,
-      "avgTier": 4.125
+      "avgMin": 4.288333333333333,
+      "avgTier": 4.15
     },
     {
       "chapter": "dawn",
@@ -48,28 +48,28 @@
       "ads": "none",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 4.015416666666667,
+      "avgMin": 3.9283333333333332,
+      "avgTier": 4.125
+    },
+    {
+      "chapter": "dawn",
+      "skill": "expert",
+      "meta": "mid",
+      "ads": "none",
+      "clear": 1,
+      "avgWave": 10,
+      "avgMin": 3.6262499999999998,
       "avgTier": 4.25
     },
     {
       "chapter": "dawn",
       "skill": "expert",
-      "meta": "mid",
-      "ads": "none",
-      "clear": 1,
-      "avgWave": 10,
-      "avgMin": 3.5508333333333337,
-      "avgTier": 4.575
-    },
-    {
-      "chapter": "dawn",
-      "skill": "expert",
       "meta": "max",
       "ads": "none",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 3.290833333333333,
-      "avgTier": 4.425
+      "avgMin": 3.23125,
+      "avgTier": 4.625
     },
     {
       "chapter": "dawn",
@@ -77,9 +77,9 @@
       "meta": "none",
       "ads": "none",
       "clear": 0.9,
-      "avgWave": 9.8,
-      "avgMin": 4.895416666666667,
-      "avgTier": 4.1
+      "avgWave": 9.825,
+      "avgMin": 4.989583333333333,
+      "avgTier": 4.125
     },
     {
       "chapter": "dawn",
@@ -87,19 +87,19 @@
       "meta": "none",
       "ads": "revive",
       "clear": 0.9,
-      "avgWave": 9.85,
-      "avgMin": 4.9591666666666665,
-      "avgTier": 4.1
+      "avgWave": 9.875,
+      "avgMin": 5.047083333333333,
+      "avgTier": 4.125
     },
     {
       "chapter": "dawn",
       "skill": "casual",
       "meta": "none",
       "ads": "double",
-      "clear": 0.975,
-      "avgWave": 9.95,
-      "avgMin": 4.863333333333333,
-      "avgTier": 4.3
+      "clear": 0.95,
+      "avgWave": 9.925,
+      "avgMin": 4.904583333333333,
+      "avgTier": 4.2
     },
     {
       "chapter": "dawn",
@@ -108,8 +108,8 @@
       "ads": "both",
       "clear": 0.975,
       "avgWave": 9.975,
-      "avgMin": 4.9,
-      "avgTier": 4.3
+      "avgMin": 4.930833333333334,
+      "avgTier": 4.2
     },
     {
       "chapter": "dawn",
@@ -118,8 +118,8 @@
       "ads": "none",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 4.359166666666667,
-      "avgTier": 4.15
+      "avgMin": 4.392083333333333,
+      "avgTier": 4.25
     },
     {
       "chapter": "dawn",
@@ -128,8 +128,8 @@
       "ads": "none",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 3.8604166666666666,
-      "avgTier": 4.425
+      "avgMin": 3.9108333333333336,
+      "avgTier": 4.4
     },
     {
       "chapter": "dawn",
@@ -138,127 +138,127 @@
       "ads": "none",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 3.45125,
+      "avgMin": 3.565833333333333,
+      "avgTier": 4.625
+    },
+    {
+      "chapter": "neon",
+      "skill": "expert",
+      "meta": "none",
+      "ads": "none",
+      "clear": 0.85,
+      "avgWave": 9.8,
+      "avgMin": 4.2625,
+      "avgTier": 4.3
+    },
+    {
+      "chapter": "neon",
+      "skill": "expert",
+      "meta": "none",
+      "ads": "revive",
+      "clear": 0.85,
+      "avgWave": 9.85,
+      "avgMin": 4.324583333333334,
+      "avgTier": 4.3
+    },
+    {
+      "chapter": "neon",
+      "skill": "expert",
+      "meta": "none",
+      "ads": "double",
+      "clear": 0.95,
+      "avgWave": 9.95,
+      "avgMin": 4.221666666666667,
+      "avgTier": 4.475
+    },
+    {
+      "chapter": "neon",
+      "skill": "expert",
+      "meta": "none",
+      "ads": "both",
+      "clear": 0.975,
+      "avgWave": 9.975,
+      "avgMin": 4.225,
+      "avgTier": 4.475
+    },
+    {
+      "chapter": "neon",
+      "skill": "expert",
+      "meta": "low",
+      "ads": "none",
+      "clear": 0.975,
+      "avgWave": 9.975,
+      "avgMin": 4.097916666666666,
+      "avgTier": 4.575
+    },
+    {
+      "chapter": "neon",
+      "skill": "expert",
+      "meta": "mid",
+      "ads": "none",
+      "clear": 1,
+      "avgWave": 10,
+      "avgMin": 3.7125,
+      "avgTier": 4.7
+    },
+    {
+      "chapter": "neon",
+      "skill": "expert",
+      "meta": "max",
+      "ads": "none",
+      "clear": 1,
+      "avgWave": 10,
+      "avgMin": 3.3625,
+      "avgTier": 4.875
+    },
+    {
+      "chapter": "neon",
+      "skill": "casual",
+      "meta": "none",
+      "ads": "none",
+      "clear": 0.6,
+      "avgWave": 9.45,
+      "avgMin": 4.537916666666666,
+      "avgTier": 4.425
+    },
+    {
+      "chapter": "neon",
+      "skill": "casual",
+      "meta": "none",
+      "ads": "revive",
+      "clear": 0.6,
+      "avgWave": 9.6,
+      "avgMin": 4.712916666666667,
       "avgTier": 4.45
     },
     {
       "chapter": "neon",
-      "skill": "expert",
-      "meta": "none",
-      "ads": "none",
-      "clear": 0.775,
-      "avgWave": 9.725,
-      "avgMin": 4.369166666666667,
-      "avgTier": 4.325
-    },
-    {
-      "chapter": "neon",
-      "skill": "expert",
-      "meta": "none",
-      "ads": "revive",
-      "clear": 0.775,
-      "avgWave": 9.775,
-      "avgMin": 4.442083333333333,
-      "avgTier": 4.325
-    },
-    {
-      "chapter": "neon",
-      "skill": "expert",
+      "skill": "casual",
       "meta": "none",
       "ads": "double",
-      "clear": 0.95,
-      "avgWave": 9.95,
-      "avgMin": 4.293333333333334,
-      "avgTier": 4.625
+      "clear": 0.675,
+      "avgWave": 9.575,
+      "avgMin": 4.515,
+      "avgTier": 4.35
     },
     {
       "chapter": "neon",
-      "skill": "expert",
+      "skill": "casual",
       "meta": "none",
       "ads": "both",
-      "clear": 0.95,
-      "avgWave": 9.95,
-      "avgMin": 4.301666666666667,
-      "avgTier": 4.625
-    },
-    {
-      "chapter": "neon",
-      "skill": "expert",
-      "meta": "low",
-      "ads": "none",
-      "clear": 0.975,
-      "avgWave": 9.975,
-      "avgMin": 4.1975,
-      "avgTier": 4.625
-    },
-    {
-      "chapter": "neon",
-      "skill": "expert",
-      "meta": "mid",
-      "ads": "none",
-      "clear": 1,
-      "avgWave": 10,
-      "avgMin": 3.7508333333333335,
-      "avgTier": 4.8
-    },
-    {
-      "chapter": "neon",
-      "skill": "expert",
-      "meta": "max",
-      "ads": "none",
-      "clear": 1,
-      "avgWave": 10,
-      "avgMin": 3.466666666666667,
-      "avgTier": 4.9
-    },
-    {
-      "chapter": "neon",
-      "skill": "casual",
-      "meta": "none",
-      "ads": "none",
-      "clear": 0.6,
-      "avgWave": 9.35,
-      "avgMin": 4.463333333333334,
-      "avgTier": 4.3
-    },
-    {
-      "chapter": "neon",
-      "skill": "casual",
-      "meta": "none",
-      "ads": "revive",
-      "clear": 0.6,
-      "avgWave": 9.575,
-      "avgMin": 4.6954166666666675,
+      "clear": 0.7,
+      "avgWave": 9.7,
+      "avgMin": 4.644166666666666,
       "avgTier": 4.375
     },
     {
       "chapter": "neon",
       "skill": "casual",
-      "meta": "none",
-      "ads": "double",
-      "clear": 0.65,
-      "avgWave": 9.525,
-      "avgMin": 4.49125,
-      "avgTier": 4.55
-    },
-    {
-      "chapter": "neon",
-      "skill": "casual",
-      "meta": "none",
-      "ads": "both",
-      "clear": 0.65,
-      "avgWave": 9.65,
-      "avgMin": 4.651666666666667,
-      "avgTier": 4.6
-    },
-    {
-      "chapter": "neon",
-      "skill": "casual",
       "meta": "low",
       "ads": "none",
-      "clear": 0.8,
-      "avgWave": 9.775,
-      "avgMin": 4.3445833333333335,
+      "clear": 0.95,
+      "avgWave": 9.95,
+      "avgMin": 4.40125,
       "avgTier": 4.5
     },
     {
@@ -268,8 +268,8 @@
       "ads": "none",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 3.93,
-      "avgTier": 4.775
+      "avgMin": 3.9012499999999997,
+      "avgTier": 4.7
     },
     {
       "chapter": "neon",
@@ -278,18 +278,18 @@
       "ads": "none",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 3.6241666666666665,
-      "avgTier": 5
+      "avgMin": 3.5900000000000003,
+      "avgTier": 4.875
     },
     {
       "chapter": "storm",
       "skill": "expert",
       "meta": "none",
       "ads": "none",
-      "clear": 0.675,
-      "avgWave": 9.675,
-      "avgMin": 4.702083333333333,
-      "avgTier": 4.5
+      "clear": 0.75,
+      "avgWave": 9.75,
+      "avgMin": 4.605833333333334,
+      "avgTier": 4.625
     },
     {
       "chapter": "storm",
@@ -298,38 +298,38 @@
       "ads": "revive",
       "clear": 0.9,
       "avgWave": 9.9,
-      "avgMin": 4.725,
-      "avgTier": 4.5
+      "avgMin": 4.622083333333333,
+      "avgTier": 4.625
     },
     {
       "chapter": "storm",
       "skill": "expert",
       "meta": "none",
       "ads": "double",
-      "clear": 0.775,
-      "avgWave": 9.775,
-      "avgMin": 4.6125,
-      "avgTier": 4.55
+      "clear": 0.9,
+      "avgWave": 9.9,
+      "avgMin": 4.4504166666666665,
+      "avgTier": 4.575
     },
     {
       "chapter": "storm",
       "skill": "expert",
       "meta": "none",
       "ads": "both",
-      "clear": 0.925,
-      "avgWave": 9.925,
-      "avgMin": 4.627083333333333,
-      "avgTier": 4.55
+      "clear": 0.975,
+      "avgWave": 9.975,
+      "avgMin": 4.454583333333333,
+      "avgTier": 4.575
     },
     {
       "chapter": "storm",
       "skill": "expert",
       "meta": "low",
       "ads": "none",
-      "clear": 1,
-      "avgWave": 10,
-      "avgMin": 4.104583333333333,
-      "avgTier": 4.8
+      "clear": 0.975,
+      "avgWave": 9.975,
+      "avgMin": 4.122916666666667,
+      "avgTier": 4.725
     },
     {
       "chapter": "storm",
@@ -338,8 +338,8 @@
       "ads": "none",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 3.669166666666667,
-      "avgTier": 4.825
+      "avgMin": 3.6866666666666665,
+      "avgTier": 4.85
     },
     {
       "chapter": "storm",
@@ -348,17 +348,17 @@
       "ads": "none",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 3.322083333333333,
-      "avgTier": 4.975
+      "avgMin": 3.3033333333333332,
+      "avgTier": 5
     },
     {
       "chapter": "storm",
       "skill": "casual",
       "meta": "none",
       "ads": "none",
-      "clear": 0.4,
-      "avgWave": 9.05,
-      "avgMin": 4.962083333333334,
+      "clear": 0.425,
+      "avgWave": 9.075,
+      "avgMin": 5.017083333333333,
       "avgTier": 4.5
     },
     {
@@ -366,9 +366,9 @@
       "skill": "casual",
       "meta": "none",
       "ads": "revive",
-      "clear": 0.675,
-      "avgWave": 9.675,
-      "avgMin": 5.207083333333333,
+      "clear": 0.55,
+      "avgWave": 9.55,
+      "avgMin": 5.3125,
       "avgTier": 4.6
     },
     {
@@ -376,30 +376,30 @@
       "skill": "casual",
       "meta": "none",
       "ads": "double",
-      "clear": 0.625,
-      "avgWave": 9.275,
-      "avgMin": 4.833333333333333,
-      "avgTier": 4.675
+      "clear": 0.425,
+      "avgWave": 9.075,
+      "avgMin": 4.9350000000000005,
+      "avgTier": 4.525
     },
     {
       "chapter": "storm",
       "skill": "casual",
       "meta": "none",
       "ads": "both",
-      "clear": 0.8,
-      "avgWave": 9.8,
-      "avgMin": 5.075,
-      "avgTier": 4.8
+      "clear": 0.7,
+      "avgWave": 9.7,
+      "avgMin": 5.2025,
+      "avgTier": 4.625
     },
     {
       "chapter": "storm",
       "skill": "casual",
       "meta": "low",
       "ads": "none",
-      "clear": 0.85,
-      "avgWave": 9.85,
-      "avgMin": 4.6779166666666665,
-      "avgTier": 4.9
+      "clear": 0.9,
+      "avgWave": 9.9,
+      "avgMin": 4.779166666666667,
+      "avgTier": 4.875
     },
     {
       "chapter": "storm",
@@ -408,7 +408,7 @@
       "ads": "none",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 3.91625,
+      "avgMin": 3.9808333333333334,
       "avgTier": 4.975
     },
     {
@@ -418,8 +418,148 @@
       "ads": "none",
       "clear": 1,
       "avgWave": 10,
-      "avgMin": 3.5987500000000003,
+      "avgMin": 3.6083333333333334,
+      "avgTier": 4.975
+    },
+    {
+      "chapter": "aurora",
+      "skill": "expert",
+      "meta": "none",
+      "ads": "none",
+      "clear": 0.575,
+      "avgWave": 8.95,
+      "avgMin": 3.2358333333333333,
+      "avgTier": 4.8
+    },
+    {
+      "chapter": "aurora",
+      "skill": "expert",
+      "meta": "none",
+      "ads": "revive",
+      "clear": 0.75,
+      "avgWave": 9.625,
+      "avgMin": 3.5625,
+      "avgTier": 4.9
+    },
+    {
+      "chapter": "aurora",
+      "skill": "expert",
+      "meta": "none",
+      "ads": "double",
+      "clear": 0.65,
+      "avgWave": 9.075,
+      "avgMin": 3.2075,
+      "avgTier": 4.9
+    },
+    {
+      "chapter": "aurora",
+      "skill": "expert",
+      "meta": "none",
+      "ads": "both",
+      "clear": 0.825,
+      "avgWave": 9.725,
+      "avgMin": 3.4829166666666667,
       "avgTier": 5
+    },
+    {
+      "chapter": "aurora",
+      "skill": "expert",
+      "meta": "low",
+      "ads": "none",
+      "clear": 0.975,
+      "avgWave": 9.95,
+      "avgMin": 3.1358333333333333,
+      "avgTier": 5
+    },
+    {
+      "chapter": "aurora",
+      "skill": "expert",
+      "meta": "mid",
+      "ads": "none",
+      "clear": 1,
+      "avgWave": 10,
+      "avgMin": 2.8745833333333333,
+      "avgTier": 5
+    },
+    {
+      "chapter": "aurora",
+      "skill": "expert",
+      "meta": "max",
+      "ads": "none",
+      "clear": 1,
+      "avgWave": 10,
+      "avgMin": 2.6212500000000003,
+      "avgTier": 5
+    },
+    {
+      "chapter": "aurora",
+      "skill": "casual",
+      "meta": "none",
+      "ads": "none",
+      "clear": 0.175,
+      "avgWave": 7.925,
+      "avgMin": 3.6824999999999997,
+      "avgTier": 4.55
+    },
+    {
+      "chapter": "aurora",
+      "skill": "casual",
+      "meta": "none",
+      "ads": "revive",
+      "clear": 0.3,
+      "avgWave": 8.8,
+      "avgMin": 4.232916666666666,
+      "avgTier": 4.8
+    },
+    {
+      "chapter": "aurora",
+      "skill": "casual",
+      "meta": "none",
+      "ads": "double",
+      "clear": 0.275,
+      "avgWave": 8.075,
+      "avgMin": 3.6025,
+      "avgTier": 4.675
+    },
+    {
+      "chapter": "aurora",
+      "skill": "casual",
+      "meta": "none",
+      "ads": "both",
+      "clear": 0.45,
+      "avgWave": 9.1,
+      "avgMin": 4.17625,
+      "avgTier": 4.9
+    },
+    {
+      "chapter": "aurora",
+      "skill": "casual",
+      "meta": "low",
+      "ads": "none",
+      "clear": 0.75,
+      "avgWave": 9.35,
+      "avgMin": 3.7866666666666666,
+      "avgTier": 4.9
+    },
+    {
+      "chapter": "aurora",
+      "skill": "casual",
+      "meta": "mid",
+      "ads": "none",
+      "clear": 1,
+      "avgWave": 10,
+      "avgMin": 3.4454166666666666,
+      "avgTier": 5
+    },
+    {
+      "chapter": "aurora",
+      "skill": "casual",
+      "meta": "max",
+      "ads": "none",
+      "clear": 1,
+      "avgWave": 10,
+      "avgMin": 3.02875,
+      "avgTier": 5.025
     }
   ],
   "firstTenMinutes": {
@@ -429,7 +569,7 @@
         "runs": 0,
         "wins": 0,
         "chapter": 1,
-        "wavesCleared": 2.85,
+        "wavesCleared": 2.8,
         "shards": 0,
         "metaLevels": 0
       },
@@ -438,7 +578,7 @@
         "runs": 0,
         "wins": 0,
         "chapter": 1,
-        "wavesCleared": 4.95,
+        "wavesCleared": 4.7,
         "shards": 0,
         "metaLevels": 0
       },
@@ -447,7 +587,7 @@
         "runs": 0,
         "wins": 0,
         "chapter": 1,
-        "wavesCleared": 6.7,
+        "wavesCleared": 6.65,
         "shards": 0,
         "metaLevels": 0
       },
@@ -456,7 +596,7 @@
         "runs": 0,
         "wins": 0,
         "chapter": 1,
-        "wavesCleared": 8.3,
+        "wavesCleared": 8.25,
         "shards": 0,
         "metaLevels": 0
       },
@@ -465,25 +605,25 @@
         "runs": 0.05,
         "wins": 0.05,
         "chapter": 1,
-        "wavesCleared": 9.7,
+        "wavesCleared": 9.75,
         "shards": 0.5,
         "metaLevels": 0.2
       },
       {
         "minute": 6,
-        "runs": 0.75,
-        "wins": 0.75,
-        "chapter": 1.65,
-        "wavesCleared": 10.85,
-        "shards": 7.5,
-        "metaLevels": 3
+        "runs": 0.65,
+        "wins": 0.65,
+        "chapter": 1.5,
+        "wavesCleared": 10.7,
+        "shards": 6.5,
+        "metaLevels": 2.6
       },
       {
         "minute": 7,
         "runs": 1,
         "wins": 1,
         "chapter": 2,
-        "wavesCleared": 13.15,
+        "wavesCleared": 13.05,
         "shards": 10,
         "metaLevels": 4
       },
@@ -492,7 +632,7 @@
         "runs": 1,
         "wins": 1,
         "chapter": 2,
-        "wavesCleared": 15.3,
+        "wavesCleared": 15.15,
         "shards": 10,
         "metaLevels": 4
       },
@@ -510,7 +650,7 @@
         "runs": 1,
         "wins": 1,
         "chapter": 2,
-        "wavesCleared": 18.7,
+        "wavesCleared": 18.65,
         "shards": 10,
         "metaLevels": 4
       }
@@ -530,7 +670,7 @@
         "runs": 0,
         "wins": 0,
         "chapter": 1,
-        "wavesCleared": 3.95,
+        "wavesCleared": 3.9,
         "shards": 0,
         "metaLevels": 0
       },
@@ -539,7 +679,7 @@
         "runs": 0,
         "wins": 0,
         "chapter": 1,
-        "wavesCleared": 5.5,
+        "wavesCleared": 5.4,
         "shards": 0,
         "metaLevels": 0
       },
@@ -548,7 +688,7 @@
         "runs": 0,
         "wins": 0,
         "chapter": 1,
-        "wavesCleared": 6.95,
+        "wavesCleared": 6.85,
         "shards": 0,
         "metaLevels": 0
       },
@@ -557,54 +697,54 @@
         "runs": 0,
         "wins": 0,
         "chapter": 1,
-        "wavesCleared": 8.4,
+        "wavesCleared": 8.35,
         "shards": 0,
         "metaLevels": 0
       },
       {
         "minute": 6,
-        "runs": 0.05,
+        "runs": 0,
         "wins": 0,
         "chapter": 1,
-        "wavesCleared": 9.5,
-        "shards": 0.4,
-        "metaLevels": 0.05
+        "wavesCleared": 9.35,
+        "shards": 0,
+        "metaLevels": 0
       },
       {
         "minute": 7,
-        "runs": 0.45,
-        "wins": 0.35,
-        "chapter": 1.1,
-        "wavesCleared": 10,
-        "shards": 4.3,
-        "metaLevels": 1.5
+        "runs": 0.25,
+        "wins": 0.25,
+        "chapter": 1.15,
+        "wavesCleared": 10.15,
+        "shards": 2.5,
+        "metaLevels": 1
       },
       {
         "minute": 8,
         "runs": 1,
-        "wins": 0.9,
-        "chapter": 1.9,
-        "wavesCleared": 11.5,
-        "shards": 9.8,
-        "metaLevels": 3.7
+        "wins": 1,
+        "chapter": 1.95,
+        "wavesCleared": 11.4,
+        "shards": 10,
+        "metaLevels": 4
       },
       {
         "minute": 9,
         "runs": 1,
-        "wins": 0.9,
-        "chapter": 1.9,
-        "wavesCleared": 13.5,
-        "shards": 9.8,
-        "metaLevels": 3.7
+        "wins": 1,
+        "chapter": 2,
+        "wavesCleared": 13.25,
+        "shards": 10,
+        "metaLevels": 4
       },
       {
         "minute": 10,
         "runs": 1,
-        "wins": 0.9,
-        "chapter": 1.9,
-        "wavesCleared": 15.3,
-        "shards": 9.8,
-        "metaLevels": 3.7
+        "wins": 1,
+        "chapter": 2,
+        "wavesCleared": 15,
+        "shards": 10,
+        "metaLevels": 4
       }
     ]
   }

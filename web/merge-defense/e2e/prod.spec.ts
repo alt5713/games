@@ -35,7 +35,7 @@ test('production build plays a run and saves progress', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('canvas')).toBeVisible();
   await page.waitForTimeout(1000);
-  await tap(page, GW / 2, 330); // chapter 1
+  await tap(page, GW / 2, 296); // chapter 1
   await page.waitForTimeout(800);
   await tap(page, 494, 92); // pause
   await page.waitForTimeout(300);
@@ -64,7 +64,7 @@ test('production build runs under the CSP from firebase.json', async ({ page }) 
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await expect(page.locator('canvas')).toBeVisible();
-  await tap(page, GW / 2, 330);
+  await tap(page, GW / 2, 296);
   await page.waitForTimeout(1500);
   expect(violations).toEqual([]);
   expect(errors).toEqual([]);
