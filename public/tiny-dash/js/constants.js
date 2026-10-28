@@ -99,7 +99,6 @@ const THEME_KEYS = Object.keys(THEMES);
 // 스테이지 진행: N 레인마다 결승선
 const STAGE_LENGTH = 50;
 const STAGE_BONUS = 10;
-const LOOP_SPEED_BOOST = 0.15;
 
 const COLORS = {
   road: '#57606f',

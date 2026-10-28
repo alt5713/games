@@ -5,15 +5,16 @@ import { L, CFG } from './helpers.js';
 
 const root = path.resolve('public');
 const files = [];
-(function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) { if (f !== 'vendor') walk(p); } else if (/\.(html|js|css)$/.test(f)) files.push(p); } })(root);
+(function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.(html|js|css)$/.test(f)) files.push(p); } })(root);
+const own = files.filter(f => !f.includes(`${path.sep}vendor${path.sep}`));
 
 describe('AGENTS.md guards', () => {
-  it('no banned words in shipped files (same list as the deploy guard)', () => {
+  it('no banned words in shipped files incl. vendor (same scope as the deploy guard)', () => {
     const hits = files.filter(f => /crossy|길건너|grok|그록|official|collab|공식|크로시/i.test(fs.readFileSync(f, 'utf8')));
     expect(hits).toEqual([]);
   });
   it('no ad IDs, ad scripts or price tags in game code', () => {
-    const hits = files.filter(f => /ca-pub|adsbygoogle|googlesyndication|doubleclick|₩\s?\d|\d+\s?원\b/i.test(fs.readFileSync(f, 'utf8')));
+    const hits = own.filter(f => /ca-pub|adsbygoogle|googlesyndication|doubleclick|₩\s?\d|\d+\s?원\b/i.test(fs.readFileSync(f, 'utf8')));
     expect(hits).toEqual([]);
   });
   it('no external URLs loaded by the game (offline rule)', () => {
@@ -23,7 +24,27 @@ describe('AGENTS.md guards', () => {
   });
 });
 
+describe('storage access is wrapped (B10)', () => {
+  it('game code never calls localStorage.getItem/setItem directly', () => {
+    const js = own.filter(f => f.endsWith('.js'));
+    const hits = js.filter(f => /localStorage\.(get|set)Item/.test(fs.readFileSync(f, 'utf8')));
+    expect(hits).toEqual([]);
+  });
+});
+
+describe('bundle size', () => {
+  it('game code (HTML+CSS+JS, without vendor/fonts) stays within 100,000 bytes', () => {
+    const total = own.filter(f => f.includes('tiny-dash')).reduce((n, f) => n + fs.statSync(f).size, 0);
+    expect(total).toBeLessThanOrEqual(100000);
+  });
+});
+
 describe('ads are DISABLED by default', () => {
+  it('config.js and ads.js contain no URLs or script tags', () => {
+    for (const f of ['config.js', 'ads.js']) {
+      expect(fs.readFileSync(path.join(root, 'tiny-dash/js', f), 'utf8')).not.toMatch(/https?:|<script|ca-pub/i);
+    }
+  });
   it('config flags are all off and frozen', () => {
     expect(CFG.ADS_ENABLED).toBe(false);
     expect(CFG.SLOTS.REWARDED_CONTINUE).toBe(false);

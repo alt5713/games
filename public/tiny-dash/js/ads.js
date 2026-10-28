@@ -1,7 +1,6 @@
 /**
- * 광고 자리표시자 컴포넌트 — 기본 DISABLED (03-economy-plan.md §2).
- * 플래그가 꺼져 있으면 DOM 요소를 하나도 만들지 않고, 네트워크 요청도 없다.
- * 실제 광고 코드 / 게시자 ID / 슬롯 ID / 외부 스크립트는 없다. 오너의 AdSense 승인 후에 연결.
+ * 광고 자리표시자 — 기본 DISABLED (03-economy-plan.md §2). 꺼져 있으면 DOM·네트워크 0.
+ * 실제 광고 코드/ID/외부 스크립트 없음 (오너 AdSense 승인 후 연결).
  */
 function createAdSlots(doc, cfg, game) {
   const L = globalThis.TinyDashLogic;
@@ -39,7 +38,7 @@ function createAdSlots(doc, cfg, game) {
         banner.textContent = '광고 자리 (비활성 자리표시자)';
         box.insertAdjacentElement('afterend', banner);
       }
-      banner.hidden = window.innerHeight < 560; // 공간이 부족하면 숨김
+      banner.hidden = (doc.defaultView ? doc.defaultView.innerHeight : 999) < 560; // 공간이 부족하면 숨김
     }
   }
 

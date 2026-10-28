@@ -1,4 +1,4 @@
-/* Fredoka One (SIL OFL 1.1, fonts/OFL.txt) — 로컬 폰트, 한글은 시스템 폰트 사용 */
+/* Fredoka One: SIL OFL 1.1 (fonts/OFL.txt) */
 @font-face {
   font-family: 'Fredoka One';
   src: url('../fonts/fredoka-one.woff2') format('woff2');
@@ -420,29 +420,22 @@ body, html {
 .stage-toast .st-sub { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; font-weight: 800; font-size: 18px; margin-top: 4px; }
 .stage-toast .st-bonus { font-family: 'Fredoka One', sans-serif; font-size: 16px; color: #7bed9f; margin-top: 4px; }
 
-/* v1.1: 음소거 버튼, 오늘의 목표, 모달 추가 정보, 광고 자리표시자 */
-#canvas-container { touch-action: none; }
-.icon-btn {
-  pointer-events: auto; width: 44px; height: 44px; border-radius: 14px; border: 3px solid #222;
-  background: rgba(255,255,255,0.92); box-shadow: 0 4px 0 #222; font-size: 20px; cursor: pointer;
+/* v1.1 */
+
+#canvas-container{touch-action:none;}
+.icon-btn{pointer-events:auto;width:44px;height:44px;border-radius:14px;border:3px solid #222;background:rgba(255,255,255,0.92);box-shadow:0 4px 0 #222;font-size:20px;cursor:pointer;}
+.daily-chip{align-self:flex-start;margin-top:10px;background:rgba(0,0,0,0.45);color:#fff;padding:5px 12px;border-radius:14px;font-size:13px;pointer-events:none;white-space:nowrap;}
+#ui-container{justify-content:flex-start;}
+#ui-container .controls-hint{margin-top:auto;}
+.skin-btn{background:#fff7d6;}
+.run-extra{margin:0 0 16px;font-size:14px;color:#2f3542;line-height:1.7;}
+.run-extra .rx-best{color:#ee5253;font-family:'Fredoka One',sans-serif;font-size:20px;}
+.run-extra .rx-unlock{color:#10ac84;font-weight:800;}
+.run-extra .rx-next{color:#747d8c;font-size:13px;}
+.ad-continue{margin-top:10px;width:100%;padding:8px;border-radius:12px;border:2px dashed #747d8c;background:#f1f2f6;font-family:inherit;}
+.ad-banner{margin-top:10px;width:min(320px,90vw);height:50px;display:flex;align-items:center;justify-content:center;border:2px dashed #a4b0be;color:#a4b0be;font-size:12px;background:rgba(255,255,255,0.6);}
+[hidden]{display:none !important;}
+@media (max-width:600px){.icon-btn{width:36px;height:36px;font-size:16px;border-radius:10px;box-shadow:0 3px 0 #222;}
+.daily-chip{font-size:11px;padding:4px 10px;margin-top:8px;}
 }
-.daily-chip {
-  align-self: flex-start; margin-top: 10px; background: rgba(0,0,0,0.45); color: #fff;
-  padding: 5px 12px; border-radius: 14px; font-size: 13px; pointer-events: none; white-space: nowrap;
-}
-.top-bar + .daily-chip { margin-top: 10px; }
-#ui-container { justify-content: flex-start; }
-#ui-container .controls-hint { margin-top: auto; }
-.skin-btn { background: #fff7d6; }
-.run-extra { margin: 0 0 16px; font-size: 14px; color: #2f3542; line-height: 1.7; }
-.run-extra .rx-best { color: #ee5253; font-family: 'Fredoka One', sans-serif; font-size: 20px; }
-.run-extra .rx-unlock { color: #10ac84; font-weight: 800; }
-.run-extra .rx-next { color: #747d8c; font-size: 13px; }
-.ad-continue { margin-top: 10px; width: 100%; padding: 8px; border-radius: 12px; border: 2px dashed #747d8c; background: #f1f2f6; font-family: inherit; }
-.ad-banner { margin-top: 10px; width: min(320px, 90vw); height: 50px; display: flex; align-items: center; justify-content: center; border: 2px dashed #a4b0be; color: #a4b0be; font-size: 12px; background: rgba(255,255,255,0.6); }
-[hidden] { display: none !important; }
-@media (max-width: 600px) {
-  .icon-btn { width: 36px; height: 36px; font-size: 16px; border-radius: 10px; box-shadow: 0 3px 0 #222; }
-  .daily-chip { font-size: 11px; padding: 4px 10px; margin-top: 8px; }
-}
-#modal-overlay { flex-direction: column; }
+#modal-overlay{flex-direction:column;}

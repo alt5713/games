@@ -1,13 +1,12 @@
 /**
- * 순수 게임 로직 (DOM / WebGL 없음) — Vitest로 Node에서 테스트한다.
- * 클래식 <script>로도, ES import로도 읽히도록 export 대신 globalThis에 붙인다.
+ * 순수 게임 로직 (DOM/WebGL 없음, Vitest 대상). <script>와 import 둘 다 되도록 globalThis에 붙임.
  */
 (function (root) {
   const SAVE_KEY = 'tinydash_save_v1';
 
   // ---------- 저장 (localStorage, 항상 try/catch) ----------
   function defaultSave() {
-    return { v: 1, best: 0, lifetimeLanes: 0, runs: 0, goalsDone: 0, unlocked: [], daily: null, streak: { count: 0, last: null }, muted: false };
+    return { v: 1, best: 0, lifetimeLanes: 0, runs: 0, goalsDone: 0, unlocked: [], daily: null };
   }
 
   function loadSave(storage) {
@@ -16,14 +15,17 @@
       const raw = storage && storage.getItem(SAVE_KEY);
       if (raw) {
         const data = JSON.parse(raw);
-        if (data && data.v === 1) Object.assign(save, data);
+        if (data && data.v === 1) {
+          // 숫자/객체 필드는 검증해서 가져온다 (변조·손상 데이터 방어)
+          for (const k of ['best', 'lifetimeLanes', 'runs', 'goalsDone']) if (Number.isFinite(data[k]) && data[k] >= 0) save[k] = data[k];
+          if (Array.isArray(data.unlocked)) save.unlocked = data.unlocked.filter(x => typeof x === 'string');
+          if (data.daily && typeof data.daily.date === 'string') save.daily = Object.assign(freshDaily(data.daily.date), data.daily);
+        }
       } else if (storage) {
-        // 이전 버전 최고 기록 이전
         const legacy = parseInt(storage.getItem('tinydash_highscore') || '0', 10);
         if (legacy > 0) save.best = legacy;
       }
     } catch (e) { /* 손상되었거나 저장소 사용 불가 → 기본값 */ }
-    if (!Array.isArray(save.unlocked)) save.unlocked = [];
     return save;
   }
 
@@ -57,10 +59,10 @@
   const GOAL_POOL = [
     { id: 'run20', kind: 'runLanes', target: 20, label: '한 판에 20칸 가기' },
     { id: 'run30', kind: 'runLanes', target: 30, label: '한 판에 30칸 가기' },
-    { id: 'day60', kind: 'dayLanes', target: 60, label: '오늘 모두 합쳐 60칸 가기' },
-    { id: 'day100', kind: 'dayLanes', target: 100, label: '오늘 모두 합쳐 100칸 가기' },
-    { id: 'runs3', kind: 'dayRuns', target: 3, label: '오늘 3판 플레이하기' },
-    { id: 'runs5', kind: 'dayRuns', target: 5, label: '오늘 5판 플레이하기' }
+    { id: 'day60', kind: 'dayLanes', target: 60, label: '모두 합쳐 60칸 가기' },
+    { id: 'day100', kind: 'dayLanes', target: 100, label: '모두 합쳐 100칸 가기' },
+    { id: 'runs3', kind: 'dayRuns', target: 3, label: '3판 플레이하기' },
+    { id: 'runs5', kind: 'dayRuns', target: 5, label: '5판 플레이하기' }
   ];
 
   function dailyGoalFor(dateStr) {
@@ -77,14 +79,8 @@
     return { goal, value: Math.min(value, goal.target), done: value >= goal.target };
   }
 
-  function daysBetween(a, b) {
-    const [ya, ma, da] = a.split('-').map(Number);
-    const [yb, mb, db] = b.split('-').map(Number);
-    return Math.round((Date.UTC(yb, mb - 1, db) - Date.UTC(ya, ma - 1, da)) / 86400000);
-  }
-
   // ---------- 스킨 해금 (플레이로만 획득, 구매 없음) ----------
-  // 캐릭터 5종은 항상 무료. 스킨은 모든 캐릭터에 입히는 외형 변형일 뿐 (판정/속도 영향 없음).
+  // 캐릭터 5종은 항상 무료. 스킨은 외형만 바꿈.
   const SKINS = [
     { id: 'none', name: '기본', rule: null, hint: '' },
     { id: 'gold', name: '금빛', rule: { best: 30 }, hint: '최고 기록 30점' },
@@ -140,10 +136,6 @@
       next.daily.done = true;
       next.goalsDone += 1;
       events.goalDone = true;
-      // 연속 기록: 하루 건너뛰기는 허용(2일 이내), 그 이상이면 1부터 다시
-      const gap = next.streak.last ? daysBetween(next.streak.last, dateStr) : null;
-      next.streak.count = gap !== null && gap >= 1 && gap <= 2 ? next.streak.count + 1 : (gap === 0 ? next.streak.count : 1);
-      next.streak.last = dateStr;
     }
 
     const after = unlockedIds(next);
@@ -231,11 +223,11 @@
   }
 
   // ---------- 화면 흔들림 ----------
-  function shakeOffset(intensity, t, rand) {
+  function shakeOffset(intensity, rand) {
     if (intensity <= 0) return { x: 0, z: 0 };
     return { x: (rand() * 2 - 1) * intensity, z: (rand() * 2 - 1) * intensity };
   }
-  function decayShake(intensity, dt, rate = 6) {
+  function decayShake(intensity, dt, rate = 10) {
     const v = intensity * Math.exp(-rate * dt);
     return v < 0.005 ? 0 : v;
   }
@@ -243,7 +235,7 @@
   root.TinyDashLogic = {
     SAVE_KEY, GOAL_POOL, SKINS, BACK_LIMIT, TUNING, SWIPE_MIN_PX, TAP_MAX_MS,
     defaultSave, loadSave, writeSave, safeGet, safeSet,
-    localDateString, hashString, dailyGoalFor, freshDaily, goalProgress, daysBetween,
+    localDateString, hashString, dailyGoalFor, freshDaily, goalProgress,
     unlockedIds, skinInfo, nextSkinProgress, applyRun, canMoveTo,
     pickLaneType, speedMultiplier, classifyGesture, stepParticle,
     canOfferContinue, canShowBanner, shakeOffset, decayShake

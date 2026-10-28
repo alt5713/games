@@ -30,7 +30,8 @@ async function makeSafe(page) {
   await page.evaluate(() => {
     const g = window.gameInstance;
     g.resetGame(false);
-    for (let i = 1; i <= 6; i++) { g.removeObject(g.lanes.get(i).group); g.lanes.set(i, Object.assign(createLaneInstance(i, 'grass', g.currentThemeKey, true), {})); g.scene.add(g.lanes.get(i).group); }
+    for (let i = 1; i <= 6; i++) { g.removeObject(g.lanes.get(i).group); g.lanes.set(i, createLaneInstance(i, 'grass', g.currentThemeKey, true)); g.scene.add(g.lanes.get(i).group); }
+    for (let i = -5; i <= 0; i++) g.lanes.get(i).trees = []; // start lanes: no blocking trees either
   });
 }
 
@@ -100,7 +101,8 @@ test.describe('desktop 1280x720', () => {
     for (let i = 0; i < 20; i++) { await page.evaluate(() => window.gameInstance.resetGame(false)); await wait(40); }
     await wait(300);
     const g1 = await page.evaluate(() => window.gameInstance.renderer.info.memory.geometries);
-    expect(g1).toBeLessThan(g0 * 1.25);
+    // v1.0 leaked ~210 geometries per restart (3,002 → 7,211); random lane content varies by a few dozen
+    expect(g1).toBeLessThanOrEqual(g0 + 100);
   });
 
   test('storage that throws does not break the game', async ({ page }) => {
@@ -115,7 +117,7 @@ test.describe('desktop 1280x720', () => {
 
   test('run is saved once on death: best, daily goal and lifetime lanes', async ({ page }) => {
     await open(page);
-    await page.evaluate(() => { const g = window.gameInstance; g.score = 12; g.triggerGameOver('test'); });
+    await page.evaluate(() => { const g = window.gameInstance; g.score = 12; g.triggerGameOver('test'); g.triggerGameOver('again'); });
     await wait(800);
     const save = await page.evaluate(() => JSON.parse(localStorage.getItem('tinydash_save_v1')));
     expect(save.best).toBe(12);
@@ -123,6 +125,15 @@ test.describe('desktop 1280x720', () => {
     expect(save.runs).toBe(1);
     await expect(page.locator('#run-extra')).toContainText('오늘의 목표');
     await expect(page.locator('#run-extra')).toContainText('NEW BEST');
+  });
+
+  test('held single-key (auto-repeat) does not keep toggling', async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' }));
+      for (let i = 0; i < 5; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', repeat: true }));
+    });
+    expect(await page.evaluate(() => sound.isMuted)).toBe(true);
   });
 
   test('mute: M toggles and persists after reload', async ({ page }) => {
@@ -184,12 +195,16 @@ test.describe('desktop 1280x720', () => {
     for (let i = 0; i < 20; i++) { await page.evaluate(() => { const g = window.gameInstance; g.triggerGameOver('t'); g.resetGame(false); }); }
     await page.evaluate(() => window.gameInstance.triggerGameOver('t'));
     await wait(50);
-    const s1 = await page.evaluate(() => window.gameInstance.shake);
-    await wait(1200);
+    const s1 = await page.evaluate(() => ({ shake: window.gameInstance.shake, children: window.gameInstance.scene.children.length }));
+    await wait(450);
     const s2 = await page.evaluate(() => ({ shake: window.gameInstance.shake, pool: window.gameInstance.particles.length }));
-    expect(s1).toBeGreaterThan(0);
-    expect(s2.shake).toBe(0);
+    expect(s1.shake).toBeGreaterThan(0);
+    expect(s2.shake).toBe(0); // acceptance: offset back to 0 within ~400 ms
     expect(s2.pool).toBe(48);
+    // no meshes added per burst: 20 more deaths keep the scene size the same
+    for (let i = 0; i < 20; i++) { await page.evaluate(() => { const g = window.gameInstance; g.triggerGameOver('t'); g.resetGame(false); }); }
+    await page.evaluate(() => window.gameInstance.triggerGameOver('t'));
+    expect(await page.evaluate(() => window.gameInstance.scene.children.length)).toBe(s1.children);
   });
 
   test('reduced motion: no screen shake', async ({ page }) => {
@@ -213,13 +228,43 @@ for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       expect((await st(page)).z).toBe(1);
     });
 
-    test('D-pad up moves exactly one lane (no double move)', async ({ page }) => {
+    test('D-pad up moves exactly one lane (touchend after the jump does not move again)', async ({ page }) => {
       await open(page);
       await makeSafe(page);
-      const b = await page.locator('#btn-up').boundingBox();
-      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+      // touchend arrives after the 0.17 s jump but inside the 300 ms tap window:
+      // a window handler that treats D-pad touches as taps would move a second time
+      await page.evaluate(() => {
+        const b = document.getElementById('btn-up');
+        const r = b.getBoundingClientRect();
+        const t = new Touch({ identifier: 7, target: b, clientX: r.left + 5, clientY: r.top + 5 });
+        b.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t], changedTouches: [t] }));
+        return new Promise(res => setTimeout(() => { b.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t] })); res(); }, 230));
+      });
       await wait(400);
       expect((await st(page)).z).toBe(1);
+    });
+
+    test('D-pad does not skip the results screen right after death', async ({ page }) => {
+      await open(page);
+      await page.evaluate(() => window.gameInstance.triggerGameOver('t'));
+      const b = await page.locator('#btn-up').boundingBox();
+      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); // before the modal is shown
+      await wait(800);
+      expect((await st(page)).over).toBe(true);
+      const r = await page.locator('#restart-btn').boundingBox(); // modal covers the D-pad once shown
+      await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+      await wait(200);
+      expect((await st(page)).over).toBe(false);
+    });
+
+    test('game-over modal fits on screen', async ({ page }) => {
+      await open(page);
+      await page.evaluate(() => { const g = window.gameInstance; g.score = 3; g.triggerGameOver('test'); });
+      await wait(900);
+      const r = await page.locator('.modal-box').boundingBox();
+      expect(r.y).toBeGreaterThanOrEqual(0);
+      expect(r.y + r.height).toBeLessThanOrEqual(vp.height);
+      expect(r.x + r.width).toBeLessThanOrEqual(vp.width);
     });
 
     test('swipe right moves one cell sideways', async ({ page }) => {
@@ -235,12 +280,15 @@ for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await wait(400);
       const s = await page.evaluate(() => window.gameInstance.playerGrid);
       expect(s.z).toBe(0);
-      expect(Math.abs(s.x - x0)).toBe(1);
+      expect(s.x - x0).toBe(-1); // screen right = world -X (game.js move())
     });
 
-    test('HUD, character dock and D-pad do not overlap and stay on screen', async ({ page }) => {
+    test('HUD, character dock and D-pad do not overlap and stay on screen (every goal label)', async ({ page }) => {
       await open(page);
       await wait(500);
+      const labels = await page.evaluate(() => TinyDashLogic.GOAL_POOL.map(g => g.label + ' · ' + g.target + '/' + g.target));
+      for (const label of labels) {
+      await page.evaluate(l => { document.getElementById('daily-text').textContent = l; }, label);
       const rects = await page.evaluate(() => {
         const sel = ['.score-badge', '#theme-badge', '.stage-badge', '.highscore-badge', '#mute-btn', '#daily-chip', '.char-dock', '#mobile-controls'];
         return sel.map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { s, x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; });
@@ -256,6 +304,8 @@ for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
         const overlap = a.x < b.r && b.x < a.r && a.y < b.b && b.y < a.b;
         expect(overlap, `${a.s} overlaps ${b.s}`).toBe(false);
       }
+      }
+      const rects = await page.evaluate(() => [document.querySelector('#theme-badge').getBoundingClientRect()].map(r => ({ s: '#theme-badge', w: r.width, h: r.height })));
       const theme = rects.find(r => r.s === '#theme-badge');
       expect(theme.h).toBeLessThan(theme.w); // no one-letter-per-line wrapping
       const btn = await page.locator('#btn-up').boundingBox();

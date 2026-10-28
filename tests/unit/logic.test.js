@@ -19,6 +19,16 @@ describe('save / load', () => {
     expect(L.loadSave(brokenStorage).best).toBe(0);
     expect(L.loadSave(null).best).toBe(0);
   });
+  it('sanitizes tampered fields instead of trusting them', () => {
+    const st = fakeStorage({ tinydash_save_v1: JSON.stringify({ v: 1, best: 'abc', lifetimeLanes: -5, streak: null, unlocked: 'x', daily: 7 }) });
+    const s = L.loadSave(st);
+    expect(s.best).toBe(0);
+    expect(s.lifetimeLanes).toBe(0);
+    expect(s.streak).toBeUndefined(); // unknown fields are dropped
+    expect(s.unlocked).toEqual([]);
+    expect(s.daily).toBeNull();
+    expect(() => L.applyRun(s, { lanes: 500, total: 500 }, '2026-10-28')).not.toThrow();
+  });
   it('migrates the legacy best score', () => {
     expect(L.loadSave(fakeStorage({ tinydash_highscore: '42' })).best).toBe(42);
   });
@@ -62,13 +72,6 @@ describe('daily goal', () => {
     const daily = { date: 'x', goalId: 'run20', lanes: 100, runs: 9, bestRun: 19, done: false };
     expect(L.goalProgress(daily).done).toBe(false);
     expect(L.goalProgress({ ...daily, bestRun: 20 }).done).toBe(true);
-  });
-  it('counts a streak across days, tolerating one skipped day', () => {
-    const s = L.defaultSave(); s.streak = { count: 2, last: '2026-12-30' };
-    // dayRuns goals need several runs on the same day
-    let out = L.applyRun(s, { lanes: 500, total: 500 }, '2027-01-01');
-    for (let i = 0; i < 6 && !out.save.daily.done; i++) out = L.applyRun(out.save, { lanes: 500, total: 500 }, '2027-01-01');
-    expect(out.save.streak.count).toBe(3);
   });
 });
 
@@ -188,6 +191,6 @@ describe('juice helpers', () => {
     let s = 0.28;
     for (let i = 0; i < 60; i++) s = L.decayShake(s, 1 / 60);
     expect(s).toBe(0);
-    expect(L.shakeOffset(0, 0, Math.random)).toEqual({ x: 0, z: 0 });
+    expect(L.shakeOffset(0, Math.random)).toEqual({ x: 0, z: 0 });
   });
 });

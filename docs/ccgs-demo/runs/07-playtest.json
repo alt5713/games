@@ -1,0 +1,61 @@
+{
+  "name": "07-playtest",
+  "wall_seconds": 237,
+  "is_error": false,
+  "num_turns": 33,
+  "duration_ms": 236427,
+  "total_cost_usd": 0.6683862999999999,
+  "usage": {
+    "input_tokens": 26,
+    "cache_creation_input_tokens": 93602,
+    "cache_read_input_tokens": 1170963,
+    "output_tokens": 17683,
+    "output_tokens_details": {
+      "thinking_tokens": 4120
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 93602,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 896,
+        "cache_read_input_tokens": 121906,
+        "cache_creation_input_tokens": 448,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 448
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 26,
+      "outputTokens": 17683,
+      "cacheReadInputTokens": 1170963,
+      "cacheCreationInputTokens": 93602,
+      "webSearchRequests": 0,
+      "costUSD": 0.6683862999999999,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 4120,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 93602,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "result_excerpt": "I wrote the report to `docs/ccgs-demo/07-playtest-report.md`. It rests on automated evidence only, because there were no human playtesters.\n\n**Test results this session:**\n- `npm test`: 34 of 34 pass.\n- `npm run test:smoke`: two runs, each with 22 passed and 2 failed.\n  - Run 1: the 2 failures were `ERR_CONNECTION_REFUSED`, which looks like the test server dropping. I did not investigate it.\n  - Run 2: the \"swipe right\" test failed at both 390×844 and 360×640 with an assertion error. I could not rerun it alone to see which line failed, because the rerun was not approved. The report marks this S2 (provisional) with the product-or-test-defect question open. A real phone swipe check would settle it.\n- Plan versus reality: the QA plan proposed 95 unit and 44 smoke tests. The repo has 34 and 24, so \"passing\" covers only the tests that exist.\n\n**Bot data, before vs after:**\n- Fixed in the after run:\n  - Geometry leak: 3,002 → 7,211 before, 228 → 231 after.\n  - All four bug repros: no stale modal, no walking into empty space, no run wipe, no leak.\n  - Mobile layout: no overlapping HUD/dock/D-pad pairs and nothing off-screen at 390×844.\n- Not evidence of anything: deaths went 5 → 6 and max score stayed 9. That is one 30 s run on a different map from a bot that cannot see.\n\n**Other findings:**\n- **Bundle size:** HTML+CSS+JS is 100,723 B. That is 723 B over a 100,000 B reading of the 100 KB limit, but under it if the limit means 102,400 B. No unit test checks bundle size. The report leaves the definition to you.\n- **Feel risks from code:**\n  - Death shake is 0.28 and lasts about 0.67 s. The offset is random every frame, so it may read as jitter rather than a shake.\n  - Death particles are 18 per burst from a fixed pool of 48.\n  - Daily goals of 20 or 30 lanes are out of reach for the bot (max 9), so they cannot be checked from this data.\n\nThe report ends with 13 checks for you to do on a real phone. Swipe comes first, then thumb reach, shake after five deaths in a row, and game-over modal fit at 360 px wide.\n\nDecisions taken without asking:\n- I wrote it as `qa-lead` myself instead of spawning the subagent, since I had already gathered all the evidence and a handoff would lose detail.\n- I did not open `before-1-start.png`; I viewed the other seven screenshots."
+}
