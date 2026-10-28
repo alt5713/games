@@ -76,7 +76,7 @@ class TinyDashGame {
     const d = 8.5;
     this.camera = new THREE.OrthographicCamera(-d * aspect, d * aspect, d, -d, -100, 200);
 
-    // 크로시로드 아이소메트릭 쿼터뷰: 플레이어 등 뒤-왼쪽-위에서 앞(+Z)을 내려다보도록 설정
+    // 아이소메트릭 쿼터뷰: 플레이어 등 뒤-왼쪽-위에서 앞(+Z)을 내려다보도록 설정
     this.camOffsetX = -8;
     this.camOffsetY = 16;
     this.camOffsetZ = -14;
@@ -164,7 +164,7 @@ class TinyDashGame {
     const oldRot = this.player ? this.player.rotation.y : 0;
     const oldScale = this.player ? this.player.scale.clone() : new THREE.Vector3(1, 1, 1);
 
-    if (this.player) this.scene.remove(this.player);
+    if (this.player) this.removeObject(this.player);
     this.player = createCharacter(charId);
     this.player.position.copy(oldPos);
     this.player.rotation.y = oldRot;
@@ -434,25 +434,26 @@ class TinyDashGame {
 
   resetGame(randomizeTheme = false) {
     this.isGameOver = false;
+    clearTimeout(this._gameOverTimer);
     this.modalOverlay.style.display = 'none';
 
     // 재시작 시 테마와 캐릭터를 랜덤으로 다양하게 변경
     if (randomizeTheme) {
       const randKey = THEME_KEYS[Math.floor(Math.random() * THEME_KEYS.length)];
-      this.setTheme(randKey, false);
+      this.setTheme(randKey, false, false);
     }
     if (this.isRandomSkin) {
       const randChar = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)];
       this.applyCharacterMesh(randChar.id);
     }
 
-    for (const [index, lane] of this.lanes) {
-      this.scene.remove(lane.group);
+    for (const lane of this.lanes.values()) {
+      this.removeObject(lane.group);
     }
     this.lanes.clear();
 
     if (this.hurricane) {
-      this.scene.remove(this.hurricane);
+      this.removeObject(this.hurricane, true);
       this.hurricane = null;
     }
     this.hurricaneActive = false;
@@ -487,6 +488,15 @@ class TinyDashGame {
     }
   }
 
+  // 씬에서 제거 + GPU 지오메트리 해제 (매트리얼은 공유 캐시라 기본적으로 유지)
+  removeObject(obj, disposeMaterials = false) {
+    this.scene.remove(obj);
+    obj.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (disposeMaterials && o.material) o.material.dispose();
+    });
+  }
+
   triggerGameOver(reason, icon = '💥') {
     if (this.isGameOver) return;
     this.isGameOver = true;
@@ -503,8 +513,9 @@ class TinyDashGame {
     this.deathReason.textContent = reason;
     this.deathIcon.textContent = icon;
 
-    setTimeout(() => {
-      this.modalOverlay.style.display = 'flex';
+    clearTimeout(this._gameOverTimer);
+    this._gameOverTimer = setTimeout(() => {
+      if (this.isGameOver) this.modalOverlay.style.display = 'flex';
     }, 650);
   }
 
@@ -555,7 +566,7 @@ class TinyDashGame {
     const targetBehind = this.playerGrid.z - VISIBLE_LANES_BEHIND;
     for (const [index, lane] of this.lanes) {
       if (index < targetBehind) {
-        this.scene.remove(lane.group);
+        this.removeObject(lane.group);
         this.lanes.delete(index);
         this.minLaneIndex = index + 1;
       }

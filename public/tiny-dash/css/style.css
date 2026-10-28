@@ -1,3 +1,10 @@
+/* Fredoka One (SIL OFL 1.1, fonts/OFL.txt) — 로컬 폰트, 한글은 시스템 폰트 사용 */
+@font-face {
+  font-family: 'Fredoka One';
+  src: url('../fonts/fredoka-one.woff2') format('woff2');
+  font-display: swap;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -11,7 +18,7 @@ body, html {
   height: 100%;
   overflow: hidden;
   background-color: #87CEEB;
-  font-family: 'Fredoka One', 'Noto Sans KR', sans-serif;
+  font-family: 'Fredoka One', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
 }
 
 #canvas-container {
@@ -359,13 +366,34 @@ body, html {
 @media (pointer: coarse), (max-width: 768px) {
   #mobile-controls {
     display: grid;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    right: 12px;
   }
   .controls-hint {
     display: none;
   }
+  /* D-pad(높이 약 126px) 위로 올려서 겹치지 않게 */
   .char-dock-container {
-    bottom: 84px;
+    bottom: calc(150px + env(safe-area-inset-bottom));
+    left: 10px;
   }
+}
+
+/* 좁은 화면: 상단 HUD 축소 + 줄바꿈 */
+@media (max-width: 600px) {
+  #ui-container { padding: 10px; }
+  .top-bar { flex-wrap: wrap; gap: 6px; align-items: center; }
+  .score-badge { min-width: 64px; padding: 4px 10px; border-width: 3px; box-shadow: 0 3px 0 #222; border-radius: 12px; }
+  .score-title { font-size: 10px; }
+  .score-value { font-size: 24px; margin-top: 0; }
+  .theme-badge { font-size: 12px; padding: 4px 8px; gap: 4px; white-space: nowrap; box-shadow: 0 3px 0 #222; }
+  .stage-badge { font-size: 12px; padding: 4px 8px; }
+  .highscore-badge { font-size: 12px; padding: 4px 8px; gap: 4px; border-width: 3px; box-shadow: 0 3px 0 #222; border-radius: 12px; white-space: nowrap; }
+  .highscore-badge span { font-size: 16px; }
+  .game-logo { display: none; }
+  .dock-title { display: none; }
+  .char-dock { gap: 5px; padding: 5px 6px; border-radius: 14px; }
+  .char-btn { width: 38px; height: 38px; font-size: 19px; border-radius: 10px; }
 }
 
 /* Tiny Dash 로고 */
@@ -389,5 +417,5 @@ body, html {
 }
 .stage-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .stage-toast .st-main { font-family: 'Fredoka One', sans-serif; font-size: 40px; color: #ffd32a; }
-.stage-toast .st-sub { font-family: 'Noto Sans KR', sans-serif; font-weight: 800; font-size: 18px; margin-top: 4px; }
+.stage-toast .st-sub { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; font-weight: 800; font-size: 18px; margin-top: 4px; }
 .stage-toast .st-bonus { font-family: 'Fredoka One', sans-serif; font-size: 16px; color: #7bed9f; margin-top: 4px; }

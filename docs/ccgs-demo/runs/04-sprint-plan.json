@@ -1,0 +1,77 @@
+{
+  "name": "04-sprint-plan",
+  "wall_seconds": 259,
+  "is_error": false,
+  "num_turns": 2,
+  "duration_ms": 117121,
+  "total_cost_usd": 1.0212629,
+  "usage": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 16922,
+    "cache_read_input_tokens": 235595,
+    "output_tokens": 15386,
+    "output_tokens_details": {
+      "thinking_tokens": 2112
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 16922,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 896,
+        "cache_read_input_tokens": 118972,
+        "cache_creation_input_tokens": 14573,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 14573
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 24,
+      "outputTokens": 27698,
+      "cacheReadInputTokens": 1042191,
+      "cacheCreationInputTokens": 104793,
+      "webSearchRequests": 0,
+      "costUSD": 0.8004191,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 10383,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 104793,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 12,
+      "outputTokens": 3636,
+      "cacheReadInputTokens": 86004,
+      "cacheCreationInputTokens": 26175,
+      "webSearchRequests": 0,
+      "costUSD": 0.22084379999999998,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1025,
+      "cacheCreationEphemeral5mInputTokens": 26175,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "result_excerpt": "`docs/ccgs-demo/04-sprint-plan.md` is written. I changed no other files and ran no tests, builds or measurements.\n\n**The sprint doesn't fit in 60 minutes.** My estimate for the required work is 90 minutes. The producer subagent estimated about 95 minutes for everything, or about 70 after cuts, from reading the code only. Both are estimates, not measurements.\n- **Recommendation:** either book about 90 minutes, or split into v1.1a (bugs, save, daily goal, touch, tests) and v1.1b (juice, skin visuals, ads).\n- **Hard 60-minute stop:** the plan lists what to cut in order (page 7). Even with every cut it still comes to about 64 minutes.\n\n**What I checked in the code:**\n- **Already done:** B1, B4, B7, B8, B9, the first pass of B5/B6, and `config.js`. I read the code for these but did not run them. The geometry-leak check (B4) and the offline check (B7) happen in the final step of the plan.\n- **Not done:**\n  - `config.js` and `logic.js` aren't in `index.html` yet.\n  - The B2 walk-into-void check isn't wired into `move()`.\n  - B3 (the T key wiping a run) is unfixed.\n  - Eight raw `localStorage` calls still lack try/catch.\n  - `npm test` currently fails because there are no test files.\n- **Unlock table:** `logic.js` currently locks four of the five characters, which the economy plan says must stay free. The plan replaces it with the three skins from the design doc: gold (best score 30), night (300 lanes total), crown (daily goal met on 3 days).\n\n**Cut order if time runs out:**\n1. The \"Should\" items: night skin, crown skin, real revive on rewarded continue, extra effects.\n2. The smoke tests beyond the core set.\n3. Skin visuals and the skin picker (the unlock logic and modal text stay).\n4. Particles.\n5. Screen shake.\n6. The ad-slot DOM.\n7. The goal chime.\n\nI protected the 360×640 overlap test, because it is the only proof of the \"no UI overlap\" requirement.\n\n**Decisions taken without asking:**\n- I kept the draft's single save key and its date-hash daily goal (6 goals), instead of the design doc's fixed 60 lanes. The goal can be pinned to 60 later.\n- Rewarded continue is only a logging stub in the must-have scope. Gold is the only must-have skin.\n- I wrote no `sprint-status.yaml`, since you asked for one output file.\n\nThe doc also records that no QA plan exists, so `/qa-plan sprint` should run before implementation."
+}
