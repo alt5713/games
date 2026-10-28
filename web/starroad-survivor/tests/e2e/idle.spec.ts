@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { seedSave, waitLobby, SAVE_KEY } from './helpers';
+import { seedSave, waitLobby, readSave } from './helpers';
 
 test('오프라인 2시간 → 환영 알림 → 받기 / 광고 보고 2배', async ({ page }) => {
   const twoHoursAgo = Date.now() - 2 * 3600_000;
@@ -14,7 +14,7 @@ test('오프라인 2시간 → 환영 알림 → 받기 / 광고 보고 2배', a
   await page.getByTestId('mock-ad').waitFor();
   await page.getByTestId('ad-done').click({ timeout: 5000 });
   await expect(page.getByTestId('shards')).toHaveText(String(stored * 2));
-  const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), SAVE_KEY);
+  const saved = await readSave(page);
   expect(saved.shards).toBe(stored * 2);
   expect(saved.idle.stored).toBeLessThan(1);
 });

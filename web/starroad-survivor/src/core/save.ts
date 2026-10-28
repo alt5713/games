@@ -1,14 +1,24 @@
 /**
  * localStorage 저장. 버전 키를 두고, 예전 형식은 migrate() 로 올린 뒤 sanitize() 로 값을 검증한다.
  * 손상된 데이터는 지우지 않고 '<키>.corrupt' 로 백업한 뒤 새로 시작한다.
+ *
+ * 변조 방어(v3~): 저장 본문은 { version, sum, data } 봉투에 담고 sum = 체크섬(소금 + JSON(data)).
+ * 체크섬이 맞지 않거나, 이 기기에서 v3 를 쓴 적이 있는데 예전 형식(체크섬 없음)으로 바뀌었으면 '변조'로 보고
+ * '<키>.tampered' 로 백업한 뒤 설정만 남기고 새로 시작한다. 클라이언트 체크섬이라 단순 편집을 막는 수준이며
+ * (소금이 번들에 들어 있음) 서버 검증은 README 'Open questions' 참고.
  */
-import { newIdleState, IDLE_MAX_LEVEL, type IdleState } from './idle';
+import { newIdleState, capAmount, IDLE_MAX_LEVEL, type IdleState } from './idle';
 import type { Lang } from './i18n';
 import { CHARACTERS, type CharacterId } from '../data/characters';
 import { META_IDS, metaMax, type MetaId } from '../data/meta';
 
 export const SAVE_KEY = 'starroad.survivor.save';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
+/** 이 기기에서 마지막으로 쓴 저장 형식 버전 (다운그레이드 변조 탐지용) */
+export const SAVE_VER_KEY = `${SAVE_KEY}.v`;
+const SALT = 'starroad-survivor/save/v3';
+/** 값의 상한 (범위 검사) */
+export const LIMITS = { shards: 10_000_000, kills: 10_000_000, runs: 1_000_000 } as const;
 
 export interface StorageLike {
   getItem(k: string): string | null;
@@ -78,6 +88,27 @@ const num = (v: unknown, d: number, lo = 0, hi = Number.MAX_SAFE_INTEGER) =>
 const int = (v: unknown, d: number, lo = 0, hi = Number.MAX_SAFE_INTEGER) => Math.floor(num(v, d, lo, hi));
 const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 
+/** 체크섬 (cyrb53, 16진수 14자리). 보안 해시가 아니라 단순 변조 탐지용. */
+export function checksum(text: string): string {
+  const str = SALT + text;
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
+}
+
+/** 저장소에 쓰는 문자열 (봉투 + 체크섬) */
+export function encodeSave(data: SaveData): string {
+  const body = JSON.stringify(data);
+  return `{"version":${SAVE_VERSION},"sum":"${checksum(body)}","data":${body}}`;
+}
+
 /** v1 → v2 */
 export function migrateV1(v1: Raw, now: number): Raw {
   const up = isObj(v1.upgrades) ? v1.upgrades : {};
@@ -99,10 +130,16 @@ export function migrateV1(v1: Raw, now: number): Raw {
   };
 }
 
+/** v2 → v3: 필드 변화는 없고 봉투(체크섬)만 바뀐다. 새 필드는 sanitize 가 기본값으로 채운다. */
+export function migrateV2(v2: Raw): Raw {
+  return { ...v2, version: 3 };
+}
+
 /** 버전별로 차례로 올린다. 알 수 없는 버전이면 null */
 export function migrate(raw: Raw, now: number): Raw | null {
   let r = raw;
   if (r.version === 1) r = migrateV1(r, now);
+  if (r.version === 2) r = migrateV2(r);
   if (r.version !== SAVE_VERSION) return null;
   return r;
 }
@@ -122,24 +159,33 @@ export function sanitize(r: Raw, now: number): SaveData {
   const idle = isObj(r.idle) ? r.idle : {};
   const lastSeenAt = num(idle.lastSeenAt, now);
   const best = isObj(r.best) ? r.best : {};
+  const bestTime = int(best.time, 0, 0, 300);
+  const idleLevel = int(idle.level, 1, 1, IDLE_MAX_LEVEL);
   const stats = isObj(r.stats) ? r.stats : {};
   const ads = isObj(r.ads) ? r.ads : {};
   const st = isObj(r.settings) ? r.settings : {};
   return {
     version: SAVE_VERSION,
-    shards: int(r.shards, 0),
+    shards: int(r.shards, 0, 0, LIMITS.shards),
     meta,
     unlocked: [...new Set(unlocked)],
     selected,
     costume,
     idle: {
-      level: int(idle.level, 1, 1, IDLE_MAX_LEVEL),
-      stored: num(idle.stored, 0, 0, 1e7),
+      level: idleLevel,
+      // 쌓인 양은 현재 연습실 한도를 넘을 수 없다
+      stored: num(idle.stored, 0, 0, capAmount(idleLevel, bestTime)),
       lastTickAt: Math.min(num(idle.lastTickAt, now), lastSeenAt),
       lastSeenAt,
     },
-    best: { time: int(best.time, 0, 0, 300), kills: int(best.kills, 0), level: int(best.level, 0, 0, 999) },
-    stats: { runs: int(stats.runs, 0), wins: int(stats.wins, 0), totalKills: int(stats.totalKills, 0), totalShards: int(stats.totalShards, 0) },
+    best: { time: bestTime, kills: int(best.kills, 0, 0, LIMITS.kills), level: int(best.level, 0, 0, 999) },
+    stats: {
+      runs: int(stats.runs, 0, 0, LIMITS.runs),
+      // 완주 수는 판 수를 넘을 수 없다
+      wins: int(stats.wins, 0, 0, int(stats.runs, 0, 0, LIMITS.runs)),
+      totalKills: int(stats.totalKills, 0, 0, LIMITS.kills * 100),
+      totalShards: int(stats.totalShards, 0, 0, LIMITS.shards * 100),
+    },
     ads: { removed: bool(ads.removed, false), runsSinceInterstitial: int(ads.runsSinceInterstitial, 0, 0, 100) },
     purchases,
     settings: {
@@ -153,42 +199,72 @@ export function sanitize(r: Raw, now: number): SaveData {
 
 export interface LoadResult {
   data: SaveData;
-  status: 'new' | 'loaded' | 'migrated' | 'corrupt';
+  status: 'new' | 'loaded' | 'migrated' | 'corrupt' | 'tampered';
 }
 
 export function loadSave(storage: StorageLike | null, now: number, defaultLang: Lang = 'ko'): LoadResult {
   const fresh = () => defaultSave(now, defaultLang);
   if (!storage) return { data: fresh(), status: 'new' };
   let text: string | null = null;
+  let lastVer = 0;
   try {
     text = storage.getItem(SAVE_KEY);
+    lastVer = Number(storage.getItem(SAVE_VER_KEY)) || 0;
   } catch {
     return { data: fresh(), status: 'new' };
   }
   if (!text) return { data: fresh(), status: 'new' };
-  try {
-    const raw = JSON.parse(text);
-    if (!isObj(raw)) throw new Error('not an object');
-    const fromVersion = raw.version;
-    const m = migrate(raw, now);
-    if (!m) throw new Error(`unknown version ${String(fromVersion)}`);
-    const data = sanitize(m, now);
-    if (!(isObj(m.settings) && (m.settings.lang === 'ko' || m.settings.lang === 'en'))) data.settings.lang = defaultLang;
-    return { data, status: fromVersion === SAVE_VERSION ? 'loaded' : 'migrated' };
-  } catch {
+  const backup = (suffix: string) => {
     try {
-      storage.setItem(`${SAVE_KEY}.corrupt`, text);
+      storage.setItem(`${SAVE_KEY}.${suffix}`, text!);
     } catch {
       /* 백업 실패는 무시 */
     }
+  };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    backup('corrupt');
     return { data: fresh(), status: 'corrupt' };
   }
+  if (!isObj(raw)) {
+    backup('corrupt');
+    return { data: fresh(), status: 'corrupt' };
+  }
+  let body: Raw;
+  if (typeof raw.sum === 'string' && isObj(raw.data)) {
+    // v3+ 봉투: 체크섬 확인
+    if (raw.sum !== checksum(JSON.stringify(raw.data))) return tampered(raw.data, fresh(), backup);
+    body = raw.data;
+  } else {
+    // 체크섬 없는 예전 형식(v1/v2). 이 기기에서 이미 v3 를 썼다면 되돌린 것 → 변조
+    if (lastVer >= 3) return tampered(raw, fresh(), backup);
+    body = raw;
+  }
+  const fromVersion = body.version;
+  const m = migrate(body, now);
+  if (!m) {
+    backup('corrupt');
+    return { data: fresh(), status: 'corrupt' };
+  }
+  const data = sanitize(m, now);
+  if (!(isObj(m.settings) && (m.settings.lang === 'ko' || m.settings.lang === 'en'))) data.settings.lang = defaultLang;
+  return { data, status: fromVersion === SAVE_VERSION ? 'loaded' : 'migrated' };
+}
+
+/** 변조: 백업 후 새로 시작하되 설정(언어·소리 등 진행과 무관한 값)만 살린다. 구매는 '구매 복원'으로 되찾는다. */
+function tampered(body: unknown, fresh: SaveData, backup: (suffix: string) => void): LoadResult {
+  backup('tampered');
+  if (isObj(body) && isObj(body.settings)) fresh.settings = sanitize({ settings: body.settings }, 0).settings;
+  return { data: fresh, status: 'tampered' };
 }
 
 export function writeSave(storage: StorageLike | null, data: SaveData): boolean {
   if (!storage) return false;
   try {
-    storage.setItem(SAVE_KEY, JSON.stringify(data));
+    storage.setItem(SAVE_KEY, encodeSave(data));
+    storage.setItem(SAVE_VER_KEY, String(SAVE_VERSION));
     return true;
   } catch {
     return false;

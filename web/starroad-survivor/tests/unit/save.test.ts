@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSave, loadSave, migrate, migrateV1, sanitize, writeSave, MemoryStorage, SAVE_KEY, SAVE_VERSION, type SaveV1 } from '../../src/core/save';
+import { checksum, defaultSave, encodeSave, loadSave, migrate, migrateV1, sanitize, writeSave, MemoryStorage, LIMITS, SAVE_KEY, SAVE_VER_KEY, SAVE_VERSION, type SaveV1 } from '../../src/core/save';
+import { capAmount } from '../../src/core/idle';
 import { buildStats } from '../../src/core/build';
 import { baseStats } from '../../src/core/stats';
 import { META, metaCost, metaMax } from '../../src/data/meta';
@@ -85,7 +86,7 @@ describe('마이그레이션 v1 → v2', () => {
     const r = loadSave(st, NOW);
     expect(r.status).toBe('migrated');
     const d = r.data;
-    expect(d.version).toBe(2);
+    expect(d.version).toBe(3);
     expect(d.shards).toBe(420);
     expect(d.meta.speed).toBe(metaMax('speed'));
     expect(d.unlocked).toEqual(['lumi', 'harang']);
@@ -94,8 +95,9 @@ describe('마이그레이션 v1 → v2', () => {
     expect(d.settings.lang).toBe('en');
     expect(d.idle.lastTickAt).toBe(NOW - 2 * 3600_000);
   });
-  it('v2 는 그대로 통과, 버전 없음은 실패', () => {
-    expect(migrate({ version: 2 }, NOW)).toEqual({ version: 2 });
+  it('v2 는 v3 로, 버전 없음은 실패', () => {
+    expect(migrate({ version: 2 }, NOW)).toEqual({ version: 3 });
+    expect(migrate({ version: 3 }, NOW)).toEqual({ version: 3 });
     expect(migrate({ shards: 1 }, NOW)).toBeNull();
   });
 });
@@ -125,5 +127,103 @@ describe('메타·캐릭터 능력치', () => {
     expect(new Set(CHARACTERS.map((c) => c.startWeapon)).size).toBe(3);
     for (const c of CHARACTERS) expect(c.palettes).toHaveLength(4);
     expect(CHARACTERS[0].unlockCost).toBe(0);
+  });
+});
+
+describe('저장 변조 방어 (v3 체크섬·범위 검사)', () => {
+  const v2 = {
+    version: 2, shards: 777, meta: { hp: 1 }, unlocked: ['lumi', 'bibi'], selected: 'bibi', costume: {},
+    idle: { level: 2, stored: 5, lastTickAt: NOW, lastSeenAt: NOW }, best: { time: 200, kills: 90, level: 12 },
+    stats: { runs: 4, wins: 0, totalKills: 300, totalShards: 900 }, ads: { removed: false, runsSinceInterstitial: 1 }, purchases: [],
+    settings: { lang: 'en', sound: false, shake: true, lowFx: false },
+  };
+
+  it('쓰면 { version, sum, data } 봉투 + 체크섬 + 버전 표식', () => {
+    const st = new MemoryStorage();
+    const d = defaultSave(NOW);
+    d.shards = 42;
+    writeSave(st, d);
+    const raw = JSON.parse(st.getItem(SAVE_KEY)!);
+    expect(raw.version).toBe(SAVE_VERSION);
+    expect(raw.sum).toBe(checksum(JSON.stringify(raw.data)));
+    expect(raw.data.shards).toBe(42);
+    expect(st.getItem(SAVE_VER_KEY)).toBe('3');
+    expect(loadSave(st, NOW).status).toBe('loaded');
+  });
+
+  it('본문을 고치면(체크섬 불일치) 변조: 백업 후 새로 시작, 설정만 유지', () => {
+    const st = new MemoryStorage();
+    const d = defaultSave(NOW, 'en');
+    d.shards = 10;
+    d.settings.sound = false;
+    writeSave(st, d);
+    const text = st.getItem(SAVE_KEY)!;
+    st.setItem(SAVE_KEY, text.replace('"shards":10', '"shards":999999'));
+    const r = loadSave(st, NOW);
+    expect(r.status).toBe('tampered');
+    expect(r.data.shards).toBe(0);
+    expect(r.data.settings).toMatchObject({ lang: 'en', sound: false });
+    expect(st.getItem(`${SAVE_KEY}.tampered`)).toContain('999999');
+  });
+
+  it('체크섬은 내용에 민감하고 결정적이다', () => {
+    expect(checksum('a')).toBe(checksum('a'));
+    expect(checksum('{"shards":1}')).not.toBe(checksum('{"shards":2}'));
+    expect(checksum('x')).toMatch(/^[0-9a-f]{14}$/);
+  });
+
+  it('v2(체크섬 없음) → v3 마이그레이션: 값 유지, 다음 저장부터 봉투', () => {
+    const st = new MemoryStorage();
+    st.setItem(SAVE_KEY, JSON.stringify(v2));
+    const r = loadSave(st, NOW);
+    expect(r.status).toBe('migrated');
+    expect(r.data).toMatchObject({ version: 3, shards: 777, selected: 'bibi', best: { time: 200 }, settings: { lang: 'en' } });
+    writeSave(st, r.data);
+    const again = loadSave(st, NOW);
+    expect(again.status).toBe('loaded');
+    expect(again.data).toEqual(r.data);
+  });
+
+  it('v1 → v2 → v3 연쇄 마이그레이션', () => {
+    const st = new MemoryStorage();
+    st.setItem(SAVE_KEY, JSON.stringify({ version: 1, coins: 50, upgrades: { health: 1 }, unlocked: ['lumi'], bestTime: 30, lastOnline: NOW }));
+    const r = loadSave(st, NOW);
+    expect(r.status).toBe('migrated');
+    expect(r.data).toMatchObject({ version: 3, shards: 50, meta: { hp: 1 }, best: { time: 30 } });
+  });
+
+  it('이 기기에서 v3 를 쓴 뒤 예전 형식으로 되돌리면(다운그레이드) 변조', () => {
+    const st = new MemoryStorage();
+    writeSave(st, defaultSave(NOW));
+    st.setItem(SAVE_KEY, JSON.stringify({ ...v2, shards: 5_000_000 }));
+    const r = loadSave(st, NOW);
+    expect(r.status).toBe('tampered');
+    expect(r.data.shards).toBe(0);
+  });
+
+  it('체크섬이 맞아도 범위 밖 값은 잘린다 (별조각 상한·완주 ≤ 판 수·연습실 한도)', () => {
+    const st = new MemoryStorage();
+    const d = defaultSave(NOW) as unknown as Record<string, unknown>;
+    Object.assign(d, {
+      shards: 1e15,
+      stats: { runs: 3, wins: 50, totalKills: -4, totalShards: 1 },
+      idle: { level: 1, stored: 1e9, lastTickAt: NOW, lastSeenAt: NOW },
+      best: { time: 120, kills: 1e12, level: 5 },
+    });
+    st.setItem(SAVE_KEY, encodeSave(d as never));
+    const r = loadSave(st, NOW);
+    expect(r.status).toBe('loaded');
+    expect(r.data.shards).toBe(LIMITS.shards);
+    expect(r.data.stats.wins).toBe(3);
+    expect(r.data.stats.totalKills).toBe(0);
+    expect(r.data.idle.stored).toBe(capAmount(1, 120));
+    expect(r.data.best.kills).toBe(LIMITS.kills);
+  });
+
+  it('봉투 안의 data 가 미래 버전이면 손상 처리', () => {
+    const st = new MemoryStorage();
+    const data = { version: 99 };
+    st.setItem(SAVE_KEY, JSON.stringify({ version: 99, sum: checksum(JSON.stringify(data)), data }));
+    expect(loadSave(st, NOW).status).toBe('corrupt');
   });
 });

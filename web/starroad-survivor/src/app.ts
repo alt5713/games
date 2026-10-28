@@ -40,6 +40,8 @@ export class App {
   private imgCache = new Map<string, string>();
   readonly ads: AdProvider;
   readonly iap: PurchaseProvider;
+  /** 저장을 불러온 결과 (변조 탐지 시 로비에서 안내) */
+  readonly loadStatus: ReturnType<typeof loadSave>['status'];
 
   constructor(
     readonly scene: GameScene,
@@ -55,7 +57,9 @@ export class App {
     void this.iap.init();
     const res = loadSave(storage, now(), detectLang(typeof navigator !== 'undefined' ? navigator.language : undefined));
     this.save = res.data;
+    this.loadStatus = res.status;
     if (res.status === 'corrupt') console.warn('[save] corrupt save backed up and reset');
+    if (res.status === 'tampered') console.warn('[save] save checksum mismatch; backed up and reset');
     scene.hooks.onFrame = (w) => this.onFrame(w);
     scene.hooks.onEvents = (ev) => this.onEvents(ev);
     const unlock = () => this.audio.unlock();
@@ -80,7 +84,8 @@ export class App {
     const r = accrueOffline(this.save.idle, this.now(), this.save.best.time);
     this.persist();
     this.showLobby();
-    if (r.clock === 'backward') this.toast(this.L('practice.clockWarn'));
+    if (this.loadStatus === 'tampered') this.toast(this.L('save.tampered'));
+    else if (r.clock === 'backward') this.toast(this.L('practice.clockWarn'));
     else if (r.gained >= 1) this.toast(this.L('practice.welcome', { n: Math.floor(r.gained) }));
   }
 

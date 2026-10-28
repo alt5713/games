@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Page } from '@playwright/test';
 
 export const SAVE_KEY = 'starroad.survivor.save';
 
-/** 첫 로드에만 저장 데이터를 심는다 (새로고침 시 유지 확인용) */
+/** 첫 로드에만 저장 데이터를 심는다 (새로고침 시 유지 확인용). 체크섬 없는 v2 형식 → 앱이 v3 로 마이그레이션 */
 export async function seedSave(page: Page, patch: Record<string, unknown>) {
   await page.addInitScript(
     ([key, p]) => {
@@ -20,6 +21,14 @@ export async function seedSave(page: Page, patch: Record<string, unknown>) {
     },
     [SAVE_KEY, patch] as const,
   );
+}
+
+/** 저장 본문 읽기 (v3 봉투 { version, sum, data } 안의 data) */
+export async function readSave(page: Page): Promise<Record<string, any>> {
+  return page.evaluate((k) => {
+    const raw = JSON.parse(localStorage.getItem(k)!);
+    return raw.data ?? raw;
+  }, SAVE_KEY);
 }
 
 export async function waitLobby(page: Page) {

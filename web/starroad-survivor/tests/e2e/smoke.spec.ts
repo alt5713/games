@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { canvasPoint, drag, fastForward, seedSave, waitLobby, SAVE_KEY } from './helpers';
+import { canvasPoint, drag, fastForward, seedSave, waitLobby, readSave } from './helpers';
 
 test.beforeEach(async ({ page }, info) => {
   if (!info.title.includes('영입')) await seedSave(page, {});
@@ -57,7 +57,7 @@ test('런: 가상 조이스틱으로 이동 → 자동 공격 처치 → 레벨�
   const reward = Number((await page.getByTestId('reward').textContent())!.replace(/\D/g, ''));
   await page.getByTestId('to-lobby').click();
   await page.getByTestId('lobby').waitFor();
-  const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), SAVE_KEY);
+  const saved = await readSave(page);
   expect(saved.shards).toBe(reward);
   expect(saved.stats.runs).toBe(1);
 
@@ -115,4 +115,16 @@ test('설정: 영어로 바꾸면 문자열이 바뀌고 저장된다', async ({
   await expect(page.getByTestId('start')).toHaveText('To the stage!');
   await page.reload();
   await expect(page.getByTestId('start')).toHaveText('To the stage!');
+});
+
+test('게임 시간은 프레임이 느려도(헤드리스 소프트웨어 렌더링) 실제 시간과 같은 속도로 흐른다', async ({ page }) => {
+  await waitLobby(page);
+  await page.getByTestId('start').click();
+  await page.waitForFunction(() => window.__app?.world?.state === 'playing');
+  const a = await page.evaluate(() => ({ t: window.__app!.world!.time, now: performance.now() }));
+  await page.waitForTimeout(2000);
+  const b = await page.evaluate(() => ({ t: window.__app!.world!.time, now: performance.now() }));
+  const ratio = (b.t - a.t) / ((b.now - a.now) / 1000);
+  expect(ratio).toBeGreaterThan(0.85);
+  expect(ratio).toBeLessThan(1.1);
 });

@@ -188,8 +188,11 @@ export class World {
   bonusShards = 0;
   /** 디버그/성능 테스트용: 웨이브 스폰 끄기 */
   spawningEnabled = true;
-  /** 디버그용 무적 */
-  god = false;
+  /**
+   * 디버그용 무적. 개발 빌드(import.meta.env.DEV, Vitest 포함)에서만 효과가 있고
+   * 배포 빌드에서는 검사 코드가 상수 false 로 접혀 사라진다. (declare: 필드 초기화 코드도 남기지 않음)
+   */
+  declare god?: boolean;
 
   constructor(opts: WorldOptions = {}) {
     this.rng = new Rng(opts.seed ?? 1);
@@ -305,6 +308,10 @@ export class World {
     return e;
   }
 
+  private isGod(): boolean {
+    return import.meta.env.DEV && this.god === true;
+  }
+
   // ---------------------------------------------------------------- 스텝
 
   step(dt: number): void {
@@ -319,7 +326,7 @@ export class World {
     this.updateShots(dt);
     this.updateGems(dt);
     this.processLevelUps();
-    if (this.player.hp <= 0 && !this.god) {
+    if (this.player.hp <= 0 && !this.isGod()) {
       this.player.hp = 0;
       this.state = 'dead';
     } else if (this.time >= RUN_DURATION && this.state === 'playing') {
@@ -576,7 +583,7 @@ export class World {
 
   hurtPlayer(amount: number): void {
     const p = this.player;
-    if (p.invuln > 0 || this.god || this.state !== 'playing') return;
+    if (p.invuln > 0 || this.isGod() || this.state !== 'playing') return;
     const dmg = Math.max(1, amount - this.stats.armor);
     p.hp -= dmg;
     p.invuln = 0.5;

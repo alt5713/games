@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './ui/style.css';
 import { GameScene, VIEW_W, VIEW_H } from './game/GameScene';
 import { App } from './app';
+import { installDebug } from './debug';
 
 const scene = new GameScene();
 new Phaser.Game({
@@ -29,12 +30,8 @@ const app = new App(scene, document.getElementById('ui-root')!, storage(), impor
 if (scene.ready) app.boot();
 else scene.onReady = () => app.boot();
 
-declare global {
-  interface Window {
-    __app?: App;
-  }
-}
-window.__app = app;
+// 디버그·치트 훅은 개발 빌드에서만 (배포 빌드에서는 이 분기와 debug.ts 가 통째로 빠진다)
+if (import.meta.env.DEV) installDebug(app, location.search);
 
 // PWA: 배포 빌드에서만 서비스 워커 등록 (개발 서버 캐시 꼬임 방지)
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !navigator.webdriver) {

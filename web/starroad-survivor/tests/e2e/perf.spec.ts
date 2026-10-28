@@ -33,20 +33,23 @@ test('적 300 + 무기 8종, CPU 4배 감속에서 로직 비용 측정', async 
     const s = window.__app!.scene;
     const samples: number[] = [];
     const frames: number[] = [];
+    const steps: number[] = [];
     for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 150));
       samples.push(s.logicMs);
       frames.push(s.frameMs);
+      steps.push(s.stepMs);
     }
     const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
-    return { enemies: window.__app!.world!.enemies.count, logicMs: avg(samples), frameMs: avg(frames), projectiles: window.__app!.world!.projectiles.count };
+    return { enemies: window.__app!.world!.enemies.count, logicMs: avg(samples), stepMs: avg(steps), frameMs: avg(frames), projectiles: window.__app!.world!.projectiles.count };
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  console.info(`[perf] enemies=${m.enemies} projectiles=${m.projectiles} logic=${m.logicMs.toFixed(2)}ms/frame (CPU x4) frame=${m.frameMs.toFixed(1)}ms`);
+  console.info(`[perf] enemies=${m.enemies} projectiles=${m.projectiles} step=${m.stepMs.toFixed(2)}ms logic=${m.logicMs.toFixed(2)}ms/frame (CPU x4) frame=${m.frameMs.toFixed(1)}ms`);
   info.annotations.push({ type: 'perf', description: JSON.stringify(m) });
   expect(m.enemies).toBe(300);
-  // 60fps 프레임 예산 16.7ms 중 로직은 1/2 이하
-  expect(m.logicMs).toBeLessThan(8);
+  // 60fps 에선 프레임당 step 1회: 프레임 예산 16.7ms 중 로직은 1/2 이하.
+  // (헤드리스는 GPU 가 없어 프레임 간격이 길고 한 프레임에 step 이 여러 번 돌므로 프레임당 합계가 아닌 step 1회 비용으로 본다)
+  expect(m.stepMs).toBeLessThan(8);
 });
 
 test('번들 크기 3MB 미만 (dist/)', async () => {

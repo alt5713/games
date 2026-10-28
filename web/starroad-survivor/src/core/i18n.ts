@@ -93,6 +93,7 @@ const KO = {
   'practice.welcome': '다녀오셨군요! 연습실에서 {n} 별조각이 쌓였어요.',
   'practice.clockWarn': '기기 시간이 바뀐 것 같아요. 이번 연습실 보상은 지급되지 않았어요.',
   'practice.empty': '아직 쌓인 별조각이 없어요.',
+  'save.tampered': '저장 데이터가 손상되었거나 변경되어 새로 시작해요. 구매한 상품은 상점의 \'구매 복원\'으로 되찾을 수 있어요.',
 
   'upgrade.title': '강화 (별조각으로만 구매)',
   'upgrade.buy': '{cost}',
@@ -281,6 +282,7 @@ const EN: Record<StringKey, string> = {
   'practice.welcome': 'Welcome back! The Practice Room gathered {n} shards.',
   'practice.clockWarn': 'Your device clock seems to have changed. No Practice Room reward this time.',
   'practice.empty': 'Nothing gathered yet.',
+  'save.tampered': 'Your save data was damaged or modified, so a new game started. Use \'Restore purchases\' in the Shop to get purchases back.',
 
   'upgrade.title': 'Upgrades (shards only)',
   'upgrade.buy': '{cost}',

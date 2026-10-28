@@ -48,9 +48,11 @@ export class GameScene extends Phaser.Scene {
   opts: RenderOptions = { lowFx: false, shake: true };
   paused = false;
   readonly stick = new VirtualStick(70, 0.12);
-  /** 최근 프레임들의 로직(step) 비용 ms (지수 이동 평균) */
+  /** 최근 프레임들의 로직(step 묶음) 비용 ms (지수 이동 평균) */
   logicMs = 0;
-  /** 최근 프레임 시간 ms (지수 이동 평균) */
+  /** step 1회 평균 비용 ms (지수 이동 평균). 60fps 에선 프레임당 1회 */
+  stepMs = 0;
+  /** 최근 실제 프레임 간격 ms (지수 이동 평균) */
   frameMs = 16.7;
 
   private acc = 0;
@@ -145,9 +147,12 @@ export class GameScene extends Phaser.Scene {
     this.fx = [];
   }
 
-  override update(_time: number, deltaMs: number): void {
-    const dt = Math.min(deltaMs / 1000, 0.1);
-    this.frameMs = this.frameMs * 0.9 + deltaMs * 0.1;
+  override update(_time: number, smoothedMs: number): void {
+    // Phaser 의 delta 는 '부드럽게' 보정되어, 창이 포커스를 잃었거나 시작 직후 120프레임 동안 목표(16.7ms)로 잘린다.
+    // 그대로 쓰면 30fps 기기에서 게임 시간이 실제보다 느리게 흐르므로, 시뮬레이션은 실제 경과(rawDelta)로 돌린다.
+    const raw = this.game.loop.rawDelta || smoothedMs;
+    const dt = Math.min(raw / 1000, 0.1);
+    this.frameMs = this.frameMs * 0.9 + Math.min(raw, 250) * 0.1;
     const cam = this.cameras.main;
     const w = this.world;
     if (!w) {
@@ -167,7 +172,9 @@ export class GameScene extends Phaser.Scene {
         steps++;
       }
       if (steps === MAX_STEPS_PER_FRAME) this.acc = 0; // 너무 밀리면 따라잡기 포기 (느린 기기 보호)
-      this.logicMs = this.logicMs * 0.9 + (performance.now() - t0) * 0.1;
+      const spent = performance.now() - t0;
+      this.logicMs = this.logicMs * 0.9 + spent * 0.1;
+      if (steps > 0) this.stepMs = this.stepMs * 0.9 + (spent / steps) * 0.1;
     }
     const events = w.drainEvents();
     if (events.length) {
