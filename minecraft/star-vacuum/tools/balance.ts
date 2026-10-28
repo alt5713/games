@@ -138,6 +138,7 @@ export function simulate(a: Archetype, minutes: number, seed: number, marks: num
       y: high ? 110 : 64,
       inWater: r() < a.water,
       absorbedGreen: r() < a.green,
+      absorbedSnow: false,
       dimension: "overworld",
     };
     const id = rollShard(ctx, absorbed, r, tick - lastFind);

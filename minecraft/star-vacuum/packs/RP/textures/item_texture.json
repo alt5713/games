@@ -20,6 +20,15 @@
     "starroad_shard_sprout": {
       "textures": "textures/items/shard_sprout"
     },
+    "starroad_shard_frost": {
+      "textures": "textures/items/shard_frost"
+    },
+    "starroad_shard_ember": {
+      "textures": "textures/items/shard_ember"
+    },
+    "starroad_shard_hush": {
+      "textures": "textures/items/shard_hush"
+    },
     "starroad_shard_aurora": {
       "textures": "textures/items/shard_aurora"
     }

@@ -2,10 +2,12 @@ import { system, world, type Player } from "@minecraft/server";
 import { ITEM, VACUUM_COOLDOWN_CATEGORY } from "./core/ids";
 import { TickQueue } from "./core/queue";
 import { blockRadiusFor, blocksPerUseFor, radiusFor } from "./core/upgrades";
-import { VACUUM_LIMITS, isGreenBlock } from "./core/vacuum";
-import { maybeFindShard, openCodex } from "./game/codex";
+import { modeAllowsBlocks, modeAllowsItems } from "./core/settings";
+import { VACUUM_LIMITS, isGreenBlock, isSnowBlock } from "./core/vacuum";
+import { maybeFindShard, openCodex, type UseSummary } from "./game/codex";
 import { useEffects } from "./game/fx";
 import { openMainMenu, registerMenuEntry } from "./game/menu";
+import { openSettings } from "./game/settings-menu";
 import { registerDebugCommands } from "./game/debug";
 import { backpackSink, forget, load } from "./game/store";
 import { vacuumSteps, type VacuumReport } from "./game/vacuum";
@@ -37,31 +39,35 @@ function useVacuum(player: Player): void {
   lastUse.set(player.id, now);
   player.startItemCooldown(VACUUM_COOLDOWN_CATEGORY, VACUUM_LIMITS.cooldownTicks);
 
-  const { range } = load(player).upgrades;
+  const { upgrades, settings } = load(player);
+  const range = upgrades.range;
   const sink = backpackSink(player);
   const fx = useEffects(player);
   const report: VacuumReport = { items: 0, blocks: 0, full: false };
-  let absorbed = 0;
-  let absorbedGreen = false;
+  const found: UseSummary = { absorbed: 0, green: false, snow: false };
   const steps = vacuumSteps(
     player,
     {
       radius: radiusFor(range),
       blockRadius: blockRadiusFor(range),
       maxBlocks: blocksPerUseFor(range),
+      items: modeAllowsItems(settings.mode),
+      blocks: modeAllowsBlocks(settings.mode),
+      exclude: new Set(settings.exclude),
     },
     sink,
     (e) => {
-      absorbed++;
+      found.absorbed++;
       fx.absorbed(e.location);
-      if (e.kind === "block" && isGreenBlock(e.typeId)) absorbedGreen = true;
+      if (e.kind === "block" && isGreenBlock(e.typeId)) found.green = true;
+      if (e.kind === "block" && isSnowBlock(e.typeId)) found.snow = true;
     },
     report,
   );
   const accepted = queue.enqueue(player.id, steps, () => {
     if (!player.isValid) return;
     fx.finish();
-    maybeFindShard(player, absorbed, absorbedGreen);
+    maybeFindShard(player, found);
     if (report.full) {
       player.onScreenDisplay.setActionBar({ translate: "starroad.vacuum.full" });
       player.playSound("note.bass");
@@ -89,6 +95,11 @@ registerMenuEntry({
   label: { translate: "starroad.menu.codex" },
   icon: "textures/items/shard_twinkle",
   open: openCodex,
+});
+registerMenuEntry({
+  label: { translate: "starroad.menu.settings" },
+  icon: "textures/items/star_vacuum",
+  open: openSettings,
 });
 
 function onUse(player: Player, typeId: string | undefined): void {

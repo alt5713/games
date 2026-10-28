@@ -23,6 +23,7 @@ const ctx = (over: Partial<ShardContext> = {}): ShardContext => ({
   y: 64,
   inWater: false,
   absorbedGreen: false,
+  absorbedSnow: false,
   dimension: "overworld",
   ...over,
 });
@@ -55,6 +56,19 @@ describe("shard eligibility", () => {
       "aurora",
     );
   });
+  it("frost after vacuuming snow", () => {
+    expect(eligibleShards(ctx({ absorbedSnow: true }))).toEqual(["twinkle", "frost"]);
+  });
+  it("ember only in the nether", () => {
+    expect(eligibleShards(ctx({ dimension: "nether" }))).toEqual(["twinkle", "ember"]);
+    expect(eligibleShards(ctx())).not.toContain("ember");
+  });
+  it("hush in the end or deep underground (Y 0 or lower)", () => {
+    expect(eligibleShards(ctx({ dimension: "the_end" }))).toEqual(["twinkle", "hush"]);
+    expect(eligibleShards(ctx({ y: 0 }))).toContain("hush");
+    expect(eligibleShards(ctx({ y: 1 }))).not.toContain("hush");
+    expect(eligibleShards(ctx({ y: -10, dimension: "nether" }))).not.toContain("hush");
+  });
   it("normalizes absolute ticks", () => {
     expect(normalizeTime(24000 * 3 + 18000)).toBe(18000);
     expect(normalizeTime(-1)).toBe(23999);
@@ -67,6 +81,9 @@ describe("shard eligibility", () => {
       ctx({ inWater: true }),
       ctx({ absorbedGreen: true }),
       ctx({ timeOfDay: 18000, y: 128 }),
+      ctx({ absorbedSnow: true }),
+      ctx({ dimension: "nether" }),
+      ctx({ dimension: "the_end" }),
     ];
     const seen = new Set(contexts.flatMap(eligibleShards));
     expect([...seen].sort()).toEqual([...SHARD_IDS].sort());
@@ -127,9 +144,15 @@ describe("codex", () => {
       discovered: true,
       count: 2,
     });
-    expect(codexEntries(c).filter((e) => !e.discovered)).toHaveLength(4);
+    expect(codexEntries(c).filter((e) => !e.discovered)).toHaveLength(SHARD_IDS.length - 1);
   });
-  it("completes with all five and celebrates once", () => {
+  it("has eight shards", () => {
+    expect(SHARD_IDS).toHaveLength(8);
+  });
+  it("completes only with all eight and celebrates once", () => {
+    let partial = emptyCodex();
+    for (const id of SHARD_IDS.slice(0, 7)) partial = recordFind(partial, id).codex;
+    expect(isComplete(partial)).toBe(false);
     let c = emptyCodex();
     for (const id of SHARD_IDS) c = recordFind(c, id).codex;
     expect(isComplete(c)).toBe(true);

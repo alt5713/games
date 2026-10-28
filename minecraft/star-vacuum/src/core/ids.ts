@@ -9,8 +9,17 @@ export const ITEM = {
 /** Item cooldown category; must match the vacuum item's minecraft:cooldown component. */
 export const VACUUM_COOLDOWN_CATEGORY = "starroad_vacuum";
 
-/** The five original star shards, in codex order. */
-export const SHARD_IDS = ["twinkle", "sunset", "ripple", "sprout", "aurora"] as const;
+/** The eight original star shards, in codex order (commonest first, rarest last). */
+export const SHARD_IDS = [
+  "twinkle",
+  "sunset",
+  "ripple",
+  "sprout",
+  "frost",
+  "ember",
+  "hush",
+  "aurora",
+] as const;
 export type ShardId = (typeof SHARD_IDS)[number];
 
 export const shardItemId = (id: ShardId): string => `${NS}:shard_${id}`;
@@ -20,6 +29,7 @@ export const PROP = {
   backpack: `${NS}:backpack`,
   upgrades: `${NS}:upgrades`,
   codex: `${NS}:codex`,
+  settings: `${NS}:settings`,
   /** Raw copy of a damaged/foreign backpack save, kept before it is overwritten. */
   backpackBackup: `${NS}:backpack_backup`,
 } as const;

@@ -172,8 +172,8 @@ describe("dimensions", () => {
 
   it.each([
     ["minecraft:overworld", "aurora"],
-    ["minecraft:nether", "twinkle"],
-    ["minecraft:the_end", "twinkle"],
+    ["minecraft:nether", "ember"],
+    ["minecraft:the_end", "hush"],
   ])("in %s at night high up, the rarest shard possible is %s", async (dimId, shard) => {
     const w = await boot();
     const dim = new w.mc.FakeDimension(dimId);

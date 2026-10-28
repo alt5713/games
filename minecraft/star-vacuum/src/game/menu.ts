@@ -13,11 +13,7 @@ import {
 } from "../core/upgrades";
 import { countItem, giveItems, inventoryFree, maxStackOf, takeItem } from "./inventory";
 import { effectiveCapacity, load, saveBackpack, saveUpgrades } from "./store";
-
-const t = (key: string, ...params: (string | number)[]): RawMessage => ({
-  translate: key,
-  with: params.map(String),
-});
+import { t } from "./text";
 
 /** Extra menu pages registered by later features (e.g. the codex). */
 export interface MenuEntry {

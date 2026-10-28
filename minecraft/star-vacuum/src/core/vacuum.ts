@@ -111,6 +111,11 @@ export function isGreenBlock(typeId: string): boolean {
   return GREEN_BLOCKS.has(typeId);
 }
 
+/** Snow blocks (used by the frost-shard rule). */
+export function isSnowBlock(typeId: string): boolean {
+  return typeId === "minecraft:snow_layer";
+}
+
 /** Per-use caps; the global per-tick budget lives in the work queue. */
 export const VACUUM_LIMITS = {
   /** Dropped item entities pulled by one use. */

@@ -9,6 +9,8 @@ export interface ShardContext {
   inWater: boolean;
   /** At least one grass/fern-like block was vacuumed this use. */
   absorbedGreen: boolean;
+  /** At least one snow layer was vacuumed this use. */
+  absorbedSnow: boolean;
   dimension: "overworld" | "nether" | "the_end" | "other";
 }
 
@@ -26,6 +28,8 @@ const isTwilight = (t: number): boolean =>
 const isNight = (t: number): boolean => inWindow(t, 13000, 23000);
 
 export const AURORA_MIN_Y = 100;
+/** Hush shards also show up this deep in the overworld (deepslate depths). */
+export const HUSH_MAX_Y = 0;
 
 export const SHARDS: Readonly<Record<ShardId, ShardDef>> = {
   twinkle: { id: "twinkle", weight: 10, rarity: "common", eligible: () => true },
@@ -37,6 +41,15 @@ export const SHARDS: Readonly<Record<ShardId, ShardDef>> = {
   },
   ripple: { id: "ripple", weight: 8, rarity: "uncommon", eligible: (c) => c.inWater },
   sprout: { id: "sprout", weight: 8, rarity: "uncommon", eligible: (c) => c.absorbedGreen },
+  frost: { id: "frost", weight: 8, rarity: "uncommon", eligible: (c) => c.absorbedSnow },
+  ember: { id: "ember", weight: 7, rarity: "rare", eligible: (c) => c.dimension === "nether" },
+  hush: {
+    id: "hush",
+    weight: 6,
+    rarity: "rare",
+    eligible: (c) =>
+      c.dimension === "the_end" || (c.dimension === "overworld" && c.y <= HUSH_MAX_Y),
+  },
   aurora: {
     id: "aurora",
     weight: 6,

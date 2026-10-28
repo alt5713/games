@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:item": {
+    "description": {
+      "identifier": "starroad:shard_ember",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "starroad_shard_ember",
+      "minecraft:display_name": {
+        "value": "item.starroad.shard_ember.name"
+      },
+      "minecraft:max_stack_size": 64,
+      "minecraft:rarity": "rare",
+      "minecraft:tags": {
+        "tags": ["starroad:star_shard"]
+      }
+    }
+  }
+}

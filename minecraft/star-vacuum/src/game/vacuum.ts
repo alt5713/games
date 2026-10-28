@@ -35,6 +35,11 @@ export interface VacuumSettings {
   blockRadius: number;
   /** Most blocks one use may pull. */
   maxBlocks: number;
+  /** Vacuum mode switches (items only / blocks only / both). */
+  items: boolean;
+  blocks: boolean;
+  /** Item and block ids to leave alone (the player's filter). */
+  exclude: ReadonlySet<string>;
 }
 
 export interface AbsorbEvent {
@@ -135,7 +140,7 @@ function* vacuumItems(
     if (!ok()) return;
     if (!entity.isValid) continue;
     const stack = entity.getComponent(EntityComponentTypes.Item)?.itemStack;
-    if (!stack || rejectItem(itemInfo(stack))) continue;
+    if (!stack || settings.exclude.has(stack.typeId) || rejectItem(itemInfo(stack))) continue;
     const { take } = splitIntake(stack.amount, sink.free(stack.typeId));
     if (take === 0) {
       report.full = true;
@@ -206,7 +211,8 @@ function* vacuumBlocks(
     }
     if (!block?.isValid) continue;
     const drop = blockDrop(block.typeId);
-    if (drop === undefined) continue;
+    if (drop === undefined || settings.exclude.has(block.typeId)) continue;
+    if (drop && settings.exclude.has(drop.typeId)) continue;
     if (withDrops && drop && sink.free(drop.typeId) < drop.amount) {
       report.full = true;
       continue;
@@ -251,8 +257,9 @@ export function vacuumSteps(
   const ok = () =>
     player.isValid && player.dimension.id === dimensionId && player.getGameMode() === mode;
   return (function* () {
-    if (rules.items) yield* vacuumItems(player, ok, settings, sink, onAbsorb, report);
-    if (rules.blocks)
+    if (rules.items && settings.items)
+      yield* vacuumItems(player, ok, settings, sink, onAbsorb, report);
+    if (rules.blocks && settings.blocks)
       yield* vacuumBlocks(player, ok, settings, sink, rules.blockDrops, onAbsorb, report);
   })();
 }

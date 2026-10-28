@@ -12,11 +12,8 @@ import {
 } from "../core/shards";
 import { giveItems } from "./inventory";
 import { load, saveCodex } from "./store";
+import { t } from "./text";
 
-const t = (key: string, ...params: (string | number)[]): RawMessage => ({
-  translate: key,
-  with: params.map(String),
-});
 const shardName = (id: ShardId): RawMessage => ({ translate: `item.starroad.shard_${id}.name` });
 const shardIcon = (id: ShardId): string => `textures/items/shard_${id}`;
 
@@ -27,17 +24,25 @@ const lastFind = new Map<string, number>();
  * After a vacuum use: maybe find a shard, give it, record it in the codex and
  * celebrate first finds / a completed codex.
  */
-export function maybeFindShard(player: Player, absorbed: number, absorbedGreen: boolean): void {
+/** What one vacuum use pulled in, for the shard rules. */
+export interface UseSummary {
+  absorbed: number;
+  green: boolean;
+  snow: boolean;
+}
+
+export function maybeFindShard(player: Player, use: UseSummary): void {
   const now = system.currentTick;
   const id = rollShard(
     {
       timeOfDay: world.getTimeOfDay(),
       y: player.location.y,
       inWater: player.isInWater,
-      absorbedGreen,
+      absorbedGreen: use.green,
+      absorbedSnow: use.snow,
       dimension: dimensionKind(player.dimension.id),
     },
-    absorbed,
+    use.absorbed,
     Math.random,
     now - (lastFind.get(player.id) ?? -Infinity),
   );
@@ -54,7 +59,7 @@ export function maybeFindShard(player: Player, absorbed: number, absorbedGreen: 
   }
   if (shouldCelebrate(codex)) {
     player.onScreenDisplay.setTitle(t("starroad.codex.complete_title"), {
-      subtitle: t("starroad.codex.complete_subtitle"),
+      subtitle: t("starroad.codex.complete_subtitle", SHARD_IDS.length),
       fadeInDuration: 10,
       stayDuration: 60,
       fadeOutDuration: 20,

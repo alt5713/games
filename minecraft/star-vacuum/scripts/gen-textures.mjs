@@ -68,7 +68,7 @@ function fromMap(name, rows, palette) {
   return { w, h, buf };
 }
 
-// Shared 5-point star silhouette for the five shards: a = outline, b = body, w = shine.
+// Shared 5-point star silhouette for the eight shards: a = outline, b = body, w = shine.
 const STAR = [
   "................",
   ".......aa.......",
@@ -93,6 +93,9 @@ const SHARDS = {
   shard_sunset: { a: "#8c2f39", b: "#ff8a5c", w: "#ffd6c2" },
   shard_ripple: { a: "#0f4c75", b: "#3fc1e8", w: "#d8f6ff" },
   shard_sprout: { a: "#2d6a1f", b: "#7ed957", w: "#e6ffd6" },
+  shard_frost: { a: "#2b5f8a", b: "#bfe9ff", w: "#ffffff" },
+  shard_ember: { a: "#6b1d0f", b: "#ff6a2b", w: "#ffd27a" },
+  shard_hush: { a: "#2a2340", b: "#8f8aa8", w: "#e8e4ff" },
   shard_aurora: { a: "#3b1f6e", b: "#a77bff", w: "#9fffe0" },
 };
 
