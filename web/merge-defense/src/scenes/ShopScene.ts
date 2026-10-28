@@ -63,6 +63,7 @@ export class ShopScene extends Phaser.Scene {
       }
     }, { color: owned ? 0x3a3660 : 0xd94f8c, fontSize: 18, name: `buy-${id}` });
     btn.setEnabled(!owned);
+    if (!owned) this.add.text(410, y + 90, t('shop.priceExample'), textStyle(12, '#ffd166')).setOrigin(0.5);
   }
 
   private async restore(): Promise<void> {
