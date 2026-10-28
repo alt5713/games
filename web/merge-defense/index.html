@@ -12,12 +12,15 @@
     <style>
       html, body { margin: 0; height: 100%; background: #0b0920; overflow: hidden; touch-action: none; }
       #game { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+      #rotate { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(11, 9, 32, 0.96); color: #f4f1ff; font: bold 22px system-ui, sans-serif; text-align: center; padding: 24px; }
+      #rotate[hidden] { display: none; }
       #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #cfc8ff; font: 16px system-ui, sans-serif; }
     </style>
   </head>
   <body>
     <div id="boot">Loading…</div>
     <div id="game"></div>
+    <div id="rotate" role="alert" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

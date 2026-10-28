@@ -4,10 +4,12 @@ import { sfx } from '../audio/sfx';
 import { CARD_BY_ID } from '../core/cards';
 import { CHAPTERS, type ChapterDef } from '../core/chapters';
 import { ENEMIES } from '../core/enemies';
-import { COLS, positionAt, ROWS, type Cell } from '../core/grid';
+import { COLS, positionAt, ROWS } from '../core/grid';
 import { t, tk } from '../core/i18n';
 import { metaEffects, recordRun } from '../core/meta';
-import { DT, GameSim, type SimEvent, type Unit } from '../core/sim';
+import { RunClock } from '../core/clock';
+import { DragTracker } from '../core/drag';
+import { GameSim, type SimEvent, type Unit } from '../core/sim';
 import { UNITS } from '../core/units';
 import { services } from '../platform/services';
 import { playAd } from '../ui/adModal';
@@ -20,9 +22,6 @@ export interface GameData {
   seed?: number;
 }
 
-const PREP_FIRST = 20;
-const PREP_NEXT = 10;
-const MAX_STEPS_PER_FRAME = 12;
 
 interface UnitView {
   c: Phaser.GameObjects.Container;
@@ -33,23 +32,13 @@ interface UnitView {
   pulse: number;
 }
 
-interface Drag {
-  unit: Unit;
-  view: UnitView;
-  sx: number;
-  sy: number;
-  moved: boolean;
-}
-
 
 export class GameScene extends Phaser.Scene {
   sim!: GameSim;
   chapter!: ChapterDef;
-  speed = 1;
-  paused = false;
-  private acc = 0;
-  private prepTimer = PREP_FIRST;
+  clock = new RunClock();
   private ended = false;
+  private restarting = false;
   private overlay: Phaser.GameObjects.Container | null = null;
   private unitViews = new Map<number, UnitView>();
   private enemyViews = new Map<number, Phaser.GameObjects.Image>();
@@ -58,7 +47,7 @@ export class GameScene extends Phaser.Scene {
   private floatPool: Phaser.GameObjects.Text[] = [];
   private chainLines: { x1: number; y1: number; x2: number; y2: number; ttl: number }[] = [];
   private flowDots: Phaser.GameObjects.Image[] = [];
-  private drag: Drag | null = null;
+  private drag = new DragTracker();
   private infoTimer = 0;
   private infoUnit: number | null = null;
   private hitFxBudget = 0;
@@ -79,15 +68,22 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
+  get speed(): number {
+    return this.clock.speed;
+  }
+
+  /** True while the pause menu is open (other pause reasons are internal). */
+  get paused(): boolean {
+    return this.clock.has('user');
+  }
+
   init(data: GameData): void {
     this.chapter = CHAPTERS[data.chapter ?? 0];
     const seed = data.seed ?? (Date.now() & 0x7fffffff);
     this.sim = this.createSim(seed);
-    this.speed = 1;
-    this.paused = false;
-    this.acc = 0;
-    this.prepTimer = PREP_FIRST;
+    this.clock = new RunClock();
     this.ended = false;
+    this.restarting = false;
     this.overlay = null;
     this.unitViews = new Map();
     this.enemyViews = new Map();
@@ -96,8 +92,10 @@ export class GameScene extends Phaser.Scene {
     this.floatPool = [];
     this.chainLines = [];
     this.flowDots = [];
-    this.drag = null;
+    this.drag = new DragTracker();
     this.infoUnit = null;
+    this.infoTimer = 0;
+    this.enemyViewDefs = new Map();
   }
 
   /** Builds the run simulation with permanent (meta) upgrades applied. */
@@ -124,9 +122,31 @@ export class GameScene extends Phaser.Scene {
     this.createHud();
     this.setupInput();
     this.setupKeys();
-    const onHidden = () => this.openPause();
+    // Tab switch / app backgrounded: stop the run and the music, show the pause menu.
+    const onHidden = () => {
+      this.cancelDrag();
+      sfx.suspend();
+      this.openPause();
+    };
+    const onVisible = () => sfx.resume();
+    // Phone rotated to landscape: hold the run until it is upright again (see main.ts).
+    const onRotate = (needsRotate: boolean) => {
+      if (needsRotate) {
+        this.cancelDrag();
+        this.clock.pause('rotate');
+        this.openPause();
+      } else this.clock.resume('rotate');
+    };
     this.game.events.on(Phaser.Core.Events.HIDDEN, onHidden);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden));
+    this.game.events.on(Phaser.Core.Events.VISIBLE, onVisible);
+    this.game.events.on('orientation', onRotate);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden);
+      this.game.events.off(Phaser.Core.Events.VISIBLE, onVisible);
+      this.game.events.off('orientation', onRotate);
+      this.drag.cancel();
+    });
+    if (this.game.registry.get('needsRotate')) onRotate(true);
     if (import.meta.env.DEV && app.debug) void import('../debug').then((m) => m.exposeGameScene(this));
     this.showInfo(t('hud.dragHint'));
   }
@@ -189,45 +209,51 @@ export class GameScene extends Phaser.Scene {
 
   private setupInput(): void {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (this.overlay || this.ended || this.sim.over) return;
+      if (this.overlay || this.ended || this.sim.over || this.drag.active) return;
       const u = this.sim.unitAt(pxToCell(p.x, p.y));
-      if (!u) return;
-      const view = this.unitViews.get(u.id);
-      if (!view) return;
-      this.drag = { unit: u, view, sx: p.x, sy: p.y, moved: false };
-      view.c.setDepth(50);
+      const view = u && this.unitViews.get(u.id);
+      if (!u || !view) return;
+      if (this.drag.begin(p.id, u.id, p.x, p.y)) view.c.setDepth(50);
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      const d = this.drag;
-      if (!d) return;
-      if (!d.moved && Phaser.Math.Distance.Between(p.x, p.y, d.sx, d.sy) > 10) d.moved = true;
-      if (d.moved) d.view.c.setPosition(p.x, p.y);
+      const d = this.drag.active;
+      if (!d || !this.drag.move(p.id, p.x, p.y)) return;
+      this.unitViews.get(d.unitId)?.c.setPosition(p.x, p.y);
     });
     const end = (p: Phaser.Input.Pointer) => {
-      const d = this.drag;
-      if (!d) return;
-      this.drag = null;
-      d.view.c.setDepth(10);
+      const r = this.drag.end(p.id, p.x, p.y);
+      if (!r) return;
+      this.unitViews.get(r.unitId)?.c.setDepth(10);
       this.dragHL.clear();
-      if (!d.moved) {
-        this.selectUnit(d.unit);
-        return;
-      }
-      this.dropUnit(d.unit, pxToCell(p.x, p.y));
+      const u = this.sim.units.find((x) => x.id === r.unitId);
+      if (!u) return;
+      if (r.kind === 'tap') this.selectUnit(u);
+      else this.dropUnit(u, pxToCell(r.x, r.y));
     };
     this.input.on('pointerup', end);
     this.input.on('pointerupoutside', end);
+  }
+
+  /** Abort a drag in progress; the unit glides back to its slot. */
+  private cancelDrag(): void {
+    const id = this.drag.cancel();
+    if (id !== null) this.unitViews.get(id)?.c.setDepth(10);
+    this.dragHL?.clear();
   }
 
   /** Desktop shortcuts: Space summon, Enter/W start wave, F speed, P/Esc pause. */
   private setupKeys(): void {
     const kb = this.input.keyboard;
     if (!kb) return;
-    kb.on('keydown-SPACE', () => this.trySummon());
-    kb.on('keydown-ENTER', () => this.startWave());
-    kb.on('keydown-W', () => this.startWave());
-    kb.on('keydown-F', () => !this.overlay && this.toggleSpeed());
-    const pause = () => (this.overlay && this.paused ? this.closeOverlay() : this.openPause());
+    // Holding a key must not auto-repeat summons/waves.
+    const once = (fn: () => void) => (e: KeyboardEvent) => {
+      if (!e.repeat) fn();
+    };
+    kb.on('keydown-SPACE', once(() => this.trySummon()));
+    kb.on('keydown-ENTER', once(() => this.startWave()));
+    kb.on('keydown-W', once(() => this.startWave()));
+    kb.on('keydown-F', once(() => !this.overlay && this.toggleSpeed()));
+    const pause = once(() => (this.overlay && this.paused ? this.closeOverlay() : this.openPause()));
     kb.on('keydown-P', pause);
     kb.on('keydown-ESC', pause);
   }
@@ -250,20 +276,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   startWave(): void {
-    if (this.overlay) return;
-    if (this.sim.startWave()) this.prepTimer = PREP_NEXT;
+    if (this.overlay || this.ended) return;
+    if (this.sim.startWave()) this.clock.waveStarted();
   }
 
   /** Drop handler shared by drag input and automated tests. */
-  dropUnit(unit: Unit, cell: Cell): boolean {
-    const target = this.sim.unitAt(cell);
-    if (target && target.id !== unit.id) {
-      if (this.sim.merge(unit.id, target.id)) return true;
+  dropUnit(unit: Unit, cell: { col: number; row: number }): boolean {
+    const r = this.sim.dropUnit(unit.id, cell);
+    if (r === 'mismatch') {
       sfx.error();
-      return false;
+      this.showInfo(t('hud.cantMerge'));
     }
-    if (!target && this.sim.moveUnit(unit.id, cell)) return true;
-    return false;
+    return r === 'merge' || r === 'move';
   }
 
   private selectUnit(u: Unit): void {
@@ -280,21 +304,30 @@ export class GameScene extends Phaser.Scene {
   }
 
   toggleSpeed(): void {
-    this.speed = this.speed === 1 ? 2 : 1;
+    this.clock.toggleSpeed();
     this.speedBtn.setText(t('hud.speed', { n: this.speed }));
     this.speedBtn.setColor(this.speed === 2 ? 0xd98a2b : COLORS.panelLight);
   }
 
   openPause(): void {
     if (this.overlay || this.ended) return;
-    this.paused = true;
+    this.clock.pause('user');
     const o = this.makeOverlay();
     o.add(this.add.text(W / 2, 330, t('pause.title'), textStyle(44, COLORS.text, true)).setOrigin(0.5));
     o.add(new Button(this, W / 2, 460, 300, 80, t('pause.resume'), () => this.closeOverlay(), { color: 0x6b4dff, name: 'resume' }));
-    o.add(new Button(this, W / 2, 570, 300, 70, t('pause.quit'), () => this.finish(false), { fontSize: 20 }));
+    o.add(new Button(this, W / 2, 570, 300, 70, t('pause.quit'), () => this.finish(false), { fontSize: 20, name: 'quit' }));
+    o.add(new Button(this, W / 2, 670, 300, 70, t('pause.restart'), () => this.restart(), { fontSize: 20, name: 'restart' }));
+  }
+
+  /** Restart the chapter from the pause menu. The abandoned run still counts (shards for cleared waves). */
+  protected restart(): void {
+    if (this.ended) return;
+    this.restarting = true;
+    this.finish(false);
   }
 
   protected makeOverlay(): Phaser.GameObjects.Container {
+    this.cancelDrag();
     const o = this.add.container(0, 0).setDepth(100);
     const dim = this.add.rectangle(W / 2, H / 2, W, H, 0x05031a, 0.82).setInteractive();
     o.add(dim);
@@ -305,7 +338,9 @@ export class GameScene extends Phaser.Scene {
   protected closeOverlay(): void {
     this.overlay?.destroy(true);
     this.overlay = null;
-    this.paused = false;
+    this.clock.resume('user');
+    // Still sideways: keep the run held and the menu up.
+    if (this.clock.has('rotate')) this.openPause();
   }
 
   protected openCards(offers: string[]): void {
@@ -352,6 +387,7 @@ export class GameScene extends Phaser.Scene {
     const btn = new Button(this, W / 2, y, 400, 64, `▶ ${t('ad.double', { n: sim.lastWaveBonus })}`, async () => {
       btn.setEnabled(false);
       const r = await playAd(this, () => services.ads.showRewarded('rewarded_double_bonus'));
+      if (!this.sys.isActive() || this.ended) return;
       if (r.status === 'rewarded' && sim.doubleWaveBonus()) {
         this.floatText(W / 2, y - 40, `+${sim.lastWaveBonus}`, '#ffd166', 30);
         sfx.card();
@@ -374,6 +410,7 @@ export class GameScene extends Phaser.Scene {
     o.add(this.add.text(W / 2, 340, t('ad.reviveTitle'), textStyle(36, COLORS.text, true)).setOrigin(0.5));
     o.add(new Button(this, W / 2, 470, 340, 84, `▶ ${t('ad.revive')}`, async () => {
       const r = await playAd(this, () => services.ads.showRewarded('rewarded_revive'));
+      if (!this.sys.isActive() || this.ended) return;
       if (r.status === 'rewarded' && this.sim.revive()) {
         this.closeOverlay();
         this.banner('♥');
@@ -388,6 +425,7 @@ export class GameScene extends Phaser.Scene {
   protected finish(win: boolean): void {
     if (this.ended) return;
     this.ended = true;
+    this.cancelDrag();
     this.overlay?.destroy(true);
     this.overlay = null;
     if (win) sfx.win();
@@ -397,6 +435,10 @@ export class GameScene extends Phaser.Scene {
       chapter: this.chapter.index, wavesCleared: this.sim.waveIndex, win, kills: this.sim.stats.kills, clearShards: this.chapter.clearShards,
     });
     persist();
+    if (this.restarting) {
+      this.scene.restart({ chapter: this.chapter.index });
+      return;
+    }
     this.time.delayedCall(win ? 1200 : 600, () => {
       this.scene.start('Result', {
         win, chapter: this.chapter.index, wave: Math.min(this.sim.waveIndex + (win ? 0 : 1), this.sim.waves.length),
@@ -408,25 +450,15 @@ export class GameScene extends Phaser.Scene {
   // ------------------------------------------------------------------ loop
 
   override update(_time: number, deltaMs: number): void {
-    const dt = Math.min(deltaMs, 100) / 1000;
     const sim = this.sim;
-    if (!this.paused && !this.overlay && !this.ended) {
-      if (sim.phase === 'prep') {
-        this.prepTimer -= dt * this.speed;
-        if (this.prepTimer <= 0) this.startWave();
-      }
-      this.acc += dt * this.speed;
-      let n = 0;
-      while (this.acc >= DT && n < MAX_STEPS_PER_FRAME) {
-        sim.step();
-        this.acc -= DT;
-        n++;
-      }
-      if (n === MAX_STEPS_PER_FRAME) this.acc = 0;
+    if (!this.overlay && !this.ended) {
+      const { steps, prepExpired } = this.clock.advance(deltaMs, sim.phase === 'prep');
+      if (prepExpired) this.startWave();
+      for (let i = 0; i < steps && !sim.over; i++) sim.step();
     }
     this.hitFxBudget = 6;
     for (const ev of sim.drainEvents()) this.onEvent(ev);
-    this.render(dt);
+    this.render(Math.min(deltaMs, 100) / 1000);
   }
 
   private onEvent(ev: SimEvent): void {
@@ -588,7 +620,7 @@ export class GameScene extends Phaser.Scene {
     for (const u of sim.units) {
       alive.add(u.id);
       const v = this.unitView(u);
-      if (this.drag?.unit.id !== u.id || !this.drag.moved) {
+      if (!this.drag.isDragging(u.id)) {
         const p = cellToPx(u.col, u.row);
         v.c.x += (p.x - v.c.x) * Math.min(1, dt * 18);
         v.c.y += (p.y - v.c.y) * Math.min(1, dt * 18);
@@ -683,11 +715,11 @@ export class GameScene extends Phaser.Scene {
     }
 
     // drag highlights
-    if (this.drag?.moved) {
-      const d = this.drag.unit;
+    const dragging = this.drag.active;
+    if (dragging?.moved) {
       this.dragHL.clear();
       for (const u of sim.units) {
-        if (u.id === d.id || !sim.canMerge(d.id, u.id)) continue;
+        if (u.id === dragging.unitId || !sim.canMerge(dragging.unitId, u.id)) continue;
         const p = cellToPx(u.col, u.row);
         this.dragHL.lineStyle(4, COLORS.accent, 0.6 + 0.4 * Math.sin(now * 10)).strokeRoundedRect(p.x - 32, p.y - 32, 64, 64, 12);
       }
@@ -701,7 +733,7 @@ export class GameScene extends Phaser.Scene {
     this.summonBtn.setText(t('hud.summon', { cost }));
     this.summonBtn.setEnabled(sim.gold >= cost && sim.emptySlots().length > 0 && !sim.over);
     if (sim.phase === 'prep') {
-      this.waveBtn.setEnabled(true).setText(`${t('hud.startWave')}\n${t('hud.nextIn', { s: Math.ceil(Math.max(0, this.prepTimer)) })}`);
+      this.waveBtn.setEnabled(true).setText(`${t('hud.startWave')}\n${t('hud.nextIn', { s: Math.ceil(Math.max(0, this.clock.prepTimer)) })}`);
     } else {
       this.waveBtn.setEnabled(false).setText(t('hud.wave', { n: Math.min(sim.waveIndex + 1, sim.waves.length), total: sim.waves.length }));
     }

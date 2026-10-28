@@ -33,6 +33,18 @@ class Sfx {
     if (this.musicOn) this.startMusic();
   }
 
+  /** App hidden: silence everything (scheduled music notes included) until resume(). */
+  suspend(): void {
+    this.stopMusic();
+    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
+  }
+
+  resume(): void {
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.musicOn) this.startMusic();
+  }
+
   setSound(on: boolean): void {
     this.soundOn = on;
   }

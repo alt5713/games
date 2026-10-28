@@ -21,6 +21,7 @@ export const REVIVE_SHOCK = 0.25;
 export const MAX_DOUBLE_BONUS = 3;
 
 export type Phase = 'prep' | 'wave' | 'cardPick' | 'won' | 'lost';
+export type DropResult = 'merge' | 'move' | 'same' | 'mismatch' | 'invalid' | 'blocked';
 
 export interface Enemy {
   id: number;
@@ -234,6 +235,20 @@ export class GameSim {
     if (this.mods.mergeGold > 0) this.addGold(this.mods.mergeGold);
     this.events.push({ type: 'merge', unitId: b.id, tier: b.tier });
     return b;
+  }
+
+  /**
+   * Resolve a drag-and-drop of a unit onto a board cell:
+   * same unit/cell -> nothing, matching unit -> merge, other unit -> rejected,
+   * empty slot -> move, path/outside -> rejected.
+   */
+  dropUnit(unitId: number, cell: Cell): DropResult {
+    const u = this.units.find((x) => x.id === unitId);
+    if (!u || this.over) return 'blocked';
+    const target = this.unitAt(cell);
+    if (target?.id === unitId) return 'same';
+    if (target) return this.merge(unitId, target.id) ? 'merge' : 'mismatch';
+    return this.moveUnit(unitId, cell) ? 'move' : 'invalid';
   }
 
   /** Move a unit to an empty slot. */
