@@ -126,3 +126,18 @@ canvas.art { image-rendering: pixelated; width: calc(var(--u)*300); height: calc
 @keyframes rot { 0%, 30% { transform: rotate(90deg); } 60%, 100% { transform: rotate(0deg); } }
 .world-title { width: 100%; margin: calc(var(--u)*8) 0 0; font-size: calc(var(--u)*32); text-align: left; }
 .world-title small { display: block; font-size: calc(var(--u)*22); color: var(--muted); font-weight: 600; }
+
+/* 튜토리얼 코치 */
+.coach { position: absolute; left: calc(var(--u)*24); right: calc(var(--u)*24); top: calc(var(--u)*1040); z-index: 5; background: #000d; border: calc(var(--u)*3) solid var(--accent); border-radius: calc(var(--u)*24); padding: calc(var(--u)*16) calc(var(--u)*20); display: grid; grid-template-columns: 1fr auto; gap: calc(var(--u)*6) calc(var(--u)*12); align-items: center; }
+.coach-step { grid-column: 1 / -1; color: var(--accent); font-weight: 800; font-size: calc(var(--u)*22); }
+.coach-text { font-weight: 700; font-size: calc(var(--u)*26); line-height: 1.35; }
+
+/* 업적 */
+.ach-list { display: flex; flex-direction: column; gap: calc(var(--u)*12); width: 100%; }
+.ach { display: grid; grid-template-columns: auto 1fr auto; gap: calc(var(--u)*14); align-items: center; background: var(--panel); border: calc(var(--u)*3) solid var(--line); border-radius: calc(var(--u)*22); padding: calc(var(--u)*14) calc(var(--u)*18); font-size: calc(var(--u)*24); }
+.ach.done { border-color: var(--mint); }
+.ach-icon { font-size: calc(var(--u)*44); }
+.ach-name { font-weight: 800; }
+.ach-bar { height: calc(var(--u)*10); background: #0006; border-radius: 999px; overflow: hidden; margin-top: calc(var(--u)*6); }
+.ach-bar span { display: block; height: 100%; background: var(--mint); }
+.ach-reward { color: var(--accent); font-weight: 800; white-space: nowrap; }

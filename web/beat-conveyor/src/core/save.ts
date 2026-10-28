@@ -52,6 +52,12 @@ export interface SaveData {
   purchases: string[];
   settings: SaveSettings;
   stats: { plays: number; wins: number; losses: number; perfectHits: number; bestCombo: number };
+  /** 튜토리얼 완료 단계 수 (0..3, 3 = 완료) */
+  tutorial: number;
+  /** 달성한 업적 ID */
+  achievements: string[];
+  /** 일일 도전: 마지막 클리어 날짜, 연속 일수, 누적 */
+  challenge: { lastDate: string | null; streak: number; total: number };
 }
 
 export interface MigrateOptions {
@@ -77,6 +83,9 @@ export function defaultSave(): SaveData {
     purchases: [],
     settings: { lang: null, sfx: true, music: true, glyphs: false, audioOffsetMs: 0, reduceMotion: false },
     stats: { plays: 0, wins: 0, losses: 0, perfectHits: 0, bestCombo: 0 },
+    tutorial: 0,
+    achievements: [],
+    challenge: { lastDate: null, streak: 0, total: 0 },
   };
 }
 
@@ -98,6 +107,7 @@ export function migrateV1(raw: { level?: unknown; coins?: unknown; sound?: unkno
   const sound = bool(raw.sound, true);
   s.settings.sfx = sound;
   s.settings.music = sound;
+  s.tutorial = 3;
   return s;
 }
 
@@ -121,6 +131,8 @@ function normalize(r: Record<string, unknown>, opts: MigrateOptions): SaveData {
   if (opts.knownProducts) purchases = purchases.filter((p) => opts.knownProducts!.includes(p));
   const removedClaim = bool(ads.removed, false);
   const removed = opts.removeAdsProducts ? removedClaim && purchases.some((p) => opts.removeAdsProducts!.includes(p)) : removedClaim;
+  const ch = obj(r.challenge);
+  const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
   const wins = num(stats.wins, 0);
   const losses = num(stats.losses, 0);
   return {
@@ -157,6 +169,14 @@ function normalize(r: Record<string, unknown>, opts: MigrateOptions): SaveData {
       losses,
       perfectHits: num(stats.perfectHits, 0),
       bestCombo: num(stats.bestCombo, 0, 0, 100_000),
+    },
+    // v2 에는 없던 필드: 기존 사용자는 이미 플레이했으므로 튜토리얼을 건너뛴다
+    tutorial: r.version === 2 ? 3 : num(r.tutorial, 0, 0, 3),
+    achievements: Array.isArray(r.achievements) ? [...new Set(r.achievements.filter((x) => typeof x === 'string' && /^[a-z0-9_]{1,40}$/.test(x)) as string[])] : [],
+    challenge: {
+      lastDate: isDate(ch.lastDate) ? (ch.lastDate as string) : null,
+      streak: num(ch.streak, 0, 0, 10_000),
+      total: num(ch.total, 0, 0, LIMITS.counter),
     },
   };
 }

@@ -18,6 +18,8 @@ export interface SceneHooks {
   onToast(key: StringKey): void;
   /** 출발 탭의 박자 판정 */
   onJudge?(tap: JudgedTap): void;
+  /** 엔진 이벤트 (튜토리얼 진행용) */
+  onGameEvent?(ev: GameEvent): void;
 }
 
 export interface StartOptions {
@@ -574,6 +576,7 @@ export class GameScene extends Phaser.Scene {
 
   private handleEvents(events: GameEvent[]): void {
     for (const ev of events) {
+      this.hooks?.onGameEvent?.(ev);
       switch (ev.type) {
         case 'shot': {
           const L = this.layout;

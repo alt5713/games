@@ -5,7 +5,10 @@ import type { BoosterKind, GameEngine } from './core/engine';
 import { detectLang, getLang, LANGS, setLang, t, type StringKey } from './core/i18n';
 import type { LevelData } from './core/level';
 import { WORLDS } from './core/worlds';
+import { ACHIEVEMENTS, evaluateAchievements, isAchieved } from './core/achievements';
+import { applyChallengeClear, challengeDoneToday, challengeLevel } from './core/challenge';
 import { needsRotateHint } from './core/pause';
+import { Tutorial, TUTORIAL_DONE, type TutorialEvent } from './core/tutorial';
 import { getTrack } from './core/tracks';
 import { defaultSave, loadSaveDetailed, writeSave, type SaveData, type StorageLike } from './core/save';
 import levelsJson from './data/levels.json';
@@ -48,6 +51,9 @@ export class App {
   private storage = safeStorage();
   private save: SaveData = defaultSave();
   private usedHelp = false;
+  /** 지금 판이 일반 레벨인지 일일 도전인지 */
+  private mode: 'level' | 'challenge' = 'level';
+  private tutorial: Tutorial | null = null;
   private ads!: AdProvider;
   private iap!: PurchaseProvider;
 
@@ -197,6 +203,8 @@ export class App {
           h('button', { class: 'btn', 'data-action': 'levels', onclick: () => this.showLevels() }, t('menu.levels')),
           h('button', { class: 'btn', 'data-action': 'gallery', onclick: () => this.showGallery() }, t('menu.gallery')),
           h('button', { class: 'btn', 'data-action': 'daily', onclick: () => this.openDaily() }, t('menu.daily'), daily.canClaim ? h('span', { class: 'badge' }, '!') : ''),
+          h('button', { class: 'btn', 'data-action': 'challenge', onclick: () => this.playChallenge() }, t('menu.challenge'), challengeDoneToday(this.save, localDateString(new Date())) ? '' : h('span', { class: 'badge' }, '!')),
+          h('button', { class: 'btn', 'data-action': 'achievements', onclick: () => this.showAchievements() }, t('menu.achievements'), h('small', { class: 'muted' }, ` ${this.save.achievements.length}/${ACHIEVEMENTS.length}`)),
           h('button', { class: 'btn', 'data-action': 'shop', onclick: () => this.showShop() }, t('menu.shop')),
           h('button', { class: 'btn wide small', 'data-action': 'settings', onclick: () => this.showSettings() }, '⚙ ' + t('menu.settings')),
         ),
@@ -449,7 +457,7 @@ export class App {
       st.streakBroken ? h('div', { class: 'muted' }, t('daily.streakReset')) : '',
       grid,
       st.canClaim
-        ? h('button', { class: 'btn primary', 'data-action': 'claim', onclick: () => { claimDaily(this.save, today); this.persist(); sound.coin(); m.remove(); this.showTitle(); } }, t('daily.claim'))
+        ? h('button', { class: 'btn primary', 'data-action': 'claim', onclick: () => { claimDaily(this.save, today); this.checkAchievements(); this.persist(); sound.coin(); m.remove(); this.showTitle(); } }, t('daily.claim'))
         : h('div', { class: 'muted' }, t('daily.claimed')),
       h('button', { class: 'btn small', onclick: () => m.remove() }, t('menu.close')),
     );
@@ -458,10 +466,35 @@ export class App {
   // ------------------------------------------------------------------ gameplay
 
   private play(index: number): void {
-    sound.unlock();
     this.levelIndex = index;
-    this.usedHelp = false;
+    this.mode = 'level';
     const level = this.levels[index];
+    this.startLevel(level, index < 3);
+    const tutorial = index === 0 && this.save.tutorial < TUTORIAL_DONE;
+    if (tutorial) this.startTutorial();
+    else if (index === 0) this.toast('hud.tapHint');
+    // 새 장치를 처음 만나는 레벨에서 한 번 설명
+    if (level.amps?.length && !this.levels.slice(0, index).some((l) => l.amps?.length)) this.toast('device.amp');
+    else if (level.tunnels?.length && !this.levels.slice(0, index).some((l) => l.tunnels?.length)) this.toast('device.tunnel');
+    else if (index === WORLDS[1].first) this.toast('device.world2');
+  }
+
+  /** 일일 도전: 오늘 날짜로 정해진 레벨 */
+  private playChallenge(): void {
+    this.mode = 'challenge';
+    this.startLevel(challengeLevel(localDateString(new Date())), false);
+  }
+
+  /** 같은 판 다시 시작 (일시정지 '처음부터', 실패 '다시 시도') */
+  private restart(): void {
+    if (this.mode === 'challenge') this.playChallenge();
+    else this.play(this.levelIndex);
+  }
+
+  private startLevel(level: LevelData, hint: boolean): void {
+    sound.unlock();
+    this.usedHelp = false;
+    this.tutorial = null;
     this.save.stats.plays++;
     this.persist();
     const hud = this.buildHud(level);
@@ -470,24 +503,62 @@ export class App {
     this.scene.startLevel(
       level,
       {
-        onWin: (e, r) => this.onWin(e, r),
+        onWin: (e, r) => (this.mode === 'challenge' ? this.onChallengeWin(e, r) : this.onWin(e, r)),
         onJudge: (tap) => this.onJudge(tap),
         onLose: (e) => this.onLose(e),
         onChange: (e) => this.updateBoosters(e),
         onToast: (k) => this.toast(k),
+        onGameEvent: (ev) => {
+          if (ev.type === 'launch' || ev.type === 'shot') this.tutorialEvent({ type: ev.type });
+        },
       },
       {
-        hint: index < 3,
+        hint,
         colorGlyphs: this.save.settings.glyphs,
         audioOffsetMs: this.save.settings.audioOffsetMs,
         reduceMotion: this.save.settings.reduceMotion,
       },
     );
-    if (index === 0) this.toast('hud.tapHint');
-    // 새 장치를 처음 만나는 레벨에서 한 번 설명
-    if (level.amps?.length && !this.levels.slice(0, index).some((l) => l.amps?.length)) this.toast('device.amp');
-    else if (level.tunnels?.length && !this.levels.slice(0, index).some((l) => l.tunnels?.length)) this.toast('device.tunnel');
-    else if (index === WORLDS[1].first) this.toast('device.world2');
+  }
+
+  // ---- 튜토리얼 (1레벨 첫 플레이, 3단계)
+
+  private startTutorial(): void {
+    this.tutorial = new Tutorial(this.save.tutorial);
+    const coach = h(
+      'div',
+      { class: 'coach', 'data-tutorial': '', role: 'status', 'aria-live': 'polite' },
+      h('div', { class: 'coach-step', 'data-tutorial-step': '' }, ''),
+      h('div', { class: 'coach-text', 'data-tutorial-text': '' }, ''),
+      h('button', { class: 'btn small', 'data-action': 'tutorial-skip', onclick: () => this.tutorialEvent({ type: 'skip' }) }, t('tutorial.skip')),
+    );
+    this.hud?.append(coach);
+    this.renderTutorial();
+  }
+
+  private renderTutorial(): void {
+    const tut = this.tutorial;
+    const el = this.hud?.querySelector<HTMLElement>('[data-tutorial]');
+    if (!tut || !el) return;
+    if (tut.done) {
+      el.remove();
+      return;
+    }
+    el.dataset.step = tut.step!;
+    el.querySelector('[data-tutorial-step]')!.textContent = t('tutorial.progress', { n: tut.progress + 1, total: TUTORIAL_DONE });
+    el.querySelector('[data-tutorial-text]')!.textContent = t(`tutorial.${tut.step!}` as StringKey);
+  }
+
+  private tutorialEvent(ev: TutorialEvent): void {
+    const tut = this.tutorial;
+    if (!tut || !tut.on(ev)) return;
+    this.save.tutorial = tut.progress;
+    this.persist();
+    this.renderTutorial();
+    if (tut.done) {
+      this.tutorial = null;
+      if (ev.type !== 'skip') this.toast('tutorial.done');
+    }
   }
 
   private buildHud(level: LevelData): HTMLDivElement {
@@ -515,6 +586,7 @@ export class App {
   }
 
   private onJudge(tap: JudgedTap): void {
+    this.tutorialEvent({ type: 'judge', judgement: tap.judgement });
     const el = this.hud?.querySelector<HTMLElement>('[data-combo]');
     if (el) el.textContent = tap.combo >= 2 ? t('hud.combo', { n: tap.combo }) : '';
   }
@@ -606,7 +678,7 @@ export class App {
       h('h3', { 'data-pause': '' }, t('pause.title')),
       h('div', { class: 'col' },
         h('button', { class: 'btn primary', 'data-action': 'resume', onclick: () => { m.remove(); this.scene.pauses.remove('menu'); } }, t('pause.resume')),
-        h('button', { class: 'btn', onclick: () => { m.remove(); this.play(this.levelIndex); } }, t('pause.restart')),
+        h('button', { class: 'btn', onclick: () => { m.remove(); this.restart(); } }, t('pause.restart')),
         h('button', { class: 'btn', onclick: () => { m.remove(); this.showTitle(); } }, t('pause.quit')),
       ),
     );
@@ -635,6 +707,7 @@ export class App {
     const res = applyClear(this.save, this.levelIndex, this.levels.length, perfect, stars);
     this.save.stats.perfectHits += rhythm.counts.perfect;
     this.save.stats.bestCombo = Math.max(this.save.stats.bestCombo, rhythm.maxCombo);
+    this.checkAchievements();
     this.persist();
     this.refreshStars();
     const isLast = this.levelIndex === this.levels.length - 1;
@@ -660,6 +733,68 @@ export class App {
         h('button', { class: 'btn', 'data-action': 'replay', onclick: () => { m.remove(); this.afterWin(this.levelIndex, () => this.play(this.levelIndex)); } }, t('win.replay')),
         h('button', { class: 'btn primary', 'data-action': 'next', onclick: goNext }, isLast ? t('menu.gallery') : t('win.next')),
       ),
+    );
+  }
+
+  private onChallengeWin(e: GameEngine, rhythm: RhythmTracker): void {
+    const date = localDateString(new Date());
+    const res = applyChallengeClear(this.save, date);
+    this.save.stats.wins++;
+    this.save.stats.perfectHits += rhythm.counts.perfect;
+    this.save.stats.bestCombo = Math.max(this.save.stats.bestCombo, rhythm.maxCombo);
+    this.checkAchievements();
+    this.persist();
+    this.refreshStars();
+    const stars = rateClear(rhythm.accuracy, e.stats.continues);
+    const m = this.modal(
+      h('h3', { 'data-result': 'won', 'data-challenge': '' }, t('challenge.cleared')),
+      artCanvas(e.level.grid, 10),
+      h('div', {}, this.levelName(e.level)),
+      h('div', { class: 'rating', 'data-rating': String(stars) }, starsText(stars)),
+      h('div', { class: 'muted' }, t('win.accuracy', { pct: Math.round(rhythm.accuracy * 100), combo: rhythm.maxCombo })),
+      res.firstToday
+        ? h('div', { class: 'reward' }, t('win.reward', { n: res.reward }), h('div', { style: 'font-size:.7em' }, t('challenge.streak', { n: res.streak })))
+        : h('div', { class: 'muted' }, t('challenge.already')),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', 'data-action': 'replay', onclick: () => { m.remove(); this.playChallenge(); } }, t('win.replay')),
+        h('button', { class: 'btn primary', 'data-action': 'home', onclick: () => { m.remove(); this.showTitle(); } }, t('menu.home')),
+      ),
+    );
+  }
+
+  /** 업적 확인 → 새로 달성하면 토스트 + 보상 */
+  private checkAchievements(): void {
+    const fresh = evaluateAchievements(this.save);
+    if (!fresh.length) return;
+    this.persist();
+    this.refreshStars();
+    fresh.forEach((a, i) => window.setTimeout(() => this.toastText(t('achievement.unlocked', { name: `${a.icon} ${a.name[getLang()]}`, n: a.reward })), i * 1800));
+  }
+
+  private showAchievements(): void {
+    const list = h('div', { class: 'ach-list' });
+    for (const a of ACHIEVEMENTS) {
+      const [cur, goal] = a.progress(this.save);
+      const done = this.save.achievements.includes(a.id) || isAchieved(a, this.save);
+      list.append(
+        h(
+          'div',
+          { class: `ach ${done ? 'done' : ''}`, 'data-achievement': a.id },
+          h('div', { class: 'ach-icon', 'aria-hidden': 'true' }, a.icon),
+          h(
+            'div',
+            { class: 'ach-body' },
+            h('div', { class: 'ach-name' }, a.name[getLang()], done ? ' ✓' : ''),
+            h('div', { class: 'muted' }, a.desc[getLang()]),
+            h('div', { class: 'ach-bar', role: 'progressbar', 'aria-valuenow': cur, 'aria-valuemax': goal }, h('span', { style: `width:${Math.round((cur / goal) * 100)}%` })),
+          ),
+          h('div', { class: 'ach-reward' }, `★ ${a.reward}`),
+        ),
+      );
+    }
+    this.setScreen(
+      'achievements',
+      h('div', { class: 'screen', 'data-screen': 'achievements' }, this.backBar(t('achievements.title')), h('div', { class: 'muted' }, t('achievements.progress', { n: this.save.achievements.length, total: ACHIEVEMENTS.length })), list),
     );
   }
 
@@ -701,7 +836,7 @@ export class App {
         e.canContinue()
           ? h('button', { class: 'btn primary', disabled: this.save.stars < CONTINUE_PRICE_STARS, onclick: () => { if (payContinue(this.save)) { this.persist(); this.refreshStars(); resume(); } } }, t('lose.continueStars', { n: CONTINUE_PRICE_STARS }))
           : '',
-        h('button', { class: 'btn', 'data-action': 'retry', onclick: () => { m.remove(); this.play(this.levelIndex); } }, t('lose.retry')),
+        h('button', { class: 'btn', 'data-action': 'retry', onclick: () => { m.remove(); this.restart(); } }, t('lose.retry')),
         h('button', { class: 'btn small', onclick: () => { m.remove(); this.showTitle(); } }, t('menu.home')),
       ),
     );
