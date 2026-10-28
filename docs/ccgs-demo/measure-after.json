@@ -1,78 +1,68 @@
 {
   "label": "after",
-  "date": "2026-10-28T00:35:21.430Z",
+  "date": "2026-10-28T00:48:57.345Z",
   "url": "local static server",
   "notes": [],
   "load": {
     "coldLoads": 5,
     "runs": [
       {
-        "dcl": 114,
-        "load": 378,
-        "readyWall": 742
+        "dcl": 146,
+        "load": 146,
+        "readyWall": 809
       },
       {
-        "dcl": 367,
-        "load": 368,
-        "readyWall": 1513
+        "dcl": 337,
+        "load": 930,
+        "readyWall": 1680
       },
       {
-        "dcl": 430,
-        "load": 1018,
-        "readyWall": 1673
+        "dcl": 421,
+        "load": 422,
+        "readyWall": 1650
       },
       {
-        "dcl": 293,
-        "load": 294,
-        "readyWall": 1383
+        "dcl": 358,
+        "load": 926,
+        "readyWall": 1524
       },
       {
-        "dcl": 376,
-        "load": 909,
-        "readyWall": 1598
+        "dcl": 380,
+        "load": 963,
+        "readyWall": 1691
       }
     ],
-    "medianLoadEventMs": 378,
-    "medianDclMs": 367,
-    "medianGameReadyWallMs": 1513
+    "medianLoadEventMs": 926,
+    "medianDclMs": 358,
+    "medianGameReadyWallMs": 1650
   },
   "play30s": {
-    "keyPresses": 44,
-    "deaths": 6,
+    "keyPresses": 51,
+    "deaths": 4,
     "deathLog": [
       {
-        "atMs": 3676,
+        "atMs": 3706,
         "score": 2,
         "reason": "달리는 차에 부딪혔습니다!"
       },
       {
-        "atMs": 13003,
-        "score": 9,
+        "atMs": 12972,
+        "score": 10,
         "reason": "강물에 빠져 익사했습니다!"
       },
       {
-        "atMs": 16759,
-        "score": 3,
+        "atMs": 19672,
+        "score": 7,
         "reason": "강물에 빠져 익사했습니다!"
       },
       {
-        "atMs": 19244,
-        "score": 2,
-        "reason": "강물에 빠져 익사했습니다!"
-      },
-      {
-        "atMs": 26300,
-        "score": 8,
-        "reason": "달리는 차에 부딪혔습니다!"
-      },
-      {
-        "atMs": 29011,
-        "score": 2,
+        "atMs": 23921,
+        "score": 4,
         "reason": "강물에 빠져 익사했습니다!"
       }
     ],
-    "maxScore": 9,
-    "geometriesAtEnd": 236
+    "maxScore": 10,
+    "geometriesAtEnd": 314
   },
   "bugs": {
     "staleGameOverModal": {
@@ -89,36 +79,36 @@
       "lostRun": false
     },
     "geometryLeak": {
-      "geometriesBefore": 228,
-      "geometriesAfter20Restarts": 231,
+      "geometriesBefore": 243,
+      "geometriesAfter20Restarts": 256,
       "leaked": false
     }
   },
   "console": [
-    "[warning] [.WebGL-0x9ac00193e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[warning] [.WebGL-0x9ac00193e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[warning] [.WebGL-0x9ac00193e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[warning] [.WebGL-0x9ac00193e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+    "[warning] [.WebGL-0x17fc0016d800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x17fc0016d800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x17fc0016d800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x17fc0016d800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
   ],
   "pageErrors": [],
   "failedRequests": [],
   "bytes": {
-    "local": 116319,
+    "local": 115360,
     "external": 0,
     "three": 603445
   },
   "files": [
     "200 4482 /",
-    "200 11198 /css/style.css",
-    "200 547 /js/config.js",
-    "200 9905 /js/logic.js",
-    "200 2650 /js/constants.js",
+    "200 10850 /css/style.css",
+    "200 397 /js/config.js",
+    "200 9473 /js/logic.js",
     "200 6938 /js/lane.js",
+    "200 2619 /js/constants.js",
+    "200 1784 /js/ads.js",
     "200 18074 /js/models.js",
-    "200 1864 /js/ads.js",
     "200 6814 /js/sound.js",
     "200 128 /js/main.js",
-    "200 38123 /js/game.js",
+    "200 38205 /js/game.js",
     "200 603445 /vendor/three.min.js",
     "200 15596 /fonts/fredoka-one.woff2"
   ],

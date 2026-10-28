@@ -118,3 +118,9 @@ a plain tap on the playfield does nothing on mobile (`tapOnPlayfieldMovesForward
 - No QA plan or test strategy, no test runner, no smoke test.
 - No sprint scope / definition of done, no code-review checklist, no patch-notes format.
 - No written rules for monetization or IP (only an informal banned-word grep in the deploy workflow).
+
+> **Update (00:35–00:49 UTC):** `tools/measure.mjs` was improved after this file was written (5 cold loads instead of 3,
+> walk-back repro ignores random trees, mobile tap counts `move()` calls, mobile overlap check). BEFORE was re-measured
+> on the same `e4a3692` files with the final script; `measure-before.json` now holds that run
+> (load median 1,073 ms, 30 s bot: 47 keys / 5 deaths / best 9, geometries 3,002 → 7,211, mobile: 1 overlap + BEST off-screen,
+> tap does not move). The README uses the final run. The tables above are the first run and are kept as recorded.
