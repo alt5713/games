@@ -18,17 +18,15 @@ test('mock IAP: remove ads + booster pack, then restore', async ({ page }) => {
   expect(save.stars).toBe(350);
   // 진행을 잃은 기기에서 '구매 복원'
   await page.evaluate(() => {
-    const k = 'starroad.beatConveyor.save';
-    const s = JSON.parse(localStorage.getItem(k)!);
-    s.purchases = [];
-    s.ads.removed = false;
-    localStorage.setItem(k, JSON.stringify(s));
+    // 진행 저장만 지운다 (Mock 영수증은 별도 키에 남음 = 스토어 계정)
+    localStorage.removeItem('starroad.beatConveyor.save');
   });
   await page.reload();
   await page.waitForFunction(() => window.__beat?.ready);
   await page.click('[data-action="shop"]');
   await page.click('[data-action="restore"]');
-  await expect(page.getByText('구매 완료')).toBeVisible();
+  // 저장이 지워져 언어가 브라우저 기본값으로 돌아갔으므로 문구 대신 구조로 확인
+  await expect(page.locator('[data-product] .reward')).toBeVisible();
   expect((await page.evaluate(() => window.__beat!.save())).ads.removed).toBe(true);
 });
 

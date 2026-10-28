@@ -17,6 +17,7 @@ export async function seedSave(page: Page, patch: Record<string, unknown>) {
   await page.addInitScript((p) => {
     if (sessionStorage.getItem('__seeded')) return;
     sessionStorage.setItem('__seeded', '1');
+    // v2 평문 형식으로 넣는다 → 앱이 v3(체크섬) 으로 마이그레이션 (마이그레이션 경로도 함께 검사됨)
     const base = {
       version: 2, stars: 50, unlocked: 0, cleared: [], perfect: [],
       boosters: { extraSlot: 1, remix: 1, scout: 1 },

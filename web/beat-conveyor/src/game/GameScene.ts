@@ -6,7 +6,7 @@ import type { LevelData } from '../core/level';
 import { PALETTE } from '../core/palette';
 import { suggestLaunch } from '../core/solver';
 import { sound } from './audio';
-import { computeLayout, laneSlot, pathToScreen, type Layout, type Rect, VIEW_H, VIEW_W } from './layout';
+import { computeLayout, laneSlot, pathToScreen, type Layout, type Rect } from './layout';
 import { buildTextures } from './textures';
 
 export interface SceneHooks {
@@ -154,11 +154,8 @@ export class GameScene extends Phaser.Scene {
     this.engine = null;
   }
 
+  /** 진행 속도 배율 (항상 1. 개발 빌드의 디버그 훅만 바꾼다) */
   private speed = 1;
-
-  setSpeed(mult: number): void {
-    this.speed = Math.max(0.25, Math.min(8, mult));
-  }
 
   setPaused(p: boolean): void {
     this.paused = p;
@@ -427,16 +424,13 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- simulation & effects
 
-  /** 게임 로직+연출 갱신에 쓴 시간 누적 (성능 테스트용) */
-  readonly updateCost = { sum: 0, max: 0, n: 0 };
-
   override update(time: number, delta: number): void {
-    const t0 = performance.now();
-    this.step(time, delta);
-    const d = performance.now() - t0;
-    this.updateCost.sum += d;
-    this.updateCost.max = Math.max(this.updateCost.max, d);
-    this.updateCost.n++;
+    if (import.meta.env.DEV) {
+      // 개발 빌드: 갱신 비용 측정 (디버그 훅/성능 테스트용). 배포 빌드에서는 제거된다.
+      const t0 = performance.now();
+      this.step(time, delta);
+      this.events.emit('dev-cost', performance.now() - t0);
+    } else this.step(time, delta);
   }
 
   private step(_time: number, delta: number): void {
@@ -654,10 +648,5 @@ export class GameScene extends Phaser.Scene {
     }
     const p = laneSlot(this.layout.lanes[s.from.lane], 0);
     return { x: p.x, y: p.y };
-  }
-
-  /** 디버그/스모크 테스트용 캔버스 좌표 → 페이지 좌표 변환 정보 */
-  get viewSize(): { w: number; h: number } {
-    return { w: VIEW_W, h: VIEW_H };
   }
 }

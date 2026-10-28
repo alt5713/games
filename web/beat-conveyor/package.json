@@ -1,21 +1,23 @@
 {
   "name": "starroad-beat-conveyor",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "StarRoad 게임개발센터 - 비트 컨베이어(가칭): 컨베이어 컬러 소트 퍼즐",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/check-bundle.mjs",
+    "build": "vite build && node scripts/check-bundle.mjs && npm run test:dist",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test",
+    "e2e": "npm run build:e2e && playwright test",
     "gen:levels": "tsx scripts/gen-levels.ts",
     "gen:icons": "tsx scripts/make-icons.ts",
-    "check": "npm run lint && npm run test && npm run build && npm run e2e"
+    "check": "npm run lint && npm run test && npm run build && npm run e2e",
+    "build:e2e": "NODE_ENV=development vite build --outDir dist-e2e --emptyOutDir",
+    "test:dist": "vitest run -c vitest.dist.config.ts"
   },
   "dependencies": {
     "phaser": "3.90.0"

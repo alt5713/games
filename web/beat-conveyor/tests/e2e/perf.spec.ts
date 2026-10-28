@@ -1,21 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { autoplay, seedSave } from './helpers';
 
+// 번들 크기는 tests/dist (npm run build) 에서 배포 빌드 기준으로 검사한다.
 test.describe.configure({ mode: 'serial' });
-
-test('static bundle stays under 3MB', async ({ browserName: _b }, info) => {
-  test.skip(info.project.name !== 'desktop', 'once is enough');
-  const root = join(process.cwd(), 'dist');
-  const walk = (d: string): number => readdirSync(d).reduce((s, f) => {
-    const p = join(d, f);
-    return s + (statSync(p).isDirectory() ? walk(p) : statSync(p).size);
-  }, 0);
-  const total = walk(root);
-  info.annotations.push({ type: 'bundle', description: `${(total / 1024).toFixed(0)} KB` });
-  expect(total).toBeLessThan(3 * 1024 * 1024);
-});
 
 test('largest level keeps per-frame CPU cost within the 60fps budget', async ({ page }, info) => {
   await seedSave(page, { unlocked: 39 });

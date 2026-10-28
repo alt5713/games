@@ -3,38 +3,16 @@ import { applyClear, BOOSTER_PRICE_STARS, BOOSTERS, buyBooster, claimDaily, cons
 import type { BoosterKind, GameEngine } from './core/engine';
 import { detectLang, getLang, LANGS, setLang, t, type StringKey } from './core/i18n';
 import type { LevelData } from './core/level';
-import { defaultSave, loadSave, writeSave, type SaveData, type StorageLike } from './core/save';
+import { defaultSave, loadSaveDetailed, writeSave, type SaveData, type StorageLike } from './core/save';
 import levelsJson from './data/levels.json';
 import { sound } from './game/audio';
 import { GameScene } from './game/GameScene';
 import { VIEW_H, VIEW_W } from './game/layout';
 import { createAdProvider, readAdConfig, type AdProvider } from './services/ads';
-import { createPurchaseProvider, grantPurchase, priceLabel, PRODUCTS, type PurchaseProvider } from './services/purchases';
+import { createPurchaseProvider, grantPurchase, priceLabel, PRODUCT_IDS, PRODUCTS, REMOVE_ADS_PRODUCT_IDS, type PurchaseProvider } from './services/purchases';
 import { artCanvas } from './ui/art';
 import { presentMockAd, presentMockPurchase } from './ui/mockOverlays';
 import { clear, h } from './ui/dom';
-
-declare global {
-  interface Window {
-    __beat?: DebugHook;
-  }
-}
-
-export interface DebugHook {
-  ready: boolean;
-  screen: string;
-  status(): { status: string; level: number; remaining: number; slotsUsed: number } | null;
-  /** 솔버 추천 탭 위치 (페이지 좌표) */
-  suggestTap(): { x: number; y: number } | null;
-  fps(): number;
-  /** 최근 프레임들의 평균 CPU 시간(ms): Phaser step 시작~렌더 제출 */
-  frameCost(): { avgMs: number; maxMs: number; frames: number; updateAvgMs: number; updateMaxMs: number };
-  /** 씬의 전체 게임 오브젝트 수 (컨테이너 포함, 누수 점검용) */
-  objectCount(): number;
-  /** 테스트 가속: 컨베이어 진행 속도 배율 */
-  setSpeed(mult: number): void;
-  save(): SaveData;
-}
 
 const BOOSTER_ICON: Record<BoosterKind, string> = { extraSlot: '➕', remix: '🔀', scout: '🎯' };
 const BOOSTER_KEY: Record<BoosterKind, StringKey> = { extraSlot: 'booster.extraSlot', remix: 'booster.remix', scout: 'booster.scout' };
@@ -86,12 +64,11 @@ export class App {
   }
 
   async boot(): Promise<void> {
-    this.save = loadSave(this.storage);
-    // 레벨 수가 바뀌어도 진행이 범위를 벗어나지 않도록
-    const n = this.levels.length;
-    this.save.unlocked = Math.min(this.save.unlocked, n - 1);
-    this.save.cleared = this.save.cleared.filter((i) => i < n);
-    this.save.perfect = this.save.perfect.filter((i) => i < n);
+    // 범위 검사(레벨 수·상품 ID) + 체크섬 검증. 변조가 감지되면 재화만 초기화된다 (save.ts)
+    const loaded = loadSaveDetailed(this.storage, { levelCount: this.levels.length, knownProducts: PRODUCT_IDS, removeAdsProducts: REMOVE_ADS_PRODUCT_IDS });
+    this.save = loaded.data;
+    if (loaded.integrity === 'tampered') console.warn('[save] checksum mismatch: currency reset');
+    if (loaded.integrity !== 'ok' && loaded.integrity !== 'new') this.persist();
     setLang(this.save.settings.lang ?? detectLang(navigator.language));
     document.documentElement.lang = getLang();
     sound.setSfx(this.save.settings.sfx);
@@ -121,11 +98,13 @@ export class App {
         resolve();
       });
     });
-    this.installDebugHook();
-    const q = new URLSearchParams(location.search).get('level');
-    // ?level=N: 개발 빌드에서는 아무 레벨, 배포 빌드에서는 이미 열린 레벨만
-    const qi = Number(q) - 1;
-    if (q && qi >= 0 && qi < this.levels.length && (import.meta.env.DEV || qi <= this.save.unlocked)) this.levelIndex = qi;
+    if (import.meta.env.DEV) {
+      // 개발 빌드 전용: 디버그 훅 + ?level=N. 배포 빌드에서는 이 블록과 모듈이 통째로 제거된다.
+      const { installDevHook } = await import('./debug/devHook');
+      installDevHook({ game: this.game, scene: this.scene, ui: this.ui, screen: () => this.screen, levelNumber: () => this.levelIndex + 1, save: () => this.save });
+      const qi = Number(new URLSearchParams(location.search).get('level')) - 1;
+      if (qi >= 0 && qi < this.levels.length) this.levelIndex = qi;
+    }
     document.addEventListener('visibilitychange', () => {
       sound.setSuspended(document.hidden);
       if (document.hidden && this.screen === 'game' && !this.scene.isBusy()) this.openPause();
@@ -137,53 +116,8 @@ export class App {
     writeSave(this.storage, this.save);
   }
 
-  private installDebugHook(): void {
-    let t0 = 0;
-    let sum = 0;
-    let max = 0;
-    let n = 0;
-    this.game.events.on(Phaser.Core.Events.PRE_STEP, () => (t0 = performance.now()));
-    this.game.events.on(Phaser.Core.Events.POST_RENDER, () => {
-      const d = performance.now() - t0;
-      sum += d;
-      max = Math.max(max, d);
-      n++;
-    });
-    window.__beat = {
-      ready: true,
-      screen: this.screen,
-      status: () => {
-        const e = this.scene.engine;
-        return e ? { status: e.status, level: this.levelIndex + 1, remaining: e.board.remaining, slotsUsed: e.slotsUsed } : null;
-      },
-      suggestTap: () => {
-        if (this.ui.querySelector('.modal-bg')) return null;
-        const p = this.scene.suggestedPoint();
-        if (!p) return null;
-        const r = this.game.canvas.getBoundingClientRect();
-        return { x: r.left + (p.x / VIEW_W) * r.width, y: r.top + (p.y / VIEW_H) * r.height };
-      },
-      fps: () => this.game.loop.actualFps,
-      frameCost: () => {
-        const u = this.scene.updateCost;
-        const r = { avgMs: n ? sum / n : 0, maxMs: max, frames: n, updateAvgMs: u.n ? u.sum / u.n : 0, updateMaxMs: u.max };
-        sum = max = n = 0;
-        u.sum = u.max = u.n = 0;
-        return r;
-      },
-      objectCount: () => {
-        const count = (list: Phaser.GameObjects.GameObject[]): number =>
-          list.reduce((n, o) => n + 1 + (o instanceof Phaser.GameObjects.Container ? count(o.list) : 0), 0);
-        return count(this.scene.children.list);
-      },
-      setSpeed: (m: number) => this.scene.setSpeed(m),
-      save: () => structuredClone(this.save),
-    };
-  }
-
   private setScreen(name: string, el: HTMLElement | null): void {
     this.screen = name;
-    if (window.__beat) window.__beat.screen = name;
     clear(this.ui);
     this.hud = null;
     if (el) this.ui.append(el);
@@ -362,7 +296,7 @@ export class App {
     );
     this.setScreen(
       'settings',
-      h('div', { class: 'screen', 'data-screen': 'settings' }, this.backBar(t('settings.title')), card, h('div', { class: 'footer' }, t('app.disclaimer'), h('br'), `© StarRoad · ${t('app.company')} · v0.1.0`)),
+      h('div', { class: 'screen', 'data-screen': 'settings' }, this.backBar(t('settings.title')), card, h('div', { class: 'footer' }, t('app.disclaimer'), h('br'), `© StarRoad · ${t('app.company')} · v${__APP_VERSION__}`)),
     );
   }
 

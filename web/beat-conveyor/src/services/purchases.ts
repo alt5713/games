@@ -35,6 +35,9 @@ export const PRODUCTS: Product[] = [
   },
 ];
 
+export const PRODUCT_IDS: readonly string[] = PRODUCTS.map((p) => p.id);
+export const REMOVE_ADS_PRODUCT_IDS: readonly string[] = PRODUCTS.filter((p) => p.grant.removeAds).map((p) => p.id);
+
 export function priceLabel(p: Product, lang: Lang): string {
   return lang === 'ko' ? `₩${p.samplePrice.KRW.toLocaleString('ko-KR')}` : `US$${p.samplePrice.USD.toFixed(2)}`;
 }

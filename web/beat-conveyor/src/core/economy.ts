@@ -31,6 +31,7 @@ export function applyClear(save: SaveData, levelIndex: number, levelCount: numbe
   const perfectBonus = perfect && !save.perfect.includes(levelIndex) ? 5 : 0;
   save.stars += base + perfectBonus;
   if (firstClear) save.cleared = [...save.cleared, levelIndex].sort((a, b) => a - b);
+  save.best = { ...save.best, [levelIndex]: Math.max(save.best[levelIndex] ?? 0, 1) };
   if (perfect && !save.perfect.includes(levelIndex)) save.perfect = [...save.perfect, levelIndex].sort((a, b) => a - b);
   save.unlocked = Math.min(levelCount - 1, Math.max(save.unlocked, levelIndex + 1));
   save.stats.wins++;
