@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PALETTE } from '../core/palette';
 
 /** 모든 텍스처를 코드로 생성한다 (외부 이미지 없음). 흰색 바탕 → tint 로 색칠. */
 export function buildTextures(scene: Phaser.Scene): void {
@@ -83,4 +84,18 @@ export function buildTextures(scene: Phaser.Scene): void {
   g.generateTexture('pixel', 8, 8);
 
   g.destroy();
+
+  // 색 기호 (색약 보조): 팔레트 색마다 흰 기호 텍스처. 블록 위에 어둡게 tint 해서 얹는다
+  PALETTE.forEach((p, i) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 40px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(p.glyph, 30, 31);
+    scene.textures.addCanvas(`glyph-${i}`, c);
+  });
 }

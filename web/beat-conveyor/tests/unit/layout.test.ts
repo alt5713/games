@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeLayout, laneSlot, pathToScreen, VIEW_W } from '../../src/game/layout';
+import { computeLayout, laneSlot, MIN_TOUCH, pathToScreen, VIEW_W } from '../../src/game/layout';
 
 describe('layout', () => {
   it('fits boards from 8 to 32 cells inside the view', () => {
@@ -23,5 +23,28 @@ describe('layout', () => {
     const p = pathToScreen(l, -0.5, 0.5, 10, 10);
     expect(p.x).toBe(l.bx - l.ring / 2);
     expect(p.y).toBe(l.by + 0.5 * l.cell);
+  });
+});
+
+describe('touch targets (44 CSS px on a 360px-wide phone = 88 logical)', () => {
+  it('slot hit areas tile the row and are >= MIN_TOUCH for 1..8 slots', () => {
+    for (let n = 1; n <= 8; n++) {
+      const l = computeLayout(16, 16, 3, n);
+      l.slotHits.forEach((h, i) => {
+        expect(h.w, `${n} slots #${i}`).toBeGreaterThanOrEqual(MIN_TOUCH - 1);
+        expect(h.h).toBeGreaterThanOrEqual(MIN_TOUCH);
+        // 보이는 슬롯을 포함
+        expect(h.x).toBeLessThanOrEqual(l.slots[i].x);
+        expect(h.x + h.w).toBeGreaterThanOrEqual(l.slots[i].x + l.slots[i].w);
+      });
+      expect(l.slotHits[0].x).toBe(0);
+      expect(l.slotHits[n - 1].x + l.slotHits[n - 1].w).toBe(VIEW_W);
+    }
+  });
+  it('lanes are at least MIN_TOUCH wide and tall', () => {
+    for (const lanes of [2, 3, 4]) for (const r of computeLayout(16, 16, lanes, 5).lanes) {
+      expect(r.w).toBeGreaterThanOrEqual(MIN_TOUCH);
+      expect(r.h).toBeGreaterThanOrEqual(MIN_TOUCH);
+    }
   });
 });

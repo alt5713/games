@@ -76,6 +76,8 @@ export class GameScene extends Phaser.Scene {
   private blocks: (Phaser.GameObjects.Image | null)[] = [];
   /** 앰프 블록(2타) 덮개 */
   private ampCovers = new Map<number, Phaser.GameObjects.Image>();
+  /** 색 기호 (설정에서 켰을 때 블록 위) */
+  private glyphs = new Map<number, Phaser.GameObjects.Image>();
   private gTunnel!: Phaser.GameObjects.Graphics;
   private views = new Map<number, RobotView>();
   private gStatic!: Phaser.GameObjects.Graphics;
@@ -188,6 +190,7 @@ export class GameScene extends Phaser.Scene {
     this.laneMore = [];
     this.blocks = [];
     this.ampCovers.clear();
+    this.glyphs.clear();
     this.gTunnel.clear();
     this.views.clear();
     this.beams = [];
@@ -325,6 +328,11 @@ export class GameScene extends Phaser.Scene {
         const img = this.add.image(L.bx + x * L.cell + L.cell / 2, L.by + y * L.cell + L.cell / 2, 'block').setScale(scale).setTint(PALETTE[c].hex);
         this.blockLayer.add(img);
         this.blocks[y * width + x] = img;
+        if (this.opts.colorGlyphs && this.textures.exists(`glyph-${c}`)) {
+          const gl = this.add.image(img.x, img.y, `glyph-${c}`).setScale(scale).setTint(0x1b1733).setAlpha(0.75);
+          this.blockLayer.add(gl);
+          this.glyphs.set(y * width + x, gl);
+        }
         if (e.board.hpAt(x, y) > 1) {
           const cover = this.add.image(img.x, img.y, 'amp').setScale(scale);
           this.blockLayer.add(cover);
@@ -464,7 +472,7 @@ export class GameScene extends Phaser.Scene {
     this.gHint.clear();
     const L = this.layout;
     const inside = (r: Rect, pad = 6) => x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
-    const slot = L.slots.findIndex((s) => inside(s));
+    const slot = L.slotHits.findIndex((s) => inside(s, 0));
     if (slot >= 0) {
       if (e.slots[slot]) this.judgeLaunch(this.tryLaunch({ kind: 'slot', slot }), timeStamp, L.slots[slot].x + L.slots[slot].w / 2, L.slots[slot].y);
       return;
@@ -599,6 +607,7 @@ export class GameScene extends Phaser.Scene {
             if (img) this.tweens.add({ targets: img, alpha: 0.55, yoyo: true, duration: 90 });
           } else if (img) {
             img.setVisible(false);
+            this.glyphs.get(ev.y * e.board.width + ev.x)?.setVisible(false);
           }
           const v = this.views.get(ev.robotId);
           if (v) this.beams.push({ x1: v.box.x, y1: v.box.y, x2: bx, y2: by, color: PALETTE[ev.color].hex, life: 1 });
@@ -744,6 +753,16 @@ export class GameScene extends Phaser.Scene {
     if (this.paused) return;
     const L = this.layout;
     const near = phase > 0.88 || phase < 0.12;
+    // 대기 슬롯 로봇도 탭할 수 있으므로 작은 링으로 박자 표시
+    e.slots.forEach((r, i) => {
+      if (!r) return;
+      const sl = L.slots[i];
+      const cx = sl.x + sl.w / 2;
+      const cy = sl.y + sl.h / 2;
+      const rr = Math.min(34, sl.w * 0.42) + 4;
+      g.lineStyle(3, 0xffffff, 0.2 + phase * 0.5);
+      g.strokeCircle(cx, cy, rr + (1 - phase) * rr * 0.6);
+    });
     e.lanes.forEach((lane, li) => {
       if (!lane[0]) return;
       const s = laneSlot(L.lanes[li], 0);

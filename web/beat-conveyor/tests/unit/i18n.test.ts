@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { detectLang, STRINGS, t } from '../../src/core/i18n';
 
@@ -23,5 +25,31 @@ describe('i18n', () => {
     expect(detectLang('ko-KR')).toBe('ko');
     expect(detectLang('en-US')).toBe('en');
     expect(detectLang(undefined)).toBe('ko');
+  });
+});
+
+describe('string table audit', () => {
+  const ROOT = join(__dirname, '../..');
+  const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
+  const code = walk(join(ROOT, 'src')).filter((f) => f.endsWith('.ts') && !f.endsWith('i18n.ts'));
+  const all = code.map((f) => readFileSync(f, 'utf8')).join('\n');
+
+  it('every key in the table is used somewhere (no dead strings)', () => {
+    const dynamicPrefixes = ['tutorial.', 'booster.', 'shop.skin.'];
+    const unused = Object.keys(STRINGS.ko).filter((k) => !all.includes(`'${k}'`) && !dynamicPrefixes.some((p) => k.startsWith(p)));
+    expect(unused).toEqual([]);
+  });
+
+  it('UI code has no hard-coded Korean outside the string table (comments and data excluded)', () => {
+    const ui = code.filter((f) => /src[\\/](app|ui|game)/.test(f));
+    for (const f of ui) {
+      const src = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/'한국어'/g, '');
+      expect(src, f).not.toMatch(/[가-힣]/);
+    }
+  });
+
+  it('settings toggles describe state, not an action', () => {
+    expect(STRINGS.ko['settings.on']).toBe('켜짐');
+    expect(STRINGS.ko['settings.off']).toBe('꺼짐');
   });
 });

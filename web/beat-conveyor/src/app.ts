@@ -103,6 +103,8 @@ export class App {
     // 범위 검사(레벨 수·상품 ID) + 체크섬 검증. 변조가 감지되면 재화만 초기화된다 (save.ts)
     const loaded = loadSaveDetailed(this.storage, { levelCount: this.levels.length, knownProducts: PRODUCT_IDS, removeAdsProducts: REMOVE_ADS_PRODUCT_IDS });
     this.save = loaded.data;
+    // 처음 실행: OS 의 '동작 줄이기' 설정을 따름
+    if (loaded.integrity === 'new' && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) this.save.settings.reduceMotion = true;
     if (loaded.integrity === 'tampered') console.warn('[save] checksum mismatch: currency reset');
     if (loaded.integrity !== 'ok' && loaded.integrity !== 'new') this.persist();
     setLang(this.save.settings.lang ?? detectLang(navigator.language));
@@ -346,11 +348,17 @@ export class App {
 
   private showSettings(): void {
     const toggle = (label: StringKey, get: () => boolean, set: (v: boolean) => void) => {
-      const btn = h('button', { class: 'btn small' }, get() ? t('settings.on') : t('settings.off'));
+      // 상태 표시 버튼: '켜짐/꺼짐' + aria-pressed (스크린 리더가 설정 이름과 상태를 함께 읽음)
+      const btn = h('button', { class: 'btn small', 'aria-label': t(label), 'data-setting': label });
+      const show = () => {
+        btn.textContent = get() ? t('settings.on') : t('settings.off');
+        btn.setAttribute('aria-pressed', String(get()));
+      };
+      show();
       btn.addEventListener('click', () => {
         set(!get());
         this.persist();
-        btn.textContent = get() ? t('settings.on') : t('settings.off');
+        show();
       });
       return h('div', { class: 'setting-row' }, h('span', {}, t(label)), btn);
     };
