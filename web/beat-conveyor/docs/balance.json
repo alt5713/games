@@ -1,0 +1,1443 @@
+{
+ "runs": 60,
+ "rows": [
+  [
+   {
+    "level": 1,
+    "id": "L01",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.6666666666666666,
+    "star3Rate": 0.13333333333333333,
+    "avgStars": 1.8,
+    "avgSeconds": 10.963333333333333
+   },
+   {
+    "level": 1,
+    "id": "L01",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.9666666666666667,
+    "star3Rate": 0.43333333333333335,
+    "avgStars": 2.4,
+    "avgSeconds": 5.789833333333335
+   },
+   {
+    "level": 1,
+    "id": "L01",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.9833333333333333,
+    "avgStars": 2.9833333333333334,
+    "avgSeconds": 4.4199999999999955
+   }
+  ],
+  [
+   {
+    "level": 2,
+    "id": "L02",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.6666666666666666,
+    "star3Rate": 0.1,
+    "avgStars": 1.7666666666666666,
+    "avgSeconds": 17.673333333333346
+   },
+   {
+    "level": 2,
+    "id": "L02",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.45,
+    "avgStars": 2.45,
+    "avgSeconds": 11.31666666666667
+   },
+   {
+    "level": 2,
+    "id": "L02",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 8.007000000000007
+   }
+  ],
+  [
+   {
+    "level": 3,
+    "id": "L03",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.7333333333333333,
+    "star3Rate": 0.05,
+    "avgStars": 1.7833333333333334,
+    "avgSeconds": 22.66000000000001
+   },
+   {
+    "level": 3,
+    "id": "L03",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.38333333333333336,
+    "avgStars": 2.3833333333333333,
+    "avgSeconds": 14.139999999999997
+   },
+   {
+    "level": 3,
+    "id": "L03",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 9.622000000000009
+   }
+  ],
+  [
+   {
+    "level": 4,
+    "id": "L04",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.7166666666666667,
+    "star3Rate": 0.05,
+    "avgStars": 1.7666666666666666,
+    "avgSeconds": 24.31000000000002
+   },
+   {
+    "level": 4,
+    "id": "L04",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.4,
+    "avgStars": 2.4,
+    "avgSeconds": 14.209999999999999
+   },
+   {
+    "level": 4,
+    "id": "L04",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.95,
+    "avgStars": 2.95,
+    "avgSeconds": 10.790750000000001
+   }
+  ],
+  [
+   {
+    "level": 5,
+    "id": "L05",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.7333333333333333,
+    "star3Rate": 0.1,
+    "avgStars": 1.8333333333333333,
+    "avgSeconds": 19.06666666666666
+   },
+   {
+    "level": 5,
+    "id": "L05",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.9833333333333333,
+    "star3Rate": 0.4,
+    "avgStars": 2.3833333333333333,
+    "avgSeconds": 12.623333333333346
+   },
+   {
+    "level": 5,
+    "id": "L05",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 8.766666666666657
+   }
+  ],
+  [
+   {
+    "level": 6,
+    "id": "L06",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.8,
+    "star3Rate": 0.016666666666666666,
+    "avgStars": 1.8166666666666667,
+    "avgSeconds": 26.36333333333335
+   },
+   {
+    "level": 6,
+    "id": "L06",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.23333333333333334,
+    "avgStars": 2.2333333333333334,
+    "avgSeconds": 16.496666666666652
+   },
+   {
+    "level": 6,
+    "id": "L06",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 10.348750000000003
+   }
+  ],
+  [
+   {
+    "level": 7,
+    "id": "L07",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.6666666666666666,
+    "star3Rate": 0.06666666666666667,
+    "avgStars": 1.7333333333333334,
+    "avgSeconds": 22.73333333333334
+   },
+   {
+    "level": 7,
+    "id": "L07",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.95,
+    "star3Rate": 0.36666666666666664,
+    "avgStars": 2.316666666666667,
+    "avgSeconds": 13.585166666666671
+   },
+   {
+    "level": 7,
+    "id": "L07",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 11.421166666666672
+   }
+  ],
+  [
+   {
+    "level": 8,
+    "id": "L08",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.6333333333333333,
+    "star3Rate": 0.03333333333333333,
+    "avgStars": 1.6666666666666667,
+    "avgSeconds": 22
+   },
+   {
+    "level": 8,
+    "id": "L08",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.4166666666666667,
+    "avgStars": 2.4166666666666665,
+    "avgSeconds": 13.953333333333335
+   },
+   {
+    "level": 8,
+    "id": "L08",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 7.913499999999993
+   }
+  ],
+  [
+   {
+    "level": 9,
+    "id": "L09",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.7166666666666667,
+    "star3Rate": 0.06666666666666667,
+    "avgStars": 1.7833333333333334,
+    "avgSeconds": 32.596666666666664
+   },
+   {
+    "level": 9,
+    "id": "L09",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.38333333333333336,
+    "avgStars": 2.3833333333333333,
+    "avgSeconds": 22.00333333333333
+   },
+   {
+    "level": 9,
+    "id": "L09",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 13.04908333333333
+   }
+  ],
+  [
+   {
+    "level": 10,
+    "id": "L10",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.7666666666666667,
+    "star3Rate": 0.08333333333333333,
+    "avgStars": 1.85,
+    "avgSeconds": 22.513333333333332
+   },
+   {
+    "level": 10,
+    "id": "L10",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.3,
+    "avgStars": 2.3,
+    "avgSeconds": 13.626666666666672
+   },
+   {
+    "level": 10,
+    "id": "L10",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.9833333333333333,
+    "avgStars": 2.9833333333333334,
+    "avgSeconds": 10.915416666666674
+   }
+  ],
+  [
+   {
+    "level": 11,
+    "id": "L11",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.8,
+    "star3Rate": 0.05,
+    "avgStars": 1.85,
+    "avgSeconds": 38.903333333333336
+   },
+   {
+    "level": 11,
+    "id": "L11",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.38333333333333336,
+    "avgStars": 2.3833333333333333,
+    "avgSeconds": 23.613333333333326
+   },
+   {
+    "level": 11,
+    "id": "L11",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 14.34308333333332
+   }
+  ],
+  [
+   {
+    "level": 12,
+    "id": "L12",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.6166666666666667,
+    "star3Rate": 0,
+    "avgStars": 1.6166666666666667,
+    "avgSeconds": 34.393333333333345
+   },
+   {
+    "level": 12,
+    "id": "L12",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.3,
+    "avgStars": 2.3,
+    "avgSeconds": 22.563333333333336
+   },
+   {
+    "level": 12,
+    "id": "L12",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 13.155499999999993
+   }
+  ],
+  [
+   {
+    "level": 13,
+    "id": "L13",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.8333333333333334,
+    "star3Rate": 0,
+    "avgStars": 1.8333333333333333,
+    "avgSeconds": 54.890000000000015
+   },
+   {
+    "level": 13,
+    "id": "L13",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.2833333333333333,
+    "avgStars": 2.283333333333333,
+    "avgSeconds": 34.39333333333332
+   },
+   {
+    "level": 13,
+    "id": "L13",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 19.306666666666683
+   }
+  ],
+  [
+   {
+    "level": 14,
+    "id": "L14",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.7833333333333333,
+    "star3Rate": 0.016666666666666666,
+    "avgStars": 1.8,
+    "avgSeconds": 31.12999999999998
+   },
+   {
+    "level": 14,
+    "id": "L14",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.9833333333333333,
+    "star3Rate": 0.31666666666666665,
+    "avgStars": 2.3,
+    "avgSeconds": 19.57666666666667
+   },
+   {
+    "level": 14,
+    "id": "L14",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 14.617166666666657
+   }
+  ],
+  [
+   {
+    "level": 15,
+    "id": "L15",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.6333333333333333,
+    "star3Rate": 0.03333333333333333,
+    "avgStars": 1.6666666666666667,
+    "avgSeconds": 26.326666666666686
+   },
+   {
+    "level": 15,
+    "id": "L15",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.9666666666666667,
+    "star3Rate": 0.3,
+    "avgStars": 2.2666666666666666,
+    "avgSeconds": 16.63666666666665
+   },
+   {
+    "level": 15,
+    "id": "L15",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 9.976499999999987
+   }
+  ],
+  [
+   {
+    "level": 16,
+    "id": "L16",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.9833333333333333,
+    "star2Rate": 0.7966101694915254,
+    "star3Rate": 0,
+    "avgStars": 1.7966101694915255,
+    "avgSeconds": 56.099999999999994
+   },
+   {
+    "level": 16,
+    "id": "L16",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.25,
+    "avgStars": 2.25,
+    "avgSeconds": 35.30333333333333
+   },
+   {
+    "level": 16,
+    "id": "L16",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 20.97283333333332
+   }
+  ],
+  [
+   {
+    "level": 17,
+    "id": "L17",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.85,
+    "star3Rate": 0.016666666666666666,
+    "avgStars": 1.8666666666666667,
+    "avgSeconds": 52.286666666666676
+   },
+   {
+    "level": 17,
+    "id": "L17",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.26666666666666666,
+    "avgStars": 2.2666666666666666,
+    "avgSeconds": 32.82999999999999
+   },
+   {
+    "level": 17,
+    "id": "L17",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 19.10158333333335
+   }
+  ],
+  [
+   {
+    "level": 18,
+    "id": "L18",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.8333333333333334,
+    "star3Rate": 0,
+    "avgStars": 1.8333333333333333,
+    "avgSeconds": 49.75666666666667
+   },
+   {
+    "level": 18,
+    "id": "L18",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.25,
+    "avgStars": 2.25,
+    "avgSeconds": 30.730000000000008
+   },
+   {
+    "level": 18,
+    "id": "L18",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 19.12083333333334
+   }
+  ],
+  [
+   {
+    "level": 19,
+    "id": "L19",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.9333333333333333,
+    "star2Rate": 0.875,
+    "star3Rate": 0,
+    "avgStars": 1.875,
+    "avgSeconds": 61.78333333333334
+   },
+   {
+    "level": 19,
+    "id": "L19",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.9166666666666666,
+    "star2Rate": 1,
+    "star3Rate": 0.23636363636363636,
+    "avgStars": 2.2363636363636363,
+    "avgSeconds": 40.43666666666668
+   },
+   {
+    "level": 19,
+    "id": "L19",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 22.00016666666666
+   }
+  ],
+  [
+   {
+    "level": 20,
+    "id": "L20",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.9666666666666667,
+    "star2Rate": 0.7931034482758621,
+    "star3Rate": 0.017241379310344827,
+    "avgStars": 1.8103448275862069,
+    "avgSeconds": 61.59999999999998
+   },
+   {
+    "level": 20,
+    "id": "L20",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.9,
+    "star2Rate": 1,
+    "star3Rate": 0.2777777777777778,
+    "avgStars": 2.2777777777777777,
+    "avgSeconds": 37.77666666666668
+   },
+   {
+    "level": 20,
+    "id": "L20",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 21.043250000000015
+   }
+  ],
+  [
+   {
+    "level": 21,
+    "id": "L21",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.8333333333333334,
+    "star2Rate": 0.86,
+    "star3Rate": 0,
+    "avgStars": 1.86,
+    "avgSeconds": 66.11
+   },
+   {
+    "level": 21,
+    "id": "L21",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.9666666666666667,
+    "star2Rate": 1,
+    "star3Rate": 0.3448275862068966,
+    "avgStars": 2.3448275862068964,
+    "avgSeconds": 42.67666666666667
+   },
+   {
+    "level": 21,
+    "id": "L21",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 25.031750000000002
+   }
+  ],
+  [
+   {
+    "level": 22,
+    "id": "L22",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.9833333333333333,
+    "star2Rate": 0.7457627118644068,
+    "star3Rate": 0,
+    "avgStars": 1.7457627118644068,
+    "avgSeconds": 55
+   },
+   {
+    "level": 22,
+    "id": "L22",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.4,
+    "avgStars": 2.4,
+    "avgSeconds": 34.019999999999996
+   },
+   {
+    "level": 22,
+    "id": "L22",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 19.13333333333335
+   }
+  ],
+  [
+   {
+    "level": 23,
+    "id": "L23",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.7166666666666667,
+    "star3Rate": 0,
+    "avgStars": 1.7166666666666666,
+    "avgSeconds": 61.526666666666685
+   },
+   {
+    "level": 23,
+    "id": "L23",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.9833333333333333,
+    "star2Rate": 0.9830508474576272,
+    "star3Rate": 0.1864406779661017,
+    "avgStars": 2.169491525423729,
+    "avgSeconds": 39.62
+   },
+   {
+    "level": 23,
+    "id": "L23",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 22.580333333333343
+   }
+  ],
+  [
+   {
+    "level": 24,
+    "id": "L24",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.9,
+    "star2Rate": 0.8518518518518519,
+    "star3Rate": 0,
+    "avgStars": 1.8518518518518519,
+    "avgSeconds": 65.37666666666665
+   },
+   {
+    "level": 24,
+    "id": "L24",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.8833333333333333,
+    "star2Rate": 1,
+    "star3Rate": 0.20754716981132076,
+    "avgStars": 2.207547169811321,
+    "avgSeconds": 41.72
+   },
+   {
+    "level": 24,
+    "id": "L24",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 26.788333333333323
+   }
+  ],
+  [
+   {
+    "level": 25,
+    "id": "L25",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.9333333333333333,
+    "star2Rate": 0.8928571428571429,
+    "star3Rate": 0,
+    "avgStars": 1.8928571428571428,
+    "avgSeconds": 122.5766666666667
+   },
+   {
+    "level": 25,
+    "id": "L25",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.9166666666666666,
+    "star2Rate": 1,
+    "star3Rate": 0.07272727272727272,
+    "avgStars": 2.0727272727272728,
+    "avgSeconds": 76.79
+   },
+   {
+    "level": 25,
+    "id": "L25",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 0.8666666666666667,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 42.77
+   }
+  ],
+  [
+   {
+    "level": 26,
+    "id": "L26",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.85,
+    "star3Rate": 0.03333333333333333,
+    "avgStars": 1.8833333333333333,
+    "avgSeconds": 40.84666666666663
+   },
+   {
+    "level": 26,
+    "id": "L26",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.9833333333333333,
+    "star3Rate": 0.3333333333333333,
+    "avgStars": 2.316666666666667,
+    "avgSeconds": 26.203333333333326
+   },
+   {
+    "level": 26,
+    "id": "L26",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 15.364166666666677
+   }
+  ],
+  [
+   {
+    "level": 27,
+    "id": "L27",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.9666666666666667,
+    "star2Rate": 0.8275862068965517,
+    "star3Rate": 0,
+    "avgStars": 1.8275862068965518,
+    "avgSeconds": 88.03666666666666
+   },
+   {
+    "level": 27,
+    "id": "L27",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.25,
+    "avgStars": 2.25,
+    "avgSeconds": 56.093333333333334
+   },
+   {
+    "level": 27,
+    "id": "L27",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 35.669666666666664
+   }
+  ],
+  [
+   {
+    "level": 28,
+    "id": "L28",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.8833333333333333,
+    "star3Rate": 0,
+    "avgStars": 1.8833333333333333,
+    "avgSeconds": 97.27666666666673
+   },
+   {
+    "level": 28,
+    "id": "L28",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.15,
+    "avgStars": 2.15,
+    "avgSeconds": 62.206666666666635
+   },
+   {
+    "level": 28,
+    "id": "L28",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 35.786666666666676
+   }
+  ],
+  [
+   {
+    "level": 29,
+    "id": "L29",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.7833333333333333,
+    "star2Rate": 0.851063829787234,
+    "star3Rate": 0,
+    "avgStars": 1.851063829787234,
+    "avgSeconds": 82.20666666666668
+   },
+   {
+    "level": 29,
+    "id": "L29",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.8833333333333333,
+    "star2Rate": 1,
+    "star3Rate": 0.2830188679245283,
+    "avgStars": 2.2830188679245285,
+    "avgSeconds": 52.126666666666644
+   },
+   {
+    "level": 29,
+    "id": "L29",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 0.8833333333333333,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 32.56516666666668
+   }
+  ],
+  [
+   {
+    "level": 30,
+    "id": "L30",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.7833333333333333,
+    "star3Rate": 0,
+    "avgStars": 1.7833333333333334,
+    "avgSeconds": 103.54666666666671
+   },
+   {
+    "level": 30,
+    "id": "L30",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.16666666666666666,
+    "avgStars": 2.1666666666666665,
+    "avgSeconds": 66.01
+   },
+   {
+    "level": 30,
+    "id": "L30",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 37.87416666666665
+   }
+  ],
+  [
+   {
+    "level": 31,
+    "id": "L31",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.9166666666666666,
+    "star2Rate": 0.8727272727272727,
+    "star3Rate": 0,
+    "avgStars": 1.8727272727272728,
+    "avgSeconds": 89.13666666666667
+   },
+   {
+    "level": 31,
+    "id": "L31",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.9,
+    "star2Rate": 1,
+    "star3Rate": 0.16666666666666666,
+    "avgStars": 2.1666666666666665,
+    "avgSeconds": 55.160000000000004
+   },
+   {
+    "level": 31,
+    "id": "L31",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 33.228666666666655
+   }
+  ],
+  [
+   {
+    "level": 32,
+    "id": "L32",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.9166666666666666,
+    "star3Rate": 0,
+    "avgStars": 1.9166666666666667,
+    "avgSeconds": 99.44
+   },
+   {
+    "level": 32,
+    "id": "L32",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.21666666666666667,
+    "avgStars": 2.216666666666667,
+    "avgSeconds": 63.18666666666666
+   },
+   {
+    "level": 32,
+    "id": "L32",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 36
+   }
+  ],
+  [
+   {
+    "level": 33,
+    "id": "L33",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.85,
+    "star2Rate": 0.8823529411764706,
+    "star3Rate": 0,
+    "avgStars": 1.8823529411764706,
+    "avgSeconds": 142.15666666666667
+   },
+   {
+    "level": 33,
+    "id": "L33",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.95,
+    "star2Rate": 1,
+    "star3Rate": 0.17543859649122806,
+    "avgStars": 2.175438596491228,
+    "avgSeconds": 89.80999999999996
+   },
+   {
+    "level": 33,
+    "id": "L33",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 0.6166666666666667,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 49.15733333333333
+   }
+  ],
+  [
+   {
+    "level": 34,
+    "id": "L34",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.8833333333333333,
+    "star3Rate": 0,
+    "avgStars": 1.8833333333333333,
+    "avgSeconds": 164.26666666666662
+   },
+   {
+    "level": 34,
+    "id": "L34",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.9666666666666667,
+    "star2Rate": 1,
+    "star3Rate": 0.06896551724137931,
+    "avgStars": 2.0689655172413794,
+    "avgSeconds": 104.97666666666666
+   },
+   {
+    "level": 34,
+    "id": "L34",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 0.9833333333333333,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 59.984166666666695
+   }
+  ],
+  [
+   {
+    "level": 35,
+    "id": "L35",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.9166666666666666,
+    "star2Rate": 0.8,
+    "star3Rate": 0,
+    "avgStars": 1.8,
+    "avgSeconds": 96.28666666666669
+   },
+   {
+    "level": 35,
+    "id": "L35",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.9166666666666666,
+    "star2Rate": 1,
+    "star3Rate": 0.2727272727272727,
+    "avgStars": 2.272727272727273,
+    "avgSeconds": 60.76
+   },
+   {
+    "level": 35,
+    "id": "L35",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 0.9833333333333333,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 38.357666666666674
+   }
+  ],
+  [
+   {
+    "level": 36,
+    "id": "L36",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.8666666666666667,
+    "star3Rate": 0,
+    "avgStars": 1.8666666666666667,
+    "avgSeconds": 153.34000000000006
+   },
+   {
+    "level": 36,
+    "id": "L36",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.15,
+    "avgStars": 2.15,
+    "avgSeconds": 97.25333333333332
+   },
+   {
+    "level": 36,
+    "id": "L36",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 55.47999999999999
+   }
+  ],
+  [
+   {
+    "level": 37,
+    "id": "L37",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.8833333333333333,
+    "star2Rate": 0.8113207547169812,
+    "star3Rate": 0,
+    "avgStars": 1.8113207547169812,
+    "avgSeconds": 94.1233333333333
+   },
+   {
+    "level": 37,
+    "id": "L37",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.9666666666666667,
+    "star2Rate": 1,
+    "star3Rate": 0.1896551724137931,
+    "avgStars": 2.189655172413793,
+    "avgSeconds": 59.52333333333336
+   },
+   {
+    "level": 37,
+    "id": "L37",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 34.117
+   }
+  ],
+  [
+   {
+    "level": 38,
+    "id": "L38",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 0.8666666666666667,
+    "star3Rate": 0,
+    "avgStars": 1.8666666666666667,
+    "avgSeconds": 169.14333333333332
+   },
+   {
+    "level": 38,
+    "id": "L38",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.9833333333333333,
+    "star2Rate": 1,
+    "star3Rate": 0.11864406779661017,
+    "avgStars": 2.1186440677966103,
+    "avgSeconds": 106.14333333333336
+   },
+   {
+    "level": 38,
+    "id": "L38",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 0.9666666666666667,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 60.39999999999999
+   }
+  ],
+  [
+   {
+    "level": 39,
+    "id": "L39",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.95,
+    "star2Rate": 0.7719298245614035,
+    "star3Rate": 0,
+    "avgStars": 1.7719298245614035,
+    "avgSeconds": 99.07333333333332
+   },
+   {
+    "level": 39,
+    "id": "L39",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 0.18333333333333332,
+    "avgStars": 2.183333333333333,
+    "avgSeconds": 63.95666666666666
+   },
+   {
+    "level": 39,
+    "id": "L39",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 1,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 39.86716666666666
+   }
+  ],
+  [
+   {
+    "level": 40,
+    "id": "L40",
+    "bot": "novice",
+    "runs": 60,
+    "clearRate": 0.8,
+    "star2Rate": 0.8958333333333334,
+    "star3Rate": 0,
+    "avgStars": 1.8958333333333333,
+    "avgSeconds": 139.33333333333331
+   },
+   {
+    "level": 40,
+    "id": "L40",
+    "bot": "casual",
+    "runs": 60,
+    "clearRate": 0.7166666666666667,
+    "star2Rate": 1,
+    "star3Rate": 0.09302325581395349,
+    "avgStars": 2.0930232558139537,
+    "avgSeconds": 85.72666666666667
+   },
+   {
+    "level": 40,
+    "id": "L40",
+    "bot": "skilled",
+    "runs": 60,
+    "clearRate": 0.75,
+    "star2Rate": 1,
+    "star3Rate": 1,
+    "avgStars": 3,
+    "avgSeconds": 61.250000000000014
+   }
+  ]
+ ],
+ "curves": {
+  "novice": [
+   2,
+   4,
+   6,
+   8,
+   9.366666666666667,
+   11,
+   12,
+   13.033333333333333,
+   14.933333333333334,
+   15.8
+  ],
+  "casual": [
+   3,
+   5,
+   8,
+   10,
+   12,
+   14,
+   15.666666666666666,
+   17,
+   18,
+   19.8
+  ],
+  "skilled": [
+   3,
+   6.5,
+   9.966666666666667,
+   12,
+   15,
+   17,
+   19,
+   21,
+   23,
+   24
+  ]
+ }
+}

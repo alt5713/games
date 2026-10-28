@@ -10,6 +10,8 @@ export interface LevelPlanEntry {
   art: string;
   ops: ArtOp[];
   suffix?: LocalizedText;
+  /** 밸런스 미세 조정 (봇 시뮬 결과로 정함, README '밸런스') */
+  tune?: { noise?: number; chunk?: [number, number] };
 }
 
 const P16: ArtOp = { op: 'pad', w: 16, h: 16 };
@@ -47,25 +49,24 @@ export const LEVEL_PLAN: LevelPlanEntry[] = [
   { art: 'crown', ops: [P16, { op: 'background', pattern: 'rings', colors: ['0', '8'] }], suffix: STAGE },
   { art: 'mascot', ops: [{ op: 'mirror' }, P16, { op: 'background', pattern: 'diagonal', colors: ['5', '4'] }], suffix: ENCORE },
   { art: 'wand', ops: [{ op: 'recolor', map: { '5': '8', '4': '2' } }, P16, { op: 'background', pattern: 'stripes', colors: ['6', '7'] }], suffix: NEON },
-  // 25-32 테두리 + 레인 4
-  { art: 'cassette', ops: [P18, { op: 'background', pattern: 'checker', colors: ['7', '6'] }, { op: 'frame', colors: ['2', '1'] }], suffix: STAGE },
-  { art: 'trophy', ops: [P18, { op: 'background', pattern: 'rings', colors: ['6', '7'] }, { op: 'frame', colors: ['0', '8'] }], suffix: STAGE },
-  { art: 'drum', ops: [{ op: 'mirror' }, P18, { op: 'background', pattern: 'diagonal', colors: ['5', '6'] }, { op: 'frame', colors: ['2', '9'] }], suffix: ENCORE },
-  { art: 'vinyl', ops: [P18, { op: 'background', pattern: 'stripes', colors: ['8', '7'] }, { op: 'frame', colors: ['2', '1'] }], suffix: NEON },
-  { art: 'speaker', ops: [{ op: 'recolor', map: { 'b': '7', '6': '0', '5': '8' } }, P18, { op: 'background', pattern: 'checker', colors: ['5', '6'] }, { op: 'frame', colors: ['2', '3'] }], suffix: NEON },
-  { art: 'ticket', ops: [P18, { op: 'background', pattern: 'rings', colors: ['6', '5'] }, { op: 'frame', colors: ['7', '2'] }], suffix: STAGE },
-  { art: 'piano', ops: [P18, { op: 'background', pattern: 'diagonal', colors: ['0', '8'] }, { op: 'frame', colors: ['2', '1'] }], suffix: ENCORE },
-  { art: 'moon', ops: [{ op: 'mirror' }, P18, { op: 'background', pattern: 'rings', colors: ['6', '7'] }, { op: 'frame', colors: ['9', '5'] }], suffix: ENCORE },
-  // 33-39 2배 확대
+  // 25-39 (밸런스 조정 Phase 4) 테두리 레벨(어려움)과 2배 확대 레벨(쉬움)을 번갈아 배치해 난이도 급등/급락을 완화
+  { art: 'cassette', ops: [P18, { op: 'background', pattern: 'checker', colors: ['7', '6'] }, { op: 'frame', colors: ['2', '1'] }], suffix: STAGE , tune: { noise: 0.05, chunk: [6, 10] } },
   { art: 'note', ops: [P16, { op: 'scale2' }], suffix: BIG },
+  { art: 'trophy', ops: [P18, { op: 'background', pattern: 'rings', colors: ['6', '7'] }, { op: 'frame', colors: ['0', '8'] }], suffix: STAGE },
   { art: 'heart', ops: [P16, { op: 'scale2' }], suffix: BIG },
+  { art: 'drum', ops: [{ op: 'mirror' }, P18, { op: 'background', pattern: 'diagonal', colors: ['5', '6'] }, { op: 'frame', colors: ['2', '9'] }], suffix: ENCORE , tune: { noise: 0.05 } },
   { art: 'mascot', ops: [P16, { op: 'scale2' }], suffix: BIG },
+  { art: 'vinyl', ops: [P18, { op: 'background', pattern: 'stripes', colors: ['8', '7'] }, { op: 'frame', colors: ['2', '1'] }], suffix: NEON },
   { art: 'star', ops: [P16, { op: 'scale2' }], suffix: BIG },
+  { art: 'speaker', ops: [{ op: 'recolor', map: { 'b': '7', '6': '0', '5': '8' } }, P18, { op: 'background', pattern: 'checker', colors: ['5', '6'] }, { op: 'frame', colors: ['2', '3'] }], suffix: NEON , tune: { noise: 0.15, chunk: [5, 9] } },
   { art: 'headphones', ops: [{ op: 'pad', w: 16, h: 12 }, { op: 'background', pattern: 'stripes', colors: ['7', '6'] }, { op: 'scale2' }], suffix: BIG },
+  { art: 'ticket', ops: [P18, { op: 'background', pattern: 'rings', colors: ['6', '5'] }, { op: 'frame', colors: ['7', '2'] }], suffix: STAGE },
   { art: 'crown', ops: [{ op: 'pad', w: 16, h: 12 }, { op: 'background', pattern: 'checker', colors: ['6', '7'] }, { op: 'scale2' }], suffix: BIG },
+  { art: 'piano', ops: [P18, { op: 'background', pattern: 'diagonal', colors: ['0', '8'] }, { op: 'frame', colors: ['2', '1'] }], suffix: ENCORE },
   { art: 'drum', ops: [{ op: 'pad', w: 16, h: 12 }, { op: 'background', pattern: 'rings', colors: ['7', '6'] }, { op: 'scale2' }], suffix: BIG },
+  { art: 'moon', ops: [{ op: 'mirror' }, P18, { op: 'background', pattern: 'rings', colors: ['6', '7'] }, { op: 'frame', colors: ['9', '5'] }], suffix: ENCORE },
   // 40 피날레
-  { art: 'starstage', ops: [] },
+  { art: 'starstage', ops: [] , tune: { noise: 0.15 } },
 ];
 
 /** 레벨 번호(0-based)에 따른 난이도 파라미터 */

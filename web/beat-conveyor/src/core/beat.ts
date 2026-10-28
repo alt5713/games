@@ -15,7 +15,7 @@ export const WINDOWS = { perfect: 55, great: 105, good: 160 } as const;
 export const ACCURACY_WEIGHT: Record<Judgement, number> = { perfect: 1, great: 0.75, good: 0.4, miss: 0 };
 
 /** 등급 기준: ★2 / ★3 에 필요한 정확도 (★3 은 이어하기 없이) */
-export const RATING_THRESHOLDS = { two: 0.45, three: 0.72 } as const;
+export const RATING_THRESHOLDS = { two: 0.55, three: 0.8 } as const;
 
 export interface BeatGrid {
   bpm: number;

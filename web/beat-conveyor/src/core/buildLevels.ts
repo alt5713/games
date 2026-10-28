@@ -22,6 +22,7 @@ export function buildAllLevels(): LevelData[] {
       slots: 5,
       seed: i + 1,
       ...c,
+      ...entry.tune,
     });
   });
 }
