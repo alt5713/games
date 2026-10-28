@@ -14,6 +14,7 @@ import { giveItems } from "./inventory";
 import { giveTrophy } from "./progress";
 import { load, saveCodex } from "./store";
 import { t } from "./text";
+import { backToMain, pick, sound } from "./ui";
 
 const shardName = (id: ShardId): RawMessage => ({ translate: `item.starroad.shard_${id}.name` });
 const shardIcon = (id: ShardId): string => `textures/items/shard_${id}`;
@@ -53,10 +54,10 @@ export function maybeFindShard(player: Player, use: UseSummary): void {
   const { codex, firstFind } = recordFind(load(player).codex, id);
   if (firstFind) {
     player.sendMessage({ rawtext: [t("starroad.codex.new_find"), { text: " " }, shardName(id)] });
-    player.playSound("note.pling");
+    sound(player, "note.pling");
   } else {
     player.sendMessage({ rawtext: [t("starroad.codex.found"), { text: " " }, shardName(id)] });
-    player.playSound("random.orb");
+    sound(player, "random.orb");
   }
   if (shouldCelebrate(codex)) {
     player.onScreenDisplay.setTitle(t("starroad.codex.complete_title"), {
@@ -65,7 +66,7 @@ export function maybeFindShard(player: Player, use: UseSummary): void {
       stayDuration: 60,
       fadeOutDuration: 20,
     });
-    player.playSound("random.levelup");
+    sound(player, "random.levelup");
     saveCodex(player, { ...codex, celebrated: true });
     giveTrophy(player);
   } else {
@@ -82,10 +83,11 @@ export async function openCodex(player: Player): Promise<void> {
     if (e.discovered)
       form.button({ rawtext: [shardName(e.id), { text: ` x${e.count}` }] }, shardIcon(e.id));
     else form.button(t("starroad.codex.locked"));
-  const res = await form.show(player);
-  if (res.canceled || res.selection === undefined) return;
-  const entry = list[res.selection];
-  if (entry) await openCodexDetail(player, entry);
+  form.button(t("starroad.menu.back"));
+  const choice = await pick(player, form);
+  if (choice === undefined) return;
+  const entry = list[choice];
+  return entry ? openCodexDetail(player, entry) : backToMain(player);
 }
 
 async function openCodexDetail(player: Player, e: CodexEntry): Promise<void> {
@@ -101,10 +103,12 @@ async function openCodexDetail(player: Player, e: CodexEntry): Promise<void> {
         ],
       }
     : { rawtext: [t("starroad.codex.locked_body"), { text: "\n\n" }, hint] };
-  const res = await new ActionFormData()
-    .title(e.discovered ? shardName(e.id) : t("starroad.codex.locked"))
-    .body(body)
-    .button(t("starroad.codex.back"))
-    .show(player);
-  if (!res.canceled) await openCodex(player);
+  const choice = await pick(
+    player,
+    new ActionFormData()
+      .title(e.discovered ? shardName(e.id) : t("starroad.codex.locked"))
+      .body(body)
+      .button(t("starroad.menu.back")),
+  );
+  if (choice !== undefined) await openCodex(player);
 }

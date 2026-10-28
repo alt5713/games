@@ -9,6 +9,7 @@ import { useEffects } from "./game/fx";
 import { openMainMenu, registerMenuEntry } from "./game/menu";
 import { afterUse, openGoals, showGuide, startGuideWatcher } from "./game/progress";
 import { openSettings } from "./game/settings-menu";
+import { sound } from "./game/ui";
 import { registerDebugCommands } from "./game/debug";
 import { backpackSink, forget, load } from "./game/store";
 import { vacuumSteps, type VacuumReport } from "./game/vacuum";
@@ -72,7 +73,7 @@ function useVacuum(player: Player): void {
     afterUse(player, found.absorbed);
     if (report.full) {
       player.onScreenDisplay.setActionBar({ translate: "starroad.vacuum.full" });
-      player.playSound("note.bass");
+      sound(player, "note.bass");
     } else if (report.items + report.blocks > 0) {
       player.onScreenDisplay.setActionBar({
         translate: "starroad.vacuum.collected",

@@ -14,7 +14,8 @@ import {
 import { countItem, giveItems, inventoryFree, maxStackOf, takeItem } from "./inventory";
 import { effectiveCapacity, load, saveBackpack, saveUpgrades } from "./store";
 import { checkGoals } from "./progress";
-import { t } from "./text";
+import { join, t } from "./text";
+import { backToMain, pick, setMainMenu, sound } from "./ui";
 
 /** Extra menu pages registered by later features (e.g. the codex). */
 export interface MenuEntry {
@@ -31,24 +32,25 @@ export async function openMainMenu(player: Player): Promise<void> {
   const { backpack, upgrades } = load(player);
   const form = new ActionFormData()
     .title(t("starroad.menu.title"))
-    .body({
-      rawtext: [
+    .body(
+      join(
         t("starroad.menu.stored", total(backpack), effectiveCapacity(player)),
-        { text: "\n" },
+        "\n",
         t("starroad.menu.kinds", backpack.size, MAX_KINDS),
-        { text: "\n" },
+        "\n",
         t("starroad.menu.range", radiusFor(upgrades.range)),
-      ],
-    })
+      ),
+    )
     .button(t("starroad.menu.withdraw"), "textures/items/star_backpack")
     .button(t("starroad.menu.upgrade"), "textures/items/star_vacuum");
   for (const e of extraEntries) form.button(e.label, e.icon);
-  const res = await form.show(player);
-  if (res.canceled || res.selection === undefined || !player.isValid) return;
-  if (res.selection === 0) return openWithdraw(player);
-  if (res.selection === 1) return openUpgrades(player);
-  await extraEntries[res.selection - 2]?.open(player);
+  const choice = await pick(player, form);
+  if (choice === undefined) return;
+  if (choice === 0) return openWithdraw(player);
+  if (choice === 1) return openUpgrades(player);
+  await extraEntries[choice - 2]?.open(player);
 }
+setMainMenu(openMainMenu);
 
 async function openWithdraw(player: Player): Promise<void> {
   const list = entries(load(player).backpack);
@@ -60,10 +62,11 @@ async function openWithdraw(player: Player): Promise<void> {
     .title(t("starroad.withdraw.title"))
     .body(t("starroad.withdraw.body"));
   for (const [id, n] of list) form.button(`${prettyItemName(id)} x${n}`);
-  const res = await form.show(player);
-  if (res.canceled || res.selection === undefined || !player.isValid) return;
-  const picked = list[res.selection];
-  if (picked) await openWithdrawAmount(player, picked[0]);
+  form.button(t("starroad.menu.back"));
+  const choice = await pick(player, form);
+  if (choice === undefined) return;
+  const picked = list[choice];
+  return picked ? openWithdrawAmount(player, picked[0]) : backToMain(player);
 }
 
 async function openWithdrawAmount(player: Player, typeId: string): Promise<void> {
@@ -74,9 +77,12 @@ async function openWithdrawAmount(player: Player, typeId: string): Promise<void>
     .body(t("starroad.withdraw.amount_body", have));
   for (const n of options)
     form.button(n === have ? t("starroad.withdraw.all", n) : t("starroad.withdraw.some", n));
-  const res = await form.show(player);
-  if (res.canceled || res.selection === undefined || !player.isValid) return;
-  withdraw(player, typeId, options[res.selection] ?? 0);
+  form.button(t("starroad.menu.back"));
+  const choice = await pick(player, form);
+  if (choice === undefined) return;
+  const want = options[choice];
+  if (want === undefined) return openWithdraw(player);
+  if (withdraw(player, typeId, want) > 0) return openWithdraw(player);
 }
 
 /**
@@ -99,7 +105,7 @@ export function withdraw(player: Player, typeId: string, want: number): number {
   if (removed === 0) return 0;
   saveBackpack(player, backpack);
   giveItems(player, typeId, removed);
-  player.playSound("random.pop");
+  sound(player, "random.pop");
   player.sendMessage(t("starroad.withdraw.done", removed, prettyItemName(typeId)));
   return removed;
 }
@@ -117,31 +123,36 @@ async function openUpgrades(player: Player): Promise<void> {
   const form = new ActionFormData()
     .title(t("starroad.upgrade.title"))
     .body(t("starroad.upgrade.body"))
-    .button({
-      rawtext: [
+    .button(
+      join(
         t("starroad.upgrade.range", upgrades.range, radiusFor(upgrades.range)),
-        { text: "\n" },
+        "\n",
         costText(upgrades.range),
-      ],
-    })
-    .button({
-      rawtext: [
+      ),
+      "textures/items/star_vacuum",
+    )
+    .button(
+      join(
         t("starroad.upgrade.capacity", upgrades.capacity, capacityFor(upgrades.capacity)),
-        { text: "\n" },
+        "\n",
         costText(upgrades.capacity),
-      ],
-    });
-  const res = await form.show(player);
-  if (res.canceled || res.selection === undefined || !player.isValid) return;
-  buyUpgrade(player, res.selection === 0 ? "range" : "capacity");
+      ),
+      "textures/items/star_backpack",
+    )
+    .button(t("starroad.menu.back"));
+  const choice = await pick(player, form);
+  if (choice === undefined) return;
+  if (choice > 1) return backToMain(player);
+  if (buyUpgrade(player, choice === 0 ? "range" : "capacity")) return openUpgrades(player);
 }
 
-export function buyUpgrade(player: Player, kind: UpgradeKind): void {
+/** Returns true when the upgrade was bought. */
+export function buyUpgrade(player: Player, kind: UpgradeKind): boolean {
   const upgrades = load(player).upgrades;
   const cost = upgradeCost(upgrades[kind]);
   if (!cost) {
     player.sendMessage(t("starroad.upgrade.maxed"));
-    return;
+    return false;
   }
   const have: ShardCounts = {};
   for (const id of SHARD_IDS) have[id] = countItem(player, shardItemId(id));
@@ -150,8 +161,8 @@ export function buyUpgrade(player: Player, kind: UpgradeKind): void {
     player.sendMessage({
       rawtext: [t("starroad.upgrade.not_enough"), { text: " " }, costText(upgrades[kind])],
     });
-    player.playSound("note.bass");
-    return;
+    sound(player, "note.bass");
+    return false;
   }
   // Take the shards, verified by recounting; if anything comes up short,
   // give back what was taken and charge nothing.
@@ -167,15 +178,16 @@ export function buyUpgrade(player: Player, kind: UpgradeKind): void {
   if (short) {
     for (const [id, got] of taken) if (got > 0) giveItems(player, shardItemId(id), got);
     player.sendMessage(t("starroad.upgrade.not_enough"));
-    return;
+    return false;
   }
   const next = applyUpgrade(upgrades, kind);
   saveUpgrades(player, next);
   checkGoals(player);
-  player.playSound("random.levelup");
+  sound(player, "random.levelup");
   player.sendMessage(
     kind === "range"
       ? t("starroad.upgrade.range_done", next.range, radiusFor(next.range))
       : t("starroad.upgrade.capacity_done", next.capacity, capacityFor(next.capacity)),
   );
+  return true;
 }

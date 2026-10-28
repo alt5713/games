@@ -6,28 +6,47 @@ import { MAX_EXCLUDE, exclude, include, nextMode, type Settings } from "../core/
 import { BLOCK_ALLOWLIST } from "../core/vacuum";
 import { load, saveSettings } from "./store";
 import { join, t } from "./text";
+import { backToMain, pick } from "./ui";
 
 /** Most "add" choices listed at once (keeps the list short on small screens). */
 const MAX_CHOICES = 30;
 
+const onOff = (on: boolean) => t(on ? "starroad.on" : "starroad.off");
+
 export async function openSettings(player: Player): Promise<void> {
   const s = load(player).settings;
-  const res = await new ActionFormData()
-    .title(t("starroad.settings.title"))
-    .body(t("starroad.settings.body"))
-    .button(join(t("starroad.settings.mode"), " ", t(`starroad.mode.${s.mode}`)))
-    .button(t("starroad.settings.filter", s.exclude.length, MAX_EXCLUDE))
-    .show(player);
-  if (res.canceled || res.selection === undefined || !player.isValid) return;
-  if (res.selection === 0) {
-    const mode = nextMode(load(player).settings.mode);
-    saveSettings(player, { ...load(player).settings, mode });
-    player.onScreenDisplay.setActionBar(
-      join(t("starroad.mode.changed"), " ", t(`starroad.mode.${mode}`)),
-    );
-    return openSettings(player);
+  const choice = await pick(
+    player,
+    new ActionFormData()
+      .title(t("starroad.settings.title"))
+      .body(t("starroad.settings.body"))
+      .button(join(t("starroad.settings.mode"), " ", t(`starroad.mode.${s.mode}`)))
+      .button(t("starroad.settings.filter", s.exclude.length, MAX_EXCLUDE))
+      .button(join(t("starroad.settings.fx"), " ", onOff(s.fx)))
+      .button(join(t("starroad.settings.sound"), " ", onOff(s.sound)))
+      .button(t("starroad.menu.back")),
+  );
+  if (choice === undefined) return;
+  switch (choice) {
+    case 0: {
+      const mode = nextMode(load(player).settings.mode);
+      update(player, (s) => ({ ...s, mode }));
+      player.onScreenDisplay.setActionBar(
+        join(t("starroad.mode.changed"), " ", t(`starroad.mode.${mode}`)),
+      );
+      return openSettings(player);
+    }
+    case 1:
+      return openFilter(player);
+    case 2:
+      update(player, (s) => ({ ...s, fx: !s.fx }));
+      return openSettings(player);
+    case 3:
+      update(player, (s) => ({ ...s, sound: !s.sound }));
+      return openSettings(player);
+    default:
+      return backToMain(player);
   }
-  return openFilter(player);
 }
 
 export async function openFilter(player: Player): Promise<void> {
@@ -40,12 +59,12 @@ export async function openFilter(player: Player): Promise<void> {
     .button(t("starroad.filter.add_blocks"));
   for (const id of list) form.button(t("starroad.filter.remove_entry", prettyItemName(id)));
   form.button(t("starroad.menu.back"));
-  const res = await form.show(player);
-  if (res.canceled || res.selection === undefined || !player.isValid) return;
+  const choice = await pick(player, form);
+  if (choice === undefined) return;
   const sources = [inventoryIds, backpackIds, blockIds];
-  const source = sources[res.selection];
+  const source = sources[choice];
   if (source) return pickToExclude(player, source(player));
-  const removed = list[res.selection - sources.length];
+  const removed = list[choice - sources.length];
   if (removed === undefined) return openSettings(player); // "Back"
   update(player, (s) => include(s, removed));
   player.sendMessage(t("starroad.filter.removed", prettyItemName(removed)));
@@ -68,9 +87,9 @@ async function pickToExclude(player: Player, candidates: string[]): Promise<void
     .body(t("starroad.filter.pick_body"));
   for (const id of ids) form.button(prettyItemName(id));
   form.button(t("starroad.menu.back"));
-  const res = await form.show(player);
-  if (res.canceled || res.selection === undefined || !player.isValid) return;
-  const picked = ids[res.selection];
+  const choice = await pick(player, form);
+  if (choice === undefined) return;
+  const picked = ids[choice];
   if (picked !== undefined) {
     update(player, (s) => exclude(s, picked));
     player.sendMessage(t("starroad.filter.added", prettyItemName(picked)));

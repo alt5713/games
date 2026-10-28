@@ -298,6 +298,8 @@ export const system = {
   },
   runInterval: (fn: () => void, every = 1) => timers.push({ fn, at: state.tick + every, every }),
   runTimeout: (fn: () => void, delay = 1) => timers.push({ fn, at: state.tick + delay }),
+  waitTicks: (n: number) =>
+    new Promise<void>((resolve) => timers.push({ fn: resolve, at: state.tick + Math.max(1, n) })),
   run: (fn: () => void) => timers.push({ fn, at: state.tick + 1 }),
   afterEvents: systemEvents,
 };

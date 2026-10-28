@@ -14,6 +14,7 @@ import { discoveredCount } from "../core/shards";
 import { giveItems } from "./inventory";
 import { load, saveProgress } from "./store";
 import { join, t } from "./text";
+import { backToMain, pick, sound } from "./ui";
 
 const GUIDE_PAGES = 3;
 const guideOpen = new Set<string>();
@@ -82,7 +83,7 @@ export function checkGoals(player: Player): GoalId[] {
   for (const id of reached)
     player.sendMessage(join(t("starroad.goal.reached"), " ", t(`starroad.goal.${id}.name`)));
   if (allGoalsDone(next)) player.sendMessage(t("starroad.reward.trail"));
-  player.playSound("random.levelup", { pitch: 1.4, volume: 0.6 });
+  sound(player, "random.levelup", { pitch: 1.4, volume: 0.6 });
   return reached;
 }
 
@@ -124,16 +125,19 @@ export async function openGoals(player: Player): Promise<void> {
       : t("starroad.goals.progress", Math.min(cur, target), target);
     form.button(join(t(`starroad.goal.${id}.name`), "\n", status));
   }
-  const res = await form.show(player);
-  if (res.canceled || res.selection === undefined || !player.isValid) return;
-  const id = GOAL_IDS[res.selection];
-  if (!id) return;
-  const back = await new ActionFormData()
-    .title(t(`starroad.goal.${id}.name`))
-    .body(t(`starroad.goal.${id}.desc`))
-    .button(t("starroad.menu.back"))
-    .show(player);
-  if (!back.canceled && player.isValid) await openGoals(player);
+  form.button(t("starroad.menu.back"));
+  const choice = await pick(player, form);
+  if (choice === undefined) return;
+  const id = GOAL_IDS[choice];
+  if (!id) return backToMain(player);
+  const back = await pick(
+    player,
+    new ActionFormData()
+      .title(t(`starroad.goal.${id}.name`))
+      .body(t(`starroad.goal.${id}.desc`))
+      .button(t("starroad.menu.back")),
+  );
+  if (back !== undefined) await openGoals(player);
 }
 
 /** Runs the first-hold watcher once a second. */
