@@ -33,12 +33,16 @@ const SQRT3 = Math.sqrt(3);
 const BOARD_W = SQRT3 * 9;
 const BOARD_H = 14;
 
-export function computeLayout(width: number, height: number): Layout {
+/**
+ * @param safeTop / safeBottom  device safe-area insets (notch, home indicator) in CSS px;
+ *   the HUD moves below the notch and the tray stays above the home indicator.
+ */
+export function computeLayout(width: number, height: number, safeTop = 0, safeBottom = 0): Layout {
   const colW = Math.min(width, Math.max(320, height * 0.64));
   const column = { x: (width - colW) / 2, y: 0, w: colW, h: height };
-  const hudHeight = Math.round(Math.min(96, Math.max(64, height * 0.1)));
+  const hudHeight = Math.round(Math.min(96, Math.max(64, height * 0.1))) + safeTop;
   const trayH = Math.round(Math.min(220, Math.max(130, height * 0.22)));
-  const tray = { x: column.x, y: height - trayH, w: colW, h: trayH };
+  const tray = { x: column.x, y: height - safeBottom - trayH, w: colW, h: trayH };
   const availH = tray.y - hudHeight;
   const cell = Math.min((colW * 0.94) / BOARD_W, (availH * 0.94) / BOARD_H);
   const boardCx = column.x + colW / 2;

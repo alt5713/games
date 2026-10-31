@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/check-bundle.mjs && node scripts/check-dist.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/check-bundle.mjs && node scripts/check-dist.mjs && node scripts/check-pwa.mjs",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && node scripts/check-content.mjs",

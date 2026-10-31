@@ -124,7 +124,7 @@ export class GameView {
     this.canvas.height = Math.round(h * this.dpr);
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
-    this.layout = computeLayout(w, h);
+    this.layout = computeLayout(w, h, ...safeAreaInsets());
     this.bgCache = null;
   }
 
@@ -624,6 +624,13 @@ export class GameView {
       drawGem(this.ctx, piece.color, x - cen.x + p.x, y - cen.y + p.y, size, this.opts.glyphs, this.dpr, alpha);
     }
   }
+}
+
+/** Safe-area insets (top, bottom) from CSS env() via custom properties on :root. */
+function safeAreaInsets(): [number, number] {
+  const cs = getComputedStyle(document.documentElement);
+  const px = (name: string) => Math.max(0, parseFloat(cs.getPropertyValue(name)) || 0);
+  return [px('--sat'), px('--sab')];
 }
 
 /** Union of all cells a piece could cover anywhere on the board. */

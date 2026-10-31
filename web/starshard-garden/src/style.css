@@ -11,6 +11,8 @@
   --pink-deep: #ff8fb4;
   --pink-ink: #4a1430;
   --bg: #0d0b2b;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
   --font: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
 }
 * { box-sizing: border-box; }
@@ -82,7 +84,7 @@ html, body {
 .codex .cell.off .g { opacity: 0.25; }
 .setting { display: flex; align-items: center; justify-content: space-between; padding: 10px 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); text-align: left; gap: 10px; }
 .setting:last-of-type { border-bottom: 0; }
-.toggle { min-width: 72px; min-height: 40px; border-radius: 12px; border: 1px solid var(--panel-edge); background: rgba(255, 255, 255, 0.08); color: var(--ink); font: 700 14px var(--font); cursor: pointer; }
+.toggle { min-width: 72px; min-height: 44px; border-radius: 12px; border: 1px solid var(--panel-edge); background: rgba(255, 255, 255, 0.08); color: var(--ink); font: 700 14px var(--font); cursor: pointer; }
 .toggle[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 .title-logo { font-size: 13px; letter-spacing: 3px; color: var(--accent); }
 .streak { font-size: 14px; color: var(--accent); margin: 6px 0; }
