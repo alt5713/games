@@ -27,6 +27,7 @@ local Juice = require(Config.Juice)
 local Ships = require(Config.Ships)
 local Upgrades = require(Config.Upgrades)
 local ButtonState = require(Game.Ui.ButtonState)
+local StateDigest = require(Game.Ui.StateDigest)
 local Strings = require(Game.Locale.Strings)
 local Text = require(Game.Locale.Text)
 
@@ -41,7 +42,8 @@ local confirmKey: string? = nil
 local confirmAt = 0
 local pressedAt: { [string]: number } = {} -- 버튼 키 → 마지막으로 누른 시각(쿨다운 표시)
 local buttonsByKey: { [string]: TextButton } = {} -- 지금 창에 그려진 상태 버튼(온보딩 화살표용)
-local redraw: () -> ()
+local redraw: (force: boolean?) -> ()
+local lastDigest: string? = nil -- 마지막으로 그린 내용 요약(같으면 다시 그리지 않음, Ui/StateDigest)
 
 -- 줄 높이는 버튼(56) + 위아래 여백(8 × 2) 이상
 local ROW_MIN = Layout.BUTTON + 16
@@ -97,8 +99,10 @@ local function stateButton(parent: Instance, key: string, state: ButtonState.Vie
 		end
 		pressedAt[key] = os.clock()
 		onPress()
-		redraw()
-		task.delay(Juice.BUTTON_COOLDOWN + 0.05, redraw)
+		redraw(true)
+		task.delay(Juice.BUTTON_COOLDOWN + 0.05, function()
+			redraw(true)
+		end)
 	end)
 	buttonsByKey[key] = button
 	-- 막힌 버튼도 눌리게 둔다(왜 안 되는지 소리·글자로 알려 주기). AutoButtonColor 는 가능할 때만
@@ -461,11 +465,19 @@ local TITLES: { [string]: string } = {
 	welcome = "welcome.title",
 }
 
-redraw = function()
+redraw = function(force: boolean?)
 	local state = Store.state
 	if current == nil or state == nil then
 		return
 	end
+	-- 성능: 창 내용에 영향 없는 값만 바뀌었으면(흡입 중 탱크 숫자 등) 줄을 새로 만들지 않는다
+	local extra: { [string]: any } =
+		{ menu = current, language = Strings.language(), board = Store.leaderboard }
+	local digest = StateDigest.of(state, extra)
+	if not force and digest == lastDigest then
+		return
+	end
+	lastDigest = digest
 	local keepScroll = body.CanvasPosition
 	table.clear(buttonsByKey)
 	Make.clear(body)
@@ -483,7 +495,7 @@ function Menus.open(name: string)
 	title.Text = Strings.get(TITLES[name])
 	window.Visible = true
 	body.CanvasPosition = Vector2.zero
-	redraw()
+	redraw(true)
 	if name == "starmap" then
 		local state = Store.state
 		if state and not state.tutorial.done and state.tutorial.stepId == "starmap" then
@@ -568,7 +580,7 @@ function Menus.mount(screen: ScreenGui)
 	Locale.onChanged(function()
 		if current then
 			title.Text = Strings.get(TITLES[current :: string])
-			redraw()
+			redraw(true)
 		end
 	end)
 	body = Make.new("ScrollingFrame", {

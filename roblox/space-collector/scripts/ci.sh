@@ -62,6 +62,9 @@ lune run tests/check_compile.luau
 echo "== 문자열 키 검사 (코드가 쓰는 키 = 한국어·영어 표)"
 lune run tests/check_strings.luau
 
+echo "== 원격 등록 검사 (서버 연결 = Remotes.ToServer = 레이트 리밋·검증 규칙)"
+lune run tests/check_remotes.luau
+
 echo "== Lune + TestEZ (unit tests)"
 lune run tests/run_tests.luau
 
