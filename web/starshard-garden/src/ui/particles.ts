@@ -1,5 +1,6 @@
 /** Lightweight particle system for blooms: flowers, starlight sparks and rings. */
 import { drawFlower, drawStar } from './draw';
+import { FX } from './theme';
 
 type Kind = 'flower' | 'spark' | 'ring';
 
@@ -43,7 +44,7 @@ export class Particles {
     for (let i = 0; i < 3; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = size * (0.02 + Math.random() * 0.03);
-      this.push({ kind: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - size * 0.02, t0: now + delay, life: 700 + Math.random() * 500, size: size * (0.18 + Math.random() * 0.15), color: '#fff6c8', rot: 0, spin: 0 });
+      this.push({ kind: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - size * 0.02, t0: now + delay, life: 700 + Math.random() * 500, size: size * (0.18 + Math.random() * 0.15), color: FX.spark, rot: 0, spin: 0 });
     }
   }
 
@@ -58,7 +59,7 @@ export class Particles {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * spread;
-      this.push({ kind: 'spark', x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, vx: (Math.random() - 0.5) * 0.6, vy: -0.4 - Math.random() * 0.9, t0: now + Math.random() * 300, life: 900 + Math.random() * 700, size: 3 + Math.random() * 5, color: Math.random() < 0.5 ? '#fff6c8' : '#ffd1e3', rot: 0, spin: 0 });
+      this.push({ kind: 'spark', x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, vx: (Math.random() - 0.5) * 0.6, vy: -0.4 - Math.random() * 0.9, t0: now + Math.random() * 300, life: 900 + Math.random() * 700, size: 3 + Math.random() * 5, color: Math.random() < 0.5 ? FX.spark : FX.sparkAlt, rot: 0, spin: 0 });
     }
   }
 

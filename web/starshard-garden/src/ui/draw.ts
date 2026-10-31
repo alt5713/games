@@ -1,5 +1,5 @@
 /** Canvas drawing primitives: hex paths, gem tiles (cached sprites), colour-blind glyphs, flowers. */
-import { GEM, GEM_DARK } from './theme';
+import { FX, GEM, GEM_DARK, GEM_LIGHT, GLYPH_INK } from './theme';
 
 const SQRT3 = Math.sqrt(3);
 
@@ -76,8 +76,8 @@ export function gemSprite(color: number, r: number, glyph: boolean, dpr: number)
   const rr = r * 0.94;
   hexPath(ctx, cx, cy, rr);
   const g = ctx.createLinearGradient(cx - rr, cy - rr, cx + rr, cy + rr);
-  g.addColorStop(0, '#ffffff');
-  g.addColorStop(0.25, base);
+  g.addColorStop(0, GEM_LIGHT[color]);
+  g.addColorStop(0.3, base);
   g.addColorStop(1, dark);
   ctx.fillStyle = g;
   ctx.fill();
@@ -90,14 +90,12 @@ export function gemSprite(color: number, r: number, glyph: boolean, dpr: number)
   ctx.lineWidth = Math.max(1, r * 0.08);
   ctx.strokeStyle = 'rgba(255,255,255,0.75)';
   ctx.stroke();
-  // sparkle
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.beginPath();
-  ctx.arc(cx - rr * 0.38, cy - rr * 0.42, Math.max(1, r * 0.09), 0, Math.PI * 2);
-  ctx.fill();
+  // star-shard sparkle (a tiny four-point star, the game's motif)
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  drawStar(ctx, cx - rr * 0.36, cy - rr * 0.4, Math.max(1.4, r * 0.2));
   if (glyph) {
     glyphPath(ctx, color, cx, cy + rr * 0.04, rr * 0.3);
-    ctx.fillStyle = 'rgba(40,24,70,0.55)';
+    ctx.fillStyle = GLYPH_INK;
     ctx.fill('evenodd');
   }
   spriteCache.set(key, cv);
@@ -125,7 +123,7 @@ export function drawFlower(ctx: CanvasRenderingContext2D, x: number, y: number, 
     ctx.ellipse(0, -r * 0.55, r * 0.32, r * 0.55, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = '#fff6c2';
+  ctx.fillStyle = FX.flowerCenter;
   ctx.beginPath();
   ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
   ctx.fill();

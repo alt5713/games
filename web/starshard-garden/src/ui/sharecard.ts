@@ -2,7 +2,8 @@
 import { t } from '../core/i18n';
 import { drawFlower, drawGem, hexPath } from './draw';
 import { drawMomo } from './momo';
-import { GEM } from './theme';
+import { GEM, MOMO, PALETTE } from './theme';
+import { rgba } from './color';
 
 export interface CardData {
   score: number;
@@ -27,14 +28,14 @@ export function renderCard(d: CardData): HTMLCanvasElement {
   cv.height = CARD_H;
   const ctx = cv.getContext('2d')!;
   const g = ctx.createLinearGradient(0, 0, 0, CARD_H);
-  g.addColorStop(0, '#0d0b2b');
-  g.addColorStop(1, '#3a2a78');
+  g.addColorStop(0, PALETTE.night900);
+  g.addColorStop(1, PALETTE.night600);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
   // stars (deterministic so cards look the same)
   let seed = d.score * 9301 + 49297;
   const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  ctx.fillStyle = '#fffbe6';
+  ctx.fillStyle = PALETTE.starlight;
   for (let i = 0; i < 90; i++) {
     ctx.globalAlpha = 0.3 + rnd() * 0.7;
     ctx.beginPath();
@@ -58,23 +59,23 @@ export function renderCard(d: CardData): HTMLCanvasElement {
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#ffd98a';
+  ctx.fillStyle = PALETTE.gold;
   ctx.font = '700 26px system-ui, sans-serif';
   ctx.fillText(`StarRoad · ${t('title')}`, CARD_W / 2, 80);
-  ctx.fillStyle = '#e8e2ff';
+  ctx.fillStyle = MOMO.zzz;
   ctx.font = '600 24px system-ui, sans-serif';
   ctx.fillText(`${d.modeLabel}  ${d.dateLabel}`, CARD_W / 2, 122);
-  ctx.fillStyle = '#ffe3a3';
+  ctx.fillStyle = PALETTE.glowGold;
   ctx.font = '900 150px system-ui, sans-serif';
   ctx.fillText(String(d.score), CARD_W / 2, 300);
-  ctx.fillStyle = '#e8e2ff';
+  ctx.fillStyle = MOMO.zzz;
   ctx.font = '700 28px system-ui, sans-serif';
   ctx.fillText(d.newBest ? `★ ${t('newBest')}` : `${t('resultBest')} ${d.best}`, CARD_W / 2, 350);
   ctx.font = '600 26px system-ui, sans-serif';
   ctx.fillText(`${t('resultLines')} ${d.lines}   ·   ${t('resultCross')} ${d.cross}`, CARD_W / 2, 420);
   const names = d.codex.slice(0, 6).map(([id, n]) => `${d.codexName(id)} ×${n}`);
   ctx.font = '600 24px system-ui, sans-serif';
-  ctx.fillStyle = '#ffd1e3';
+  ctx.fillStyle = PALETTE.blush;
   if (names.length) {
     ctx.fillText(`${t('resultConst')}`, CARD_W / 2, 480);
     for (let i = 0; i < names.length; i += 2) ctx.fillText(names.slice(i, i + 2).join('   '), CARD_W / 2, 520 + (i / 2) * 36);
@@ -83,15 +84,15 @@ export function renderCard(d: CardData): HTMLCanvasElement {
   }
   drawMomo(ctx, 140, 830, 150, d.newBest ? 'wow' : 'happy', 0);
   if (d.supporter) {
-    ctx.fillStyle = '#ffd98a';
+    ctx.fillStyle = PALETTE.gold;
     ctx.beginPath();
     ctx.roundRect(CARD_W - 230, 820, 190, 48, 24);
     ctx.fill();
-    ctx.fillStyle = '#3b2a10';
+    ctx.fillStyle = PALETTE.goldInk;
     ctx.font = '800 24px system-ui, sans-serif';
     ctx.fillText(`♥ ${t('supporterBadge')}`, CARD_W - 135, 853);
   }
-  ctx.fillStyle = 'rgba(232,226,255,0.7)';
+  ctx.fillStyle = rgba(PALETTE.inkDim, 0.75);
   ctx.font = '500 20px system-ui, sans-serif';
   ctx.fillText('StarRoad', CARD_W / 2, CARD_H - 30);
   return cv;

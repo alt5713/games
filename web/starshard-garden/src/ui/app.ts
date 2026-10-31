@@ -11,7 +11,7 @@ import { btn, h } from './dom';
 import { GameView } from './gameview';
 import { cellCenter } from './layout';
 import { renderCard, shareCard } from './sharecard';
-import { GEM } from './theme';
+import { FX, GEM, cssVars, themeSwatch } from './theme';
 import { Momo } from './momo';
 import { Particles } from './particles';
 import { Sfx } from '../audio/sfx';
@@ -86,6 +86,8 @@ export class App {
     this.particles.reduced = this.reducedMotion;
     this.momo.reducedMotion = this.reducedMotion;
     document.documentElement.lang = this.save.settings.lang ?? detectLang(navigator.language);
+    const root = document.documentElement;
+    for (const [k, v] of Object.entries(cssVars(this.view.opts.theme))) root.style.setProperty(k, v);
   }
 
   today(): string {
@@ -166,15 +168,15 @@ export class App {
     const b = res.bloom;
     this.reactTo(res, cx, cy);
     if (b.points > 0) {
-      v.floatText(`+${res.scoreGained}`, cx, cy - l.cell, '#fff3b0', 26);
+      v.floatText(`+${res.scoreGained}`, cx, cy - l.cell, FX.scoreText, 26);
       const labels: string[] = [];
       if (b.lines.length) labels.push(b.directions >= 2 ? t('cross', { n: b.crossMultiplier }) : t('bloom'));
       if (b.constellations.length) labels.push(t('constellation'));
       if (b.comboMultiplier > 1) labels.push(t('combo', { n: b.comboMultiplier }));
-      labels.forEach((s, k) => v.floatText(s, l.boardCx, l.boardCy - l.cell * 5.2 + k * 32, '#ffd1e3', 24, 120 + k * 140));
+      labels.forEach((s, k) => v.floatText(s, l.boardCx, l.boardCy - l.cell * 5.2 + k * 32, FX.labelText, 24, 120 + k * 140));
       this.announce(`${labels.join(' ')} +${res.scoreGained}`);
     } else {
-      v.floatText(`+${res.scoreGained}`, cx, cy - l.cell * 0.6, '#ffffff', 18);
+      v.floatText(`+${res.scoreGained}`, cx, cy - l.cell * 0.6, FX.smallScoreText, 18);
     }
   }
 
@@ -185,7 +187,7 @@ export class App {
     const b = res.bloom;
     res.bloom.cleared.forEach((i, k) => {
       const p = cellCenter(l, i);
-      this.particles.bloomAt(p.x, p.y, l.cell * 1.05, GEM[res.clearedColors[k]] ?? '#fff', now, (k % 9) * 25);
+      this.particles.bloomAt(p.x, p.y, l.cell * 1.05, GEM[res.clearedColors[k]] || FX.spark, now, (k % 9) * 25);
     });
     if (b.comboMultiplier > 1) {
       this.sfx.combo();
@@ -193,7 +195,7 @@ export class App {
       this.momo.react('wow', t('momoCombo'), now);
     } else if (b.directions >= 2) {
       this.sfx.cross(b.directions);
-      this.particles.ring(cx, cy, l.cell * 2, '#fff3b0', now);
+      this.particles.ring(cx, cy, l.cell * 2, FX.scoreText, now);
       this.particles.shower(cx, cy, l.cell * 3, now, 24);
       this.momo.react('wow', t('momoCross'), now);
     } else if (b.constellations.length) {
@@ -290,7 +292,7 @@ export class App {
     const now = performance.now();
     cleared.forEach((i, k) => {
       const p = cellCenter(l, i);
-      this.particles.bloomAt(p.x, p.y, l.cell, '#fff3b0', now, k * 20);
+      this.particles.bloomAt(p.x, p.y, l.cell, FX.rescue, now, k * 20);
     });
     this.momo.react('happy', t('continued'), now);
     this.announce(t('continued'));
@@ -495,7 +497,7 @@ export class App {
       const product = CATALOG.find((p) => p.id === `theme_${th}`);
       const inUse = (this.previewTheme ?? this.save.theme) === th;
       return h('div', { class: 'setting' },
-        h('div', null, h('span', { style: `display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;background:linear-gradient(${THEME_SWATCH[th]})` }), t(THEME_NAME[th])),
+        h('div', null, h('span', { style: `display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;background:linear-gradient(${themeSwatch(th)})` }), t(THEME_NAME[th])),
         h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end' },
           inUse
             ? h('span', { class: 'chip' }, this.previewTheme === th ? t('themeTrying') : t('themeInUse'))
@@ -589,7 +591,6 @@ export class App {
 const GLYPH_CHAR = ['', '●', '▲', '◆', '✦', '◎'];
 
 const THEME_NAME: Record<ThemeKey, 'themeNight' | 'themeDawn' | 'themeAurora'> = { night: 'themeNight', dawn: 'themeDawn', aurora: 'themeAurora' };
-const THEME_SWATCH: Record<ThemeKey, string> = { night: '#0d0b2b, #2a1f5c', dawn: '#2b1b45, #c4708a', aurora: '#06202a, #1f4f5a' };
 
 function stat(label: string, value: number | string): HTMLElement {
   return h('div', { class: 'stat' }, h('b', null, value), h('span', null, label));

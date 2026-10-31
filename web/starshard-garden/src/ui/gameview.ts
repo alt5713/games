@@ -9,7 +9,8 @@ import type { GameState } from '../core/game';
 import { drawGem, drawStar, hexPath } from './draw';
 import { pieceCentroid, slotAt, snapAnchor, type Snap } from './drag';
 import { cellCenter, computeLayout, dragLift, slotCenter, type Layout } from './layout';
-import { THEMES, type Theme, type ThemeId } from './theme';
+import { FX, PALETTE, THEMES, type Theme, type ThemeId } from './theme';
+import { rgba } from './color';
 
 export interface DragState {
   slot: number;
@@ -223,12 +224,12 @@ export class GameView {
     ctx.fillRect(0, 0, l.width, l.height);
     // soft moon glow
     const mg = ctx.createRadialGradient(l.column.x + l.column.w * 0.86, l.hudHeight * 1.3, 4, l.column.x + l.column.w * 0.86, l.hudHeight * 1.3, l.column.w * 0.35);
-    mg.addColorStop(0, 'rgba(255,248,214,0.35)');
-    mg.addColorStop(1, 'rgba(255,248,214,0)');
+    mg.addColorStop(0, rgba(PALETTE.moon, 0.35));
+    mg.addColorStop(1, rgba(PALETTE.moon, 0));
     ctx.fillStyle = mg;
     ctx.fillRect(0, 0, l.width, l.height);
     // static star field (a few extra stars twinkle live on top)
-    ctx.fillStyle = '#fffbe6';
+    ctx.fillStyle = PALETTE.starlight;
     for (const s of this.stars) {
       ctx.globalAlpha = 0.25 + 0.4 * (0.5 + 0.5 * Math.sin(s.p * 3));
       ctx.beginPath();
@@ -261,7 +262,7 @@ export class GameView {
     ctx.drawImage(bg, 0, 0);
     ctx.scale(this.dpr, this.dpr);
     // garden ground behind the board
-    ctx.fillStyle = 'rgba(10,8,30,0.35)';
+    ctx.fillStyle = th.ground;
     hexPath(ctx, l.boardCx, l.boardCy, l.cell * 8.2, true);
     ctx.fill();
     // empty cells
@@ -287,7 +288,7 @@ export class GameView {
     ctx.drawImage(st ? this.grid() : this.background(), 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // a handful of live twinkles
-    ctx.fillStyle = '#fffbe6';
+    ctx.fillStyle = PALETTE.starlight;
     for (let i = 0; i < this.stars.length; i += 6) {
       const s = this.stars[i];
       const k = 0.5 + 0.5 * Math.sin(t / 700 + s.p);
@@ -329,7 +330,7 @@ export class GameView {
       }
       drawGem(ctx, c, p.x, p.y, l.cell, glyph, dpr);
     }
-    ctx.fillStyle = '#fffbe6';
+    ctx.fillStyle = PALETTE.starlight;
     ctx.strokeStyle = this.theme.glow;
     ctx.lineWidth = 2;
     for (let i = 0; i < CELL_COUNT; i++) {
@@ -412,7 +413,7 @@ export class GameView {
     }
   }
 
-  floatText(text: string, x: number, y: number, color = '#fff3b0', size = 22, delay = 0): void {
+  floatText(text: string, x: number, y: number, color: string = FX.scoreText, size = 22, delay = 0): void {
     this.floaters.push({ text, x, y, t0: performance.now() + delay, color, size });
   }
 
@@ -427,7 +428,7 @@ export class GameView {
       ctx.globalAlpha = k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25;
       ctx.font = `800 ${f.size}px system-ui, sans-serif`;
       ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(20,10,50,0.8)';
+      ctx.strokeStyle = FX.textOutline;
       const y = f.y - k * 40;
       ctx.strokeText(f.text, f.x, y);
       ctx.fillStyle = f.color;

@@ -3,6 +3,8 @@
  * gardener with a sprout cap, a star apron and a tiny watering can. Drawn with
  * canvas shapes only. Reacts to plays with a mood and a short speech bubble.
  */
+import { MOMO } from './theme';
+
 export type Mood = 'idle' | 'happy' | 'wow' | 'worry' | 'sleep';
 
 export class Momo {
@@ -59,12 +61,12 @@ export function drawMomo(ctx: CanvasRenderingContext2D, x: number, y: number, si
   ctx.translate(x, y);
   ctx.scale(s, s);
   // shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillStyle = MOMO.shadow;
   ctx.beginPath();
   ctx.ellipse(0, 44, 30, 7, 0, 0, Math.PI * 2);
   ctx.fill();
   // feet
-  ctx.fillStyle = '#8a5a44';
+  ctx.fillStyle = MOMO.feet;
   for (const fx of [-13, 13]) {
     ctx.beginPath();
     ctx.ellipse(fx, 40, 9, 6, 0, 0, Math.PI * 2);
@@ -72,14 +74,14 @@ export function drawMomo(ctx: CanvasRenderingContext2D, x: number, y: number, si
   }
   // body
   const body = ctx.createRadialGradient(-10, -6, 6, 0, 6, 46);
-  body.addColorStop(0, '#fffaf0');
-  body.addColorStop(1, '#f2dcc0');
+  body.addColorStop(0, MOMO.bodyLight);
+  body.addColorStop(1, MOMO.bodyDark);
   ctx.fillStyle = body;
   ctx.beginPath();
   ctx.ellipse(0, 8, 36, 34, 0, 0, Math.PI * 2);
   ctx.fill();
   // apron
-  ctx.fillStyle = '#7f6fd6';
+  ctx.fillStyle = MOMO.apron;
   ctx.beginPath();
   ctx.moveTo(-20, 16);
   ctx.quadraticCurveTo(0, 12, 20, 16);
@@ -87,38 +89,38 @@ export function drawMomo(ctx: CanvasRenderingContext2D, x: number, y: number, si
   ctx.quadraticCurveTo(0, 44, -16, 38);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#ffe28a';
+  ctx.fillStyle = MOMO.apronStar;
   star5(ctx, 0, 28, 6);
   // watering can (right hand)
-  ctx.fillStyle = '#93cdff';
+  ctx.fillStyle = MOMO.can;
   ctx.beginPath();
   ctx.roundRect(28, 14, 16, 13, 3);
   ctx.fill();
-  ctx.strokeStyle = '#93cdff';
+  ctx.strokeStyle = MOMO.can;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(44, 18);
   ctx.lineTo(54, 10);
   ctx.stroke();
   // arms
-  ctx.fillStyle = '#f2dcc0';
+  ctx.fillStyle = MOMO.bodyDark;
   ctx.beginPath();
   ctx.ellipse(28, 18, 7, 6, 0, 0, Math.PI * 2);
   ctx.ellipse(-31, 16, 7, 6, 0, 0, Math.PI * 2);
   ctx.fill();
   // sprout cap
-  ctx.fillStyle = '#5fbf8a';
+  ctx.fillStyle = MOMO.cap;
   ctx.beginPath();
   ctx.ellipse(0, -22, 30, 12, 0, Math.PI, 0);
   ctx.fill();
-  ctx.strokeStyle = '#3f9a6b';
+  ctx.strokeStyle = MOMO.capStem;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(0, -32);
   ctx.quadraticCurveTo(2, -42, 0, -48);
   ctx.stroke();
   const sway = Math.sin(t / 700) * 0.15;
-  ctx.fillStyle = '#7fd9a6';
+  ctx.fillStyle = MOMO.leaf;
   for (const dir of [-1, 1]) {
     ctx.save();
     ctx.translate(0, -47);
@@ -129,15 +131,15 @@ export function drawMomo(ctx: CanvasRenderingContext2D, x: number, y: number, si
     ctx.restore();
   }
   // face
-  ctx.fillStyle = '#ffb3c7';
+  ctx.fillStyle = MOMO.cheek;
   ctx.globalAlpha = 0.8;
   ctx.beginPath();
   ctx.ellipse(-17, 6, 6, 4, 0, 0, Math.PI * 2);
   ctx.ellipse(17, 6, 6, 4, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#3a2a48';
-  ctx.strokeStyle = '#3a2a48';
+  ctx.fillStyle = MOMO.face;
+  ctx.strokeStyle = MOMO.face;
   ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
   const blink = mood === 'idle' && Math.floor(t / 180) % 22 === 0;
@@ -154,29 +156,29 @@ export function drawMomo(ctx: CanvasRenderingContext2D, x: number, y: number, si
       ctx.stroke();
     }
   } else if (mood === 'wow') {
-    ctx.fillStyle = '#ffd24d';
+    ctx.fillStyle = MOMO.wowEye;
     star5(ctx, -11, -3, 6);
     star5(ctx, 11, -3, 6);
-    ctx.fillStyle = '#3a2a48';
+    ctx.fillStyle = MOMO.face;
   } else {
     for (const ex of [-11, 11]) {
       ctx.beginPath();
       ctx.ellipse(ex, -3, 3.4, 4.4, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = MOMO.eyeShine;
     ctx.beginPath();
     ctx.arc(-10, -4.5, 1.2, 0, Math.PI * 2);
     ctx.arc(12, -4.5, 1.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#3a2a48';
+    ctx.fillStyle = MOMO.face;
   }
   // mouth
   ctx.beginPath();
   if (mood === 'worry') {
     ctx.arc(0, 12, 4, 1.15 * Math.PI, 1.85 * Math.PI);
     ctx.stroke();
-    ctx.fillStyle = '#93cdff';
+    ctx.fillStyle = MOMO.tear;
     ctx.beginPath();
     ctx.ellipse(24, -10, 3, 5, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -186,7 +188,7 @@ export function drawMomo(ctx: CanvasRenderingContext2D, x: number, y: number, si
   } else if (mood === 'sleep') {
     ctx.arc(0, 8, 2.5, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#e8e2ff';
+    ctx.fillStyle = MOMO.zzz;
     ctx.font = '700 14px system-ui, sans-serif';
     ctx.fillText('z', 26, -26 - (t / 60) % 8);
     ctx.font = '700 10px system-ui, sans-serif';
@@ -214,14 +216,14 @@ function drawBubble(ctx: CanvasRenderingContext2D, x: number, y: number, text: s
   ctx.font = `700 ${fs}px system-ui, sans-serif`;
   const w = Math.min(maxW, ctx.measureText(text).width + 18);
   const h = fs + 14;
-  ctx.fillStyle = 'rgba(255,253,245,0.95)';
+  ctx.fillStyle = MOMO.bubble;
   ctx.beginPath();
   ctx.roundRect(x, y - h, w, h, 10);
   ctx.moveTo(x + 10, y);
   ctx.lineTo(x + 4, y + 8);
   ctx.lineTo(x + 20, y);
   ctx.fill();
-  ctx.fillStyle = '#3a2a48';
+  ctx.fillStyle = MOMO.face;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 9, y - h / 2, w - 18);
