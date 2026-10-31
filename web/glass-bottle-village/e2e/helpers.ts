@@ -14,7 +14,14 @@ export async function rubFog(page: Page) {
   await page.mouse.up();
 }
 
+/** 병이 층·모드 전환으로 움직이는 중(0.45초)일 수 있어 자리가 잡힌 뒤 칸을 누른다 */
+export async function tap(page: Page, id: string) {
+  await page.waitForTimeout(500);
+  await cell(page, id).click({ force: true });
+}
+
 export async function dragTo(page: Page, from: string, to: string) {
+  await page.waitForTimeout(500);
   const a = (await page.locator(from).first().boundingBox())!;
   const b = (await page.locator(to).boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
@@ -50,13 +57,13 @@ export async function wipeAndClose(page: Page) {
 export async function finishTutorial(page: Page) {
   await page.locator('.fog-label button').click();
   await page.click('[data-act=mode-water]');
-  await cell(page, 'soil:0').click({ force: true });
+  await tap(page, 'soil:0');
   await expect(page.locator('.bubble')).toBeVisible();
   await page.click('.bubble');
   await page.click('[data-act=close-modal]');
   await page.click('[data-act=layer-down]');
   await page.click('[data-act=layer-down]');
-  await cell(page, 'soil:5').click({ force: true });
+  await tap(page, 'soil:5');
   await page.click('.bubble');
   await page.click('[data-act=give]');
   await page.click('[data-act=close-modal]');

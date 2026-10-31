@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { cell, dragTo, finishTutorial, save, setHidden, wipeAndClose } from './helpers';
+import { dragTo, finishTutorial, save, setHidden, tap, wipeAndClose } from './helpers';
 
 test('셀프 플레이 3일: 오프라인 경과·탭 복귀·시계 되돌리기·새로고침', async ({ page }) => {
   const errors: string[] = [];
@@ -28,8 +28,8 @@ test('셀프 플레이 3일: 오프라인 경과·탭 복귀·시계 되돌리�
   await page.click('.modal [data-act=close-modal]');
 
   // 다 자란 것 거두기(클로버·이슬방울꽃)
-  await cell(page, 'soil:1').click({ force: true });
-  await cell(page, 'soil:6').click({ force: true });
+  await tap(page, 'soil:1');
+  await tap(page, 'soil:6');
   expect((await save(page)).stats.harvests).toBe(3);
   // 이웃 1명 + 수확 3번 → 이끼 언덕 열림
   expect((await save(page)).layers.moss.open).toBe(true);
@@ -47,14 +47,18 @@ test('셀프 플레이 3일: 오프라인 경과·탭 복귀·시계 되돌리�
   expect(day2.guest).not.toBeNull();
 
   // 심어 두고 시계를 이틀 되돌려도 오류 없이, 새 날을 다시 받지 않는다
+  // 이끼 언덕이 열리며 병이 위층으로 옮겨 갔으므로 흙층으로 내려온다
+  await page.click('[data-act=layer-down]');
+  await page.click('[data-act=layer-down]');
   await page.click('[data-act=mode-plant]');
-  const seedCard = page.locator('.tray [data-seed]').first();
   await dragTo(page, '.tray [data-seed]', '[data-cell="soil:7"] .cell-hit');
-  void seedCard;
+  await expect(page.locator('[data-cell="soil:7"] .plant')).toHaveCount(1);
   await page.click('[data-act=mode-plant]');
   await page.clock.setSystemTime(new Date('2026-10-30T09:00:00'));
   await page.reload();
   await wipeAndClose(page);
+  await page.click('[data-act=layer-down]');
+  await page.click('[data-act=layer-down]');
   const back = await save(page);
   expect(back.lastDay).toBe(day2.lastDay);
   expect(back.waterCharges).toBeLessThanOrEqual(5);

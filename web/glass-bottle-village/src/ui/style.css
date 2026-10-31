@@ -21,13 +21,14 @@ body {
   color: var(--ink);
   background: radial-gradient(120% 80% at 50% 0%, #fdf2f6 0%, #eef6f8 55%, #f3efe6 100%);
   overscroll-behavior: none;
-  -webkit-user-select: none; user-select: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 button { font: inherit; color: inherit; cursor: pointer; }
 #app {
   position: relative; max-width: 480px; height: 100dvh; margin: 0 auto;
   display: flex; flex-direction: column; overflow: hidden;
   background: transparent;
+  padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
 }
 @media (min-width: 600px) {
   #app { height: min(100dvh, 940px); margin-top: max(0px, calc((100dvh - 940px) / 2)); border-radius: 28px; box-shadow: var(--shadow); }
@@ -38,7 +39,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 6px; padding: calc(8px + var(--safe-t)) 10px 6px;
   font-size: 13px; z-index: 5;
 }
-.status .mats { display: flex; gap: 4px; flex: 1; min-width: 0; overflow: hidden; background: none; border: 0; padding: 0; }
+.status .mats { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; min-height: 44px; overflow: hidden; background: none; border: 0; padding: 0; }
 .chip {
   display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 999px;
   background: rgba(255,255,255,.75); box-shadow: 0 1px 4px rgba(90,80,110,.08); white-space: nowrap;
@@ -46,7 +47,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .status .when { text-align: right; line-height: 1.15; font-size: 12px; }
 .status .when b { font-size: 14px; }
 .icon-btn {
-  width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255,255,255,.8);
+  width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.8);
   box-shadow: 0 1px 4px rgba(90,80,110,.1); display: grid; place-items: center; flex: none;
 }
 .icon-btn svg { width: 20px; height: 20px; }
@@ -111,9 +112,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes snow { from { transform: translate(0, -30px); } to { transform: translate(14px, 420px); } }
 @keyframes drift { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
 
-.layer-nav { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 3; }
-.layer-nav .icon-btn { width: 34px; height: 34px; opacity: .85; }
-.layer-name { position: absolute; left: 10px; bottom: 12px; z-index: 3; font-size: 12px; }
+/* 아래 띠: 층 이름(왼쪽) + ▲▼(오른쪽, 엄지 자리). 병 칸을 가리지 않도록 layout()이 이 띠 위에 층을 맞춘다 */
+.stage::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 62px; z-index: 2; pointer-events: none;
+  background: linear-gradient(rgba(245,230,211,0), rgba(245,230,211,.92) 30%); }
+.layer-nav { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: row; gap: 10px; z-index: 3; }
+.layer-nav .icon-btn { width: 48px; height: 48px; opacity: .95; }
+.layer-name {
+  position: absolute; left: 8px; bottom: 12px; right: 120px; z-index: 3; font-size: 13px; line-height: 1.35;
+  pointer-events: none;
+}
+.layer-name > span.ln { display: inline-block; padding: 5px 10px; border-radius: 12px; background: rgba(255,255,255,.82); box-shadow: 0 1px 4px rgba(90,80,110,.1); }
 .layer-dots { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
 .layer-dots i { width: 6px; height: 6px; border-radius: 50%; background: #d8cfe0; display: inline-block; }
 .layer-dots i.on { background: var(--accent); }
@@ -127,10 +135,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .bubble svg { width: 34px; height: 34px; flex: none; }
 .bubble::after { content: ''; position: absolute; bottom: -7px; right: 18px; border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.stage.has-tip .bubble { top: 72px; }
 @keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 .tip {
-  position: absolute; left: 12px; right: 12px; top: 74px; z-index: 4; font-size: 15px; line-height: 1.4;
+  position: absolute; left: 8px; right: 8px; top: 6px; z-index: 4; font-size: 15px; line-height: 1.4;
   padding: 8px 8px 8px 12px; border-radius: 16px; background: rgba(255,255,255,.94); box-shadow: var(--shadow); pointer-events: none;
   display: flex; align-items: center; gap: 8px;
 }
@@ -173,7 +182,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tray .row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; touch-action: pan-x; }
 .tray .row::-webkit-scrollbar { display: none; }
 .tabs { display: flex; gap: 6px; margin-bottom: 6px; }
-.tabs button { border: 0; padding: 5px 12px; border-radius: 999px; background: var(--paper-2); font-size: 13px; }
+.tabs button { border: 0; min-height: 44px; padding: 5px 16px; border-radius: 999px; background: var(--paper-2); font-size: 13px; }
 .tabs button[aria-selected="true"] { background: var(--accent); color: #fff; }
 .card {
   flex: none; width: 74px; border: 2px solid transparent; border-radius: 14px; background: #fff; padding: 4px 4px 6px;
@@ -187,7 +196,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card .cost { font-size: 10px; color: var(--ink-soft); margin-top: 2px; }
 .card.recipe { width: 92px; }
 .sel-actions { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
-.pill { border: 0; border-radius: 999px; padding: 8px 14px; background: var(--paper-2); font-size: 13px; }
+.pill { border: 0; border-radius: 999px; min-height: 44px; padding: 8px 16px; background: var(--paper-2); font-size: 13px; }
 .pill.primary { background: var(--accent); color: #fff; }
 .pill:disabled { opacity: .45; }
 
@@ -198,7 +207,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .bottom button {
   flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  font-size: 12px; padding: 4px 0; border-radius: 14px; max-width: 86px;
+  font-size: 13px; padding: 4px 0; min-height: 56px; border-radius: 14px; max-width: 86px;
 }
 .bottom button svg { width: 30px; height: 30px; }
 .bottom button[aria-pressed="true"] { background: #fdeef3; color: #c0607e; }

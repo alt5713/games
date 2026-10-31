@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { cell, dragTo, rubFog } from './helpers';
+import { dragTo, rubFog, tap } from './helpers';
 import { encodeSeedCode } from '../src/core/share';
 
 test('첫 실행부터 이사·꾸미기·수확·사진·저장 유지까지', async ({ page }) => {
@@ -22,7 +22,7 @@ test('첫 실행부터 이사·꾸미기·수확·사진·저장 유지까지', 
 
   // 물 → 방울이 깨어나 병 입구에 손님으로
   await page.click('[data-act=mode-water]');
-  await cell(page, 'soil:0').click({ force: true });
+  await tap(page, 'soil:0');
   await expect(page.locator('.bubble')).toContainText('방울');
 
   // 인사 → 다 자란 클로버 거두기 → 건네기 → 힌트
@@ -30,7 +30,7 @@ test('첫 실행부터 이사·꾸미기·수확·사진·저장 유지까지', 
   await page.click('[data-act=close-modal]');
   await page.click('[data-act=layer-down]');
   await page.click('[data-act=layer-down]');
-  await cell(page, 'soil:5').click({ force: true });
+  await tap(page, 'soil:5');
   await expect(page.locator('.toast').last()).toContainText('거둠');
   await page.click('.bubble');
   await page.click('[data-act=give]');
@@ -55,7 +55,7 @@ test('첫 실행부터 이사·꾸미기·수확·사진·저장 유지까지', 
   await expect(page.locator('[data-cell="soil:2"] g[transform]')).not.toHaveCount(0);
 
   // 두 번 탭 회전
-  await cell(page, 'soil:2').click({ force: true });
+  await tap(page, 'soil:2');
   await page.click('[data-act=rotate-sel]');
   await page.click('[data-act=mode-decor]');
 
@@ -64,7 +64,7 @@ test('첫 실행부터 이사·꾸미기·수확·사진·저장 유지까지', 
   await page.click('[data-act=lid]');
   await expect(page.locator('.modal')).toContainText('뚜껑을 살짝 닫아 둘게요');
   await page.click('[data-act=close-modal]');
-  await cell(page, 'soil:1').click({ force: true });
+  await tap(page, 'soil:1');
   await expect(page.locator('.toast').last()).toContainText('클로버 새싹 거둠');
 
   // 사진

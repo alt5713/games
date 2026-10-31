@@ -286,7 +286,7 @@ export function bottleSVG(state: SaveState, o: BottleOpts): string {
       const hl = o.highlight && o.highlight.layer === layer && o.highlight.idx === idx;
       const label = cellLabel(state, layer, idx, now);
       parts.push(`<g class="cell${hl ? ' hl' : ''}" data-cell="${layer}:${idx}" ${o.forPhoto || !L.open ? '' : `tabindex="0" role="button" aria-label="${label}"`}>`);
-      if (!o.forPhoto) parts.push(`<rect class="cell-hit" x="${r(c.x - c.w / 2 + 1.5)}" y="${r(c.y - c.h + 1.5)}" width="${r(c.w - 3)}" height="${r(c.h - 3)}" rx="8"/>`);
+      if (!o.forPhoto) parts.push(`<rect class="cell-hit" x="${r(c.x - c.w / 2 + 0.75)}" y="${r(c.y - c.h + 0.75)}" width="${r(c.w - 1.5)}" height="${r(c.h - 1.5)}" rx="8"/>`);
       if (L.open && !cell.item && !cell.plant) parts.push(`<ellipse cx="${r(c.x)}" cy="${r(c.y - 4)}" rx="12" ry="3.2" fill="#000" opacity=".06"/>`);
       if (cell.item) {
         const def = ITEM_BY_ID[cell.item.id];

@@ -1,5 +1,5 @@
 import type { LayerId, SaveState, SeasonId, WeatherId } from '../core/types';
-import { bottleSVG, VB_H, VB_W, neighborArt, defs } from './art';
+import { bottleSVG, VB_H, VB_W, neighborArt, defs, LAYER_BOX } from './art';
 import { ICONS } from './icons';
 import { LAYER_IDS, LAYER_BY_ID } from '../data/layers';
 import { MATERIALS, MATERIAL_IDS } from '../data/materials';
@@ -356,10 +356,10 @@ export class App {
     });
     this.els.svg.setAttribute('aria-label', `${t('title')} · ${L(LAYER_SHORT[this.layer])}`);
     this.animateGrowth(now);
-    this.els.stage.className = `stage mode-${this.mode}`;
+    this.els.stage.className = `stage mode-${this.mode}${this.els.tip.hidden ? '' : ' has-tip'}`;
     const idx = LAYER_IDS.indexOf(this.layer);
     const ls = layerStatus(this.state, this.layer);
-    this.els.layerName.innerHTML = `${esc(L(LAYER_BY_ID[this.layer].name))}${ls.open ? '' : ` 🔒 <small>${esc(t('lockNeed', { r: ls.needResidents, h: ls.needHarvests }))} (${ls.residents}/${ls.needResidents} · ${ls.harvests}/${ls.needHarvests})</small>`}<span class="layer-dots">${LAYER_IDS.map((_, i) => `<i class="${i === LAYER_IDS.length - 1 - idx ? 'on' : ''}"></i>`).join('')}</span>`;
+    this.els.layerName.innerHTML = `<span class="ln">${esc(L(LAYER_BY_ID[this.layer].name))}${ls.open ? '' : ` 🔒 <small>${esc(t('lockNeed', { r: ls.needResidents, h: ls.needHarvests }))} (${ls.residents}/${ls.needResidents} · ${ls.harvests}/${ls.needHarvests})</small>`}<span class="layer-dots">${LAYER_IDS.map((_, i) => `<i class="${i === LAYER_IDS.length - 1 - idx ? 'on' : ''}"></i>`).join('')}</span></span>`;
   }
 
   /** 성장 단계가 오른 식물을 통통 튀게, 다 자라면 반짝 */
@@ -480,6 +480,7 @@ export class App {
     const T = this.state.tutorial;
     const show = T > TUT.WIPE && T < TUT.DONE && !this.els.modal.innerHTML && !!c.text;
     this.els.tip.hidden = !show;
+    this.els.stage.classList.toggle('has-tip', show);
     if (show) {
       this.els.tip.innerHTML = `<span class="tip-step">${esc(t('tutStep', { n: T, max: TUT_STEPS - 1 }))}</span><span class="tip-text">${esc(t(c.text!))}</span><button class="tip-skip" data-act="tut-skip">${esc(t('tutSkip'))}</button>`;
     }
@@ -570,16 +571,22 @@ export class App {
   /** 무대 크기에 맞춰 병 크기와 층 위치를 맞춤 */
   layout() {
     const st = this.els.stage.getBoundingClientRect();
-    const w = Math.min(st.width - 8, 460, (st.height * 1.25 * VB_W) / VB_H);
+    // 병은 화면 너비에 맞춘다(칸이 손가락보다 작아지지 않게: 360px 화면에서 칸 약 69×44px).
+    // 세로로 다 안 들어가면 보고 있는 층이 무대 가운데 오도록 위아래로 옮긴다(쓸기·▲▼로 층 이동).
+    const w = Math.max(120, Math.min(st.width - 4, 460));
     this.scale = w / VB_W;
     const h = VB_H * this.scale;
     this.els.svg.setAttribute('width', String(Math.round(w)));
     this.els.svg.setAttribute('height', String(Math.round(h)));
-    // 위층일수록 병 위쪽(마개)이 보이도록, 층 순서에 맞춰 위아래로 옮긴다
-    const overflow = Math.max(0, h - st.height + 6);
-    const fromTop = LAYER_IDS.length - 1 - LAYER_IDS.indexOf(this.layer);
-    let off = -overflow * (fromTop / (LAYER_IDS.length - 1));
-    if (overflow === 0) off = (st.height - h) / 2;
+    const box = LAYER_BOX[this.layer];
+    // 하늘정원은 병 입구(손님 자리)까지 함께 보이게
+    const y0 = (this.layer === 'sky' ? 20 : box.y0 - 30) * this.scale;
+    const y1 = (box.y1 + 12) * this.scale;
+    // 아래쪽 층 이름·▲▼ 띠(약 62px)를 뺀 공간 가운데에
+    const avail = Math.max(80, st.height - 62);
+    let off = avail / 2 - (y0 + y1) / 2;
+    if (y1 - y0 > avail) off = -y0 + 4; // 무대가 아주 낮으면 위쪽부터
+    off = h <= avail ? (avail - h) / 2 : Math.min(0, Math.max(avail - h, off));
     this.offsetY = off;
     this.applyTransform(0);
   }
@@ -1213,6 +1220,8 @@ export class App {
     let sx = 0, sy = 0, active = false, axis: '' | 'x' | 'y' = '', id = -1;
     stage.addEventListener('pointerdown', (e) => {
       if ((e.target as Element).closest('button, .fog')) return;
+      // 두 손가락(확대·실수 터치)이면 쓸기·탭을 모두 취소
+      if (active && e.pointerId !== id) { active = false; axis = 'x'; this.spin = 0; this.els.wrap.classList.remove('dragging'); this.applyTransform(0); return; }
       if (this.mode === 'decor') {
         const hit = this.hitTest(e.clientX, e.clientY);
         if (hit?.kind === 'cell') {
@@ -1294,10 +1303,19 @@ export class App {
     ghost.style.display = 'none';
     document.body.appendChild(ghost);
     this.drag = { kind, id, from, ghost, sx: e.clientX, sy: e.clientY, moved: false, pid: e.pointerId };
+    // 트레이에서 옆으로 미는 것은 '목록 넘기기', 위로 끄는 것만 '끌어다 놓기'(오작동 방지)
+    const row = kind === 'placed' ? null : (e.target as Element).closest('.row') as HTMLElement | null;
+    const scroll0 = row?.scrollLeft ?? 0;
+    let scrolling = false;
     const move = (ev: PointerEvent) => {
       const d = this.drag;
       if (!d || ev.pointerId !== d.pid) return;
-      if (!d.moved && Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) > 10) { d.moved = true; d.ghost.style.display = 'block'; }
+      const dx = ev.clientX - d.sx, dy = ev.clientY - d.sy;
+      if (scrolling) { ev.preventDefault(); if (row) row.scrollLeft = scroll0 - dx; return; }
+      if (!d.moved && Math.hypot(dx, dy) > 10) {
+        if (row && Math.abs(dx) > Math.abs(dy) * 1.2) { scrolling = true; return; }
+        d.moved = true; d.ghost.style.display = 'block';
+      }
       if (!d.moved) return;
       ev.preventDefault();
       d.ghost.style.left = ev.clientX + 'px';
@@ -1314,6 +1332,7 @@ export class App {
       window.removeEventListener('pointercancel', up);
       d.ghost.remove();
       this.drag = null;
+      if (scrolling) return;
       if (!d.moved) { this.onDragTap(d.kind, d.id, d.from); return; }
       const hit = this.hitTest(ev.clientX, ev.clientY);
       if (hit?.kind === 'cell') this.onDrop(d.kind, d.id, hit.layer, hit.idx, d.from);
@@ -1353,6 +1372,8 @@ export class App {
   }
 
   toast(msg: string) {
+    // 한 번에 두 개까지만(화면을 가리지 않게), 오래된 것부터 지움
+    while (this.els.toasts.children.length >= 2) this.els.toasts.firstElementChild!.remove();
     const d = document.createElement('div');
     d.className = 'toast';
     d.textContent = msg;
