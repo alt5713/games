@@ -59,6 +59,9 @@ echo "타입 오류 0"
 echo "== Luau compile check"
 lune run tests/check_compile.luau
 
+echo "== 문자열 키 검사 (코드가 쓰는 키 = 한국어·영어 표)"
+lune run tests/check_strings.luau
+
 echo "== Lune + TestEZ (unit tests)"
 lune run tests/run_tests.luau
 

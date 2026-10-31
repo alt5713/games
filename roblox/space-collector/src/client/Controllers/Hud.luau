@@ -44,6 +44,11 @@ function Hud.menuButton(name: string): TextButton?
 	return refs["menu_" .. name]
 end
 
+-- 온보딩이 가리킬 화면 요소("suck" | "sell" | "board")
+function Hud.element(name: string): GuiObject?
+	return refs[name]
+end
+
 local function pill(parent: Instance, name: string, position: UDim2, size: UDim2, anchor: Vector2?): Frame
 	local frame = Make.new("Frame", {
 		Name = name,
@@ -60,7 +65,7 @@ end
 function Hud.mount(screen: ScreenGui)
 	-- 좌상단: 크레딧 + 탱크
 	local topLeft =
-		Layout.scaled(pill(screen, "Status", UDim2.fromOffset(12, 12), UDim2.fromOffset(250, 104)))
+		Layout.scaled(pill(screen, "Status", UDim2.fromScale(0.01, 0.02), UDim2.fromOffset(250, 104)))
 	Make.list(4).Parent = topLeft
 	refs.credits =
 		Make.label("0", { TextColor3 = Theme.ACCENT, Size = UDim2.new(1, 0, 0, 30), Parent = topLeft })
@@ -80,13 +85,13 @@ function Hud.mount(screen: ScreenGui)
 
 	-- 상단 중앙: 지금 할 일
 	local objective = Layout.scaled(
-		pill(screen, "Objective", UDim2.new(0.5, 0, 0, 12), UDim2.new(0.42, 0, 0, 46), Vector2.new(0.5, 0))
+		pill(screen, "Objective", UDim2.fromScale(0.5, 0.02), UDim2.new(0.42, 0, 0, 46), Vector2.new(0.5, 0))
 	)
 	refs.objective = Make.label("", { Size = UDim2.fromScale(1, 1), Parent = objective })
 
 	-- 거대 잔해 막대
 	local boss = Layout.scaled(
-		pill(screen, "Boss", UDim2.new(0.5, 0, 0, 64), UDim2.new(0.42, 0, 0, 44), Vector2.new(0.5, 0))
+		pill(screen, "Boss", UDim2.fromScale(0.5, 0.12), UDim2.new(0.42, 0, 0, 44), Vector2.new(0.5, 0))
 	)
 	boss.Visible = false
 	refs.boss = boss
@@ -104,7 +109,7 @@ function Hud.mount(screen: ScreenGui)
 
 	-- 우상단: 행성 배지
 	local zone = Layout.scaled(
-		pill(screen, "Zone", UDim2.new(1, -12, 0, 12), UDim2.fromOffset(240, 96), Vector2.new(1, 0))
+		pill(screen, "Zone", UDim2.fromScale(0.99, 0.02), UDim2.fromOffset(240, 96), Vector2.new(1, 0))
 	)
 	Make.list(2).Parent = zone
 	refs.zoneName = Make.label("", { Size = UDim2.new(1, 0, 0, 28), Parent = zone })
@@ -121,7 +126,7 @@ function Hud.mount(screen: ScreenGui)
 	local menu = Layout.scaled(Make.new("Frame", {
 		Name = "Menu",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 12, 0.5, 0),
+		Position = UDim2.fromScale(0.01, 0.5),
 		AnchorPoint = Vector2.new(0, 0.5),
 		Size = UDim2.fromOffset(130, 7 * Layout.BUTTON + 6 * 6),
 		Parent = screen,
@@ -193,11 +198,16 @@ function Hud.mount(screen: ScreenGui)
 		TextColor3 = Theme.TEXT,
 		BackgroundColor3 = Theme.TANK,
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -24, 1, -24),
+		Position = UDim2.fromScale(0.98, 0.96),
 		Size = UDim2.fromOffset(130, 130),
 		AutoButtonColor = false,
 		Parent = screen,
-	}, { Make.corner(65), Make.stroke(Color3.new(1, 1, 1), 3), Make.padding(26) }))
+	}, {
+		Make.corner(65),
+		Make.stroke(Color3.new(1, 1, 1), 3),
+		Make.padding(26),
+		Make.new("UITextSizeConstraint", { MinTextSize = Layout.TEXT_MIN, MaxTextSize = 32 }),
+	}))
 	Locale.bind(suck, "ui.suck")
 	-- 버튼을 누른 그 입력(손가락)이 떨어질 때만 끈다(조이스틱 손가락과 구분)
 	local holdInput: InputObject? = nil
@@ -223,7 +233,7 @@ function Hud.mount(screen: ScreenGui)
 			Net.send("Sell")
 		end, {
 			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -24, 1, -170),
+			Position = UDim2.fromScale(0.98, 0.62),
 			Size = UDim2.fromOffset(130, Layout.BUTTON + 8),
 			TextColor3 = Color3.fromRGB(60, 40, 0),
 			Visible = false,
@@ -238,7 +248,7 @@ function Hud.mount(screen: ScreenGui)
 			Net.send("Board")
 		end, {
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -24),
+			Position = UDim2.fromScale(0.5, 0.96),
 			Size = UDim2.fromOffset(180, Layout.BUTTON + 4),
 			Visible = false,
 			Parent = screen,

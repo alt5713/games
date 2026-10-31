@@ -40,6 +40,7 @@ local current: string? = nil
 local confirmKey: string? = nil
 local confirmAt = 0
 local pressedAt: { [string]: number } = {} -- 버튼 키 → 마지막으로 누른 시각(쿨다운 표시)
+local buttonsByKey: { [string]: TextButton } = {} -- 지금 창에 그려진 상태 버튼(온보딩 화살표용)
 local redraw: () -> ()
 
 -- 줄 높이는 버튼(56) + 위아래 여백(8 × 2) 이상
@@ -99,6 +100,7 @@ local function stateButton(parent: Instance, key: string, state: ButtonState.Vie
 		redraw()
 		task.delay(Juice.BUTTON_COOLDOWN + 0.05, redraw)
 	end)
+	buttonsByKey[key] = button
 	-- 막힌 버튼도 눌리게 둔다(왜 안 되는지 소리·글자로 알려 주기). AutoButtonColor 는 가능할 때만
 	button.AutoButtonColor = state.enabled
 	button.BackgroundColor3 = (Theme :: any)[state.color] or Theme.DISABLED
@@ -396,6 +398,7 @@ redraw = function()
 		return
 	end
 	local keepScroll = body.CanvasPosition
+	table.clear(buttonsByKey)
 	Make.clear(body)
 	Make.list(6).Parent = body
 	renderers[current :: string](state)
@@ -427,6 +430,16 @@ end
 
 function Menus.isOpen(name: string): boolean
 	return current == name
+end
+
+function Menus.currentName(): string?
+	return current
+end
+
+-- 지금 열린 창의 상태 버튼(예: "upgrade_power")
+function Menus.buttonFor(key: string): TextButton?
+	local button = buttonsByKey[key]
+	return if button and button.Parent then button else nil
 end
 
 function Menus.invite()

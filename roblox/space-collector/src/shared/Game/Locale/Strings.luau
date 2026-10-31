@@ -208,6 +208,19 @@ local ko: { [string]: string } = {
 	["btn.suck_board"] = "타야 해요",
 	["btn.suck_full"] = "가득!",
 	["btn.suck_on"] = "흡입 중",
+
+	-- 첫 3분 온보딩 한 줄(Game/Ui/Onboarding, 한국어 16자 이하)
+	["onb.launch"] = "출발을 눌러요!",
+	["onb.suck"] = "흡입 버튼을 꾹!",
+	["onb.fly_close"] = "반짝이 쪽으로 가요!",
+	["onb.fill"] = "탱크를 꽉 채워요!",
+	["onb.go_pad"] = "노란 패드로 가요!",
+	["onb.sell"] = "판매를 눌러요!",
+	["onb.open_upgrades"] = "업그레이드를 눌러요!",
+	["onb.buy_power"] = "흡입 힘은 무료!",
+	["onb.big"] = "큰 깡통도 빨아요!",
+	["onb.starmap"] = "성계 지도를 눌러요!",
+	["onb.claim"] = "선물을 받아요!",
 }
 
 -- English. Every key in ko must exist here with the same {placeholders} (Text.spec checks it).
@@ -402,6 +415,18 @@ local en: { [string]: string } = {
 	["btn.suck_board"] = "Board first",
 	["btn.suck_full"] = "Full!",
 	["btn.suck_on"] = "Sucking",
+
+	["onb.launch"] = "Tap Launch!",
+	["onb.suck"] = "Hold the Suck button!",
+	["onb.fly_close"] = "Fly to the sparkles!",
+	["onb.fill"] = "Fill up your tank!",
+	["onb.go_pad"] = "Go to the yellow pad!",
+	["onb.sell"] = "Tap Sell!",
+	["onb.open_upgrades"] = "Tap Upgrades!",
+	["onb.buy_power"] = "Suction Power is free!",
+	["onb.big"] = "Suck up a big can!",
+	["onb.starmap"] = "Tap Star Map!",
+	["onb.claim"] = "Claim your gifts!",
 }
 
 local tables: { [string]: { [string]: string } } = { ko = ko, en = en }

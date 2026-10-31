@@ -290,6 +290,104 @@ check("touch targets are large enough and the language toggle works", function()
 	assert(Strings.language() == "ko", "toggle did not switch back")
 end)
 
+-- Quality Phase 3: 실제 픽셀 크기(부모 사슬의 Scale·Offset·크기 제한·여백·UIScale)로 다시 계산해
+-- 대표 화면 4개 모두에서 버튼 48px 이상, 글자 최소 14px, 화면 맨 위 묶음은 Scale 위치인지 본다
+check("every button is 48px+ and text 14px+ on phone, tablet and desktop", function()
+	local Client = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client
+	local Layout = virtualRequire(Client.UI.Layout)
+	local Menus = virtualRequire(Client.Controllers.Menus)
+	local UiRules = virtualRequire(Shared.Game.Ui.UiRules)
+	local function udim(u)
+		return { sx = u.X.Scale, ox = u.X.Offset, sy = u.Y.Scale, oy = u.Y.Offset }
+	end
+	local function nodeFor(gui)
+		local node = { size = udim(gui.Size) }
+		for _, child in gui:GetChildren() do
+			if child:IsA("UISizeConstraint") then
+				node.minSize = { x = child.MinSize.X, y = child.MinSize.Y }
+				node.maxSize = { x = child.MaxSize.X, y = child.MaxSize.Y }
+			elseif child:IsA("UIScale") then
+				node.scale = (node.scale or 1) * child.Scale
+			elseif child:IsA("UIPadding") then
+				node.padding = {
+					x = child.PaddingLeft.Offset + child.PaddingRight.Offset,
+					y = child.PaddingTop.Offset + child.PaddingBottom.Offset,
+				}
+			end
+		end
+		local parent = gui.Parent
+		local grid = parent and parent:FindFirstChildOfClass("UIGridLayout")
+		if grid then
+			node.cell = udim(grid.CellSize)
+		end
+		return node
+	end
+	local function chainOf(gui)
+		local chain = {}
+		local node = gui
+		while node and not node:IsA("ScreenGui") and not node:IsA("BillboardGui") do
+			if node:IsA("GuiObject") then
+				table.insert(chain, 1, nodeFor(node))
+			end
+			node = node.Parent
+		end
+		return chain, node
+	end
+	local problems = {}
+	local buttons = 0
+	for _, viewport in UiRules.TEST_VIEWPORTS do
+		Layout.update(roblox.Vector2.new(viewport.x, viewport.y))
+		task.wait() -- Layout.onChanged(메뉴 격자 전환)이 돌게
+		for _, name in { "upgrades", "shipyard", "starmap", "daily", "book", "shop" } do
+			Menus.close()
+			Menus.open(name)
+			for _, gui in playerGui:GetDescendants() do
+				if gui:IsA("TextButton") or gui:IsA("ImageButton") then
+					local chain, root = chainOf(gui)
+					if root and root:IsA("ScreenGui") then
+						buttons += 1
+						local px = UiRules.resolve(chain, viewport)
+						if not UiRules.touchOk(px) then
+							table.insert(
+								problems,
+								("%s %s %.0fx%.0f"):format(viewport.name, gui:GetFullName(), px.x, px.y)
+							)
+						end
+					end
+				end
+				if (gui:IsA("TextLabel") or gui:IsA("TextButton")) and gui.TextScaled then
+					local _, root = chainOf(gui)
+					if root and root:IsA("ScreenGui") then
+						local constraint = gui:FindFirstChildOfClass("UITextSizeConstraint")
+						local minText = if constraint then constraint.MinTextSize else nil
+						if not UiRules.textOk(minText, true) then
+							table.insert(problems, "text too small: " .. gui:GetFullName())
+						end
+					end
+				end
+			end
+		end
+	end
+	Menus.close()
+	assert(buttons > 200, "too few buttons scanned: " .. buttons)
+	assert(#problems == 0, table.concat(problems, "\n"))
+	-- 화면 맨 위 묶음(HUD·창·튜토리얼)은 Scale 위치
+	local offsets = {}
+	for _, screen in playerGui:GetChildren() do
+		if screen:IsA("ScreenGui") then
+			for _, top in screen:GetChildren() do
+				if top:IsA("GuiObject") and top.Name ~= "CoachArrow" then
+					local pos = top.Position
+					if not UiRules.isScalePosition(pos.X.Offset, pos.Y.Offset) then
+						table.insert(offsets, top:GetFullName())
+					end
+				end
+			end
+		end
+	end
+	assert(#offsets == 0, "offset-positioned top-level UI: " .. table.concat(offsets, ", "))
+end)
+
 -- 회귀: "순간이동 → 가만히" 를 반복하면 의심 판정이 0 으로 돌아가 이동 검사를 피하던 약점
 check("movement guard catches teleport-then-rest", function()
 	local ShipService = virtualRequire(Server.Services.ShipService)
