@@ -239,7 +239,7 @@ Balance.PACING = {
 	MAX_DIFFICULTY_JUMP = 0.35, -- 보스 외 웨이브 간 필요 DPS 증가율 상한 (기존 기준과 같음)
 }
 
--- 계산 도우미 (곡선 공식) -------------------------------------------------------------
+-- 계산 도우미 (곡선 계산식) -------------------------------------------------------------
 
 function Balance.upgradeCost(baseCost: number, level: number): number
 	if level <= 1 then

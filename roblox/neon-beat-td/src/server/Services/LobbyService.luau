@@ -6,8 +6,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
+local LobbyBuilder = require(ReplicatedStorage.Shared.Maps.LobbyBuilder)
 local PartyQueue = require(ReplicatedStorage.Shared.Lobby.PartyQueue)
 local Strings = require(ReplicatedStorage.Shared.Localization.Strings)
+local MapService = require(script.Parent.MapService)
 local RemoteService = require(script.Parent.RemoteService)
 local TeleportStub = require(script.Parent.TeleportStub)
 
@@ -97,8 +99,8 @@ function LobbyService.init(startMatch: (players: { Player }, data: any) -> ())
 	local floor = Instance.new("Part")
 	floor.Name = "Floor"
 	floor.Anchored = true
-	floor.Size = Vector3.new(80, 1, 70)
-	floor.Position = Vector3.new(0, -0.5, 28)
+	floor.Size = LobbyBuilder.FLOOR_SIZE
+	floor.Position = LobbyBuilder.FLOOR_CENTER + Vector3.new(0, -0.5, 0)
 	floor.Color = Color3.fromRGB(20, 18, 38)
 	floor.Material = Enum.Material.SmoothPlastic
 	floor.Parent = folder
@@ -115,6 +117,8 @@ function LobbyService.init(startMatch: (players: { Player }, data: any) -> ())
 	for _, def in defs do
 		makePadPart(def, folder)
 	end
+	-- 로비 무대 장식 (기본 도형만, 패드 영역 밖)
+	MapService.spawn(LobbyBuilder.build(), folder)
 
 	RemoteService.on("JoinQueue", function(player: Player, padId: any)
 		if type(padId) ~= "string" or #padId > 40 then

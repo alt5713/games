@@ -167,6 +167,7 @@ function ServerHarness.new(opts: Options?)
 			end,
 		},
 		Workspace = h.workspace,
+		Lighting = roblox.Instance.new("Lighting"),
 		AnalyticsService = o.analytics or {
 			events = {},
 			LogOnboardingStepEvent = function(self, player, step, name)

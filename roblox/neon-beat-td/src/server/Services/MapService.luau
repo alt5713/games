@@ -21,18 +21,20 @@ local function container(): Folder
 	return f
 end
 
-function MapService.build(mapId: string, origin: Vector3): Instance
-	local def = assert(MapDefs[mapId], "unknown map")
-	local model = Instance.new("Model")
-	model.Name = mapId .. "_" .. math.floor(origin.X)
-	local offset = CFrame.new(origin)
-	for _, s in MapBuilder.build(def) do
-		local part = Instance.new("Part")
+-- 파트 사양 → 실제 파트 (Part / WedgePart). 표면은 모두 매끈하게 (돌기 없는 면)
+function MapService.spawn(specs: { MapBuilder.PartSpec }, parent: Instance, offset: CFrame?): number
+	local base = offset or CFrame.new()
+	local n = 0
+	for _, s in specs do
+		local part: BasePart = Instance.new(s.className or "Part") :: any
 		part.Name = s.name
 		part.Anchored = true
-		part.Shape = (Enum.PartType :: any)[s.shape]
+		if part:IsA("Part") then
+			local shaped = part :: Part
+			shaped.Shape = (Enum.PartType :: any)[s.shape]
+		end
 		part.Size = s.size
-		part.CFrame = offset * s.cframe
+		part.CFrame = base * s.cframe
 		part.Color = s.color
 		part.Material = (Enum.Material :: any)[s.material]
 		part.Transparency = s.transparency
@@ -40,8 +42,17 @@ function MapService.build(mapId: string, origin: Vector3): Instance
 		part.CastShadow = false
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
-		part.Parent = model
+		part.Parent = parent
+		n += 1
 	end
+	return n
+end
+
+function MapService.build(mapId: string, origin: Vector3): Instance
+	local def = assert(MapDefs[mapId], "unknown map")
+	local model = Instance.new("Model")
+	model.Name = mapId .. "_" .. math.floor(origin.X)
+	MapService.spawn(MapBuilder.build(def), model, CFrame.new(origin))
 	local ground = model:FindFirstChild("Ground") :: BasePart?
 	if ground then
 		model.PrimaryPart = ground

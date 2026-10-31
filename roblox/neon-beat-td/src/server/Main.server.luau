@@ -8,6 +8,7 @@ local Cosmetics = require(ReplicatedStorage.Shared.Meta.Cosmetics)
 local PartyQueue = require(ReplicatedStorage.Shared.Lobby.PartyQueue)
 local PlaceConfig = require(ReplicatedStorage.Shared.Places.PlaceConfig)
 local Services = script.Parent.Services
+local LightingService = require(Services.LightingService)
 local LobbyService = require(Services.LobbyService)
 local MapService = require(Services.MapService)
 local MatchService = require(Services.MatchService)
@@ -25,6 +26,7 @@ local role = PlaceConfig.getRole(game.PlaceId)
 print("[NeonBeatTD] server role:", role)
 
 RemoteService.init()
+LightingService.apply(game:GetService("Lighting"))
 
 local LOBBY_SPAWN = Vector3.new(0, 6, 28)
 local dataStores =

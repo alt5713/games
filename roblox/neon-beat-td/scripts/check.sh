@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 echo "== stylua";  stylua --check src tests
+echo "== forbidden words"; ./scripts/forbidden_words.sh
 echo "== selene (src)"; selene src
 echo "== selene (tests)"; (cd tests && selene .)
 if command -v luau-lsp >/dev/null 2>&1; then
