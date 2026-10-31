@@ -71,7 +71,12 @@ export function giveToGuest(state: SaveState): Ok | Fail {
   return { ok: true };
 }
 
-export type MoveInResult = { ok: true; movedIn: true; id: string } | { ok: true; movedIn: false; id: string; hint: HintKey } | Fail;
+export type MoveInResult = { ok: true; movedIn: true; id: string } | { ok: true; movedIn: false; id: string; hint: HintKey; seedGift: string | null } | Fail;
+
+/** 이 태그의 식물을 구할 길(심은 것·씨앗)이 있는가 */
+export function hasPlantTagPath(state: SaveState, tag: string): boolean {
+  return allPlants(state).some((x) => PLANT_BY_ID[x.plant.id]?.tag === tag) || Object.keys(state.seeds).some((id) => (state.seeds[id] ?? 0) > 0 && PLANT_BY_ID[id]?.tag === tag);
+}
 
 /** 이사 확인: 맞으면 이사 확정·도감 등록, 안 맞으면 아직 모르는 조건 하나를 힌트로 */
 export function tryMoveIn(state: SaveState, now: number): MoveInResult {
@@ -94,7 +99,13 @@ export function tryMoveIn(state: SaveState, now: number): MoveInResult {
   }
   const miss = HINT_ORDER.find((k) => !j[k])!;
   if (!ns.hints.includes(miss)) ns.hints.push(miss);
-  return { ok: true, movedIn: false, id: g.id, hint: miss };
+  // 막힘 방지: 좋아하는 식물 종류를 심을 씨앗이 하나도 없으면 손님이 씨앗을 건넨다
+  let seedGift: string | null = null;
+  if (!j.plant && !hasPlantTagPath(state, def.taste.plantTag)) {
+    addCount(state.seeds, def.wantPlant, 1);
+    seedGift = def.wantPlant;
+  }
+  return { ok: true, movedIn: false, id: g.id, hint: miss, seedGift };
 }
 
 export function homeLayerOf(id: string): LayerId {
@@ -120,6 +131,7 @@ export function chatWith(state: SaveState, id: string, now: number): { line: num
   const today = dayKey(t);
   const def = NEIGHBOR_BY_ID[id];
   const line = Math.floor(t / 60000) % def.lines.length;
+  if (ns.lastChatDay && ns.lastChatDay > today) ns.lastChatDay = today; // 시계를 되돌린 경우
   if (ns.lastChatDay === today) return { line, gained: false, gift: null };
   ns.lastChatDay = today;
   return { line, gained: true, gift: addIntimacy(state, id, 1) };

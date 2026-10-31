@@ -39,6 +39,12 @@ export function normalize(raw: any, now: number): SaveState {
   s.materials = { ...emptyMaterials(), ...(raw.materials ?? {}) };
   s.stats = { ...base.stats, ...(raw.stats ?? {}) };
   s.shop = { ...base.shop, ...(raw.shop ?? {}) };
+  s.shop.owned = Array.isArray(s.shop.owned) ? s.shop.owned.filter((x: unknown) => typeof x === 'string') : [];
+  for (const k of ['seeds', 'produce', 'items'] as const) {
+    s[k] = Object.fromEntries(Object.entries(s[k]).filter(([id, n]) => (k === 'items' ? ITEM_BY_ID[id] : PLANT_BY_ID[id]) && Number.isFinite(n) && (n as number) > 0).map(([id, n]) => [id, Math.floor(n as number)]));
+  }
+  for (const m of Object.keys(s.materials)) s.materials[m] = Math.max(0, Math.floor(Number(s.materials[m]) || 0));
+  if (typeof s.lastDay !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.lastDay)) s.lastDay = base.lastDay;
   s.layers = {} as SaveState['layers'];
   for (const id of ['soil', 'moss', 'sky'] as LayerId[]) {
     const L = raw.layers?.[id];
@@ -67,10 +73,14 @@ export function normalize(raw: any, now: number): SaveState {
     };
   }
   if (s.guest && !NEIGHBORS.some((n) => n.id === s.guest.id)) s.guest = null;
-  s.claimedSeedCodes = Array.isArray(raw.claimedSeedCodes) ? raw.claimedSeedCodes.slice(-200) : [];
+  s.claimedSeedCodes = Array.isArray(raw.claimedSeedCodes) ? raw.claimedSeedCodes.filter((x: unknown) => typeof x === 'string').slice(-200) : [];
+  if (s.guest && (typeof s.guest !== 'object' || s.neighbors[s.guest.id]?.status === 'resident')) s.guest = null;
+  if (s.guest) s.guest = { id: s.guest.id, arrivedAt: Number(s.guest.arrivedAt) || now, gifted: !!s.guest.gifted };
   for (const k of ['createdAt', 'lastSeen', 'maxSeen', 'nextGuestAt', 'waterCharges', 'tutorial', 'rng'] as const) {
     if (!Number.isFinite(s[k])) s[k] = base[k];
   }
+  s.waterCharges = Math.max(0, Math.min(99, Math.floor(s.waterCharges)));
+  s.tutorial = Math.max(0, Math.min(6, Math.floor(s.tutorial)));
   s.lang = s.lang === 'en' ? 'en' : 'ko';
   return s as SaveState;
 }
@@ -95,20 +105,43 @@ export function serialize(state: SaveState): string {
 }
 
 export function loadState(store: KV, now: number): SaveState | null {
+  return loadSave(store, now).state;
+}
+
+/** 저장된 병이 이 게임보다 새 버전 형식인지(오프라인에서 옛 버전이 열린 경우) */
+function isNewerText(txt: string | null): boolean {
+  if (!txt) return false;
+  try { return Number(JSON.parse(txt)?.v) > SAVE_VERSION; } catch { return false; }
+}
+
+/**
+ * 불러오기. newer=true 면 저장이 더 새 버전 형식이라 읽지 못한 것이므로,
+ * 화면은 새 병으로 열더라도 **절대 덮어쓰면 안 된다**(새로고침하면 새 버전이 다시 읽음).
+ */
+export function loadSave(store: KV, now: number): { state: SaveState | null; newer: boolean } {
+  let main: string | null = null;
+  try { main = store.getItem(SAVE_KEY); } catch { /* 저장소 접근 불가 */ }
+  if (isNewerText(main)) return { state: null, newer: true };
   for (const key of [SAVE_KEY, BACKUP_KEY]) {
     try {
       const txt = store.getItem(key);
-      if (txt) return migrate(JSON.parse(txt), now);
+      if (txt) return { state: migrate(JSON.parse(txt), now), newer: false };
     } catch { /* 다음 후보 */ }
   }
-  return null;
+  return { state: null, newer: false };
+}
+
+function parses(txt: string): boolean {
+  try { JSON.parse(txt); return true; } catch { return false; }
 }
 
 export function saveState(store: KV, state: SaveState): boolean {
   try {
     const txt = serialize(state);
     const prev = store.getItem(SAVE_KEY);
-    if (prev && prev !== txt) store.setItem(BACKUP_KEY, prev);
+    if (isNewerText(prev)) return false;
+    // 깨진 저장은 백업으로 옮기지 않는다(멀쩡한 백업을 지키기 위해)
+    if (prev && prev !== txt && parses(prev)) store.setItem(BACKUP_KEY, prev);
     store.setItem(SAVE_KEY, txt);
     return true;
   } catch {

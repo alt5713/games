@@ -1,28 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
+import { cell, dragTo, rubFog } from './helpers';
 import { encodeSeedCode } from '../src/core/share';
-
-const cell = (page: Page, id: string) => page.locator(`[data-cell="${id}"] .cell-hit`);
-
-async function rubFog(page: Page) {
-  const fog = page.locator('canvas.fog');
-  const box = (await fog.boundingBox())!;
-  await page.mouse.move(box.x + 10, box.y + 10);
-  await page.mouse.down();
-  for (let y = 20; y < box.height; y += 45) {
-    await page.mouse.move(box.x + 15, box.y + y, { steps: 2 });
-    await page.mouse.move(box.x + box.width - 15, box.y + y, { steps: 5 });
-  }
-  await page.mouse.up();
-}
-
-async function dragTo(page: Page, from: string, to: string) {
-  const a = (await page.locator(from).first().boundingBox())!;
-  const b = (await page.locator(to).boundingBox())!;
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
-  await page.mouse.up();
-}
 
 test('첫 실행부터 이사·꾸미기·수확·사진·저장 유지까지', async ({ page }) => {
   const errors: string[] = [];

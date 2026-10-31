@@ -24,6 +24,28 @@ export function effectiveNow(state: Pick<SaveState, 'maxSeen'>, now: number): nu
   return Math.max(now, state.maxSeen || 0);
 }
 
+/** 이만큼 넘게 시계가 뒤로 가면 저장된 시각을 함께 옮긴다(작은 오차는 effectiveNow가 흡수) */
+export const REBASE_AFTER = 5 * MINUTE;
+
+/**
+ * 시계 되돌리기 보정. 기기 시계를 앞으로 돌렸다가 되돌리면 maxSeen이 미래에 묶여
+ * 식물·손님 시간이 멈춰 버린다. 그래서 시계가 크게 뒤로 가면 저장된 모든 시각을 같은 만큼 앞당겨
+ * '자란 정도'는 그대로 두고 그 뒤부터는 다시 실제 시간대로 흐르게 한다. 옮긴 양(ms, 0 이상)을 돌려준다.
+ */
+export function rebaseClock(state: SaveState, now: number): number {
+  const back = (state.maxSeen || 0) - now;
+  if (!Number.isFinite(back) || back <= REBASE_AFTER) return 0;
+  const shift = (v: number) => (Number.isFinite(v) && v > 0 ? v - back : v);
+  state.maxSeen = now;
+  state.lastSeen = Math.min(shift(state.lastSeen), now);
+  state.createdAt = shift(state.createdAt);
+  state.nextGuestAt = shift(state.nextGuestAt);
+  if (state.guest) state.guest.arrivedAt = shift(state.guest.arrivedAt);
+  for (const L of Object.values(state.layers)) for (const c of L.cells) if (c.plant) c.plant.plantedAt = shift(c.plant.plantedAt);
+  for (const n of Object.values(state.neighbors)) if (n.movedInAt) n.movedInAt = shift(n.movedInAt);
+  return back;
+}
+
 export function growMs(plantId: string): number {
   const def = PLANT_BY_ID[plantId];
   return (def ? def.growHours : 3) * HOUR;

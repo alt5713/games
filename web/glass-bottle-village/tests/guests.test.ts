@@ -47,7 +47,7 @@ describe('건네기·이사·힌트', () => {
     harvestPlant(s, 'soil', 5, T0); // 클로버 → 작물
     expect(giveToGuest(s).ok).toBe(true);
     const r = tryMoveIn(s, T0);
-    expect(r).toEqual({ ok: true, movedIn: false, id: 'bangul', hint: 'plant' });
+    expect(r).toEqual({ ok: true, movedIn: false, id: 'bangul', hint: 'plant', seedGift: null });
     expect(s.neighbors.bangul.hints).toEqual(['plant']);
     plantSeed(s, 'soil', 1, 'clover', T0);
     const r2 = tryMoveIn(s, T0);

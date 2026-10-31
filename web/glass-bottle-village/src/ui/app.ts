@@ -8,7 +8,7 @@ import { seasonOf, SEASON_TINT } from '../core/season';
 import { weatherFor, isNight, WEATHER_ICON } from '../core/weather';
 import { effectiveNow, formatClock, formatDuration, growMs, isRipe, remainingMs } from '../core/time';
 import { harvestPlant, plantSeed, waterPlant } from '../core/garden';
-import { advanceTutorial, openBottle, rollDay, touch, TUT, type OpenSummary } from '../core/daily';
+import { advanceTutorial, MIST_AFTER, openBottle, rollDay, touch, TUT, type OpenSummary } from '../core/daily';
 import { PLANT_BY_ID, PLANTS } from '../data/plants';
 import { plantArt, itemArt } from './art';
 import { availableRecipes, canCraft, craftItem, moveItem, pickUpItem, placeItem, rotateItem } from '../core/craft';
@@ -75,6 +75,13 @@ export class App {
 
   /** 게임 시작: 오프라인 경과 계산 → 김 서린 병 닦기 → 밤사이 생긴 일 */
   start(): OpenSummary {
+    const sum = this.openFlow();
+    window.setInterval(() => this.tick(), 30_000);
+    return sum;
+  }
+
+  /** 병 열기 흐름(처음 열 때와, 오래 떠났다가 탭으로 돌아왔을 때 공통) */
+  private openFlow(): OpenSummary {
     const sum = openBottle(this.state, this.clock());
     maybeArriveGuest(this.state, this.clock(), this.weather());
     this.onChange();
@@ -84,8 +91,22 @@ export class App {
     } else {
       this.afterWipe(sum, true);
     }
-    window.setInterval(() => this.tick(), 30_000);
     return sum;
+  }
+
+  /** 다른 앱·탭으로 갈 때: 시각 기록 후 저장 */
+  suspend() {
+    touch(this.state, this.clock());
+    this.onChange();
+  }
+
+  /** 돌아왔을 때: 오래 떠나 있었다면 '밤사이 생긴 일'과 김 서림을 다시 보여 준다 */
+  resume() {
+    const away = this.clock() - this.state.lastSeen;
+    if (away >= MIST_AFTER && !this.els.stage.querySelector('canvas.fog')) {
+      this.closeModal();
+      this.openFlow();
+    } else this.tick();
   }
 
   afterWipe(sum: OpenSummary, quiet = false) {
@@ -107,6 +128,8 @@ export class App {
   }
 
   tick() {
+    // 숨겨진 탭에서는 시각을 갱신하지 않는다(돌아왔을 때 떠나 있던 시간을 제대로 계산하려고)
+    if (typeof document !== 'undefined' && document.hidden) return;
     const { newDay, dailySeed } = rollDay(this.state, this.clock());
     touch(this.state, this.clock());
     if (newDay && dailySeed) this.toast(t('dailySeed', { plant: L(PLANT_BY_ID[dailySeed].name) }));
@@ -492,6 +515,7 @@ export class App {
     if (act.startsWith('feed:')) {
       const id = act.slice(5);
       const r = feedResident(this.state, id);
+      if (!r.ok && r.reason === 'max') { this.toast(t('maxIntimacy')); return; }
       if (r.ok) {
         this.sfx('give');
         if (r.gift) this.toast(t('giftFromNeighbor', { name: L(NEIGHBOR_BY_ID[id].name), plant: L(PLANT_BY_ID[r.gift].name) }));
@@ -537,6 +561,8 @@ export class App {
         if (!ns) { this.toast(t('importBad')); return; }
         this.state = ns;
         setLang(ns.lang);
+        document.documentElement.lang = ns.lang;
+        this.selSeed = null; this.selItem = null; this.selPlaced = null; this.mode = 'view'; this.layer = 'soil';
         this.closeModal();
         this.commit();
         this.toast(t('importOk'));
@@ -589,6 +615,7 @@ export class App {
     if (!r.ok) return;
     if (r.movedIn) { this.closeModal(); this.commit(); this.celebrateMoveIn(r.id); return; }
     this.sfx('hint');
+    if (r.seedGift) this.toast(t('guestSeed', { plant: L(PLANT_BY_ID[r.seedGift].name) }));
     this.commit();
     this.openGuest(r.hint);
   }
@@ -755,7 +782,7 @@ export class App {
       if (owned) btn = usable[p.id] ? `<button class="pill" data-act="use:${p.id}">${esc(t(usable[p.id]() ? 'inUse' : 'use'))}</button>` : `<span class="badge">${esc(t('owned'))}</span>`;
       return `<div class="shop-item"><div>${esc(L(p.name))}<small>${esc(L(p.desc))} · ${p.priceKrw.toLocaleString('ko-KR')}원</small></div>${btn}</div>`;
     }).join('');
-    const bagUsed = s.shop.lastSeedBagDay === today;
+    const bagUsed = s.shop.lastSeedBagDay >= today;
     const ads = FEATURE_FLAGS.rewardedSeedBag ? `<div class="shop-item"><div>🎁 ${esc(t('seedBag'))}<small>${esc(t('watchAd'))}</small></div>
       <button class="pill" data-act="ad-seedbag" ${bagUsed ? 'disabled' : ''}>${esc(bagUsed ? t('adToday') : t('watchAd'))}</button></div>` : '';
     const fast = FEATURE_FLAGS.rewardedFastGrow ? `<div class="shop-item"><div>💧 ${esc(t('fastGrow'))}</div><button class="pill" data-act="ad-water">${esc(t('watchAd'))}</button></div>` : '';
@@ -781,7 +808,7 @@ export class App {
 
   async adSeedBag() {
     const today = dayKey(this.now());
-    if (this.state.shop.lastSeedBagDay === today) return;
+    if (this.state.shop.lastSeedBagDay >= today) return;
     const r = await this.ads.showRewarded('seed_bag');
     if (!r.rewarded) return;
     const id = pick(this.state, seasonSeedPool(this.season()));
@@ -817,6 +844,7 @@ export class App {
   // ───────── 병 사진 ─────────
   photoFrame: FrameId = 'plain';
   photoBlob: Blob | null = null;
+  private photoUrl = '';
 
   async openPhoto() {
     this.openModal(`<h2>${esc(t('photoTitle'))}</h2><p>${esc(t('photoMaking'))}</p>`);
@@ -832,7 +860,8 @@ export class App {
     this.sfx('shutter');
     this.state.stats.photos++;
     this.onChange();
-    const url = URL.createObjectURL(this.photoBlob);
+    if (this.photoUrl) URL.revokeObjectURL(this.photoUrl);
+    const url = (this.photoUrl = URL.createObjectURL(this.photoBlob));
     const frames = framesFor(this.state);
     this.openModal(`<h2>${esc(t('photoTitle'))}</h2><img class="photo-preview" alt="${esc(t('photoTitle'))}" src="${url}">
       <div class="actions"><button class="pill" data-act="close-modal">${esc(t('close'))}</button>
@@ -844,11 +873,13 @@ export class App {
   savePhoto() {
     if (!this.photoBlob) return;
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(this.photoBlob);
+    const href = URL.createObjectURL(this.photoBlob);
+    a.href = href;
     a.download = 'glass-bottle-village.png';
     document.body.appendChild(a);
     a.click();
     a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 10_000);
     this.toast(t('photoSaved'));
   }
 

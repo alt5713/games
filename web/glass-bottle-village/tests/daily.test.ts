@@ -25,14 +25,15 @@ describe('접속 시 오프라인 경과', () => {
     s.tutorial = 6;
     expect(openBottle(s, T0 + MIST_AFTER - 1).misty).toBe(false);
   });
-  it('시계를 되돌리면 경과 0, 마지막 접속 시각도 뒤로 가지 않는다', () => {
+  it('시계를 되돌리면 경과 0, 새 날도 다시 오지 않는다(저장된 시각은 같이 앞당김)', () => {
     const s = createInitialState(T0);
     s.tutorial = 6;
     openBottle(s, T0 + 2 * HOUR);
     const sum = openBottle(s, T0 - 30 * HOUR);
     expect(sum.awayMs).toBe(0);
     expect(sum.newDay).toBe(false);
-    expect(s.lastSeen).toBe(T0 + 2 * HOUR);
+    expect(s.lastSeen).toBe(T0 - 30 * HOUR);
+    expect(s.lastDay).toBe('2026-10-31');
   });
   it('날짜가 바뀌면 물뿌리개가 차고 오늘의 씨앗을 준다', () => {
     const s = createInitialState(T0);

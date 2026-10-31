@@ -1,6 +1,6 @@
 import type { SaveState, WeatherId } from './types';
 import { addCount, WATER_PER_DAY } from './state';
-import { dayKey, effectiveNow, MINUTE, offlineElapsed } from './time';
+import { DAY, dayKey, effectiveNow, MINUTE, offlineElapsed, rebaseClock } from './time';
 import { ripenedSince } from './garden';
 import { pick } from './rng';
 import { seasonOf, seasonSeedPool } from './season';
@@ -22,6 +22,7 @@ export const MIST_AFTER = 20 * MINUTE;
 
 /** 마지막 접속/지금 시각을 기록(시계 되돌리기 방어용 maxSeen 포함) */
 export function touch(state: SaveState, now: number): void {
+  rebaseClock(state, now);
   state.maxSeen = Math.max(state.maxSeen || 0, now);
   state.lastSeen = effectiveNow(state, now);
 }
@@ -30,7 +31,12 @@ export function touch(state: SaveState, now: number): void {
 export function rollDay(state: SaveState, now: number): { newDay: boolean; dailySeed: string | null } {
   const t = effectiveNow(state, now);
   const today = dayKey(t);
-  if (today === state.lastDay) return { newDay: false, dailySeed: null };
+  // 날짜는 앞으로만 넘어간다(시계를 하루 되돌려 '새 날'을 다시 받는 것 방지)
+  if (today <= state.lastDay) {
+    // 시계가 크게(이틀 넘게) 틀렸다가 고쳐진 경우: 선물 없이 오늘로 맞춰 '새 날'이 영영 안 오는 일을 막는다
+    if (dayKey(t + 2 * DAY) < state.lastDay) state.lastDay = today;
+    return { newDay: false, dailySeed: null };
+  }
   state.lastDay = today;
   state.waterCharges = WATER_PER_DAY;
   let dailySeed: string | null = null;
@@ -43,6 +49,7 @@ export function rollDay(state: SaveState, now: number): { newDay: boolean; daily
 
 /** 게임을 열 때: 오프라인 경과 계산 → 밤사이 생긴 일 요약 */
 export function openBottle(state: SaveState, now: number): OpenSummary {
+  rebaseClock(state, now);
   const awayMs = offlineElapsed(state, now);
   const ripened = ripenedSince(state, state.lastSeen, now);
   const { newDay, dailySeed } = rollDay(state, now);

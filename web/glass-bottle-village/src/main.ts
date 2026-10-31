@@ -1,7 +1,8 @@
 import './ui/style.css';
 import { App } from './ui/app';
 import { createInitialState } from './core/state';
-import { loadState, saveState } from './core/save';
+import { loadSave, saveState } from './core/save';
+import { t } from './i18n';
 
 const root = document.getElementById('app')!;
 
@@ -15,10 +16,17 @@ const clock = () => Date.now() + offset;
 let storage: Storage | null = null;
 try { storage = window.localStorage; } catch { storage = null; }
 
-const state = (storage && loadState(storage, clock())) || createInitialState(clock(), (Math.random() * 2 ** 31) | 0);
+const loaded = storage ? loadSave(storage, clock()) : { state: null, newer: false };
+const state = loaded.state || createInitialState(clock(), (Math.random() * 2 ** 31) | 0);
 const app = new App(root, state, clock);
-app.onChange = () => { if (storage) saveState(storage, app.state); };
+let saveWarned = false;
+app.onChange = () => {
+  // 더 새 버전의 저장이 있으면 덮어쓰지 않는다(데이터 보호)
+  if (!storage || loaded.newer) return;
+  if (!saveState(storage, app.state) && !saveWarned) { saveWarned = true; app.toast(t('saveFail')); }
+};
 app.start();
+if (loaded.newer) app.toast(t('newerSave'));
 
 // 씨앗 나눔 링크(?seed=코드): 받은 뒤 주소에서 지운다
 const params = new URLSearchParams(location.search);
@@ -29,9 +37,8 @@ if (seedCode) {
   history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
 }
 
-const flush = () => app.onChange();
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); else app.tick(); });
-window.addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') app.suspend(); else app.resume(); });
+window.addEventListener('pagehide', () => app.suspend());
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
