@@ -15,7 +15,8 @@ function offlineServiceWorker(): Plugin {
 const CACHE = 'gbv-${version}';
 const PRECACHE = ${JSON.stringify(files)};
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  // 새 버전은 열린 병(탭)이 모두 닫힌 뒤 바뀐다(실행 중인 옛 화면이 지연 로드 파일을 못 찾는 일 방지)
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('gbv-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -24,11 +25,13 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); return res; })
-      .catch(() => caches.match('./index.html', { ignoreSearch: true })));
+    // 정상 응답만 오프라인용으로 저장(오류 페이지가 저장되면 오프라인에서 오류 화면이 뜸)
+    e.respondWith(fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); } return res; })
+      .catch(() => caches.match('./index.html', { ignoreSearch: true, ignoreVary: true })));
     return;
   }
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
+  // ignoreVary: 서버가 'Vary: Origin'을 보내면 모듈 스크립트(cors 요청)가 미리 받은 캐시와 안 맞아 오프라인에서 실패했음
+  e.respondWith(caches.match(req, { ignoreSearch: true, ignoreVary: true }).then((hit) => hit || fetch(req).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
     return res;
   })));
@@ -45,6 +48,8 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     target: 'es2020',
+    // 지원 브라우저(ES2020)는 modulepreload를 지원하므로 폴리필을 빼서 첫 로드를 줄인다
+    modulePreload: { polyfill: false },
     assetsInlineLimit: 0,
     sourcemap: false,
   },

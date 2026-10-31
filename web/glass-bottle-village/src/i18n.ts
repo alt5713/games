@@ -150,6 +150,7 @@ const STR = {
   calm: { ko: '움직임 줄이기', en: 'Reduce motion' },
   bottomNav: { ko: '할 일 버튼', en: 'Actions' },
   bottleArea: { ko: '유리병(칸은 화살표 키로 옮겨 다니고 Enter로 눌러요)', en: 'Glass bottle (move between spots with arrow keys, press Enter)' },
+  loadFail: { ko: '화면을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.', en: 'Could not load this screen. Please try again.' },
   seedShare: { ko: '씨앗 나눔 링크', en: 'Seed gift link' },
   seedShareDesc: { ko: '씨앗 1개를 링크로 선물해요. 링크 하나에 한 번만 받을 수 있어요. 개인정보는 들어가지 않아요.', en: 'Gift one seed by link. Each link works once. No personal data inside.' },
   makeLink: { ko: '링크 만들기', en: 'Make link' },

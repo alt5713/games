@@ -18,24 +18,16 @@ import { PLANT_TAG_HINTS, DECOR_TAG_HINTS } from '../data/neighbors';
 import { LAYER_HINTS } from '../data/layers';
 import type { HintKey } from '../core/types';
 import { checkUnlocks, layerStatus } from '../core/progress';
-import { NEIGHBORS } from '../data/neighbors';
-import { exportKey, importKey } from '../core/save';
+import { importKey } from '../core/save';
 import { nextHarvestAt, ripeCount } from '../core/garden';
 import { playSfx } from './audio';
-import { renderPhoto, framesFor, type FrameId } from './photo';
-import { CATALOG, FEATURE_FLAGS } from '../monetization/catalog';
-import { MockAdProvider, MockPurchaseProvider } from '../monetization/mock';
-import { claimSeedGift, createSeedGift, seedLink } from '../core/share';
-import { pick } from '../core/rng';
-import { seasonSeedPool } from '../core/season';
-import { addCount } from '../core/state';
-import { dayKey } from '../core/time';
+import { claimSeedGift } from '../core/share';
 import { showFog } from './fog';
 import { Fx } from './fx';
 import { coachStep, TUT_STEPS } from './coach';
 import { growthStage } from '../core/time';
 import type { Mats } from '../core/types';
-import { L, SEASON_NAME, WEATHER_NAME, LAYER_SHORT, setLang, t, type StrKey } from '../i18n';
+import { L, SEASON_NAME, WEATHER_NAME, LAYER_SHORT, setLang, t } from '../i18n';
 
 export type Mode = 'view' | 'water' | 'plant' | 'decor';
 
@@ -84,6 +76,7 @@ export class App {
 
   /** 게임 시작: 오프라인 경과 계산 → 김 서린 병 닦기 → 밤사이 생긴 일 */
   start(): OpenSummary {
+    this.detectLite();
     const sum = this.openFlow();
     window.setInterval(() => this.tick(), 30_000);
     return sum;
@@ -104,6 +97,29 @@ export class App {
       this.afterWipe(sum, true);
     }
     return sum;
+  }
+
+  /**
+   * 저사양 기기 감지: 코어 4개 이하 + 메모리 2GB 이하이거나, 처음 1.5초 동안 프레임 간격 중앙값이 24ms를 넘으면
+   * 'lite' 모드(늘 움직이는 배경 애니메이션 끔, 연출 조각 절반).
+   */
+  detectLite() {
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    const weak = (nav.hardwareConcurrency || 8) <= 4 && (nav.deviceMemory ?? 8) <= 2;
+    const set = () => { this.root.classList.add('lite'); this.fx.lite = true; };
+    if (weak) { set(); return; }
+    if (typeof requestAnimationFrame !== 'function') return;
+    const gaps: number[] = [];
+    let last = 0;
+    const step = (ts: number) => {
+      if (last) gaps.push(ts - last);
+      last = ts;
+      if (gaps.length < 90 && !document.hidden) { requestAnimationFrame(step); return; }
+      if (gaps.length < 30) return;
+      const med = gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 2)];
+      if (med > 24) set();
+    };
+    setTimeout(() => requestAnimationFrame(step), 800);
   }
 
   /** 다른 앱·탭으로 갈 때: 시각 기록 후 저장 */
@@ -591,18 +607,11 @@ export class App {
   }
 
   guidePage = 0;
-  openGuide() {
-    const pages = [1, 2, 3, 4, 5, 6] as const;
-    const art = [this.miniPlant('clover'), ICONS.water, '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="#fff" stroke="#a9d8f0" stroke-width="3"/><path d="M20 10v10l7 4" stroke="#7a7f9a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>',
-      this.miniPlant('dewbell'), `<svg viewBox="-22 -40 44 46" aria-hidden="true">${defs(this.season())}${neighborArt('bangul', 0, 0, 1)}</svg>`, this.miniItem('pebble_stool')];
-    const i = Math.max(0, Math.min(pages.length - 1, this.guidePage));
-    const n = pages[i];
-    this.openModal(`<button class="pill x" data-act="close-modal">${esc(t('close'))}</button><h2>${esc(t('guide'))}</h2>
-      <div class="guide"><div class="guide-art">${art[i]}</div><h3>${n}. ${esc(t(`g${n}t` as StrKey))}</h3><p>${esc(t(`g${n}` as StrKey))}</p>
-      <div class="guide-dots" aria-label="${n}/${pages.length}">${pages.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div></div>
-      <div class="actions"><button class="pill" data-act="guide-prev" ${i === 0 ? 'disabled' : ''}>${esc(t('prev'))}</button>
-      ${i < pages.length - 1 ? `<button class="pill primary" data-act="guide-next">${esc(t('next'))}</button>` : `<button class="pill primary" data-act="close-modal">${esc(t('ok'))}</button>`}</div>`, true);
+  /** 따로 불러오는 화면 모듈(처음 한 번만 받음). 못 받으면 안내 */
+  private screens(fn: (m: typeof import('./screens')) => void) {
+    import('./screens').then(fn, () => this.toast(t('loadFail')));
   }
+  openGuide() { this.screens((m) => m.openGuide(this)); }
 
   /** 창을 열기 전 초점이 있던 곳(닫으면 돌려준다) */
   private modalOpener: HTMLElement | null = null;
@@ -795,43 +804,8 @@ export class App {
     this.onAction5(act);
   }
   /** phase 9 동작 */
-  onAction5(act: string) {
-    const s = this.state;
-    if (act === 'photo') { void this.openPhoto(); return; }
-    if (act === 'photo-save') return this.savePhoto();
-    if (act === 'photo-share') { void this.sharePhoto(); return; }
-    if (act === 'frame') { const f = framesFor(s); this.photoFrame = f[(f.indexOf(this.photoFrame) + 1) % f.length]; void this.openPhoto(); return; }
-    if (act === 'shop') return this.openShop();
-    if (act.startsWith('buy:')) { void this.buy(act.slice(4)); return; }
-    if (act === 'mock-yes' || act === 'mock-no') { const r = this.pendingConfirm; this.pendingConfirm = null; r?.(act === 'mock-yes'); return; }
-    if (act.startsWith('use:')) {
-      const id = act.slice(4);
-      if (id === 'classic') s.shop.bottle = 'classic';
-      else if (id === 'sunny') s.shop.windowBg = 'sunny';
-      else if (id === 'bottle_gourd') s.shop.bottle = 'gourd';
-      else if (id === 'bottle_lamp') s.shop.bottle = 'lamp';
-      else if (id === 'window_rainy') s.shop.windowBg = 'rainy';
-      else if (id === 'window_snowy') s.shop.windowBg = 'snowy';
-      this.commit();
-      return this.openShop();
-    }
-    if (act === 'ad-seedbag') { void this.adSeedBag(); return; }
-    if (act === 'ad-water' && FEATURE_FLAGS.rewardedFastGrow) {
-      void this.ads.showRewarded('water_plus').then((r) => { if (r.rewarded) { s.waterCharges++; this.toast(t('waterPlus')); this.commit(); } });
-      return;
-    }
-    if (act === 'seed-share') return this.openSeedShare();
-    if (act.startsWith('share-seed:')) {
-      const r = createSeedGift(s, act.slice(11));
-      if (!r.ok) return;
-      this.commit();
-      return this.openSeedShare(seedLink(location.href, r.code));
-    }
-    if (act === 'link-share') {
-      const v = (this.root.querySelector('#key-out') as HTMLTextAreaElement).value;
-      navigator.share?.({ title: t('title'), url: v }).catch(() => {});
-    }
-  }
+  /** 사진·가게·씨앗 나눔 동작(자주 쓰지 않아 따로 불러옴) */
+  onAction5(act: string) { this.screens((m) => m.onAction5(this, act)); }
 
   checkHome() {
     const r = tryMoveIn(this.state, this.clock());
@@ -1028,146 +1002,11 @@ export class App {
       <h3>${esc(t('shop'))}</h3><div class="list"><button class="pill" data-act="shop">${esc(t('shop'))}</button></div>`;
   }
 
-  // ───────── 수익화(Mock) ─────────
-  ads = new MockAdProvider((ms) => this.showAdOverlay(ms));
-  shopProvider = new MockPurchaseProvider((id) => this.confirmMockPurchase(id));
-  private pendingConfirm: ((ok: boolean) => void) | null = null;
-
-  showAdOverlay(ms: number): Promise<void> {
-    this.openModal(`<h2>${esc(t('adPlaying'))}</h2><p><span class="badge">Mock</span></p><p>⏳</p>`, true);
-    return new Promise((r) => setTimeout(() => { this.closeModal(); r(); }, ms));
-  }
-
-  confirmMockPurchase(id: string): Promise<boolean> {
-    const p = CATALOG.find((x) => x.id === id)!;
-    this.openModal(`<h2>${esc(L(p.name))}</h2><p><span class="badge">${esc(t('sampleData'))}</span></p>
-      <p>${esc(t('confirmBuy', { name: L(p.name), price: p.priceKrw.toLocaleString('ko-KR') }))}</p><p>${esc(t('mockPurchase'))}</p>
-      <div class="actions"><button class="pill" data-act="mock-no">${esc(t('close'))}</button><button class="pill primary" data-act="mock-yes">${esc(t('buy'))}</button></div>`, true);
-    return new Promise((r) => { this.pendingConfirm = r; });
-  }
-
-  openShop() {
-    const s = this.state;
-    const today = dayKey(this.now());
-    const usable: Record<string, () => boolean> = {
-      bottle_gourd: () => s.shop.bottle === 'gourd', bottle_lamp: () => s.shop.bottle === 'lamp',
-      window_rainy: () => s.shop.windowBg === 'rainy', window_snowy: () => s.shop.windowBg === 'snowy',
-    };
-    const rows = CATALOG.map((p) => {
-      const owned = s.shop.owned.includes(p.id);
-      let btn = `<button class="pill primary" data-act="buy:${p.id}">${esc(t('buy'))}</button>`;
-      if (owned) btn = usable[p.id] ? `<button class="pill" data-act="use:${p.id}">${esc(t(usable[p.id]() ? 'inUse' : 'use'))}</button>` : `<span class="badge">${esc(t('owned'))}</span>`;
-      return `<div class="shop-item"><div>${esc(L(p.name))}<small>${esc(L(p.desc))} · ${p.priceKrw.toLocaleString('ko-KR')}원</small></div>${btn}</div>`;
-    }).join('');
-    const bagUsed = s.shop.lastSeedBagDay >= today;
-    const ads = FEATURE_FLAGS.rewardedSeedBag ? `<div class="shop-item"><div>🎁 ${esc(t('seedBag'))}<small>${esc(t('watchAd'))}</small></div>
-      <button class="pill" data-act="ad-seedbag" ${bagUsed ? 'disabled' : ''}>${esc(bagUsed ? t('adToday') : t('watchAd'))}</button></div>` : '';
-    const fast = FEATURE_FLAGS.rewardedFastGrow ? `<div class="shop-item"><div>💧 ${esc(t('fastGrow'))}</div><button class="pill" data-act="ad-water">${esc(t('watchAd'))}</button></div>` : '';
-    this.openModal(`<button class="pill x" data-act="close-modal">${esc(t('close'))}</button><h2>${esc(t('shop'))}</h2>
-      <p><span class="badge">${esc(t('sampleData'))}</span></p><p><small>${esc(t('shopNote'))}</small></p>${ads}${fast}${rows}
-      <div class="actions"><button class="pill" data-act="use:classic">${esc(t('classicBottle'))}</button><button class="pill" data-act="use:sunny">${esc(t('sunnyWindow'))}</button></div>`);
-  }
-
-  async buy(id: string) {
-    const r = await this.shopProvider.purchase(id);
-    if (!r.ok) { this.openShop(); return; }
-    const s = this.state;
-    if (!s.shop.owned.includes(id)) s.shop.owned.push(id);
-    if (id === 'supporter' && !s.shop.owned.includes('remove_ads')) s.shop.owned.push('remove_ads');
-    if (id === 'bottle_gourd') s.shop.bottle = 'gourd';
-    if (id === 'bottle_lamp') s.shop.bottle = 'lamp';
-    if (id === 'window_rainy') s.shop.windowBg = 'rainy';
-    if (id === 'window_snowy') s.shop.windowBg = 'snowy';
-    this.sfx('coin');
-    this.commit();
-    this.openShop();
-  }
-
-  async adSeedBag() {
-    const today = dayKey(this.now());
-    if (this.state.shop.lastSeedBagDay >= today) return;
-    const r = await this.ads.showRewarded('seed_bag');
-    if (!r.rewarded) return;
-    const id = pick(this.state, seasonSeedPool(this.season()));
-    addCount(this.state.seeds, id, 1);
-    this.state.shop.lastSeedBagDay = today;
-    this.commit();
-    this.toast(t('seedBagGot', { plant: L(PLANT_BY_ID[id].name) }));
-    this.openShop();
-  }
-
-  // ───────── 씨앗 나눔 ─────────
-  openSeedShare(link?: string) {
-    const s = this.state;
-    if (link) {
-      this.openModal(`<h2>${esc(t('linkReady'))}</h2><p>${esc(t('seedShareDesc'))}</p><textarea readonly id="key-out">${esc(link)}</textarea>
-        <div class="actions"><button class="pill" data-act="close-modal">${esc(t('close'))}</button>
-        ${'share' in navigator ? `<button class="pill" data-act="link-share">${esc(t('share'))}</button>` : ''}
-        <button class="pill primary" data-act="key-copy">${esc(t('copy'))}</button></div>`, true);
-      return;
-    }
-    const seeds = PLANTS.filter((p) => (s.seeds[p.id] ?? 0) > 0);
-    this.openModal(`<button class="pill x" data-act="close-modal">${esc(t('close'))}</button><h2>${esc(t('seedShare'))}</h2><p>${esc(t('pickSeedToShare'))}</p>
-      ${seeds.length ? `<div class="dex-grid">${seeds.map((p) => `<button class="dex-card" data-act="share-seed:${p.id}">${this.miniPlant(p.id)}<br>${esc(L(p.name))} ×${s.seeds[p.id]}</button>`).join('')}</div>` : `<p>${esc(t('noSeeds'))}</p>`}`);
-  }
-
   /** URL ?seed=코드 로 들어왔을 때 */
   claimSeed(code: string) {
     const r = claimSeedGift(this.state, code);
     if (r.ok) { this.sfx('chime'); this.toast(t('seedReceived', { plant: L(PLANT_BY_ID[r.plantId].name) })); this.commit(); }
     else this.toast(t(r.reason === 'used' ? 'seedUsed' : 'seedBad'));
-  }
-
-  // ───────── 병 사진 ─────────
-  photoFrame: FrameId = 'plain';
-  photoBlob: Blob | null = null;
-  private photoUrl = '';
-
-  async openPhoto() {
-    this.openModal(`<h2>${esc(t('photoTitle'))}</h2><p>${esc(t('photoMaking'))}</p>`);
-    const day = Math.floor((this.now() - this.state.createdAt) / 86400_000) + 1;
-    const now = this.now();
-    try {
-      this.photoBlob = await renderPhoto(this.state, { now, season: this.season(), weather: this.weather(), night: isNight(now), guestId: null }, this.photoFrame,
-        t('photoLabel', { n: day }), `StarRoad · ${t('title')}${this.state.shop.owned.includes('supporter') ? ' ✦' : ''}`);
-    } catch {
-      this.closeModal();
-      return;
-    }
-    this.sfx('shutter');
-    this.state.stats.photos++;
-    this.onChange();
-    if (this.photoUrl) URL.revokeObjectURL(this.photoUrl);
-    const url = (this.photoUrl = URL.createObjectURL(this.photoBlob));
-    const frames = framesFor(this.state);
-    this.openModal(`<h2>${esc(t('photoTitle'))}</h2><img class="photo-preview" alt="${esc(t('photoTitle'))}" src="${url}">
-      <div class="actions"><button class="pill" data-act="close-modal">${esc(t('close'))}</button>
-      ${frames.length > 1 ? `<button class="pill" data-act="frame">${esc(t('frameName', { f: this.photoFrame }))}</button>` : ''}
-      <button class="pill" data-act="photo-save">${esc(t('save'))}</button>
-      ${'share' in navigator ? `<button class="pill primary" data-act="photo-share">${esc(t('share'))}</button>` : ''}</div>`);
-  }
-
-  savePhoto() {
-    if (!this.photoBlob) return;
-    const a = document.createElement('a');
-    const href = URL.createObjectURL(this.photoBlob);
-    a.href = href;
-    a.download = 'glass-bottle-village.png';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(href), 10_000);
-    this.toast(t('photoSaved'));
-  }
-
-  async sharePhoto() {
-    if (!this.photoBlob) return;
-    const file = new File([this.photoBlob], 'glass-bottle-village.png', { type: 'image/png' });
-    const data = { files: [file], title: t('title') };
-    try {
-      if (navigator.canShare?.(data)) await navigator.share(data);
-      else this.savePhoto();
-    } catch { /* 사용자가 취소 */ }
   }
 
   openHomeHint() {
@@ -1179,18 +1018,8 @@ export class App {
       <button class="pill primary" data-act="close-modal">${esc(t('ok'))}</button></div>`, true);
   }
 
-  openKeyExport() {
-    const key = exportKey(this.state);
-    this.openModal(`<h2>${esc(t('bottleKey'))}</h2><p>${esc(t('bottleKeyDesc'))}</p>
-      <textarea readonly aria-label="${esc(t('bottleKey'))}" id="key-out">${esc(key)}</textarea>
-      <div class="actions"><button class="pill" data-act="close-modal">${esc(t('close'))}</button><button class="pill primary" data-act="key-copy">${esc(t('copy'))}</button></div>`, true);
-  }
-
-  openKeyImport() {
-    this.openModal(`<h2>${esc(t('importKey'))}</h2><p>${esc(t('importConfirm'))}</p>
-      <textarea id="key-in" aria-label="${esc(t('importKey'))}" placeholder="${esc(t('importPlaceholder'))}"></textarea>
-      <div class="actions"><button class="pill" data-act="close-modal">${esc(t('close'))}</button><button class="pill primary" data-act="key-apply">${esc(t('importKey'))}</button></div>`, true);
-  }
+  openKeyExport() { this.screens((m) => m.openKeyExport(this)); }
+  openKeyImport() { this.screens((m) => m.openKeyImport(this)); }
 
   openInventory() {
     const s = this.state;
@@ -1222,43 +1051,7 @@ export class App {
   dexTab: 'nb' | 'pl' = 'nb';
   dexSel: string | null = null;
 
-  openDex() {
-    const s = this.state;
-    const tabs = `<div class="tabs" role="tablist"><button role="tab" data-act="dex-nb" aria-selected="${this.dexTab === 'nb'}">${esc(t('dexNeighbors'))} ${NEIGHBORS.filter((n) => s.neighbors[n.id].status === 'resident').length}/${NEIGHBORS.length}</button>
-      <button role="tab" data-act="dex-pl" aria-selected="${this.dexTab === 'pl'}">${esc(t('dexPlants'))} ${PLANTS.filter((p) => s.plantDex[p.id]?.harvested).length}/${PLANTS.length}</button></div>`;
-    const d = defs(this.season());
-    let grid = '', detail = '';
-    if (this.dexTab === 'nb') {
-      grid = NEIGHBORS.map((n) => {
-        const st = s.neighbors[n.id].status;
-        return `<button class="dex-card ${st === 'unknown' ? 'unk' : ''}" data-act="dexsel:${n.id}" aria-label="${esc(st === 'unknown' ? t('notMet') : L(n.name))}">
-          <svg viewBox="-22 -40 44 46" aria-hidden="true">${d}${neighborArt(n.id, 0, 0, 1)}</svg><br>${esc(st === 'unknown' ? '???' : L(n.name))}<br><small>${esc(st === 'resident' ? t('resident') : st === 'met' ? t('met') : t('notMet'))}</small></button>`;
-      }).join('');
-      const sel = this.dexSel && NEIGHBOR_BY_ID[this.dexSel];
-      if (sel && s.neighbors[sel.id].status !== 'unknown') {
-        const ns = s.neighbors[sel.id];
-        const row = (k: HintKey, label: string) => `<span>${esc(label)}</span><span>${ns.hints.includes(k) ? esc(this.hintText(sel.id, k)) : esc(t('unknownTaste'))}</span>`;
-        detail = `<div class="dex-detail"><b>${esc(L(sel.name))}</b><p>${esc(L(sel.desc))}</p>
-          <p>${esc(t('guestWants', { plant: L(PLANT_BY_ID[sel.wantPlant].name) }))}</p>
-          <div class="taste">${row('layer', t('hintLayer'))}${row('plant', t('hintPlant'))}${row('decor', t('hintDecor'))}</div>
-          ${ns.status === 'resident' ? `<p>${esc(t('intimacy'))} <span class="hearts">${'♥'.repeat(Math.ceil(ns.intimacy / 2))}${'♡'.repeat(5 - Math.ceil(ns.intimacy / 2))}</span></p>` : ''}</div>`;
-      }
-    } else {
-      grid = PLANTS.map((p) => {
-        const known = !!s.plantDex[p.id]?.harvested || !!s.plantDex[p.id]?.planted;
-        return `<button class="dex-card ${known ? '' : 'unk'}" data-act="dexsel:${p.id}" aria-label="${esc(known ? L(p.name) : t('undiscovered'))}">
-          <svg viewBox="-22 -44 44 48" aria-hidden="true">${plantArt(p, 3, 0, 0, 1.05)}</svg><br>${esc(known ? L(p.name) : '???')}${p.seasons.length ? `<br><small>${esc(L(SEASON_NAME[p.seasons[0]]))}</small>` : ''}</button>`;
-      }).join('');
-      const p = this.dexSel ? PLANT_BY_ID[this.dexSel] : null;
-      if (p) {
-        const known = !!s.plantDex[p.id]?.planted;
-        detail = `<div class="dex-detail"><b>${esc(known ? L(p.name) : '???')}</b>${known ? `<p>${esc(L(p.desc))}</p>` : `<p>${esc(t('undiscovered'))}</p>`}
-          <p>${esc(t('grow'))}: ${esc(formatDuration(growMs(p.id), s.lang))}${p.seasons.length ? ` · ${esc(t('seasonOnly', { s: L(SEASON_NAME[p.seasons[0]]) }))}` : ''}</p>
-          <p>${Object.entries(p.yields).map(([k, v]) => `${MATERIALS[k as keyof typeof MATERIALS].icon}${v}`).join(' ')} · ${esc(t('harvestedN', { n: s.plantDex[p.id]?.harvested ?? 0 }))}</p></div>`;
-      }
-    }
-    this.openModal(`<button class="pill x" data-act="close-modal">${esc(t('close'))}</button><h2>${esc(t('btnDex'))}</h2>${tabs}${detail}<div class="dex-grid" style="margin-top:10px">${grid}</div>`);
-  }
+  openDex() { this.screens((m) => m.openDex(this)); }
 
   wakeBangul() {
     const s = this.state;

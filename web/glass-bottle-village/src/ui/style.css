@@ -19,6 +19,9 @@
 [hidden] { display: none !important; }
 #app.big { --fs: 1.22; }
 :focus-visible { outline: 3px solid #5a6bd1; outline-offset: 2px; }
+/* 저사양: 늘 움직이는 배경 애니메이션을 끄고(다 자람 반짝임·손님 통통만 유지) */
+.lite .plant.st3, .lite .nb-bob, .lite .float, .lite .glowy, .lite .firefly, .lite .rain, .lite .snow, .lite .drift, .lite .drift2 { animation: none !important; }
+.lite .modal-back { animation: none; }
 .calm *, .calm *::before, .calm *::after { animation: none !important; transition: none !important; }
 html, body { margin: 0; height: 100%; }
 body {
