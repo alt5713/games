@@ -180,7 +180,7 @@ function renderers.shop(profile)
 		return t("shop.buy", { price = p }) .. " · " .. Config.EXAMPLE_DATA_LABEL
 	end
 	text(row(34), t("shop.passes"), 1, Theme.accent2)
-	for _, pass in Config.passes do
+	for _, pass in Config.enabledPasses() do
 		local r = row(64)
 		text(r, "[" .. category(pass.category) .. "] " .. t(pass.nameKey) .. "\n" .. t(pass.descKey), 0.68)
 		local owned = profile.passes and profile.passes[pass.key]
@@ -190,7 +190,7 @@ function renderers.shop(profile)
 	end
 	text(row(34), t("shop.products"), 1, Theme.accent2)
 	local cos = profile.cosmetics or { owned = {} }
-	for _, product in Config.products do
+	for _, product in Config.enabledProducts() do
 		local r = row()
 		text(r, "[" .. category(product.category) .. "] " .. t(product.nameKey), 0.68)
 		local owned = product.oneTime
@@ -264,8 +264,13 @@ function renderers.units(profile)
 	text(row(30), t("units.slots", { n = #profile.loadout, max = slotCount }), 1, Theme.accent2)
 	-- 로드아웃 프리셋 (편의 패스)
 	local hasPresets = profile.passes and profile.passes.loadoutPresets
-	if hasPresets then
-		for i = 1, Inventory.PRESET_COUNT do
+	-- Premium 편의 훅: 패스가 없어도 1번 칸은 사용 가능
+	local presetCount = if hasPresets then Inventory.PRESET_COUNT elseif profile.premiumPreset then 1 else 0
+	if presetCount > 0 then
+		if not hasPresets then
+			text(row(30), t("preset.premium"), 1, Theme.gold)
+		end
+		for i = 1, presetCount do
 			local pr = row(44)
 			text(pr, t("preset.title") .. " " .. i, 0.38, Theme.textDim)
 			action(pr, t("preset.save", { n = i }), function()

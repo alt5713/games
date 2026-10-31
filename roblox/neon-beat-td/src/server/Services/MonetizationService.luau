@@ -63,6 +63,14 @@ function MonetizationService:isPremium(player: any): boolean
 	return player.MembershipType == Enum.MembershipType.Premium
 end
 
+-- Premium 편의 훅: 로드아웃 프리셋 1번 칸 (패스 없이). 패스 보유자는 3칸 모두
+function MonetizationService:canUsePreset(player: any, index: number): boolean
+	if self:owns(player, "loadoutPresets") then
+		return true
+	end
+	return Config.PREMIUM.presetSlot == true and index == 1 and self:isPremium(player)
+end
+
 -- 소유한 패스·Premium 으로 잠금 해제되는 외형 목록 (프로필에 지급해 장착 가능하게 한다)
 function MonetizationService:entitledCosmetics(player: any): { string }
 	local out = {}
@@ -74,7 +82,9 @@ function MonetizationService:entitledCosmetics(player: any): { string }
 		end
 	end
 	if self:isPremium(player) then
-		table.insert(out, "tag_premium")
+		for _, id in Config.PREMIUM.cosmetics do
+			table.insert(out, id)
+		end
 	end
 	return out
 end
@@ -96,6 +106,9 @@ function MonetizationService:prompt(player: any, kind: any, key: any): (boolean,
 		if not pass then
 			return false, "bad_key"
 		end
+		if not pass.enabled then
+			return false, "disabled"
+		end
 		if pass.id == 0 then
 			return false, "not_configured"
 		end
@@ -108,6 +121,9 @@ function MonetizationService:prompt(player: any, kind: any, key: any): (boolean,
 		local product = Config.productByKey(key)
 		if not product then
 			return false, "bad_key"
+		end
+		if not product.enabled then
+			return false, "disabled"
 		end
 		if product.id == 0 then
 			return false, "not_configured"

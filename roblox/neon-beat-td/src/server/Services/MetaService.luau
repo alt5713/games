@@ -20,6 +20,7 @@ export type Deps = {
 	data: any, -- DataService 인스턴스
 	isPremium: ((Player) -> boolean)?,
 	ownsPass: ((Player, string) -> boolean)?,
+	canUsePreset: ((Player, number) -> boolean)?, -- 패스 또는 Premium 1번 칸
 	inMatch: ((Player) -> boolean)?,
 	onLoaded: ((Player, Profile.Data) -> ())?,
 	-- 퇴장 시 프로필을 해제하기 "전에" 호출 (매치 중간 보상 지급 등). 순서 보장을 위해 여기서 부른다.
@@ -53,6 +54,7 @@ local function publicFor(player: Player, data: Profile.Data)
 		end
 	end
 	public.passes = passes
+	public.premiumPreset = Config.PREMIUM.presetSlot == true and public.premium == true
 	if deps.decorate then
 		deps.decorate(player, public)
 	end
@@ -138,7 +140,10 @@ function MetaService.init(d: Deps)
 
 	-- 로드아웃 프리셋 (편의 게임 패스). 저장·불러오기만 하며 슬롯 수는 모두 같다.
 	RemoteService.on("LoadoutPreset", function(player: Player, action: any, index: any)
-		if not (deps.ownsPass and deps.ownsPass(player, "loadoutPresets")) then
+		local allowed = if deps.canUsePreset
+			then deps.canUsePreset(player, index)
+			else (deps.ownsPass ~= nil and deps.ownsPass(player, "loadoutPresets"))
+		if not allowed then
 			RemoteService.fire("Notify", player, "notify.passRequired")
 			return
 		end

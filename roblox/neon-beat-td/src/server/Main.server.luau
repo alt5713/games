@@ -147,6 +147,9 @@ MetaService.init({
 	ownsPass = function(player, key)
 		return monetization:owns(player, key)
 	end,
+	canUsePreset = function(player, index)
+		return monetization:canUsePreset(player, index)
+	end,
 	inMatch = function(player)
 		return MatchService.getMatch(player) ~= nil
 	end,
@@ -180,7 +183,7 @@ QuestService.init({
 
 RemoteService.on("PromptPurchase", function(player, kind, key)
 	local ok, reason = monetization:prompt(player, kind, key)
-	if not ok and reason == "not_configured" then
+	if not ok and (reason == "not_configured" or reason == "disabled") then
 		RemoteService.fire("Notify", player, "notify.notConfigured")
 	end
 end)
