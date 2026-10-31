@@ -183,7 +183,7 @@ local function buildModel(
 			at + Vector3.new(0, height / 2, 0),
 			color
 		)
-		floor.Material = Enum.Material.WoodPlanks
+		floor.Material = Enum.Material.SmoothPlastic
 		local wall = makePart(
 			model,
 			"Backdrop",
@@ -225,7 +225,8 @@ local function buildModel(
 		pillar.Shape = Enum.PartType.Cylinder
 		pillar.Size = Vector3.new(7, 5, 5)
 		pillar.CFrame = CFrame.new(at + Vector3.new(0, 3.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
-		pillar.Material = Enum.Material.Glass
+		pillar.Material = Enum.Material.SmoothPlastic
+		pillar.Transparency = 0.15
 		addLabel(pillar, building.nameKey, 6)
 		model.PrimaryPart = pillar
 	end
@@ -233,8 +234,9 @@ local function buildModel(
 	if constructing then
 		for _, child in model:GetDescendants() do
 			if child:IsA("BasePart") then
-				child.Transparency = 0.7
-				child.Material = Enum.Material.ForceField
+				-- 건설 중: 반투명 SmoothPlastic (원시 도형·재질 통일, 품질 Phase 9)
+				child.Transparency = 0.65
+				child.Material = Enum.Material.SmoothPlastic
 			end
 		end
 	end

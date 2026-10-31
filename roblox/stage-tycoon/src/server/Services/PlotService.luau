@@ -28,8 +28,8 @@ local function buildPlot(slot: number): Model
 	base.Anchored = true
 	base.Size = Vector3.new(PlotLayout.PLOT_SIZE, 1, PlotLayout.PLOT_SIZE)
 	base.Position = PlotLayout.slotPosition(slot)
-	base.Material = Enum.Material.Grass
-	base.Color = Color3.fromRGB(110, 170, 95)
+	base.Material = Enum.Material.SmoothPlastic
+	base.Color = Color3.fromRGB(96, 150, 110)
 	base.TopSurface = Enum.SurfaceType.Smooth
 	base.Parent = model
 
@@ -78,7 +78,8 @@ local function buildGround()
 	ground.Anchored = true
 	ground.Size = Vector3.new(PlotLayout.COLUMNS * step + 80, 1, rows * step + 80)
 	ground.Position = Vector3.new(0, -0.6, (rows - 1) * step / 2)
-	ground.Material = Enum.Material.Pavement
+	ground.Material = Enum.Material.SmoothPlastic
+	ground.TopSurface = Enum.SurfaceType.Smooth
 	ground.Color = Color3.fromRGB(90, 85, 110)
 	ground.Parent = Workspace
 
@@ -101,6 +102,15 @@ function PlotService.init()
 	for slot = 1, PlotLayout.SLOT_COUNT do
 		plotModels[slot] = buildPlot(slot)
 	end
+end
+
+-- 모든 플롯 모델 (장식용, 슬롯 순서)
+function PlotService.plots(): { Model }
+	local list = {}
+	for slot = 1, PlotLayout.SLOT_COUNT do
+		table.insert(list, plotModels[slot])
+	end
+	return list
 end
 
 function PlotService.getPlot(player: Player): Model?
@@ -186,7 +196,7 @@ local function onPlayerRemoving(player: Player)
 	for _, child in plot:GetChildren() do
 		if child.Name == "Buildings" then
 			child:ClearAllChildren()
-		elseif child.Name ~= "Base" and child.Name ~= "Spawn" then
+		elseif child.Name ~= "Base" and child.Name ~= "Spawn" and child.Name ~= "Decor" then
 			child:Destroy()
 		end
 	end
