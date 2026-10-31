@@ -50,3 +50,26 @@ describe('Phase 6~8 저장 필드·밸런스 값', async () => {
     expect(LAYERS.map((l) => [l.needResidents, l.needHarvests])).toEqual([[0, 0], [1, 3], [4, 15]]);
   });
 });
+
+describe('한국어 조사 자동 고르기', async () => {
+  const { josa, t, setLang, STR: S } = await import('../src/i18n');
+  it('받침에 따라 이/가, 을/를, 으로/로를 고른다', () => {
+    expect(josa('방울이(가) 왔어요')).toBe('방울이 왔어요');
+    expect(josa('자갈 할배이(가) 왔어요')).toBe('자갈 할배가 왔어요');
+    expect(josa('클로버 새싹을(를) 심었어요')).toBe('클로버 새싹을 심었어요');
+    expect(josa('조약돌 의자을(를) 만들었어요')).toBe('조약돌 의자를 만들었어요');
+    expect(josa('하늘정원이(가) 열렸어요')).toBe('하늘정원이 열렸어요');
+    expect(josa('이끼 언덕이(가) 열렸어요')).toBe('이끼 언덕이 열렸어요');
+    expect(josa('물으로(로)')).toBe('물로');
+    expect(josa('숲으로(로)')).toBe('숲으로');
+  });
+  it('화면에 나가는 문구에는 "이(가)", "을(를)" 같은 자리표시가 남지 않는다', () => {
+    setLang('ko');
+    for (const k of Object.keys(S) as (keyof typeof S)[]) {
+      for (const name of ['방울', '자갈 할배', '포실', '이슬방울꽃']) {
+        const out = t(k, { name, plant: name, n: 2, t: '1시간', r: 1, h: 3, max: 5, s: '봄', w: '맑음', clock: '9:00', price: '1,000', f: '기본' });
+        expect(out, k).not.toMatch(/\((이|가|을|를|은|는|과|와)\)/);
+      }
+    }
+  });
+});

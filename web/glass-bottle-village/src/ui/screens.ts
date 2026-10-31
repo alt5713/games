@@ -186,7 +186,7 @@ export async function openPhoto(app: App) {
   const frames = framesFor(app.state);
   app.openModal(`<h2>${esc(t('photoTitle'))}</h2><img class="photo-preview" alt="${esc(t('photoTitle'))}" src="${url}">
     <div class="actions"><button class="pill" data-act="close-modal">${esc(t('close'))}</button>
-    ${frames.length > 1 ? `<button class="pill" data-act="frame">${esc(t('frameName', { f: photoFrame }))}</button>` : ''}
+    ${frames.length > 1 ? `<button class="pill" data-act="frame">${esc(t('frameName', { f: t(`frame_${photoFrame}` as StrKey) }))}</button>` : ''}
     <button class="pill" data-act="photo-save">${esc(t('save'))}</button>
     ${'share' in navigator ? `<button class="pill primary" data-act="photo-share">${esc(t('share'))}</button>` : ''}</div>`);
 }

@@ -13,7 +13,7 @@ test('첫 실행부터 이사·꾸미기·수확·사진·저장 유지까지', 
 
   // 첫 실행: 김 서린 병
   await expect(page.locator('canvas.fog')).toBeVisible();
-  await expect(page.locator('.fog-label')).toContainText('문질러');
+  await expect(page.locator('.fog-label')).toContainText('닦아 주세요');
 
   // 닦기
   await rubFog(page);
@@ -31,7 +31,7 @@ test('첫 실행부터 이사·꾸미기·수확·사진·저장 유지까지', 
   await page.click('[data-act=layer-down]');
   await page.click('[data-act=layer-down]');
   await tap(page, 'soil:5');
-  await expect(page.locator('.toast').last()).toContainText('거둠');
+  await expect(page.locator('.toast').last()).toContainText('거뒀어요');
   await page.click('.bubble');
   await page.click('[data-act=give]');
   await expect(page.locator('.modal')).toContainText('이런 칸을 좋아해요');
@@ -65,7 +65,7 @@ test('첫 실행부터 이사·꾸미기·수확·사진·저장 유지까지', 
   await expect(page.locator('.modal')).toContainText('뚜껑을 살짝 닫아 둘게요');
   await page.click('[data-act=close-modal]');
   await tap(page, 'soil:1');
-  await expect(page.locator('.toast').last()).toContainText('클로버 새싹 거둠');
+  await expect(page.locator('.toast').last()).toContainText('클로버 새싹을 거뒀어요');
 
   // 사진
   await page.click('[data-act=photo]');

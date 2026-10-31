@@ -23,7 +23,7 @@ test('셀프 플레이 3일: 오프라인 경과·탭 복귀·시계 되돌리�
   await setHidden(page, false);
   await expect(page.locator('canvas.fog')).toBeVisible();
   await page.locator('.fog-label button').click();
-  await expect(page.locator('.modal')).toContainText('다녀오셨네요');
+  await expect(page.locator('.modal')).toContainText('만에 돌아왔네요');
   await expect(page.locator('.modal')).toContainText('다 자랐어요');
   await page.click('.modal [data-act=close-modal]');
 

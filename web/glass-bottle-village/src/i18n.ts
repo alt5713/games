@@ -6,7 +6,7 @@ export const STR = {
   btnWater: { ko: '물', en: 'Water' },
   btnPlant: { ko: '심기', en: 'Plant' },
   btnDecor: { ko: '꾸미기', en: 'Decorate' },
-  btnDex: { ko: '도감', en: 'Guide' },
+  btnDex: { ko: '도감', en: 'Album' },
   btnPhoto: { ko: '사진', en: 'Photo' },
   menu: { ko: '메뉴', en: 'Menu' },
   close: { ko: '닫기', en: 'Close' },
@@ -14,7 +14,7 @@ export const STR = {
   layerDown: { ko: '아래층 보기', en: 'Look down' },
   locked: { ko: '아직 닫혀 있어요', en: 'Not open yet' },
   lockNeed: { ko: '이웃 {r}명 · 수확 {h}번이면 열려요', en: 'Opens with {r} neighbors · {h} harvests' },
-  wipeHint: { ko: '김 서린 병을 손가락으로 문질러 닦아 주세요', en: 'Rub the misty glass to wipe it' },
+  wipeHint: { ko: '김 서린 병을 손가락으로 쓱쓱 닦아 주세요', en: 'Rub the misty glass to wipe it' },
   tutWater: { ko: '아래 [물] 버튼을 눌러요', en: 'Tap the [Water] button below' },
   tutGreet: { ko: '병 입구에 누가 왔어요! 톡 눌러 인사해요', en: 'Someone is at the bottle mouth! Tap to say hi' },
   tutHarvest: { ko: '반짝이는 클로버를 톡! 눌러 거둬요', en: 'Tap the sparkly clover to pick it' },
@@ -42,23 +42,23 @@ export const STR = {
   g5t: { ko: '손님에게 건네요', en: 'Give to guests' },
   g5: { ko: '병 입구에 손님이 오면 눌러 보세요. 원하는 식물을 건네요.', en: 'When a guest comes to the bottle mouth, tap them and give the plant they want.' },
   g6t: { ko: '칸을 꾸며요', en: 'Decorate' },
-  g6: { ko: '손님의 힌트대로 식물과 가구를 놓으면 이웃이 이사 와요.', en: 'Follow the hints with plants and furniture, and they move in.' },
+  g6: { ko: '손님의 힌트대로 식물과 가구를 놓으면 이웃이 이사 와요.', en: 'Place plants and furniture as the hints say, and the guest moves in.' },
   tutHome: { ko: '손님이 좋아하는 칸을 꾸며요', en: 'Decorate a spot the guest likes' },
-  modeWater: { ko: '물뿌리개 {n}/{max} · 자라는 식물을 톡 (거둘 때 이슬 +1)', en: 'Watering can {n}/{max} · tap a growing plant (+1 dew at harvest)' },
-  modePlant: { ko: '씨앗을 빈 칸으로 끌어다 놓거나, 고른 뒤 칸을 톡', en: 'Drag a seed to an empty spot, or pick one then tap a spot' },
-  modeDecor: { ko: '가구를 칸으로 끌어다 놓기 · 두 번 톡 = 돌리기', en: 'Drag furniture onto a spot · double-tap = turn' },
+  modeWater: { ko: '물뿌리개 {n}/{max} · 자라는 식물을 톡! (거둘 때 이슬 +1)', en: 'Watering can {n}/{max} · tap a growing plant (+1 dew at harvest)' },
+  modePlant: { ko: '씨앗을 빈 칸에 끌어다 놓거나, 고른 다음 칸을 톡!', en: 'Drag a seed to an empty spot, or pick one then tap a spot' },
+  modeDecor: { ko: '가구를 칸에 끌어다 놓아요 · 두 번 톡 하면 돌아가요', en: 'Drag furniture onto a spot · double-tap = turn' },
   noSeeds: { ko: '씨앗이 없어요. 거두면 씨앗이 생겨요.', en: 'No seeds. Harvesting gives seeds.' },
   tabInv: { ko: '보관함', en: 'Storage' },
   tabCraft: { ko: '만들기', en: 'Craft' },
   craft: { ko: '만들기', en: 'Make' },
-  noItems: { ko: '만든 가구가 없어요. [만들기]에서 만들어요.', en: 'No furniture yet. Make some in [Craft].' },
+  noItems: { ko: '만든 가구가 없어요. [만들기]에서 만들어 봐요.', en: 'No furniture yet. Make some in [Craft].' },
   made: { ko: '{name}을(를) 만들었어요', en: 'Made {name}' },
   notEnough: { ko: '재료가 모자라요', en: 'Not enough materials' },
-  harvested: { ko: '{name} 거둠!', en: 'Harvested {name}!' },
+  harvested: { ko: '{name}을(를) 거뒀어요!', en: 'Picked {name}!' },
   growing: { ko: '{name} · {t} 남음', en: '{name} · {t} left' },
   planted: { ko: '{name}을(를) 심었어요 · {t} 뒤 다 자라요', en: 'Planted {name} · ready in {t}' },
   watered: { ko: '촉촉해졌어요', en: 'Nice and damp' },
-  occupied: { ko: '이미 무언가 있어요', en: 'Something is already here' },
+  occupied: { ko: '여기엔 벌써 무언가 있어요', en: 'Something is already here' },
   noWater: { ko: '물뿌리개가 비었어요. 내일 다시 차요.', en: 'The can is empty. It refills tomorrow.' },
   alreadyWatered: { ko: '이미 물을 줬어요', en: 'Already watered' },
   ripeNoWater: { ko: '다 자랐어요! 톡 눌러 거둬요', en: 'Ready! Tap to harvest' },
@@ -68,11 +68,11 @@ export const STR = {
   moveHint: { ko: '다른 칸으로 끌어서 옮길 수 있어요', en: 'Drag to another spot to move' },
   guestHere: { ko: '{name}이(가) 병 입구에 왔어요', en: '{name} is at the bottle mouth' },
   guestWants: { ko: '원하는 것: {plant} 1개', en: 'Wants: 1 {plant}' },
-  youHave: { ko: '내 보관함: {n}개', en: 'You have: {n}' },
+  youHave: { ko: '내가 가진 것: {n}개', en: 'You have: {n}' },
   give: { ko: '건네기', en: 'Give' },
   later: { ko: '다음에', en: 'Later' },
   checkHome: { ko: '이 병에 살래요?', en: 'Live in this bottle?' },
-  gifted: { ko: '받았어요! 이제 살 칸을 볼게요.', en: 'Thank you! Let me look for a home spot.' },
+  gifted: { ko: '고마워요! 이제 살 칸을 볼게요.', en: 'Thank you! Let me look for a home spot.' },
   moveIn: { ko: '{name}이(가) 이사 왔어요!', en: '{name} moved in!' },
   hintTitle: { ko: '이런 칸을 좋아해요', en: 'I like spots like this' },
   guestSeed: { ko: '“이 씨앗을 심어 주면 좋겠어요” · {plant} 씨앗을 받았어요', en: '"Could you plant this for me?" · got a {plant} seed' },
@@ -83,7 +83,7 @@ export const STR = {
   notMet: { ko: '아직 못 만났어요', en: 'Not met yet' },
   resident: { ko: '병에 살아요', en: 'Lives here' },
   met: { ko: '만났어요', en: 'Met' },
-  intimacy: { ko: '친밀도', en: 'Friendship' },
+  intimacy: { ko: '친한 정도', en: 'Friendship' },
   grow: { ko: '자라는 시간', en: 'Grows in' },
   seasonOnly: { ko: '{s} 한정 씨앗', en: '{s}-only seed' },
   harvestedN: { ko: '거둔 횟수 {n}', en: 'Harvested {n}×' },
@@ -91,7 +91,7 @@ export const STR = {
   overnight: { ko: '밤사이 생긴 일', en: 'While you were away' },
   ripened: { ko: '식물 {n}개가 다 자랐어요', en: '{n} plants are ready' },
   nothingNew: { ko: '조용히 시간이 흘렀어요', en: 'Time passed quietly' },
-  awayFor: { ko: '{t} 동안 다녀오셨네요', en: 'You were away for {t}' },
+  awayFor: { ko: '{t} 만에 돌아왔네요', en: 'You were away for {t}' },
   dailySeed: { ko: '방울이 오늘의 씨앗을 주웠어요: {plant}', en: 'Droplet found today\'s seed: {plant}' },
   waterRefill: { ko: '물뿌리개가 가득 찼어요', en: 'The watering can is full' },
   todayWeather: { ko: '오늘 병 속 날씨: {w}', en: "Today's bottle weather: {w}" },
@@ -100,7 +100,7 @@ export const STR = {
   lidClosed: { ko: '뚜껑을 살짝 닫아 둘게요', en: "I'll leave the lid gently closed" },
   nextHarvest: { ko: '다음 수확: {clock} (약 {t} 뒤)', en: 'Next harvest: {clock} (in about {t})' },
   noNextHarvest: { ko: '자라는 식물이 없어요. 다음에 씨앗을 심어 주세요.', en: 'Nothing growing. Plant a seed next time.' },
-  ripeWaiting: { ko: '다 자란 식물 {n}개가 거둬 주기를 기다려요.', en: '{n} ready plants are waiting for you.' },
+  ripeWaiting: { ko: '다 자란 식물 {n}개가 기다리고 있어요.', en: '{n} ready plants are waiting for you.' },
   saved: { ko: '자동 저장했어요', en: 'Saved automatically' },
   reopen: { ko: '다시 열기', en: 'Open again' },
   layerOpened: { ko: '{name}이(가) 열렸어요!', en: '{name} is now open!' },
@@ -114,14 +114,14 @@ export const STR = {
   on: { ko: '켜짐', en: 'On' },
   off: { ko: '꺼짐', en: 'Off' },
   bottleKey: { ko: '병 열쇠 (백업)', en: 'Bottle key (backup)' },
-  bottleKeyDesc: { ko: '이 글자를 메모장에 보관해 두면, 저장이 지워져도 병을 되살릴 수 있어요.', en: 'Keep this text somewhere safe to restore your bottle if storage is cleared.' },
+  bottleKeyDesc: { ko: '이 글자를 메모장에 적어 두면, 저장이 지워져도 병을 되살릴 수 있어요.', en: 'Keep this text somewhere safe to restore your bottle if storage is cleared.' },
   copy: { ko: '복사', en: 'Copy' },
   copied: { ko: '복사했어요', en: 'Copied' },
   importKey: { ko: '병 열쇠로 불러오기', en: 'Restore from key' },
-  importPlaceholder: { ko: '병 열쇠를 붙여 넣으세요', en: 'Paste a bottle key' },
+  importPlaceholder: { ko: '병 열쇠를 붙여 넣어 주세요', en: 'Paste a bottle key' },
   importOk: { ko: '병을 불러왔어요', en: 'Bottle restored' },
   importBad: { ko: '병 열쇠가 올바르지 않아요', en: 'That key is not valid' },
-  importConfirm: { ko: '지금 병을 덮어써요. 괜찮을까요?', en: 'This replaces your current bottle. Continue?' },
+  importConfirm: { ko: '지금 병 대신 열쇠에 담긴 병을 불러와요. 괜찮아요?', en: 'This replaces your current bottle. Continue?' },
   homeScreen: { ko: '홈 화면에 추가하기', en: 'Add to Home Screen' },
   homeScreenDesc: { ko: 'iPhone Safari는 7일 동안 열지 않은 사이트의 저장을 지울 수 있어요. 홈 화면에 추가하면 안전해요. Safari 공유 버튼 → [홈 화면에 추가]. Android Chrome은 메뉴 ⋮ → [홈 화면에 추가]. 그리고 병 열쇠도 꼭 보관해 두세요.', en: 'iPhone Safari may clear site data after 7 days without visits. Adding to the Home Screen keeps it safe: Share → Add to Home Screen. On Android Chrome: menu ⋮ → Add to Home screen. Keep your bottle key too.' },
   install: { ko: '설치하기', en: 'Install' },
@@ -158,7 +158,7 @@ export const STR = {
   seedReceived: { ko: '씨앗 선물을 받았어요: {plant}', en: 'You received a seed: {plant}' },
   seedUsed: { ko: '이미 받은 씨앗 링크예요', en: 'This seed link was already used' },
   seedBad: { ko: '씨앗 링크가 올바르지 않아요', en: 'That seed link is not valid' },
-  chatIntimacy: { ko: '친밀도가 올랐어요', en: 'Friendship grew' },
+  chatIntimacy: { ko: '조금 더 친해졌어요', en: 'Friendship grew' },
   giftFromNeighbor: { ko: '{name}의 선물: {plant} 씨앗 2개', en: 'Gift from {name}: 2 {plant} seeds' },
   feed: { ko: '좋아하는 식물 주기', en: 'Give favorite plant' },
   day: { ko: '{n}일째', en: 'Day {n}' },
@@ -167,11 +167,11 @@ export const STR = {
   bangulWake: { ko: '퐁! 물방울에서 방울이 깨어났어요', en: 'Plip! Droplet woke up from a water drop' },
   wipeBtn: { ko: '버튼으로 닦기', en: 'Wipe with a button' },
   waterFirst: { ko: '먼저 흙에 물을 줘 볼까요?', en: 'Try watering the soil first?' },
-  seedPick: { ko: '{name} 골랐어요 · 빈 칸을 톡', en: '{name} picked · tap an empty spot' },
+  seedPick: { ko: '{name}을(를) 골랐어요 · 빈 칸을 톡!', en: '{name} picked · tap an empty spot' },
   layerLockedToast: { ko: '이 층은 아직 닫혀 있어요', en: 'This floor is still closed' },
   guestAsk: { ko: '“{plant}을(를) 하나 가져다줄 수 있어요?”', en: '"Could you bring me a {plant}?"' },
   guestThanks: { ko: '“고마워요! 이제 내가 살 칸을 볼게요.”', en: '"Thank you! Now let me see where I could live."' },
-  noProduceYet: { ko: '아직 없어요. 씨앗을 심고 다 자라면 거둬요.', en: "You don't have one yet. Plant and harvest it." },
+  noProduceYet: { ko: '아직 없어요. 씨앗을 심고, 다 자라면 거둬요.', en: "You don't have one yet. Plant and harvest it." },
   stillWaiting: { ko: '서두르지 않아도 돼요. 손님은 계속 기다려요.', en: 'No rush. Your guest will keep waiting.' },
   noHintsYet: { ko: '아직 알아낸 취향이 없어요', en: 'No tastes discovered yet' },
   hintLayer: { ko: '층', en: 'Floor' },
@@ -182,13 +182,18 @@ export const STR = {
   seedBag: { ko: '오늘의 씨앗 봉투 1개', en: "Today's seed pouch ×1" },
   fastGrow: { ko: '물뿌리개 한 번 더 (기능 플래그·꺼짐)', en: 'One more watering (feature flag, off)' },
   waterPlus: { ko: '물뿌리개 +1', en: 'Watering can +1' },
-  pickSeedToShare: { ko: '나눌 씨앗을 고르세요 (내 씨앗 1개가 줄어요)', en: 'Pick a seed to share (uses one of yours)' },
+  pickSeedToShare: { ko: '나눌 씨앗을 골라요 (내 씨앗이 1개 줄어요)', en: 'Pick a seed to share (uses one of yours)' },
   linkReady: { ko: '링크가 만들어졌어요', en: 'Your link is ready' },
   photoSaved: { ko: '사진을 저장했어요', en: 'Photo saved' },
-  photoMaking: { ko: '병 사진을 찍는 중…', en: 'Taking the bottle photo…' },
+  photoMaking: { ko: '병 사진을 찍고 있어요…', en: 'Taking the bottle photo…' },
+  frame_plain: { ko: '기본', en: 'Plain' },
+  frame_wood: { ko: '나무', en: 'Wood' },
+  frame_lace: { ko: '레이스', en: 'Lace' },
+  frame_star: { ko: '별빛', en: 'Starlight' },
+  frame_gold: { ko: '금빛', en: 'Gold' },
   frameName: { ko: '액자: {f}', en: 'Frame: {f}' },
   confirmBuy: { ko: '{name} · 예시 가격 {price}원', en: '{name} · sample price ₩{price}' },
-  shopNote: { ko: '가챠·뽑기, 능력 차이 아이템, 성장 시간 단축 판매, 구독은 없어요.', en: 'No gacha, no pay-to-win, no paid time skips, no subscriptions.' },
+  shopNote: { ko: '뽑기, 돈을 내면 더 유리해지는 물건, 빨리 자라게 하는 판매, 구독은 없어요.', en: 'No gacha, no pay-to-win, no paid time skips, no subscriptions.' },
   classicBottle: { ko: '기본 병', en: 'Classic bottle' },
   sunnyWindow: { ko: '기본 창가', en: 'Default window' },
   later2: { ko: '다음 업데이트에서 써요', en: 'Used in a later update' },
@@ -203,7 +208,23 @@ export function getLang(): Lang { return current; }
 export function t(key: StrKey, vars?: Record<string, string | number>): string {
   let s = STR[key][current];
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
-  return s;
+  return current === 'ko' ? josa(s) : s;
+}
+
+const PAIRS: Record<string, [string, string]> = {
+  '이(가)': ['이', '가'], '을(를)': ['을', '를'], '은(는)': ['은', '는'], '과(와)': ['과', '와'], '으로(로)': ['으로', '로'], '이에요(예요)': ['이에요', '예요'],
+};
+/**
+ * 한국어 조사 고르기: '방울이(가)' → '방울이', '꼬물이(가)' → '꼬물이', '자갈 할배이(가)' → '자갈 할배가'.
+ * 앞 글자에 받침이 있으면 앞의 것, 없으면 뒤의 것('으로(로)'는 ㄹ 받침도 '로'). 문구 표에는 '{name}이(가)'처럼 쓴다.
+ */
+export function josa(s: string): string {
+  return s.replace(/([가-힣])(이\(가\)|을\(를\)|은\(는\)|과\(와\)|으로\(로\)|이에요\(예요\))/g, (_, ch: string, p: string) => {
+    const jong = (ch.charCodeAt(0) - 0xac00) % 28;
+    const [withB, without] = PAIRS[p];
+    const has = p === '으로(로)' ? jong !== 0 && jong !== 8 : jong !== 0;
+    return ch + (has ? withB : without);
+  });
 }
 export function L(x: L10n): string { return x[current]; }
 
