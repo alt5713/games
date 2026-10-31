@@ -32,9 +32,11 @@ const layerSel = (want: LayerId, cur: LayerId): string | null => {
   return d === 0 ? null : d > 0 ? '[data-act=layer-up]' : '[data-act=layer-down]';
 };
 
+/** 가운데 줄 → 아래 줄 → 위 줄 순서(작은 화면에서 위 줄은 안내 띠·손님 말풍선에 가려질 수 있음) */
+const PREF = [4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3];
 function firstEmpty(state: SaveState, layer: LayerId): number {
-  // 위쪽 줄(병 안에서 잘 보이는 칸)부터
-  return state.layers[layer].cells.findIndex((c) => !c.plant && !c.item);
+  const cells = state.layers[layer].cells;
+  return PREF.find((i) => cells[i] && !cells[i].plant && !cells[i].item) ?? -1;
 }
 
 /**

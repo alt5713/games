@@ -1,7 +1,7 @@
 import type { L10n, Lang, LayerId, SeasonId, WeatherId } from './core/types';
 
 /** UI 문자열 표(한국어 + 영어). 데이터 이름은 각 데이터 파일의 {ko, en}. */
-const STR = {
+export const STR = {
   title: { ko: '유리병 마을', en: 'Glass Bottle Village' },
   btnWater: { ko: '물', en: 'Water' },
   btnPlant: { ko: '심기', en: 'Plant' },

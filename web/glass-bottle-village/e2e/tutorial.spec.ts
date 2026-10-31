@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { rubFog, save } from './helpers';
 
 test('손가락 안내만 따라 눌러도 막힘 없이 첫 이사까지 간다', async ({ page }) => {
@@ -10,17 +10,7 @@ test('손가락 안내만 따라 눌러도 막힘 없이 첫 이사까지 간다
   await expect(page.locator('.coach.rub')).toBeVisible();
   await rubFog(page);
   await expect(page.locator('canvas.fog')).toHaveCount(0, { timeout: 5000 });
-  const seen: string[] = [];
-  for (let i = 0; i < 40; i++) {
-    const s = await save(page);
-    if (s.tutorial >= 6 && !(await page.locator('.modal').count())) break;
-    await page.waitForTimeout(650); // 병 이동·연출이 끝나 손가락 자리가 잡히도록
-    const coach = page.locator('.coach:not([hidden])');
-    if (!(await coach.count())) continue;
-    const sel = (await coach.getAttribute('data-target'))!;
-    seen.push(sel);
-    await page.locator(sel).first().click({ force: true });
-  }
+  const seen = await followFinger(page);
   const s = await save(page);
   expect(s.tutorial).toBe(6);
   expect(s.neighbors.bangul.status).toBe('resident');
@@ -62,4 +52,32 @@ test('메뉴에서 처음 안내를 한 번에 건너뛰면 손님이 바로 온
   await page.click('[data-act=tut-skip-all]');
   await expect(page.locator('.bubble')).toContainText('방울');
   expect((await save(page)).tutorial).toBe(6);
+});
+
+async function followFinger(page: Page): Promise<string[]> {
+  const seen: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    const s = await save(page);
+    if (s.tutorial >= 6 && !(await page.locator('.modal').count())) break;
+    await page.waitForTimeout(650); // 병 이동·연출이 끝나 손가락 자리가 잡히도록
+    const coach = page.locator('.coach:not([hidden])');
+    if (!(await coach.count())) continue;
+    const sel = (await coach.getAttribute('data-target'))!;
+    seen.push(sel);
+    await page.locator(sel).first().click({ force: true });
+  }
+  return seen;
+}
+
+test.describe('작은 화면(360×640)', () => {
+  test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+  test('손가락 안내를 따라 첫 이사까지', async ({ page }) => {
+    await page.goto('./');
+    await page.locator('.fog-label button').click();
+    const seen = await followFinger(page);
+    const s = await save(page);
+    expect(seen.length).toBeLessThan(30);
+    expect(s.tutorial).toBe(6);
+    expect(s.neighbors.bangul.status).toBe('resident');
+  });
 });

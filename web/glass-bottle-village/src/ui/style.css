@@ -289,3 +289,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+/* 낮은 화면: 손님 말풍선은 얼굴만(칸을 덜 가리게, 이름은 aria-label로 읽힘) */
+@media (max-height: 700px) {
+  .bubble { padding: 6px; max-width: none; }
+  .bubble span { display: none; }
+}
