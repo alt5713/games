@@ -25,7 +25,9 @@ local Upgrades = require(Config.Upgrades)
 local Zones = require(Config.Zones)
 
 local Actions = require(script.Parent.Actions)
+local NextGoal = require(script.Parent.NextGoal)
 local ProfileTemplate = require(script.Parent.Data.ProfileTemplate)
+local Retention = require(script.Parent.Retention)
 
 local Snapshot = {}
 
@@ -167,6 +169,11 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 		trails = trails, -- 꼬리 빛 id → 지금 쓸 수 있는지
 		newPlayer = profile.sessions.count <= 1,
 		friendBonus = ctx.friendInServer == true,
+		-- Quality Phase 5: 다음 목표(항상 보임), HUD 오늘 패널, 복귀 안내 창, 저장된 언어
+		nextGoal = NextGoal.compute(profile, now),
+		dailyPanel = Retention.dailyPanel(profile, now),
+		welcome = Retention.welcome(profile, now),
+		language = profile.settings.language,
 	}
 end
 

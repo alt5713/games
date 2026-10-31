@@ -11,6 +11,7 @@
 	  2 → 3: 청소 배지(milestones)·판매 횟수(stats.sales). 기존 플레이어가 이미 넘은 배지는
 	         "받은 것"으로 표시만 하고 크레딧을 한꺼번에 소급 지급하지 않는다(경제가 튀지 않게, v2 와 같은 원칙).
 	         판매 횟수는 예전에 세지 않았으므로 0 에서 시작한다.
+	         복귀 안내용 previousAt 은 v2 의 마지막 접속 시각(lastAt)으로, 언어 설정은 ""(기기 로캘)로 시작한다.
 ]]
 
 local Cargo = require(script.Parent.Parent.Parent.Engine.Cargo.Cargo)
@@ -25,6 +26,9 @@ local ProfileMigrations = {}
 
 -- 마지막 prepare 에서 고친 필드 목록(테스트·로그용)
 ProfileMigrations.lastRepaired = {} :: { string }
+
+-- 저장해도 되는 언어 설정 값("" = 기기 로캘)
+ProfileMigrations.LANGUAGES = table.freeze({ [""] = true, ko = true, en = true })
 
 -- v1 튜토리얼 단계 id(저장된 tutorial.step 번호의 뜻). v2 도 같은 순서다.
 local V1_TUTORIAL_IDS = { "launch", "first_suck", "fill_tank", "sell", "upgrade", "big_item", "starmap" }
@@ -103,6 +107,11 @@ local steps: { [number]: Migrations.Step } = {
 			end
 		end
 		data.milestones = { done = done }
+		local sessions = asTable(data.sessions)
+		data.sessions = sessions
+		sessions.previousAt = if type(sessions.lastAt) == "number" then sessions.lastAt else 0
+		data.welcome = { lastDay = -1 }
+		data.settings = { language = "" }
 	end,
 }
 
@@ -134,6 +143,10 @@ function ProfileMigrations.prepare(data: any): ProfileTemplate.Profile
 		data.upgrades[axisId] = sanitizeNumber(level, 0)
 	end
 	Cargo.normalize(data.cargo, Items.byId)
+	-- 알 수 없는 언어 값은 기기 로캘로 되돌린다
+	if not ProfileMigrations.LANGUAGES[data.settings.language] then
+		data.settings.language = ""
+	end
 	return data :: ProfileTemplate.Profile
 end
 

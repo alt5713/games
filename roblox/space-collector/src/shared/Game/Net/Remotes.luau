@@ -36,6 +36,8 @@ Remotes.ToServer = table.freeze({
 	SetTrail = "SetTrail",
 	PromptPurchase = "PromptPurchase",
 	RequestSync = "RequestSync",
+	AckWelcome = "AckWelcome", -- Quality Phase 5: 복귀 안내 창 닫기(오늘은 다시 안 띄움)
+	SetLanguage = "SetLanguage", -- Quality Phase 5: 고른 언어 저장("auto" | "ko" | "en")
 })
 
 Remotes.ToClient = table.freeze({
@@ -53,6 +55,7 @@ export type Rule = {
 }
 
 local tutorialEvents = { launch = true, open_starmap = true }
+local languageChoices = { auto = true, ko = true, en = true }
 local purchasable: { [string]: boolean } = {}
 for _, pass in Monetization.passes do
 	purchasable[pass.key] = true
@@ -78,6 +81,8 @@ Remotes.Rules = table.freeze({
 	SetTrail = { args = { Validate.oneOf(Monetization.trails) }, capacity = 3, refill = 1 },
 	PromptPurchase = { args = { Validate.oneOf(purchasable) }, capacity = 3, refill = 0.5 },
 	RequestSync = { args = {}, capacity = 3, refill = 0.5 },
+	AckWelcome = { args = {}, capacity = 2, refill = 0.2 },
+	SetLanguage = { args = { Validate.oneOf(languageChoices) }, capacity = 3, refill = 0.3 },
 } :: { [string]: Rule })
 
 return table.freeze(Remotes)

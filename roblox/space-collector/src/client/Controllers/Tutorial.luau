@@ -94,7 +94,7 @@ function Tutorial.mount(screen: ScreenGui)
 		Name = "Coach",
 		BackgroundColor3 = Theme.ACCENT,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0.21),
+		Position = UDim2.fromScale(0.5, 0.3),
 		Size = UDim2.fromOffset(300, 50),
 		Visible = false,
 		Parent = screen,
@@ -242,9 +242,17 @@ local function update()
 		Toast.show(Strings.get("tut.done"), Theme.GOOD)
 	end
 	-- 출석 보상 창: 튜토리얼을 마친 아이에게만, 접속(또는 수료) 직후 한 번 자동으로 연다
+	-- 하루 이상 지나 다시 왔으면(Retention.welcome) 출석 창 대신 복귀 안내 창(출석 받기 버튼 포함)
 	local justFinished = wasDone == false and tut.done
 	local justJoined = wasDone == nil and tut.done
-	if (justFinished or justJoined) and state.daily.canClaim and not dailyShown then
+	if justJoined and state.welcome ~= nil and not dailyShown then
+		dailyShown = true
+		task.delay(1, function()
+			if not Menus.isOpen("welcome") then
+				Menus.open("welcome")
+			end
+		end)
+	elseif (justFinished or justJoined) and state.daily.canClaim and not dailyShown then
 		dailyShown = true
 		task.delay(if justFinished then 2.5 else 1, function()
 			if not Menus.isOpen("daily") then

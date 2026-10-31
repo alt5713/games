@@ -383,6 +383,47 @@ renderers.shop = function(state)
 	})
 end
 
+-- Quality Phase 5: 복귀 안내 창(하루 이상 지나 다시 왔을 때 한 번). 내용은 서버 Retention.welcome
+renderers.welcome = function(state)
+	local w = state.welcome
+	if w == nil then
+		Make.label(Strings.get("welcome.title"), { Size = UDim2.new(1, -8, 0, 40), Parent = body })
+		return
+	end
+	local function line(text: string, color: Color3?)
+		Make.label(text, {
+			Size = UDim2.new(1, -8, 0, 34),
+			TextColor3 = color or Theme.TEXT,
+			TextWrapped = true,
+			Parent = body,
+		})
+	end
+	line(Strings.format("welcome.days", { days = w.days }), Theme.ACCENT)
+	line(
+		if w.streakKept
+			then Strings.format("welcome.streak_kept", { streak = w.nextStreak })
+			else Strings.get("welcome.streak_new")
+	)
+	local login = row()
+	rowText(login, Strings.format("welcome.login", { credits = Text.number(w.loginCredits) }))
+	stateButton(
+		login,
+		"daily",
+		ButtonState.claim(w.canClaim, not w.canClaim, nil, nil, cooldownFor("daily")),
+		function()
+			Net.send("ClaimDaily")
+		end
+	)
+	line(Strings.format("welcome.quests", { count = w.questCount }), Theme.SUB)
+	line(Text.format("welcome.featured", { zoneId = w.featuredZone }), Theme.SUB)
+	local ok = row()
+	rowButton(ok, Strings.get("welcome.ok"), Theme.GOOD, function()
+		Net.send("AckWelcome")
+		Menus.close()
+	end).Size =
+		UDim2.new(1, 0, 0, Layout.BUTTON)
+end
+
 local TITLES: { [string]: string } = {
 	upgrades = "ui.upgrades",
 	shipyard = "ui.shipyard",
@@ -390,6 +431,7 @@ local TITLES: { [string]: string } = {
 	daily = "ui.daily",
 	book = "ui.book",
 	shop = "ui.shop",
+	welcome = "welcome.title",
 }
 
 redraw = function()
@@ -484,7 +526,11 @@ function Menus.mount(screen: ScreenGui)
 	)
 	-- 언어 바꾸기: 버튼 글자는 "바꿀 언어" 이름(한국어 화면에서는 English)
 	Locale.bind(
-		Make.button(Strings.get("ui.language"), Theme.ROW, Locale.toggle, {
+		Make.button(Strings.get("ui.language"), Theme.ROW, function()
+			-- 바꾼 언어는 서버에 저장해 다음 접속에도 그대로(SetLanguage, 레이트 리밋·허용 목록 검사)
+			Locale.toggle()
+			Net.send("SetLanguage", Strings.language())
+		end, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -104, 0, 0),
 			Size = UDim2.fromOffset(116, Layout.BUTTON),

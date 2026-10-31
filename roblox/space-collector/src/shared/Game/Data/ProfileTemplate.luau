@@ -41,16 +41,19 @@ export type Profile = {
 		daysPlayed: number,
 		totalSeconds: number,
 		longestSeconds: number,
+		previousAt: number, -- v3: 이번 접속 바로 전 접속 시각(복귀 안내 창)
 	},
 	invites: { count: number, rewardedFrom: { [string]: boolean } }, -- 친구 초대(꾸미기 보상만)
 	-- v3: 청소 배지(작은 목표) — 달성해서 보상을 받은 배지 id
 	milestones: { done: { [string]: boolean } },
+	welcome: { lastDay: number }, -- v3: 복귀 안내 창을 마지막으로 닫은 날
+	settings: { language: string }, -- v3: "" = 기기 로캘 따라감, "ko" | "en" = 아이가 고른 언어
 }
 
 local ProfileTemplate = {}
 
 -- v1: 첫 출시 모양 / v2: cosmetics.unlocked, onboarding, sessions, invites 추가(ProfileMigrations steps[1])
--- v3: milestones, stats.sales 추가(steps[2])
+-- v3: milestones, stats.sales, sessions.previousAt, welcome, settings 추가(steps[2])
 ProfileTemplate.VERSION = 3
 
 function ProfileTemplate.new(): Profile
@@ -80,9 +83,12 @@ function ProfileTemplate.new(): Profile
 			daysPlayed = 0,
 			totalSeconds = 0,
 			longestSeconds = 0,
+			previousAt = 0,
 		},
 		invites = { count = 0, rewardedFrom = {} },
 		milestones = { done = {} },
+		welcome = { lastDay = -1 },
+		settings = { language = "" },
 	}
 end
 

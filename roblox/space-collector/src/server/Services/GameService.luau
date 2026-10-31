@@ -18,6 +18,7 @@ local ShipService = require(script.Parent.ShipService)
 
 local Game = ReplicatedStorage.Shared.Game
 local Actions = require(Game.Actions)
+local Retention = require(Game.Retention)
 local Ships = require(Game.Config.Ships)
 local Zones = require(Game.Config.Zones)
 
@@ -225,6 +226,21 @@ function GameService.start()
 			else
 				fail(player, "not_vip")
 			end
+		end)
+	)
+
+	-- Quality Phase 5: 복귀 안내 창 닫기 · 언어 저장
+	NetService.on(
+		"AckWelcome",
+		withProfile(function(_player, profile, ctx)
+			Retention.ackWelcome(profile, ctx.now)
+		end)
+	)
+
+	NetService.on(
+		"SetLanguage",
+		withProfile(function(_player, profile, _ctx, choice: string)
+			Actions.setLanguage(profile, choice)
 		end)
 	)
 

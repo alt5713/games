@@ -234,11 +234,32 @@ check("Client UI mounts and renders a snapshot", function()
 	local ctx = { now = 1800000000, passes = { vip = true }, atSellPad = "meadow" }
 	Actions.collect(profile, "stardust", ctx)
 	local state = Snapshot.build(profile, ctx)
+	-- Quality Phase 5: 복귀 안내 창·다음 목표도 그려 보도록 예시 값을 채운다
+	state.welcome = {
+		days = 3,
+		streakKept = false,
+		nextStreak = 1,
+		loginCredits = 100,
+		canClaim = true,
+		questCount = 3,
+		featuredZone = "meadow",
+	}
+	state.nextGoal = {
+		kind = "upgrade",
+		id = "radius",
+		textKey = "goal.next_upgrade",
+		args = { axisId = "radius", cost = 50 },
+		current = 10,
+		target = 50,
+		ratio = 0.2,
+		ready = false,
+		menu = "upgrades",
+	}
 	Store.state = state
 	Store.leaderboard = { { rank = 1, name = "Tester", value = 1234 } }
 	Hud.render(state)
 	Hud.renderBoss({ phase = "active", zoneId = "meadow", hp = 50, maxHp = 100, endsAt = os.time() + 60 })
-	for _, name in { "upgrades", "shipyard", "starmap", "daily", "book", "shop" } do
+	for _, name in { "upgrades", "shipyard", "starmap", "daily", "book", "shop", "welcome" } do
 		Menus.open(name)
 	end
 end)
@@ -338,7 +359,7 @@ check("every button is 48px+ and text 14px+ on phone, tablet and desktop", funct
 	for _, viewport in UiRules.TEST_VIEWPORTS do
 		Layout.update(roblox.Vector2.new(viewport.x, viewport.y))
 		task.wait() -- Layout.onChanged(메뉴 격자 전환)이 돌게
-		for _, name in { "upgrades", "shipyard", "starmap", "daily", "book", "shop" } do
+		for _, name in { "upgrades", "shipyard", "starmap", "daily", "book", "shop", "welcome" } do
 			Menus.close()
 			Menus.open(name)
 			for _, gui in playerGui:GetDescendants() do

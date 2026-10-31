@@ -424,6 +424,7 @@ end
 -- 접속 시작 기록. 반환: 이번이 첫 세션(신규 유저)인지, 오늘이 새로 노는 날인지
 function Actions.beginSession(profile: Profile, now: number): (boolean, boolean)
 	local sessions = profile.sessions
+	sessions.previousAt = sessions.lastAt -- 복귀 안내 창: 이번 접속 바로 전 접속 시각
 	sessions.count += 1
 	if sessions.firstAt == 0 then
 		sessions.firstAt = now
@@ -521,6 +522,18 @@ function Actions.nextMilestones(profile: Profile): {
 		end
 	end
 	return result
+end
+
+-- 언어 설정 저장("auto" = 기기 로캘). 반환: 바뀌었는지
+Actions.LANGUAGE_CHOICES = table.freeze({ auto = "", ko = "ko", en = "en" })
+
+function Actions.setLanguage(profile: Profile, choice: string): boolean
+	local value = Actions.LANGUAGE_CHOICES[choice]
+	if value == nil or profile.settings.language == value then
+		return false
+	end
+	profile.settings.language = value
+	return true
 end
 
 -- 개발자 상품 지급(ReceiptProcessor 의 핸들러가 프로필 사본에 대해 부른다)
