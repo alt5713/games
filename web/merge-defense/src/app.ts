@@ -1,5 +1,5 @@
 import { sfx } from './audio/sfx';
-import { detectLang, setLang, type Lang } from './core/i18n';
+import { setLang, type Lang } from './core/i18n';
 import { setColorblind } from './ui/theme';
 import { defaultSave, loadSaveDetailed, writeSave, type KV, type LoadStatus, type SaveData } from './core/save';
 
@@ -19,7 +19,7 @@ export const app = {
   save: initial,
   /** How the save was loaded; the menu tells the player when a damaged save was replaced. */
   loadStatus: loaded.status,
-  lang: (initial.settings.lang ?? detectLang(typeof navigator !== 'undefined' ? navigator.language : undefined)) as Lang,
+  lang: (initial.settings.lang ?? 'ko') as Lang, // Korean is the default UI language; English stays selectable in Settings.
   sound: initial.settings.sound,
   music: initial.settings.music,
   colorblind: initial.settings.colorblind,

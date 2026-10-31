@@ -227,7 +227,7 @@ const ko = {
 export type StringKey = keyof typeof ko;
 
 const en: Record<StringKey, string> = {
-  'app.title': 'Star Road Guardians',
+  'app.title': '별길 수호대',
   'app.subtitle': 'StarRoad Merge Defense',
   'app.disclaimer': 'This is an original fan-made work, unaffiliated with any agency or artist.',
   'app.company': '© StarRoad',

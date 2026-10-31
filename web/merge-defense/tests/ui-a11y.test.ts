@@ -65,7 +65,7 @@ describe('string tables (ko + en)', () => {
 
   it('English strings are not left in Korean and vice versa', () => {
     const hangul = /[가-힣]/;
-    for (const [k, v] of Object.entries(STRINGS.en)) if (k !== 'settings.langDesc') expect(hangul.test(v), k).toBe(false); // language picker shows both names
+    for (const [k, v] of Object.entries(STRINGS.en)) if (k !== 'settings.langDesc' && k !== 'app.title') expect(hangul.test(v), k).toBe(false); // language picker shows both names; the game title is always 별길 수호대
     const koOnlyLatin = Object.entries(STRINGS.ko).filter(([, v]) => /[a-z]{4,}/i.test(v) && !hangul.test(v)).map(([k]) => k);
     // brand / unit labels may stay Latin; anything else must be translated
     expect(koOnlyLatin.filter((k) => !['app.company', 'meta.level', 'ach.progress'].includes(k))).toEqual([]);
