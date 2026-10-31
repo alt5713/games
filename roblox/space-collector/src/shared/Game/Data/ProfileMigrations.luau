@@ -142,6 +142,25 @@ function ProfileMigrations.prepare(data: any): ProfileTemplate.Profile
 	for axisId, level in data.upgrades do
 		data.upgrades[axisId] = sanitizeNumber(level, 0)
 	end
+	-- 기록 숫자: 음수·소수는 0 이상 정수로(배지·순위가 이상한 값으로 튀지 않게)
+	for key, value in data.stats do
+		data.stats[key] = sanitizeNumber(value, 0)
+	end
+	for _, key in
+		{ "count", "firstAt", "lastAt", "daysPlayed", "totalSeconds", "longestSeconds", "previousAt" }
+	do
+		data.sessions[key] = sanitizeNumber(data.sessions[key], 0)
+	end
+	if type(data.welcome.lastDay) ~= "number" or data.welcome.lastDay < -1 then
+		data.welcome.lastDay = -1
+	end
+	data.welcome.lastDay = math.floor(data.welcome.lastDay)
+	-- 받은 배지 표는 true 값만 남긴다(손상된 값이 "받음"으로 보이지 않게)
+	for id, value in data.milestones.done do
+		if value ~= true then
+			data.milestones.done[id] = nil
+		end
+	end
 	Cargo.normalize(data.cargo, Items.byId)
 	-- 알 수 없는 언어 값은 기기 로캘로 되돌린다
 	if not ProfileMigrations.LANGUAGES[data.settings.language] then
