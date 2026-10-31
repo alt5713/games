@@ -2,6 +2,7 @@
 import type { ItemDef, LayerId, PlantDef, SaveState, SeasonId, WeatherId } from '../core/types';
 import { PLANT_BY_ID } from '../data/plants';
 import { ITEM_BY_ID } from '../data/items';
+import { NEIGHBOR_BY_ID } from '../data/neighbors';
 import { GRID_COLS, GRID_ROWS, LAYER_IDS } from '../data/layers';
 import { SEASON_TINT } from '../core/season';
 import { growthStage, effectiveNow } from '../core/time';
@@ -339,7 +340,7 @@ export function bottleSVG(state: SaveState, o: BottleOpts): string {
 }
 
 export function homeLayer(id: string): LayerId {
-  return ({ bangul: 'soil', kkomul: 'soil', ttokttak: 'soil', jagal: 'moss', solsol: 'moss', bandikong: 'moss', banjjak: 'sky', posil: 'sky' } as Record<string, LayerId>)[id] ?? 'soil';
+  return NEIGHBOR_BY_ID[id]?.taste.layer ?? 'soil';
 }
 
 function cellLabel(state: SaveState, layer: LayerId, idx: number, now: number): string {

@@ -9,7 +9,7 @@ const T0 = new Date('2026-10-31T09:00:00').getTime();
 describe('접속 시 오프라인 경과', () => {
   it('떠나 있던 시간과 그동안 다 자란 식물 수를 알려 준다', () => {
     const s = createInitialState(T0);
-    s.tutorial = 7;
+    s.tutorial = 6;
     plantSeed(s, 'soil', 0, 'dewbell', T0); // 3h
     s.seeds.tinyberry = 1;
     plantSeed(s, 'soil', 1, 'tinyberry', T0); // 8h
@@ -22,12 +22,12 @@ describe('접속 시 오프라인 경과', () => {
   });
   it('짧게 떠나면 김이 서리지 않는다', () => {
     const s = createInitialState(T0);
-    s.tutorial = 7;
+    s.tutorial = 6;
     expect(openBottle(s, T0 + MIST_AFTER - 1).misty).toBe(false);
   });
   it('시계를 되돌리면 경과 0, 마지막 접속 시각도 뒤로 가지 않는다', () => {
     const s = createInitialState(T0);
-    s.tutorial = 7;
+    s.tutorial = 6;
     openBottle(s, T0 + 2 * HOUR);
     const sum = openBottle(s, T0 - 30 * HOUR);
     expect(sum.awayMs).toBe(0);
@@ -36,7 +36,7 @@ describe('접속 시 오프라인 경과', () => {
   });
   it('날짜가 바뀌면 물뿌리개가 차고 오늘의 씨앗을 준다', () => {
     const s = createInitialState(T0);
-    s.tutorial = 7;
+    s.tutorial = 6;
     s.waterCharges = 0;
     const seedsBefore = Object.values(s.seeds).reduce((a, b) => a + b, 0);
     const sum = openBottle(s, T0 + 24 * HOUR);

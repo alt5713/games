@@ -54,8 +54,8 @@ export function openBottle(state: SaveState, now: number): OpenSummary {
   };
 }
 
-/** 튜토리얼: 0 닦기 → 1 물 → 2 인사 → 3 거두기 → 4 건네기 → 5 꾸미기 → 6 심기 → 7 끝 */
-export const TUT = { WIPE: 0, WATER: 1, GREET: 2, HARVEST: 3, GIVE: 4, DECOR: 5, PLANT: 6, DONE: 7 } as const;
+/** 튜토리얼: 0 닦기 → 1 물 → 2 인사 → 3 거두기 → 4 건네기 → 5 방울의 집 칸 꾸미기 → 6 끝 */
+export const TUT = { WIPE: 0, WATER: 1, GREET: 2, HARVEST: 3, GIVE: 4, HOME: 5, DONE: 6 } as const;
 
 export function advanceTutorial(state: SaveState, from: number): boolean {
   if (state.tutorial === from) { state.tutorial = from + 1; return true; }

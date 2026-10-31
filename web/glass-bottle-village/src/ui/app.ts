@@ -13,6 +13,10 @@ import { PLANT_BY_ID, PLANTS } from '../data/plants';
 import { plantArt, itemArt } from './art';
 import { availableRecipes, canCraft, craftItem, moveItem, pickUpItem, placeItem, rotateItem } from '../core/craft';
 import { ITEM_BY_ID } from '../data/items';
+import { chatWith, feedResident, giveToGuest, maybeArriveGuest, tasteSatisfied, tryMoveIn } from '../core/guests';
+import { PLANT_TAG_HINTS, DECOR_TAG_HINTS } from '../data/neighbors';
+import { LAYER_HINTS } from '../data/layers';
+import type { HintKey } from '../core/types';
 import { showFog } from './fog';
 import type { Mats } from '../core/types';
 import { L, SEASON_NAME, WEATHER_NAME, LAYER_SHORT, setLang, t, type StrKey } from '../i18n';
@@ -96,12 +100,89 @@ export class App {
     this.renderStatus();
     this.renderBottle();
   }
-  /** phase 6: 손님 도착 확인 */
-  afterTick() {}
+  /** 손님 도착 확인 */
+  afterTick() {
+    const a = maybeArriveGuest(this.state, this.clock(), this.weather());
+    if (!a) return;
+    this.sfx('chime');
+    this.toast(t('newGuest'));
+    if (a.seedGift) this.toast(t('guestSeed', { plant: L(PLANT_BY_ID[a.seedGift].name) }));
+    this.renderBubble();
+  }
+
+  /** 건넨 뒤 칸이 취향에 맞게 되면 바로 이사 */
+  autoMoveIn() {
+    const g = this.state.guest;
+    if (!g?.gifted || !tasteSatisfied(this.state, NEIGHBOR_BY_ID[g.id].taste)) return;
+    const r = tryMoveIn(this.state, this.clock());
+    if (r.ok && r.movedIn) this.celebrateMoveIn(r.id);
+  }
+
+  celebrateMoveIn(id: string) {
+    advanceTutorial(this.state, TUT.HOME);
+    this.sfx('movein');
+    const n = NEIGHBOR_BY_ID[id];
+    this.afterHarvest();
+    setTimeout(() => this.openModal(`<div class="guest-head"><svg viewBox="-22 -40 44 46" aria-hidden="true">${defs(this.season())}${neighborArt(id, 0, 0, 1)}</svg>
+      <div><h2>${esc(t('moveIn', { name: L(n.name) }))}</h2><p>${esc(t('welcome'))}</p></div></div>
+      <div class="say">${esc(L(n.lines[0]))}</div>
+      <div class="actions"><button class="pill primary" data-act="close-modal">${esc(t('ok'))}</button></div>`, true), 50);
+  }
+
+  hintText(id: string, k: HintKey): string {
+    const taste = NEIGHBOR_BY_ID[id].taste;
+    return k === 'layer' ? L(LAYER_HINTS[taste.layer]) : k === 'plant' ? L(PLANT_TAG_HINTS[taste.plantTag]) : L(DECOR_TAG_HINTS[taste.decorTag]);
+  }
+
+  openGuest(extraHint?: HintKey) {
+    const g = this.state.guest;
+    if (!g) return;
+    advanceTutorial(this.state, TUT.GREET);
+    const n = NEIGHBOR_BY_ID[g.id];
+    const ns = this.state.neighbors[g.id];
+    const want = PLANT_BY_ID[n.wantPlant];
+    const have = this.state.produce[want.id] ?? 0;
+    let body = '';
+    if (!g.gifted) {
+      body = `<div class="say">${esc(t('guestAsk', { plant: L(want.name) }))}</div>
+        <p>${esc(t('guestWants', { plant: L(want.name) }))} · ${esc(t('youHave', { n: have }))}</p>
+        ${have ? '' : `<p>${esc(t('noProduceYet'))}</p>`}
+        <div class="actions"><button class="pill" data-act="close-modal">${esc(t('later'))}</button>
+        <button class="pill primary" data-act="give" ${have ? '' : 'disabled'}>${esc(t('give'))}</button></div>`;
+    } else {
+      const hints = ns.hints.map((k) => `<li>${esc(this.hintText(g.id, k))}</li>`).join('');
+      body = (extraHint ? `<div class="say"><b>${esc(t('hintTitle'))}</b><br>“${esc(this.hintText(g.id, extraHint))}”</div>` : `<div class="say">${esc(t('guestThanks'))}</div>`) +
+        `<h3>${esc(t('known'))}</h3>${hints ? `<ul>${hints}</ul>` : `<p>${esc(t('noHintsYet'))}</p>`}
+        <p><small>${esc(t('stillWaiting'))}</small></p>
+        <div class="actions"><button class="pill" data-act="close-modal">${esc(t('later'))}</button>
+        <button class="pill primary" data-act="check-home">${esc(t('checkHome'))}</button></div>`;
+    }
+    this.openModal(`<div class="guest-head"><svg viewBox="-22 -40 44 46" aria-hidden="true">${defs(this.season())}${neighborArt(g.id, 0, 0, 1)}</svg>
+      <div><h2>${esc(L(n.name))}</h2><p><small>${esc(L(n.desc))}</small></p></div></div>${body}`);
+    this.onChange();
+  }
+
+  openResident(id: string) {
+    const n = NEIGHBOR_BY_ID[id];
+    const r = chatWith(this.state, id, this.clock());
+    if (!r) return;
+    this.sfx('chat');
+    if (r.gift) this.toast(t('giftFromNeighbor', { name: L(n.name), plant: L(PLANT_BY_ID[r.gift].name) }));
+    else if (r.gained) this.toast(t('chatIntimacy'));
+    const ns = this.state.neighbors[id];
+    const have = this.state.produce[n.wantPlant] ?? 0;
+    this.openModal(`<div class="guest-head"><svg viewBox="-22 -40 44 46" aria-hidden="true">${defs(this.season())}${neighborArt(id, 0, 0, 1)}</svg>
+      <div><h2>${esc(L(n.name))}</h2><p class="hearts" aria-label="${esc(t('intimacy'))} ${ns.intimacy}/10">${'♥'.repeat(Math.ceil(ns.intimacy / 2))}${'♡'.repeat(5 - Math.ceil(ns.intimacy / 2))}</p></div></div>
+      <div class="say">${esc(L(n.lines[r.line]))}</div>
+      <div class="actions"><button class="pill" data-act="feed:${id}" ${have ? '' : 'disabled'}>${esc(t('feed'))} (${esc(L(PLANT_BY_ID[n.wantPlant].name))} ${have})</button>
+      <button class="pill primary" data-act="close-modal">${esc(t('ok'))}</button></div>`);
+    this.commit();
+  }
 
   /** 상태가 바뀐 뒤: 시각 기록, 저장, 다시 그리기 */
   commit() {
     touch(this.state, this.clock());
+    this.autoMoveIn();
     this.onChange();
     this.renderAll();
   }
@@ -276,7 +357,7 @@ export class App {
   }
 
   renderTip() {
-    const map: Record<number, StrKey> = { [TUT.WATER]: 'tutWater', [TUT.GREET]: 'tutGreet', [TUT.HARVEST]: 'tutHarvest', [TUT.GIVE]: 'tutGive', [TUT.DECOR]: 'tutDecor', [TUT.PLANT]: 'tutPlant' };
+    const map: Record<number, StrKey> = { [TUT.WATER]: 'tutWater', [TUT.GREET]: 'tutGreet', [TUT.HARVEST]: 'tutHarvest', [TUT.GIVE]: 'tutGive', [TUT.HOME]: 'tutHome' };
     const key = map[this.state.tutorial];
     this.els.tip.hidden = !key || !!this.els.modal.innerHTML;
     if (key) this.els.tip.textContent = t(key);
@@ -375,7 +456,44 @@ export class App {
     this.onAction2(act, el, e);
   }
   /** phase 6~9 동작 */
-  onAction2(_act: string, _el: HTMLElement, _e: Event) {}
+  onAction2(act: string, _el: HTMLElement, _e: Event) {
+    if (act === 'guest') return this.openGuest();
+    if (act.startsWith('neighbor:')) return this.openResident(act.slice(9));
+    if (act === 'give') {
+      if (giveToGuest(this.state).ok) {
+        this.sfx('give');
+        advanceTutorial(this.state, TUT.GIVE);
+        this.commit();
+        if (this.state.guest) this.checkHome(); else this.closeModal();
+      }
+      return;
+    }
+    if (act === 'check-home') return this.checkHome();
+    if (act.startsWith('feed:')) {
+      const id = act.slice(5);
+      const r = feedResident(this.state, id);
+      if (r.ok) {
+        this.sfx('give');
+        if (r.gift) this.toast(t('giftFromNeighbor', { name: L(NEIGHBOR_BY_ID[id].name), plant: L(PLANT_BY_ID[r.gift].name) }));
+        else this.toast(t('chatIntimacy'));
+        this.closeModal();
+        this.commit();
+      }
+      return;
+    }
+    this.onAction3(act);
+  }
+  /** phase 7~9 동작 */
+  onAction3(_act: string) {}
+
+  checkHome() {
+    const r = tryMoveIn(this.state, this.clock());
+    if (!r.ok) return;
+    if (r.movedIn) { this.closeModal(); this.commit(); this.celebrateMoveIn(r.id); return; }
+    this.sfx('hint');
+    this.commit();
+    this.openGuest(r.hint);
+  }
 
   /** 칸 탭: 모드별 동작 */
   handleCell(layer: LayerId, idx: number) {
@@ -435,11 +553,8 @@ export class App {
     if ((this.state.items[itemId] ?? 0) <= 0) this.selItem = null;
     this.sfx('place');
     this.toast(t('placed'));
-    if (this.state.tutorial === TUT.DECOR && layer === 'soil') this.afterDecorTutorial();
     this.commit();
   }
-  /** phase 6: 방울 이사 확인 */
-  afterDecorTutorial() {}
 
   doRotate(layer: LayerId, idx: number) {
     if (rotateItem(this.state, layer, idx).ok) { this.sfx('rotate'); this.commit(); }
@@ -464,7 +579,6 @@ export class App {
     this.sfx('plant');
     this.toast(t('planted', { name: L(PLANT_BY_ID[plantId].name), t: formatDuration(growMs(plantId), this.state.lang) }));
     if ((this.state.seeds[plantId] ?? 0) <= 0) this.selSeed = null;
-    advanceTutorial(this.state, TUT.PLANT);
     this.commit();
   }
 
