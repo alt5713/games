@@ -26,6 +26,20 @@ function TraineeController.build(screen: ScreenGui)
 	local panel = Components.panel(screen, t("ui.trainees"), t("ui.close"))
 	HudController.registerPanel("trainees", panel)
 
+	local drawButton: TextButton? = nil
+
+	-- 뽑기 버튼 글자·상태만 갱신 (팬이 매초 바뀌어도 창 전체를 다시 만들지 않는다)
+	local function updateDrawButton(snapshot: { [string]: any })
+		local button = drawButton
+		if button == nil or button.Parent == nil then
+			return
+		end
+		local drawState = HudModel.actionState(snapshot, "draw", StateController.language)
+		local drawLabel = t("ui.draw", { cost = Format.short(snapshot.drawCost or 0) })
+		button.Text = if drawState.enabled then drawLabel else ("%s · %s"):format(drawLabel, drawState.text)
+		Components.setEnabled(button, drawState.enabled)
+	end
+
 	local function render()
 		local snapshot = StateController.snapshot
 		local trainees = snapshot.trainees or {}
@@ -42,10 +56,8 @@ function TraineeController.build(screen: ScreenGui)
 			return order
 		end
 
-		local drawState = HudModel.actionState(snapshot, "draw", StateController.language)
-		local drawLabel = t("ui.draw", { cost = Format.short(snapshot.drawCost or 0) })
-		local drawButton = Components.button(
-			if drawState.enabled then drawLabel else ("%s · %s"):format(drawLabel, drawState.text),
+		local created = Components.button(
+			t("ui.draw", { cost = Format.short(snapshot.drawCost or 0) }),
 			function()
 				StateController.send(Remotes.ToServer.DrawTrainee)
 			end,
@@ -55,8 +67,9 @@ function TraineeController.build(screen: ScreenGui)
 				ZIndex = 11,
 			}
 		)
-		Components.setEnabled(drawButton, drawState.enabled)
-		drawButton.Parent = panel.content
+		created.Parent = panel.content
+		drawButton = created
+		updateDrawButton(snapshot)
 
 		Components.label({
 			Text = ("%s · %s"):format(
@@ -159,6 +172,8 @@ function TraineeController.build(screen: ScreenGui)
 		if key ~= lastKey then
 			lastKey = key
 			render()
+		else
+			updateDrawButton(snapshot)
 		end
 	end)
 	local baseOpen = panel.open

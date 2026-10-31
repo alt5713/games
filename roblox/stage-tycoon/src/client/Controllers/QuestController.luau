@@ -58,6 +58,14 @@ end
 
 local function buildOfflineModal(screen: ScreenGui)
 	local panel = Components.panel(screen, t("ui.offline_title"), t("ui.close"))
+	-- 다른 창(자동으로 열린 출석 창 등)을 닫지 않고 그 위에 겹쳐 뜬다. 닫으면 아래 창이 그대로 보인다.
+	panel.frame.ZIndex = 20
+	panel.open = function()
+		panel.frame.Visible = true
+	end
+	panel.close = function()
+		panel.frame.Visible = false
+	end
 	HudController.registerPanel("offline", panel)
 	local body = Components.label({
 		Size = UDim2.new(1, -8, 0, 150),
