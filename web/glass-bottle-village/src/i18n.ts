@@ -129,6 +129,11 @@ const STR = {
   day: { ko: '{n}일째', en: 'Day {n}' },
   privacy: { ko: '채팅 없음 · 개인정보 수집 없음 · 외부 요청 없음', en: 'No chat · no personal data · no external requests' },
   credits: { ko: '© StarRoad 게임개발센터 · 가칭', en: '© StarRoad Game Dev Center · working title' },
+  bangulWake: { ko: '퐁! 물방울에서 방울이 깨어났어요', en: 'Plip! Droplet woke up from a water drop' },
+  wipeBtn: { ko: '버튼으로 닦기', en: 'Wipe with a button' },
+  waterFirst: { ko: '먼저 흙에 물을 줘 볼까요?', en: 'Try watering the soil first?' },
+  seedPick: { ko: '{name} 골랐어요 · 빈 칸을 톡', en: '{name} picked · tap an empty spot' },
+  layerLockedToast: { ko: '이 층은 아직 닫혀 있어요', en: 'This floor is still closed' },
   debug: { ko: '디버그(개발 빌드 전용)', en: 'Debug (dev build only)' },
 } satisfies Record<string, L10n>;
 

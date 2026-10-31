@@ -119,14 +119,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* 손님 말풍선 */
 .bubble {
-  position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 4;
-  max-width: 86%; padding: 8px 14px 8px 8px; border-radius: 16px;
+  position: absolute; left: 10px; top: 8px; z-index: 4;
+  max-width: 58%; padding: 8px 14px 8px 8px; border-radius: 16px;
   background: #fff; box-shadow: var(--shadow); border: 0; font-size: 13px;
   display: flex; align-items: center; gap: 6px; text-align: left; animation: pop .35s ease-out;
 }
 .bubble svg { width: 34px; height: 34px; flex: none; }
-.bubble::after { content: ''; position: absolute; bottom: -7px; left: 50%; border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
-@keyframes pop { from { transform: translateX(-50%) scale(.8); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+.bubble::after { content: ''; position: absolute; bottom: -7px; right: 18px; border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
+@keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 .tip {
   position: absolute; left: 12px; right: 12px; bottom: 40px; z-index: 4; text-align: center; font-size: 13px;
@@ -207,7 +207,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .shop-item small { color: var(--ink-soft); display: block; }
 .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #fff3c4; color: #8a6d1d; }
 .photo-preview { width: 100%; max-height: 52vh; object-fit: contain; border-radius: 12px; background: #fff; }
-.toast-wrap { position: absolute; left: 0; right: 0; top: 64px; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.toast-wrap { position: absolute; left: 0; right: 0; top: 34%; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .toast { background: rgba(74, 78, 105, .92); color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 13px; animation: pop2 .25s ease-out; max-width: 90%; text-align: center; }
 @keyframes pop2 { from { transform: translateY(-6px); opacity: 0; } }
 .ghost { position: fixed; z-index: 50; pointer-events: none; width: 56px; height: 56px; transform: translate(-50%, -80%); filter: drop-shadow(0 6px 8px rgba(0,0,0,.18)); }

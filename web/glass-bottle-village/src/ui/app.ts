@@ -6,8 +6,14 @@ import { MATERIALS, MATERIAL_IDS } from '../data/materials';
 import { NEIGHBOR_BY_ID } from '../data/neighbors';
 import { seasonOf, SEASON_TINT } from '../core/season';
 import { weatherFor, isNight, WEATHER_ICON } from '../core/weather';
-import { effectiveNow, formatClock } from '../core/time';
-import { L, SEASON_NAME, WEATHER_NAME, LAYER_SHORT, setLang, t } from '../i18n';
+import { effectiveNow, formatClock, formatDuration, growMs, isRipe, remainingMs } from '../core/time';
+import { harvestPlant, plantSeed, waterPlant } from '../core/garden';
+import { advanceTutorial, openBottle, rollDay, touch, TUT, type OpenSummary } from '../core/daily';
+import { PLANT_BY_ID, PLANTS } from '../data/plants';
+import { plantArt } from './art';
+import { showFog } from './fog';
+import type { Mats } from '../core/types';
+import { L, SEASON_NAME, WEATHER_NAME, LAYER_SHORT, setLang, t, type StrKey } from '../i18n';
 
 export type Mode = 'view' | 'water' | 'plant' | 'decor';
 
@@ -26,6 +32,11 @@ export class App {
   };
   private scale = 1;
   private offsetY = 0;
+  /** 심기 모드에서 고른 씨앗 */
+  selSeed: string | null = null;
+  /** 저장 훅(phase 8) */
+  onChange: () => void = () => {};
+  private drag: { kind: 'seed' | 'item' | 'placed'; id: string; from?: { layer: LayerId; idx: number }; ghost: HTMLElement; sx: number; sy: number; moved: boolean; pid: number } | null = null;
 
   constructor(root: HTMLElement, state: SaveState, clock: () => number = Date.now) {
     this.root = root;
@@ -36,6 +47,59 @@ export class App {
     this.renderAll();
     window.addEventListener('resize', () => this.layout());
   }
+
+  /** 게임 시작: 오프라인 경과 계산 → 김 서린 병 닦기 → 밤사이 생긴 일 */
+  start(): OpenSummary {
+    const sum = openBottle(this.state, this.clock());
+    this.onChange();
+    this.renderAll();
+    if (sum.misty) {
+      showFog(this.els.stage, t('wipeHint'), t('wipeBtn'), () => this.afterWipe(sum), () => this.sfx('rub'));
+    } else {
+      this.afterWipe(sum, true);
+    }
+    window.setInterval(() => this.tick(), 30_000);
+    return sum;
+  }
+
+  afterWipe(sum: OpenSummary, quiet = false) {
+    this.sfx('wipe');
+    if (advanceTutorial(this.state, TUT.WIPE)) { this.commit(); return; }
+    if (!quiet || sum.newDay) this.showOvernight(sum);
+  }
+
+  showOvernight(sum: OpenSummary) {
+    const lines: string[] = [];
+    if (sum.awayMs > 60_000) lines.push(t('awayFor', { t: formatDuration(sum.awayMs, this.state.lang) }));
+    lines.push(sum.ripened > 0 ? t('ripened', { n: sum.ripened }) : t('nothingNew'));
+    if (this.state.guest) lines.push(t('guestHere', { name: L(NEIGHBOR_BY_ID[this.state.guest.id].name) }));
+    if (sum.dailySeed) lines.push(t('dailySeed', { plant: L(PLANT_BY_ID[sum.dailySeed].name) }));
+    if (sum.waterRefilled) lines.push(t('waterRefill'));
+    lines.push(t('todayWeather', { w: `${WEATHER_ICON[sum.weather]} ${L(WEATHER_NAME[sum.weather])}` }));
+    this.openModal(`<h2>${esc(t('overnight'))}</h2>${lines.map((l) => `<p>${esc(l)}</p>`).join('')}
+      <div class="actions"><button class="pill primary" data-act="close-modal">${esc(t('ok'))}</button></div>`, true);
+  }
+
+  tick() {
+    const { newDay, dailySeed } = rollDay(this.state, this.clock());
+    touch(this.state, this.clock());
+    if (newDay && dailySeed) this.toast(t('dailySeed', { plant: L(PLANT_BY_ID[dailySeed].name) }));
+    this.afterTick();
+    this.onChange();
+    this.renderStatus();
+    this.renderBottle();
+  }
+  /** phase 6: 손님 도착 확인 */
+  afterTick() {}
+
+  /** 상태가 바뀐 뒤: 시각 기록, 저장, 다시 그리기 */
+  commit() {
+    touch(this.state, this.clock());
+    this.onChange();
+    this.renderAll();
+  }
+
+  sfx(_name: string) { /* phase 9: 효과음 */ }
 
   now(): number { return effectiveNow(this.state, this.clock()); }
   season(): SeasonId { return seasonOf(this.now()); }
@@ -66,6 +130,15 @@ export class App {
     };
     this.root.addEventListener('click', (e) => this.onClick(e));
     this.bindStageGestures();
+    this.bindTrayDrag();
+    this.els.svg.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const el = e.target as SVGElement;
+      e.preventDefault();
+      if (el.dataset.cell) { const [l, i] = el.dataset.cell.split(':'); this.handleCell(l as LayerId, Number(i)); }
+      else if (el.dataset.guest) this.onAction('guest', this.els.stage, e);
+      else if (el.dataset.neighbor) this.onAction('neighbor:' + el.dataset.neighbor, this.els.stage, e);
+    });
   }
 
   renderAll() {
@@ -126,7 +199,30 @@ export class App {
   }
 
   renderTray() {
-    this.els.tray.hidden = this.mode === 'view';
+    const tray = this.els.tray;
+    tray.hidden = this.mode === 'view';
+    if (this.mode === 'water') {
+      tray.innerHTML = `<p class="hint">${esc(t('modeWater', { n: this.state.waterCharges, max: 5 }))}</p>`;
+    } else if (this.mode === 'plant') {
+      const seeds = PLANTS.filter((p) => (this.state.seeds[p.id] ?? 0) > 0);
+      tray.innerHTML = `<p class="hint">${esc(t('modePlant'))}</p>` + (seeds.length
+        ? `<div class="row" role="listbox" aria-label="${esc(t('seeds'))}">${seeds.map((p) => `
+          <button class="card ${this.selSeed === p.id ? 'sel' : ''}" data-seed="${p.id}" role="option" aria-selected="${this.selSeed === p.id}"
+            aria-label="${esc(L(p.name))} ×${this.state.seeds[p.id]} · ${esc(formatDuration(growMs(p.id), this.state.lang))}">
+            <span class="n">${this.state.seeds[p.id]}</span>${this.miniPlant(p.id)}${esc(L(p.name))}<div class="cost">⏱ ${esc(formatDuration(growMs(p.id), this.state.lang))}</div></button>`).join('')}</div>`
+        : `<p>${esc(t('noSeeds'))}</p>`);
+    } else if (this.mode === 'decor') {
+      this.renderDecorTray();
+    } else {
+      tray.innerHTML = '';
+    }
+  }
+
+  /** phase 5: 꾸미기 트레이 */
+  renderDecorTray() { this.els.tray.innerHTML = `<p class="hint">${esc(t('modeDecor'))}</p>`; }
+
+  miniPlant(id: string): string {
+    return `<svg viewBox="-22 -44 44 48" aria-hidden="true">${plantArt(PLANT_BY_ID[id], 3, 0, 0, 1.05)}</svg>`;
   }
 
   renderBubble() {
@@ -138,7 +234,20 @@ export class App {
   }
 
   renderTip() {
+    const map: Record<number, StrKey> = { [TUT.WATER]: 'tutWater', [TUT.GREET]: 'tutGreet', [TUT.HARVEST]: 'tutHarvest', [TUT.GIVE]: 'tutGive', [TUT.DECOR]: 'tutDecor', [TUT.PLANT]: 'tutPlant' };
+    const key = map[this.state.tutorial];
+    this.els.tip.hidden = !key || !!this.els.modal.innerHTML;
+    if (key) this.els.tip.textContent = t(key);
+  }
+
+  openModal(html: string, center = false) {
+    this.els.modal.innerHTML = `<div class="modal-back" data-act="modal-back"><div class="modal ${center ? 'center' : ''}" role="dialog" aria-modal="true">${html}</div></div>`;
     this.els.tip.hidden = true;
+    (this.els.modal.querySelector('.modal button, .modal [tabindex]') as HTMLElement | null)?.focus();
+  }
+  closeModal() {
+    this.els.modal.innerHTML = '';
+    this.renderTip();
   }
 
   /** 무대 크기에 맞춰 병 크기와 층 위치를 맞춤 */
@@ -193,7 +302,87 @@ export class App {
       case 'mode-decor': return this.setMode('decor');
       case 'layer-up': return this.layerStep(1);
       case 'layer-down': return this.layerStep(-1);
+      case 'close-modal': return this.closeModal();
+      case 'modal-back': if (e.target === el) this.closeModal(); return;
     }
+    this.onAction(act, el, e);
+  }
+
+  /** 이후 phase에서 늘어나는 버튼 동작 */
+  onAction(_act: string, _el: HTMLElement, _e: Event) {}
+
+  /** 칸 탭: 모드별 동작 */
+  handleCell(layer: LayerId, idx: number) {
+    const s = this.state;
+    if (!s.layers[layer].open) { this.toast(t('layerLockedToast')); return; }
+    const cell = s.layers[layer].cells[idx];
+    const now = this.clock();
+    const p = cell.plant;
+    if (this.mode === 'water' && s.tutorial === TUT.WATER && layer === 'soil') {
+      this.wakeBangul();
+      return;
+    }
+    if (p && isRipe(p, this.now()) && this.mode !== 'decor') return this.doHarvest(layer, idx);
+    if (this.mode === 'water') {
+      if (!p) return;
+      const r = waterPlant(s, layer, idx, now);
+      if (r.ok) { this.sfx('water'); this.toast(t('watered')); this.commit(); }
+      else this.toast(t(r.reason === 'noWater' ? 'noWater' : r.reason === 'already' ? 'alreadyWatered' : 'ripeNoWater'));
+      return;
+    }
+    if (this.mode === 'plant') {
+      if (p || cell.item) { if (p) this.toastGrowing(layer, idx); else this.toast(t('occupied')); return; }
+      if (this.selSeed) this.doPlant(layer, idx, this.selSeed);
+      return;
+    }
+    if (this.mode === 'decor') return this.decorTapCell(layer, idx);
+    if (p) return this.toastGrowing(layer, idx);
+    if (s.tutorial === TUT.WATER) this.toast(t('waterFirst'));
+  }
+
+  /** phase 5 */
+  decorTapCell(_layer: LayerId, _idx: number) {}
+
+  toastGrowing(layer: LayerId, idx: number) {
+    const p = this.state.layers[layer].cells[idx].plant!;
+    this.toast(t('growing', { name: L(PLANT_BY_ID[p.id].name), t: formatDuration(remainingMs(p, this.now()), this.state.lang) }));
+  }
+
+  doPlant(layer: LayerId, idx: number, plantId: string) {
+    const r = plantSeed(this.state, layer, idx, plantId, this.clock());
+    if (!r.ok) { this.toast(t(r.reason === 'occupied' ? 'occupied' : r.reason === 'noSeed' ? 'noSeeds' : 'layerLockedToast')); return; }
+    this.sfx('plant');
+    this.toast(t('planted', { name: L(PLANT_BY_ID[plantId].name), t: formatDuration(growMs(plantId), this.state.lang) }));
+    if ((this.state.seeds[plantId] ?? 0) <= 0) this.selSeed = null;
+    advanceTutorial(this.state, TUT.PLANT);
+    this.commit();
+  }
+
+  doHarvest(layer: LayerId, idx: number) {
+    const r = harvestPlant(this.state, layer, idx, this.clock());
+    if (!r.ok) return;
+    this.sfx('harvest');
+    const name = L(PLANT_BY_ID[r.gain.plantId].name);
+    const mats = Object.entries(r.gain.materials as Mats).map(([k, v]) => `${MATERIALS[k as keyof typeof MATERIALS].icon}+${v}`).join(' ');
+    const seedN = Object.values(r.gain.seeds).reduce((a, b) => a + b, 0);
+    this.toast(`${t('harvested', { name })} ${mats} · 🌱+${seedN}`);
+    advanceTutorial(this.state, TUT.HARVEST);
+    this.afterHarvest();
+    this.commit();
+  }
+  /** phase 7: 층 열기 확인 */
+  afterHarvest() {}
+
+  wakeBangul() {
+    const s = this.state;
+    s.neighbors.bangul.status = 'met';
+    s.guest = { id: 'bangul', arrivedAt: this.now(), gifted: false };
+    advanceTutorial(s, TUT.WATER);
+    this.sfx('chime');
+    this.toast(t('bangulWake'));
+    this.setMode('view');
+    this.setLayer('sky');
+    this.commit();
   }
 
   /** 위아래 쓸기 = 층 이동, 좌우 쓸기 = 병 돌려 보기(연출), 탭 = 칸 */
@@ -234,8 +423,85 @@ export class App {
     stage.addEventListener('pointercancel', (e) => { end(e); this.spin = 0; this.applyTransform(0); });
   }
 
-  onStageTap(_e: PointerEvent) {
-    // phase 4에서 칸 탭 처리
+  onStageTap(e: PointerEvent) {
+    const hit = this.hitTest(e.clientX, e.clientY);
+    if (!hit) return;
+    if (hit.kind === 'cell') this.handleCell(hit.layer, hit.idx);
+    else if (hit.kind === 'guest') this.onAction('guest', this.els.stage, e);
+    else if (hit.kind === 'neighbor') this.onAction('neighbor:' + hit.id, this.els.stage, e);
+  }
+
+  hitTest(x: number, y: number): { kind: 'cell'; layer: LayerId; idx: number } | { kind: 'guest' } | { kind: 'neighbor'; id: string } | null {
+    const el = document.elementFromPoint(x, y);
+    if (!el || !this.els.svg.contains(el)) return null;
+    if (el.closest('[data-guest]')) return { kind: 'guest' };
+    const nb = el.closest('[data-neighbor]') as SVGElement | null;
+    if (nb && this.mode === 'view') return { kind: 'neighbor', id: nb.dataset.neighbor! };
+    const c = el.closest('[data-cell]') as SVGElement | null;
+    if (!c) return null;
+    const [layer, idx] = c.dataset.cell!.split(':');
+    return { kind: 'cell', layer: layer as LayerId, idx: Number(idx) };
+  }
+
+  /** 트레이 카드 끌어다 놓기(씨앗·가구). 조금만 움직이면 '고르기'로 처리 */
+  bindTrayDrag() {
+    const tray = this.els.tray;
+    tray.addEventListener('pointerdown', (e) => {
+      const card = (e.target as Element).closest('[data-seed],[data-item]') as HTMLElement | null;
+      if (!card) return;
+      const kind = card.dataset.seed ? 'seed' : 'item';
+      const id = (card.dataset.seed || card.dataset.item)!;
+      this.beginDrag(kind, id, e, card.querySelector('svg')?.outerHTML ?? '');
+    });
+  }
+
+  beginDrag(kind: 'seed' | 'item' | 'placed', id: string, e: PointerEvent, art: string, from?: { layer: LayerId; idx: number }) {
+    const ghost = document.createElement('div');
+    ghost.className = 'ghost';
+    ghost.innerHTML = art;
+    ghost.style.display = 'none';
+    document.body.appendChild(ghost);
+    this.drag = { kind, id, from, ghost, sx: e.clientX, sy: e.clientY, moved: false, pid: e.pointerId };
+    const move = (ev: PointerEvent) => {
+      const d = this.drag;
+      if (!d || ev.pointerId !== d.pid) return;
+      if (!d.moved && Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) > 10) { d.moved = true; d.ghost.style.display = 'block'; }
+      if (!d.moved) return;
+      ev.preventDefault();
+      d.ghost.style.left = ev.clientX + 'px';
+      d.ghost.style.top = ev.clientY + 'px';
+      this.els.svg.querySelectorAll('.cell.drop').forEach((c) => c.classList.remove('drop'));
+      const hit = this.hitTest(ev.clientX, ev.clientY);
+      if (hit?.kind === 'cell') this.els.svg.querySelector(`[data-cell="${hit.layer}:${hit.idx}"]`)?.classList.add('drop');
+    };
+    const up = (ev: PointerEvent) => {
+      const d = this.drag;
+      if (!d || ev.pointerId !== d.pid) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      d.ghost.remove();
+      this.drag = null;
+      if (!d.moved) { this.onDragTap(d.kind, d.id, d.from); return; }
+      const hit = this.hitTest(ev.clientX, ev.clientY);
+      if (hit?.kind === 'cell') this.onDrop(d.kind, d.id, hit.layer, hit.idx, d.from);
+      else this.renderBottle();
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  }
+
+  onDragTap(kind: 'seed' | 'item' | 'placed', id: string, _from?: { layer: LayerId; idx: number }) {
+    if (kind === 'seed') {
+      this.selSeed = this.selSeed === id ? null : id;
+      if (this.selSeed) this.toast(t('seedPick', { name: L(PLANT_BY_ID[id].name) }));
+      this.renderTray();
+    }
+  }
+
+  onDrop(kind: 'seed' | 'item' | 'placed', id: string, layer: LayerId, idx: number, _from?: { layer: LayerId; idx: number }) {
+    if (kind === 'seed') this.doPlant(layer, idx, id);
   }
 
   toast(msg: string) {
