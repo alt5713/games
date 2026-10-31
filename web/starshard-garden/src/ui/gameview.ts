@@ -102,6 +102,11 @@ export class GameView {
     window.addEventListener('pointermove', (e) => this.onMove(e));
     window.addEventListener('pointerup', (e) => this.onUp(e));
     window.addEventListener('pointercancel', (e) => this.onUp(e, true));
+    canvas.addEventListener('lostpointercapture', (e) => {
+      if (this.drag && e.pointerId === this.drag.pointerId) this.cancelDrag();
+    });
+    // Losing focus (app switch, notification shade) may swallow pointerup.
+    window.addEventListener('blur', () => this.cancelDrag());
   }
 
   get theme(): Theme {
@@ -111,6 +116,9 @@ export class GameView {
   resize(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    // Rotation / window resize mid-drag: the layout moves under the finger, so the
+    // shard goes back to the tray instead of landing somewhere unexpected.
+    if (this.drag && (w !== this.layout.width || h !== this.layout.height)) this.cancelDrag();
     this.dpr = Math.min(this.maxDpr, window.devicePixelRatio || 1);
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
@@ -165,6 +173,19 @@ export class GameView {
   stop(): void {
     this.running = false;
     cancelAnimationFrame(this.raf);
+  }
+
+  get isRunning(): boolean {
+    return this.running;
+  }
+
+  /** Drops the current drag without planting (the shard returns to the tray). */
+  cancelDrag(): void {
+    const d = this.drag;
+    if (!d) return;
+    this.drag = null;
+    this.ghost = null;
+    this.hooks?.onCancel?.(d.slot);
   }
 
   /** Planting pop for these cells. */

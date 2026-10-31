@@ -6,7 +6,7 @@ import { createServices, type Services } from '../platform/services';
 import type { ThemeKey } from '../core/save';
 import { detectLang, setLang, t, type Lang } from '../core/i18n';
 import { CODEX_IDS, codexProgress, dateKeyOf, liveStreak, recordRound, type RoundRecord } from '../core/meta';
-import { browserStorage, defaultSave, loadSave, writeSave, type KV, type SaveData } from '../core/save';
+import { SAVE_KEY, browserStorage, defaultSave, loadSave, loadSaveStatus, writeSave, type KV, type LoadStatus, type SaveData } from '../core/save';
 import { btn, h } from './dom';
 import { GameView } from './gameview';
 import { cellCenter, dragLift, slotCenter } from './layout';
@@ -18,7 +18,7 @@ import { Momo } from './momo';
 import { bloomWaveDelays, lineEnds } from './juice';
 import { Particles } from './particles';
 import { Sfx } from '../audio/sfx';
-import { validAnchors } from '../core/board';
+import { canPlaceAnywhere, validAnchors } from '../core/board';
 import { shapeOf } from '../core/pieces';
 
 export class App {
@@ -39,6 +39,10 @@ export class App {
   readonly particles = new Particles();
   readonly sfx = new Sfx();
   services: Services = createServices();
+  /** What happened when the save was loaded (corrupt → toast). */
+  loadStatus: LoadStatus = 'new';
+  private warnedSaveFail = false;
+  private wasLandscape = false;
   /** First-play lesson in progress. */
   tutorial: { index: number; anchor: number; then: () => void; waiting: boolean } | null = null;
   /** Theme tried on for one round via a rewarded ad. */
@@ -51,14 +55,20 @@ export class App {
 
   constructor(canvas: HTMLCanvasElement) {
     this.kv = browserStorage();
-    this.save = loadSave(this.kv);
+    const loaded = loadSaveStatus(this.kv);
+    this.save = loaded.save;
+    this.loadStatus = loaded.status;
     setLang(this.save.settings.lang ?? detectLang(navigator.language));
     this.view = new GameView(canvas);
     this.applySettings();
     this.view.hooks = {
       onDrop: (slot, anchor) => this.drop(slot, anchor),
       previewBloom: (slot, cells) => (this.game ? previewBloom(this.game, slot, cells) : []),
-      onPick: () => this.sfx.pick(),
+      onPick: (slot) => {
+        this.sfx.pick();
+        const p = this.game?.hand[slot];
+        if (p && this.game && !canPlaceAnywhere(this.game.board, p)) this.momo.react('worry', t('momoNoRoom'), performance.now(), 1400);
+      },
       onCancel: () => this.sfx.invalid(),
       onSnap: (anchor) => {
         if (anchor !== null) this.sfx.snap();
@@ -77,18 +87,56 @@ export class App {
     // Unlock WebAudio on the first gesture anywhere.
     window.addEventListener('pointerdown', () => this.sfx.unlock(), { capture: true });
     window.addEventListener('keydown', () => this.sfx.unlock(), { capture: true });
-    document.addEventListener('visibilitychange', () => this.sfx.setHidden(document.hidden));
-    window.addEventListener('resize', () => this.renderHud());
+    document.addEventListener('visibilitychange', () => this.onVisibility(document.hidden));
+    window.addEventListener('pagehide', () => this.persist());
+    window.addEventListener('resize', () => this.onResize());
+    // Another tab saved: pick it up while no round is running here (a round merges on finish).
+    window.addEventListener('storage', (e) => {
+      if (e.key === SAVE_KEY && !this.game) {
+        this.save = loadSave(this.kv);
+        this.applySettings();
+      }
+    });
   }
 
   boot(): void {
     void this.services.ads.init();
     this.view.start();
     this.showMenu();
+    if (this.loadStatus === 'corrupt') this.toast(t('saveCorrupt'));
+    this.wasLandscape = this.isCrampedLandscape();
   }
 
   persist(): void {
-    writeSave(this.kv, this.save);
+    const ok = writeSave(this.kv, this.save);
+    if (!ok && this.kv && !this.warnedSaveFail) {
+      this.warnedSaveFail = true;
+      this.toast(t('saveFailed'));
+    }
+  }
+
+  /** Tab hidden: drop any drag, stop drawing and sound; resume when visible again. */
+  onVisibility(hidden: boolean): void {
+    this.sfx.setHidden(hidden);
+    if (hidden) {
+      this.view.cancelDrag();
+      this.view.stop();
+      this.persist();
+    } else {
+      this.view.start();
+    }
+  }
+
+  /** Phones held sideways get a gentle hint once per turn (the game is laid out for portrait). */
+  isCrampedLandscape(): boolean {
+    return window.innerWidth > window.innerHeight && window.innerHeight < 500;
+  }
+
+  onResize(): void {
+    this.renderHud();
+    const land = this.isCrampedLandscape();
+    if (land && !this.wasLandscape) this.toast(t('rotateHint'));
+    this.wasLandscape = land;
   }
 
   get reducedMotion(): boolean {
@@ -285,6 +333,11 @@ export class App {
     // Continued rounds were recorded once already at their first night end: only the
     // score delta and the newly bloomed constellations are added the second time.
     const delta = this.recordedRound === g ? this.recordedSnapshot : null;
+    // Pick up anything another tab saved meanwhile so this write does not undo it.
+    if (this.kv) {
+      const latest = loadSaveStatus(this.kv);
+      if (latest.status === 'ok') this.save = latest.save;
+    }
     this.lastRecord = recordRound(this.save, g, this.today(), this.dailyKey ?? undefined, delta ?? undefined);
     this.recordedRound = g;
     this.recordedSnapshot = { score: g.score, codex: { ...g.bloomedCodex } };

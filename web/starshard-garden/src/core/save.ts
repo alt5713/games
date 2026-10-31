@@ -147,22 +147,48 @@ function parse(text: string | null): unknown {
   }
 }
 
-export function loadSave(kv: KV | null): SaveData {
-  if (!kv) return defaultSave();
+/** Where a corrupt save is copied before it would be overwritten (for support/recovery). */
+export const CORRUPT_KEY = `${SAVE_KEY}:corrupt`;
+
+export type LoadStatus = 'new' | 'ok' | 'migrated' | 'corrupt' | 'unavailable';
+
+/**
+ * Loads the save and says what happened. A blob that cannot be read (bad JSON, not an
+ * object, unknown shape) is copied to {@link CORRUPT_KEY} first so the next write does
+ * not destroy the only copy, and the player starts fresh.
+ */
+export function loadSaveStatus(kv: KV | null): { save: SaveData; status: LoadStatus } {
+  if (!kv) return { save: defaultSave(), status: 'unavailable' };
   try {
-    const cur = parse(kv.getItem(SAVE_KEY));
-    if (cur) return migrate(cur);
+    const text = kv.getItem(SAVE_KEY);
+    if (text) {
+      const cur = parse(text);
+      if (isObj(cur) && (cur.v === 2 || (typeof cur.v === 'number' && cur.v > SAVE_VERSION) || cur.version === 1)) {
+        return { save: migrate(cur), status: 'ok' };
+      }
+      try {
+        kv.setItem(CORRUPT_KEY, text);
+      } catch {
+        /* no room for a backup: still start fresh */
+      }
+      return { save: defaultSave(), status: 'corrupt' };
+    }
     const legacy = parse(kv.getItem(LEGACY_KEY_V1));
     if (legacy) {
       const s = migrate(legacy);
       writeSave(kv, s);
       kv.removeItem(LEGACY_KEY_V1);
-      return s;
+      return { save: s, status: 'migrated' };
     }
+    return { save: defaultSave(), status: 'new' };
   } catch {
     /* storage blocked: play without saving */
+    return { save: defaultSave(), status: 'unavailable' };
   }
-  return defaultSave();
+}
+
+export function loadSave(kv: KV | null): SaveData {
+  return loadSaveStatus(kv).save;
 }
 
 export function writeSave(kv: KV | null, s: SaveData): boolean {
