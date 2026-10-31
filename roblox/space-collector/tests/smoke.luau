@@ -420,5 +420,47 @@ check("client Net sends to the server and listens to it", function()
 	assert(not pcall(Net.send, "NoSuchRemote"), "unknown remote must be rejected")
 end)
 
+-- Quality Phase 2: 손맛 연출이 모든 이벤트에서 실제 Roblox 속성 이름으로 동작하고, 풀 크기를 넘지 않는다
+check("effects play every event with pooled particles and popups", function()
+	local Client = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client
+	local played = 0
+	roblox.implementMethod("Sound", "Play", function()
+		played += 1
+	end)
+	roblox.implementMethod("ParticleEmitter", "Emit", function() end)
+	local Effects = virtualRequire(Client.Controllers.Effects)
+	local Juice = virtualRequire(Shared.Game.Config.Juice)
+	local screen = roblox.Instance.new("ScreenGui")
+	screen.Parent = playerGui
+	Effects.mount(screen)
+	local label = roblox.Instance.new("TextLabel")
+	label.Parent = screen
+	Effects.registerPunch("credits", label)
+	for _ = 1, 3 do
+		for name in Juice.events do
+			Effects.play(name, roblox.Vector3.new(0, 5, 0), { itemId = "stardust" })
+		end
+	end
+	Effects.popup({ text = "+12", color = "ACCENT", big = true }, label)
+	Effects.worldPopup(roblox.Vector3.new(0, 5, 0), { text = "-3", color = "PAY", big = false })
+	Effects.press(label, false)
+	task.wait(0.4)
+	local fx = realWorkspace:FindFirstChild("ClientFx")
+	assert(fx, "ClientFx folder")
+	local bursts, popups = 0, 0
+	for _, child in fx:GetChildren() do
+		if child.Name == "Burst" then
+			bursts += 1
+		elseif child.Name == "Popup" then
+			popups += 1
+		end
+	end
+	assert(bursts <= Juice.PARTICLE_POOL and bursts > 0, "particle pool size " .. bursts)
+	assert(popups <= Juice.POPUP_MAX and popups > 0, "world popup pool size " .. popups)
+	local punch = label:FindFirstChildOfClass("UIScale")
+	assert(punch and math.abs(punch.Scale - 1) < 1e-6, "punch must settle back to 1")
+	assert(played > 0, "no sound played")
+end)
+
 print(("SMOKE OK: %d checks"):format(checks))
 process.exit(0)

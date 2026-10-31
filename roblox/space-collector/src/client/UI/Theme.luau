@@ -16,6 +16,8 @@ return table.freeze({
 	BLUE = Color3.fromRGB(90, 160, 255),
 	PAY = Color3.fromRGB(190, 110, 255),
 	DISABLED = Color3.fromRGB(100, 104, 130),
+	SHORT = Color3.fromRGB(235, 150, 60), -- 크레딧 부족(주황): 회색 "못 함"과 구분
+	COOL = Color3.fromRGB(110, 130, 170), -- 방금 눌러서 잠깐 대기
 	TANK = Color3.fromRGB(120, 230, 255),
 	SAFE = Color3.fromRGB(90, 210, 140),
 })

@@ -50,6 +50,7 @@ local function watchViewport()
 	end
 end
 
+Effects.mount(screen)
 Hud.mount(screen)
 Menus.mount(screen)
 Toast.mount(screen)

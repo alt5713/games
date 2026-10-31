@@ -187,6 +187,27 @@ local ko: { [string]: string } = {
 	["ui.daily_tomorrow"] = "내일 또 오면: {credits} 크레딧",
 	["ui.language"] = "English",
 	["ui.notice"] = "이 게임은 특정 기획사·아티스트와 무관한 팬메이드 오리지널 작품입니다.",
+
+	-- 버튼 상태(Game/Ui/ButtonState): 색을 못 봐도 글자로 구분된다
+	["btn.cost"] = "{cost} 크레딧",
+	["btn.free"] = "무료!",
+	["btn.short"] = "{need} 모자라요",
+	["btn.cooldown"] = "잠깐…",
+	["btn.maxed"] = "최고 단계",
+	["btn.owned"] = "가지고 있어요",
+	["btn.opened"] = "열렸어요",
+	["btn.need_ship"] = "더 큰 배 필요",
+	["btn.need_tier"] = "배 등급 {tier} 필요",
+	["btn.need_prev_ship"] = "앞 배 먼저",
+	["btn.need_prev_zone"] = "앞 행성 먼저",
+	["btn.locked"] = "잠겨 있어요",
+	["btn.claim"] = "받기!",
+	["btn.claimed"] = "받았어요",
+	["btn.progress"] = "{progress} / {target}",
+	["btn.wait"] = "아직이에요",
+	["btn.suck_board"] = "타야 해요",
+	["btn.suck_full"] = "가득!",
+	["btn.suck_on"] = "흡입 중",
 }
 
 -- English. Every key in ko must exist here with the same {placeholders} (Text.spec checks it).
@@ -361,6 +382,26 @@ local en: { [string]: string } = {
 	["ui.daily_tomorrow"] = "Come back tomorrow: {credits} credits",
 	["ui.language"] = "한국어",
 	["ui.notice"] = "This game is an original fan-made work and is not affiliated with any agency or artist.",
+
+	["btn.cost"] = "{cost} credits",
+	["btn.free"] = "Free!",
+	["btn.short"] = "Need {need} more",
+	["btn.cooldown"] = "Wait…",
+	["btn.maxed"] = "Max level",
+	["btn.owned"] = "You have it",
+	["btn.opened"] = "Open",
+	["btn.need_ship"] = "Needs a bigger ship",
+	["btn.need_tier"] = "Needs ship tier {tier}",
+	["btn.need_prev_ship"] = "Previous ship first",
+	["btn.need_prev_zone"] = "Previous planet first",
+	["btn.locked"] = "Locked",
+	["btn.claim"] = "Claim!",
+	["btn.claimed"] = "Claimed",
+	["btn.progress"] = "{progress} / {target}",
+	["btn.wait"] = "Not yet",
+	["btn.suck_board"] = "Board first",
+	["btn.suck_full"] = "Full!",
+	["btn.suck_on"] = "Sucking",
 }
 
 local tables: { [string]: { [string]: string } } = { ko = ko, en = en }

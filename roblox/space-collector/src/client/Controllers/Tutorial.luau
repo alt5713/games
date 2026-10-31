@@ -10,6 +10,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Effects = require(script.Parent.Effects)
 local Flight = require(script.Parent.Flight)
 local Hud = require(script.Parent.Hud)
 local Layout = require(script.Parent.Parent.UI.Layout)
@@ -39,6 +40,7 @@ local lastGateOpen = 0
 function Tutorial.mount(screen: ScreenGui)
 	launch = Locale.bind(
 		Layout.scaled(Make.button(Strings.get("ui.launch"), Theme.ACCENT, function()
+			Effects.play("launch", nil, {})
 			Net.send("TutorialEvent", "launch")
 		end, {
 			AnchorPoint = Vector2.new(0.5, 0.5),

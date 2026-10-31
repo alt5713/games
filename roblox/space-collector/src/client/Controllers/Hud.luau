@@ -13,6 +13,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Effects = require(script.Parent.Effects)
 local Flight = require(script.Parent.Flight)
 local Layout = require(script.Parent.Parent.UI.Layout)
 local Locale = require(script.Parent.Parent.UI.Locale)
@@ -23,12 +24,16 @@ local Suction = require(script.Parent.Suction)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local Game = ReplicatedStorage.Shared.Game
+local ButtonState = require(Game.Ui.ButtonState)
+local Feedback = require(Game.Ui.Feedback)
 local Strings = require(Game.Locale.Strings)
 local Text = require(Game.Locale.Text)
 
 local Hud = {}
 
 local refs: { [string]: any } = {}
+local lastCredits: number? = nil
+local lastBossHp: number? = nil
 local menuHandlers: { [string]: () -> () } = {}
 
 function Hud.onMenu(name: string, fn: () -> ())
@@ -240,6 +245,12 @@ function Hud.mount(screen: ScreenGui)
 		})),
 		"ui.board"
 	)
+
+	-- 손맛: 동작 순간 살짝 커졌다 돌아오는 요소(Config/Juice 의 punch 이름)
+	Effects.registerPunch("credits", refs.credits)
+	Effects.registerPunch("tank", bar)
+	Effects.registerPunch("suck", suck)
+	Effects.registerPunch("objective", refs.objective)
 end
 
 local function objectiveText(state: any): string
@@ -266,6 +277,13 @@ end
 
 function Hud.render(state: any)
 	refs.credits.Text = Strings.get("ui.credits") .. " " .. Text.number(state.credits)
+	-- 크레딧이 늘면 숫자 팝업 + 펀치(줄면 작은 회색 팝업)
+	local popup = Feedback.creditPopup(lastCredits, state.credits)
+	lastCredits = state.credits
+	if popup then
+		Effects.popup(popup, refs.credits)
+		Effects.punch("credits")
+	end
 	local ratio = if state.cargo.capacity > 0
 		then math.clamp(state.cargo.used / state.cargo.capacity, 0, 1)
 		else 1
@@ -308,9 +326,17 @@ function Hud.renderBoss(boss: any)
 	local state = Store.state
 	if boss == nil or boss.phase ~= "active" then
 		refs.boss.Visible = false
+		lastBossHp = nil
 		return
 	end
 	refs.boss.Visible = true
+	-- 깎은 만큼 잔해 위에 숫자(같은 행성에 있을 때만)
+	local hitPopup = Feedback.bossHitPopup(lastBossHp, boss.hp)
+	lastBossHp = boss.hp
+	if hitPopup and boss.position and state ~= nil and state.zone == boss.zoneId then
+		Effects.worldPopup(boss.position + Vector3.new(0, 14, 0), hitPopup)
+		Effects.play("boss_hit", boss.position, {})
+	end
 	local ratio = if boss.maxHp > 0 then boss.hp / boss.maxHp else 0
 	refs.bossFill.Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1)
 	local left = math.max(0, boss.endsAt - os.time())
@@ -330,7 +356,11 @@ function Hud.start()
 				and not state.tutorial.done
 				and state.tutorial.stepId == "launch"
 			refs.board.Visible = not seated and not inTutorialLaunch and Flight.myShip() ~= nil
-			refs.suck.BackgroundColor3 = if Suction.isOn() then Theme.ACCENT else Theme.TANK
+			-- 흡입 버튼 상태: 색 + 글자(타야 함 / 가득 / 흡입 중 / 흡입)
+			local full = state ~= nil and state.cargo.used >= state.cargo.capacity
+			local view = ButtonState.suck(seated, Suction.isOn(), full)
+			refs.suck.BackgroundColor3 = (Theme :: any)[view.color] or Theme.TANK
+			refs.suck.Text = Strings.format(view.textKey, view.args)
 			if Store.boss then
 				Hud.renderBoss(Store.boss)
 			end
