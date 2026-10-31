@@ -120,6 +120,7 @@ const STR = {
   maxIntimacy: { ko: '이미 아주 친한 사이예요', en: 'You are already best friends' },
   saveFail: { ko: '저장 공간이 모자라 저장하지 못했어요. 병 열쇠를 꼭 보관해 주세요.', en: "Couldn't save (storage full). Please keep your bottle key." },
   newerSave: { ko: '더 새 버전에서 저장한 병이 있어요. 인터넷에 연결해 새로고침하면 다시 보여요. (지금은 저장하지 않아요)', en: 'A bottle saved by a newer version exists. Reconnect and reload to see it. (Not saving for now)' },
+  layerOpenedSub: { ko: '새 칸과 새 만들기 목록이 생겼어요', en: 'New spots and new things to make' },
   seedShare: { ko: '씨앗 나눔 링크', en: 'Seed gift link' },
   seedShareDesc: { ko: '씨앗 1개를 링크로 선물해요. 링크 하나에 한 번만 받을 수 있어요. 개인정보는 들어가지 않아요.', en: 'Gift one seed by link. Each link works once. No personal data inside.' },
   makeLink: { ko: '링크 만들기', en: 'Make link' },

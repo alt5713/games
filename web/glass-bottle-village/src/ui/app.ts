@@ -31,6 +31,8 @@ import { seasonSeedPool } from '../core/season';
 import { addCount } from '../core/state';
 import { dayKey } from '../core/time';
 import { showFog } from './fog';
+import { Fx } from './fx';
+import { growthStage } from '../core/time';
 import type { Mats } from '../core/types';
 import { L, SEASON_NAME, WEATHER_NAME, LAYER_SHORT, setLang, t, type StrKey } from '../i18n';
 
@@ -50,6 +52,11 @@ export class App {
     tray: HTMLElement; bottom: HTMLElement; tip: HTMLElement; layerName: HTMLElement; toasts: HTMLElement; modal: HTMLElement;
   };
   private scale = 1;
+  fx!: Fx;
+  /** 직전에 그린 식물 성장 단계(단계가 오르면 통통 연출) */
+  private prevStages: Map<string, number> | null = null;
+  /** 그린 뒤 보여 줄 손님 도착 연출 */
+  private pendingArrival: string | null = null;
   private offsetY = 0;
   /** 심기 모드에서 고른 씨앗 */
   selSeed: string | null = null;
@@ -68,6 +75,7 @@ export class App {
     this.clock = clock;
     setLang(state.lang);
     this.build();
+    this.fx = new Fx(root);
     this.renderAll();
     window.addEventListener('resize', () => this.layout());
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installEvt = e; });
@@ -83,7 +91,8 @@ export class App {
   /** 병 열기 흐름(처음 열 때와, 오래 떠났다가 탭으로 돌아왔을 때 공통) */
   private openFlow(): OpenSummary {
     const sum = openBottle(this.state, this.clock());
-    maybeArriveGuest(this.state, this.clock(), this.weather());
+    const arrived = maybeArriveGuest(this.state, this.clock(), this.weather());
+    if (arrived) this.pendingArrival = arrived.id;
     this.onChange();
     this.renderAll();
     if (sum.misty) {
@@ -111,6 +120,7 @@ export class App {
 
   afterWipe(sum: OpenSummary, quiet = false) {
     this.sfx('wipe');
+    if (this.pendingArrival) setTimeout(() => this.playArrival(), 400);
     if (advanceTutorial(this.state, TUT.WIPE)) { this.commit(); return; }
     if (!quiet || sum.newDay) this.showOvernight(sum);
   }
@@ -137,12 +147,34 @@ export class App {
     this.onChange();
     this.renderStatus();
     this.renderBottle();
+    if (this.pendingArrival) this.playArrival();
+  }
+
+  /** 손님 도착 순간: 병 입구로 쏙 내려와 통통, 반짝, 똑똑 소리와 짧은 대사 */
+  playArrival() {
+    const id = this.pendingArrival;
+    if (!id || this.els.stage.querySelector('canvas.fog')) return;
+    this.pendingArrival = null;
+    this.sfx('knock');
+    const g = this.els.svg.querySelector('[data-guest]');
+    this.fx.svgAnim(g, [
+      { transform: 'translateY(-70px) scale(.5)', opacity: 0 },
+      { transform: 'translateY(6px) scale(1.15,.85)', opacity: 1, offset: 0.6 },
+      { transform: 'translateY(-4px) scale(.95,1.05)', offset: 0.8 },
+      { transform: 'none', opacity: 1 },
+    ], 800);
+    const p = this.fx.centerOf(g);
+    if (p) {
+      setTimeout(() => { this.fx.ring(p, '#fff3b0'); this.fx.burst(p, { colors: ['#fff6b0', '#ffd6e4', '#cfeeff'], shape: 'star', n: 7, spread: 30 }); }, 480);
+      this.fx.say({ x: Math.min(p.x, this.root.clientWidth - 110), y: p.y - 30 }, L(NEIGHBOR_BY_ID[id].hello));
+    }
+    this.fx.bump(this.els.bubble.querySelector('.bubble'), 1.08);
   }
   /** 손님 도착 확인 */
   afterTick() {
     const a = maybeArriveGuest(this.state, this.clock(), this.weather());
     if (!a) return;
-    this.sfx('chime');
+    this.pendingArrival = a.id;
     this.toast(t('newGuest'));
     if (a.seedGift) this.toast(t('guestSeed', { plant: L(PLANT_BY_ID[a.seedGift].name) }));
     this.renderBubble();
@@ -162,10 +194,18 @@ export class App {
     this.sfx('movein');
     const n = NEIGHBOR_BY_ID[id];
     this.afterHarvest();
+    this.fx.confetti([n.color === '#ffffff' ? '#e3ecf7' : n.color, '#f6b8c8', '#fff0a8', '#9fd59a', '#cfeeff']);
+    // 그려진 뒤 새 이웃이 자기 층에서 폴짝
+    setTimeout(() => {
+      const el = this.els.svg.querySelector(`[data-neighbor="${id}"]`);
+      this.fx.svgAnim(el, [{ transform: 'translateY(-40px) scale(.6)', opacity: 0 }, { transform: 'translateY(0) scale(1.2,.8)', opacity: 1, offset: 0.55 }, { transform: 'translateY(-8px) scale(.95,1.05)', offset: 0.75 }, { transform: 'none' }], 900);
+      const p = this.fx.centerOf(el);
+      if (p) this.fx.burst(p, { colors: ['#fff6b0', '#ffd6e4'], shape: 'star', n: 10, spread: 40 });
+    }, 30);
     setTimeout(() => this.openModal(`<div class="guest-head"><svg viewBox="-22 -40 44 46" aria-hidden="true">${defs(this.season())}${neighborArt(id, 0, 0, 1)}</svg>
       <div><h2>${esc(t('moveIn', { name: L(n.name) }))}</h2><p>${esc(t('welcome'))}</p></div></div>
       <div class="say">${esc(L(n.lines[0]))}</div>
-      <div class="actions"><button class="pill primary" data-act="close-modal">${esc(t('ok'))}</button></div>`, true), 50);
+      <div class="actions"><button class="pill primary" data-act="close-modal">${esc(t('ok'))}</button></div>`, true), this.fx.enabled ? 700 : 50);
   }
 
   hintText(id: string, k: HintKey): string {
@@ -312,10 +352,43 @@ export class App {
       highlight: this.mode === 'decor' ? this.selPlaced : null,
     });
     this.els.svg.setAttribute('aria-label', `${t('title')} · ${L(LAYER_SHORT[this.layer])}`);
+    this.animateGrowth(now);
     this.els.stage.className = `stage mode-${this.mode}`;
     const idx = LAYER_IDS.indexOf(this.layer);
     const ls = layerStatus(this.state, this.layer);
     this.els.layerName.innerHTML = `${esc(L(LAYER_BY_ID[this.layer].name))}${ls.open ? '' : ` 🔒 <small>${esc(t('lockNeed', { r: ls.needResidents, h: ls.needHarvests }))} (${ls.residents}/${ls.needResidents} · ${ls.harvests}/${ls.needHarvests})</small>`}<span class="layer-dots">${LAYER_IDS.map((_, i) => `<i class="${i === LAYER_IDS.length - 1 - idx ? 'on' : ''}"></i>`).join('')}</span>`;
+  }
+
+  /** 성장 단계가 오른 식물을 통통 튀게, 다 자라면 반짝 */
+  private animateGrowth(now: number) {
+    const stages = new Map<string, number>();
+    for (const layer of LAYER_IDS) this.state.layers[layer].cells.forEach((c, idx) => {
+      if (c.plant) stages.set(`${layer}:${idx}:${c.plant.plantedAt}`, growthStage(c.plant, now));
+    });
+    const prev = this.prevStages;
+    this.prevStages = stages;
+    if (!prev || this.els.stage.querySelector('canvas.fog')) return;
+    let shown = 0, ripe = false;
+    for (const [k, st] of stages) {
+      const before = prev.get(k);
+      if (before === undefined || st <= before || shown >= 6) continue;
+      const cellId = k.split(':').slice(0, 2).join(':');
+      const g = this.els.svg.querySelector(`[data-cell="${cellId}"] .plant`);
+      const delay = shown * 120;
+      this.fx.svgAnim(g, [{ transform: 'scale(.75,1.2)' }, { transform: 'scale(1.15,.9)', offset: 0.5 }, { transform: 'none' }], 600, delay);
+      if (st === 3) {
+        ripe = true;
+        const p = this.fx.centerOf(g);
+        if (p) setTimeout(() => { this.fx.burst(p, { colors: ['#fff6b0', '#ffffff', '#ffe08a'], shape: 'star', n: 8, spread: 28 }); this.fx.ring(p, '#fff3b0'); }, delay + 250);
+      }
+      shown++;
+    }
+    if (shown) this.sfx(ripe ? 'sparkle' : 'grow');
+  }
+
+  /** 칸의 화면 위치 */
+  cellPt(layer: LayerId, idx: number) {
+    return this.fx.centerOf(this.els.svg.querySelector(`[data-cell="${layer}:${idx}"] .cell-hit`));
   }
 
   renderBottom() {
@@ -636,7 +709,13 @@ export class App {
     if (this.mode === 'water') {
       if (!p) return;
       const r = waterPlant(s, layer, idx, now);
-      if (r.ok) { this.sfx('water'); this.toast(t('watered')); this.commit(); }
+      if (r.ok) {
+        this.sfx('water');
+        const pt = this.cellPt(layer, idx);
+        if (pt) this.fx.drops(pt);
+        this.toast(t('watered'));
+        this.commit();
+      }
       else this.toast(t(r.reason === 'noWater' ? 'noWater' : r.reason === 'already' ? 'alreadyWatered' : 'ripeNoWater'));
       return;
     }
@@ -705,12 +784,19 @@ export class App {
     this.toast(t('planted', { name: L(PLANT_BY_ID[plantId].name), t: formatDuration(growMs(plantId), this.state.lang) }));
     if ((this.state.seeds[plantId] ?? 0) <= 0) this.selSeed = null;
     this.commit();
+    const g = this.els.svg.querySelector(`[data-cell="${layer}:${idx}"] .plant`);
+    this.fx.svgAnim(g, [{ transform: 'translateY(-14px) scale(.3)', opacity: 0 }, { transform: 'scale(1.25,.8)', opacity: 1, offset: 0.55 }, { transform: 'none' }], 560);
+    const pt = this.cellPt(layer, idx);
+    if (pt) this.fx.burst({ x: pt.x, y: pt.y + 14 }, { colors: ['#b98a5e', '#d9b48f', '#8a6a4e'], n: 7, spread: 22, size: 5, up: 14 });
   }
 
   doHarvest(layer: LayerId, idx: number) {
+    const pt = this.cellPt(layer, idx);
+    const plantId = this.state.layers[layer].cells[idx].plant?.id;
     const r = harvestPlant(this.state, layer, idx, this.clock());
     if (!r.ok) return;
     this.sfx('harvest');
+    if (pt && plantId) this.harvestFx(pt, plantId, r.gain.materials as Mats);
     const name = L(PLANT_BY_ID[r.gain.plantId].name);
     const mats = Object.entries(r.gain.materials as Mats).map(([k, v]) => `${MATERIALS[k as keyof typeof MATERIALS].icon}+${v}`).join(' ');
     const seedN = Object.values(r.gain.seeds).reduce((a, b) => a + b, 0);
@@ -719,12 +805,48 @@ export class App {
     this.afterHarvest();
     this.commit();
   }
+  /** 거두기: 식물이 튀어 오르고, 재료 아이콘이 상태바로·씨앗이 [심기] 버튼으로 날아감 */
+  harvestFx(pt: { x: number; y: number }, plantId: string, mats: Mats) {
+    this.fx.popUp(pt, this.miniPlant(plantId));
+    this.fx.burst(pt, { colors: ['#fff6b0', '#ffffff', PLANT_BY_ID[plantId].color], shape: 'star', n: 6, spread: 24 });
+    const target = () => this.fx.centerOf(this.els.status.querySelector('.mats'));
+    let i = 0;
+    for (const [k, v] of Object.entries(mats) as [keyof typeof MATERIALS, number][]) {
+      for (let j = 0; j < Math.min(v, 3); j++, i++) {
+        const to = target();
+        if (!to) break;
+        void this.fx.fly(pt, to, `<b class="fly-ico">${MATERIALS[k].icon}</b>`, 120 + i * 90).then(() => {
+          this.fx.bump(this.els.status.querySelector('.mats'));
+          if (j === 0) this.sfx('pop');
+        });
+      }
+    }
+    const seedTo = this.fx.centerOf(this.els.bottom.querySelector('[data-act=mode-plant]'));
+    if (seedTo) void this.fx.fly(pt, seedTo, '<b class="fly-ico">🌱</b>', 200 + i * 90).then(() => this.fx.bump(this.els.bottom.querySelector('[data-act=mode-plant]')));
+  }
+
   /** 층 열기 확인 */
   afterHarvest() {
     for (const id of checkUnlocks(this.state)) {
       this.sfx('unlock');
       this.toast(t('layerOpened', { name: L(LAYER_BY_ID[id].name) }));
+      setTimeout(() => this.playUnlock(id), this.fx.enabled ? 900 : 0);
     }
+  }
+
+  /** 층 열기 연출: 그 층으로 병을 옮기고, 빛이 쓸고 지나가며 안개가 걷히고, 큰 글자 */
+  playUnlock(id: LayerId) {
+    if (this.els.modal.innerHTML) { setTimeout(() => this.playUnlock(id), 600); return; }
+    this.setLayer(id);
+    setTimeout(() => {
+      const bg = this.els.svg.querySelector(`[data-layer-bg="${id}"]`);
+      if (bg) {
+        const a = this.root.getBoundingClientRect(), b = bg.getBoundingClientRect();
+        this.fx.sweep({ x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height });
+        this.fx.burst({ x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2 }, { colors: ['#fff6b0', '#d7f5d0', '#ffffff'], shape: 'star', n: 14, spread: 90 });
+      }
+      this.fx.banner(t('layerOpened', { name: L(LAYER_BY_ID[id].name) }), t('layerOpenedSub'));
+    }, 480);
   }
 
   pendingHomeHint = false;
@@ -988,11 +1110,15 @@ export class App {
     s.neighbors.bangul.status = 'met';
     s.guest = { id: 'bangul', arrivedAt: this.now(), gifted: false };
     advanceTutorial(s, TUT.WATER);
-    this.sfx('chime');
+    const pt = this.cellPt('soil', 0);
+    if (pt) this.fx.drops(pt);
+    this.sfx('water');
     this.toast(t('bangulWake'));
     this.setMode('view');
     this.setLayer('sky');
     this.commit();
+    this.pendingArrival = 'bangul';
+    setTimeout(() => this.playArrival(), this.fx.enabled ? 500 : 0);
   }
 
   /** 위아래 쓸기 = 층 이동, 좌우 쓸기 = 병 돌려 보기(연출), 탭 = 칸 */

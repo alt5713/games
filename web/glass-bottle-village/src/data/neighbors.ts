@@ -3,7 +3,7 @@ import type { DecorTag, L10n, NeighborDef, PlantTag } from '../core/types';
 /** 이웃 '병톨이' 8명. 모두 사물·식물에서 태어난 오리지널 생물. */
 export const NEIGHBORS: NeighborDef[] = [
   {
-    id: 'bangul', name: { ko: '방울', en: 'Droplet' }, color: '#a9d8f0',
+    id: 'bangul', name: { ko: '방울', en: 'Droplet' }, hello: { ko: '똑똑! 병 안이 궁금해요.', en: 'Knock knock! I wonder what is inside.' }, color: '#a9d8f0',
     desc: { ko: '동그란 물방울 아이. 작은 잎 모자를 쓰고 눈이 반짝인다. 가장 먼저 와서 병 안내를 맡는다.', en: 'A round water-drop kid in a tiny leaf hat. The first to arrive and your guide.' },
     wantPlant: 'clover', taste: { layer: 'soil', plantTag: 'herb', decorTag: 'stone' }, weather: [],
     lines: [
@@ -13,7 +13,7 @@ export const NEIGHBORS: NeighborDef[] = [
     ],
   },
   {
-    id: 'kkomul', name: { ko: '꼬물', en: 'Wiggle' }, color: '#f7f3ea',
+    id: 'kkomul', name: { ko: '꼬물', en: 'Wiggle' }, hello: { ko: '저… 들어가도 될까요?', en: 'Um... may I come in?' }, color: '#f7f3ea',
     desc: { ko: '가는 뿌리 다리가 달린 작은 무 뿌리 생물. 흰 몸통에 연두 잎. 수줍고 늘 꼬물거린다.', en: 'A tiny radish-root creature with thin root legs, white body and lime leaves. Shy and wiggly.' },
     wantPlant: 'tinyberry', taste: { layer: 'soil', plantTag: 'fruit', decorTag: 'soft' }, weather: ['cloudy'],
     lines: [
@@ -23,7 +23,7 @@ export const NEIGHBORS: NeighborDef[] = [
     ],
   },
   {
-    id: 'jagal', name: { ko: '자갈 할배', en: 'Grandpa Pebble' }, color: '#b9b4ad',
+    id: 'jagal', name: { ko: '자갈 할배', en: 'Grandpa Pebble' }, hello: { ko: '허허, 쉬어 갈 곳을 찾는다네.', en: 'Ho ho, I am looking for a place to rest.' }, color: '#b9b4ad',
     desc: { ko: '둥글넓적한 회색 조약돌 할아버지. 이끼 눈썹과 작은 이끼 모자. 언제나 느긋하다.', en: 'A broad grey pebble grandpa with moss eyebrows and a moss cap. Never in a hurry.' },
     wantPlant: 'mossball', taste: { layer: 'moss', plantTag: 'moss', decorTag: 'seat' }, weather: ['fog'],
     lines: [
@@ -33,7 +33,7 @@ export const NEIGHBORS: NeighborDef[] = [
     ],
   },
   {
-    id: 'solsol', name: { ko: '솔솔', en: 'Conelet' }, color: '#b98a5e',
+    id: 'solsol', name: { ko: '솔솔', en: 'Conelet' }, hello: { ko: '솔솔~ 나무 냄새가 나요!', en: 'Sniff~ I smell wood!' }, color: '#b98a5e',
     desc: { ko: '솔방울 비늘 옷을 입은 통통한 아이. 나무 냄새를 맡으면 비늘이 활짝 열린다.', en: 'A chubby kid wearing a pinecone-scale coat. Its scales open at the smell of wood.' },
     wantPlant: 'tinyapple', taste: { layer: 'moss', plantTag: 'tree', decorTag: 'wood' }, weather: ['clear'],
     lines: [
@@ -43,7 +43,7 @@ export const NEIGHBORS: NeighborDef[] = [
     ],
   },
   {
-    id: 'ttokttak', name: { ko: '똑딱', en: 'Ticktock' }, color: '#d9c08a',
+    id: 'ttokttak', name: { ko: '똑딱', en: 'Ticktock' }, hello: { ko: '똑딱똑딱, 딱 맞춰 왔어요!', en: 'Tick-tock, right on time!' }, color: '#d9c08a',
     desc: { ko: '해바라기씨 모양 몸에 시계바늘 무늬가 있는 씨앗 생물. 시간을 잘 알려 준다.', en: 'A seed-shaped creature with clock-hand stripes. Always knows the time.' },
     wantPlant: 'dewbell', taste: { layer: 'soil', plantTag: 'flower', decorTag: 'path' }, weather: ['clear'],
     lines: [
@@ -53,7 +53,7 @@ export const NEIGHBORS: NeighborDef[] = [
     ],
   },
   {
-    id: 'bandikong', name: { ko: '반디콩', en: 'Glowbean' }, color: '#a8d878',
+    id: 'bandikong', name: { ko: '반디콩', en: 'Glowbean' }, hello: { ko: '반짝! 어두운 곳을 밝혀 줄게요.', en: 'Blink! I can light up dark spots.' }, color: '#a8d878',
     desc: { ko: '꼬투리 모양 연두 몸에 꼬리 끝이 노랗게 빛나는 콩 생물. 밤 산책을 좋아한다.', en: 'A pod-shaped green bean whose tail tip glows yellow. Loves night walks.' },
     wantPlant: 'lanternflower', taste: { layer: 'moss', plantTag: 'flower', decorTag: 'light' }, weather: ['cloudy', 'rain'],
     lines: [
@@ -63,7 +63,7 @@ export const NEIGHBORS: NeighborDef[] = [
     ],
   },
   {
-    id: 'banjjak', name: { ko: '반짝', en: 'Prism' }, color: '#e7d6ff',
+    id: 'banjjak', name: { ko: '반짝', en: 'Prism' }, hello: { ko: '와, 햇빛이 무지개가 돼요!', en: 'Wow, sunlight turns into rainbows!' }, color: '#e7d6ff',
     desc: { ko: '색유리 조각으로 된 작은 결정 생물. 햇빛을 받으면 무지개를 흩뿌린다. 낮을 좋아한다.', en: 'A tiny crystal creature made of colored glass. Scatters rainbows in sunlight.' },
     wantPlant: 'glassblossom', taste: { layer: 'sky', plantTag: 'flower', decorTag: 'sparkle' }, weather: ['clear', 'rainbow'],
     lines: [
@@ -73,7 +73,7 @@ export const NEIGHBORS: NeighborDef[] = [
     ],
   },
   {
-    id: 'posil', name: { ko: '포실', en: 'Puff' }, color: '#ffffff',
+    id: 'posil', name: { ko: '포실', en: 'Puff' }, hello: { ko: '둥실둥실… 폭신한 곳이 있나요?', en: 'Floaty... is there a soft spot here?' }, color: '#ffffff',
     desc: { ko: '솜뭉치 같은 하얀 안개·구름 생물. 둥실둥실 떠다니고, 습한 날 더 커진다.', en: 'A cotton-ball cloud creature that floats about and grows on damp days.' },
     wantPlant: 'cloudcotton', taste: { layer: 'sky', plantTag: 'herb', decorTag: 'soft' }, weather: ['rain', 'fog', 'snow'],
     lines: [

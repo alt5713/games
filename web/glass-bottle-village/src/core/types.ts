@@ -57,6 +57,8 @@ export interface NeighborDef {
   /** 이 날씨에 먼저 찾아옴(우선순위만, 필수 아님) */
   weather: WeatherId[];
   lines: L10n[];
+  /** 병 입구에 처음 왔을 때 짧은 대사 */
+  hello: L10n;
   color: string;
 }
 

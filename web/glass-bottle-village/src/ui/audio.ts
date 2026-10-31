@@ -64,6 +64,10 @@ export const SFX: Record<string, () => void> = {
   unlock: () => [0, 1, 2, 3, 4, 5, 6, 7].forEach((n, i) => tone(P[n], i * 0.06, 0.3, 'sine', 0.05)),
   lid: () => { tone(196, 0, 0.3, 'triangle', 0.1, -40); tone(P[0], 0.2, 0.5, 'sine', 0.05); },
   shutter: () => { noise(0, 0.06, 0.12, 1800); noise(0.08, 0.05, 0.08, 2400); },
+  knock: () => { tone(150, 0, 0.08, 'triangle', 0.16, -40); tone(150, 0.16, 0.08, 'triangle', 0.16, -40); [2, 4].forEach((n, i) => tone(P[n], 0.36 + i * 0.1, 0.35, 'sine', 0.07)); },
+  grow: () => { tone(P[1], 0, 0.12, 'sine', 0.05, 200); tone(P[4], 0.07, 0.18, 'sine', 0.04); },
+  sparkle: () => [5, 7, 6].forEach((n, i) => tone(P[n], i * 0.07, 0.25, 'sine', 0.035)),
+  pop: () => tone(P[3], 0, 0.1, 'triangle', 0.08, 400),
   coin: () => { tone(P[4], 0, 0.1, 'triangle', 0.07); tone(P[6], 0.08, 0.2, 'triangle', 0.07); },
 };
 
