@@ -192,4 +192,82 @@ return function()
 			expect(#env.profile.receipts).to.equal(0)
 		end)
 	end)
+
+	describe("Monetization design (Phase 6 quality)", function()
+		local RS = game:GetService("ReplicatedStorage")
+		local Proposed = require(RS.Shared.Monetization.Proposed)
+		local Premium = require(RS.Shared.Monetization.Premium)
+		local Titles = require(RS.Shared.Cosmetics.Titles)
+
+		it("keeps every pass and product on placeholder id 0 (example data, no real payments)", function()
+			for _, map in { Config.GamePasses, Config.Products, Config.ProposedPasses } do
+				for key, item in map do
+					expect(item.id == 0 or key).to.equal(true)
+					expect(item.priceSample > 0).to.equal(true)
+				end
+			end
+		end)
+
+		it("designs the requested double-fans pass only as a disabled proposal", function()
+			local pass = Config.ProposedPasses.double_fans
+			expect(pass).to.be.ok()
+			expect(Config.GamePasses.double_fans).to.equal(nil) -- 상점 목록에 없음
+			expect(Config.FeatureFlags.doubleFansPass).to.equal(false)
+			expect(Config.isProposedEnabled("double_fans")).to.equal(false)
+			-- 보유하고 있어도 플래그가 꺼져 있으면 배수 1
+			expect(Proposed.fanMultiplier({ double_fans = true })).to.equal(1)
+			-- 플래그를 켜도 ID 가 0 이면 여전히 비활성
+			expect(Config.isProposedEnabled("double_fans", { doubleFansPass = true })).to.equal(false)
+			expect(Config.isProposedEnabled("nope")).to.equal(false)
+			expect(table.isfrozen(Config.FeatureFlags)).to.equal(true)
+		end)
+
+		it("keeps the paid catalog convenience/cosmetic only (no paid gacha, no currency)", function()
+			for _, map in { Config.GamePasses, Config.Products } do
+				for key, item in map do
+					expect(Config.ALLOWED_CATEGORIES[item.category] == true or key).to.equal(true)
+				end
+			end
+		end)
+
+		it("gives Premium only convenience and cosmetic perks", function()
+			for _, perk in Premium.PERKS do
+				expect(perk.kind == "convenience" or perk.kind == "cosmetic").to.equal(true)
+			end
+			expect(Premium.collectorCapMultiplier(true)).to.equal(Config.PREMIUM_COLLECTOR_CAP_MULTIPLIER)
+			expect(Premium.collectorCapMultiplier(false)).to.equal(1)
+		end)
+
+		it(
+			"highlights Premium gently: after the tutorial, after 10 minutes, once, never for members",
+			function()
+				local base =
+					{ isPremium = false, tutorialDone = true, sessionSeconds = 700, shownThisSession = false }
+				expect(Premium.shouldHighlight(base)).to.equal(true)
+				for field, value in
+					{ isPremium = true, tutorialDone = false, sessionSeconds = 60, shownThisSession = true }
+				do
+					local context = table.clone(base)
+					context[field] = value
+					expect(Premium.shouldHighlight(context) == false or field).to.equal(true)
+				end
+			end
+		)
+
+		it("picks one name tag by priority (VIP > Premium > friend), looks only", function()
+			local none = { owned = {}, equipped = "default" }
+			local friend = { owned = { friend_lightstick = true }, equipped = "default" }
+			expect(Titles.forPlayer(none, { passes = {}, premium = false })).to.equal(nil)
+			expect(Titles.forPlayer(friend, { passes = {}, premium = false }).id).to.equal("friend")
+			expect(Titles.forPlayer(friend, { passes = {}, premium = true }).id).to.equal("premium")
+			expect(Titles.forPlayer(friend, { passes = { vip_lights = true }, premium = true }).id).to.equal(
+				"vip"
+			)
+			for _, title in Titles.list do
+				expect(Strings.tables.ko[title.textKey] ~= nil and Strings.tables.en[title.textKey] ~= nil).to.equal(
+					true
+				)
+			end
+		end)
+	end)
 end

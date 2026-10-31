@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Monetization.Config)
+local Premium = require(ReplicatedStorage.Shared.Monetization.Premium)
 
 local Components = require(script.Parent.Parent.UI.Components)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -22,6 +23,8 @@ local t = StateController.t
 local player = Players.LocalPlayer
 
 local priceCache: { [string]: number } = {}
+local sessionStart = os.clock()
+local premiumHighlighted = false
 
 local function priceText(kind: "pass" | "product", item: any, onResolved: (string) -> ()): string
 	if not Config.isConfigured(item.id) then
@@ -162,6 +165,31 @@ function ShopController.build(screen: ScreenGui)
 		end
 
 		-- Premium (구독은 Roblox 의 Premium 이며 이 게임이 판매하는 구독 상품은 없다)
+		-- Premium Payouts 친화: 혜택(편의·외형)을 목록으로 보여 주고, 조건이 맞으면 세션당 한 번 줄을 강조한다(팝업 없음).
+		local tutorial = snapshot.tutorial
+		local highlight = Premium.shouldHighlight({
+			isPremium = snapshot.premium == true,
+			tutorialDone = tutorial ~= nil and not tutorial.active,
+			sessionSeconds = os.clock() - sessionStart,
+			shownThisSession = premiumHighlighted,
+		})
+		if highlight then
+			premiumHighlighted = true
+		end
+		local perks = {}
+		for _, perk in Premium.PERKS do
+			table.insert(perks, "· " .. t(perk.textKey))
+		end
+		Components.label({
+			Text = (if highlight then t("ui.premium_highlight") .. "\n" else "") .. table.concat(perks, "  "),
+			Size = UDim2.new(1, -8, 0, if highlight then 56 else 30),
+			Font = Theme.FontBody,
+			TextColor3 = if highlight then Theme.Warn else Theme.TextDim,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			LayoutOrder = nextOrder(),
+			ZIndex = 11,
+			Parent = panel.content,
+		})
 		local premiumRow = Components.row(panel.content, Theme.TouchSize + 16, nextOrder())
 		Components.padding(8).Parent = premiumRow
 		Components.label({

@@ -17,6 +17,7 @@ local Benefits = require(ReplicatedStorage.Shared.Monetization.Benefits)
 local Config = require(ReplicatedStorage.Shared.Monetization.Config)
 local CosmeticCatalog = require(ReplicatedStorage.Shared.Cosmetics.Catalog)
 local Grants = require(ReplicatedStorage.Shared.Monetization.Grants)
+local Proposed = require(ReplicatedStorage.Shared.Monetization.Proposed)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local GamePassCache = require(script.Parent.Parent.Lib.GamePassCache)
 local ReceiptProcessor = require(script.Parent.Parent.Lib.ReceiptProcessor)
@@ -34,6 +35,18 @@ local passCache = GamePassCache.new({
 	end,
 })
 local handlers: { [string]: ReceiptProcessor.Handler } = {}
+local entitlementListeners: { (Player) -> () } = {}
+
+-- 게임 패스·Premium 보유가 바뀌었을 때(구매·가입·해지) 알림. 이름표·조명 등 외형 갱신용.
+function MonetizationService.onEntitlementsChanged(callback: (Player) -> ())
+	table.insert(entitlementListeners, callback)
+end
+
+local function entitlementsChanged(player: Player)
+	for _, callback in entitlementListeners do
+		task.spawn(callback, player)
+	end
+end
 local processor: ReceiptProcessor.ReceiptProcessor
 local receiptRegistered = false
 
@@ -160,11 +173,13 @@ function MonetizationService.start()
 		NetService.notify(player, "msg.purchase_thanks")
 		TycoonService.render(player)
 		TycoonService.sync(player)
+		entitlementsChanged(player)
 	end)
 
 	Players.PlayerMembershipChanged:Connect(function(player)
 		refreshAttributes(player)
 		TycoonService.sync(player)
+		entitlementsChanged(player)
 	end)
 
 	local function onPlayerAdded(player: Player)
@@ -176,6 +191,7 @@ function MonetizationService.start()
 			end
 			refreshAttributes(player)
 			TycoonService.render(player)
+			entitlementsChanged(player)
 			if allKnown then
 				return
 			end
@@ -193,6 +209,14 @@ function MonetizationService.start()
 	TycoonService.addCollectorCapProvider(function(player)
 		return Benefits.collectorCapMultiplier(MonetizationService.isPremium(player))
 	end)
+	-- 제안 상품 "팬 2배"(페이투윈): FeatureFlags.doubleFansPass 가 false(기본)면 등록조차 하지 않는다.
+	if Config.isProposedEnabled("double_fans") then
+		local pass = Config.ProposedPasses.double_fans
+		TycoonService.addMultiplierProvider(function(player)
+			local owned = { double_fans = GamePassCache.cached(passCache, player.UserId, pass.id) }
+			return Proposed.fanMultiplier(owned)
+		end)
+	end
 	TycoonService.addAutoCollectProvider(function(player)
 		return Benefits.autoCollect(MonetizationService.ownedPasses(player))
 	end)

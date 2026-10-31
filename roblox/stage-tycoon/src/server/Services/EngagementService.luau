@@ -17,6 +17,9 @@ local Format = require(ReplicatedStorage.Shared.Economy.Format)
 local InviteBonus = require(ReplicatedStorage.Shared.Social.InviteBonus)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local SessionMetrics = require(ReplicatedStorage.Shared.Analytics.SessionMetrics)
+local Strings = require(ReplicatedStorage.Shared.Locale.Strings)
+local Titles = require(ReplicatedStorage.Shared.Cosmetics.Titles)
+local WorldText = require(ReplicatedStorage.Shared.Locale.WorldText)
 local Tutorial = require(ReplicatedStorage.Shared.Onboarding.Tutorial)
 local Analytics = require(script.Parent.Parent.Lib.Analytics)
 
@@ -102,6 +105,7 @@ local function handleInvite(player: Player, profile: any)
 		NetService.notify(inviter, "msg.invite_cosmetic")
 		Analytics.custom(analytics, inviter, Analytics.Events.InviteJoin, 1, { "inviter" })
 		TycoonService.sync(inviter)
+		EngagementService.refreshTitle(inviter)
 	end
 end
 
@@ -125,6 +129,52 @@ local function onLoaded(player: Player, profile: any)
 	})
 	handleInvite(player, profile)
 	TycoonService.sync(player)
+	player.CharacterAdded:Connect(function(character)
+		character:WaitForChild("Head", 5)
+		EngagementService.refreshTitle(player)
+	end)
+	EngagementService.refreshTitle(player)
+end
+
+-- 머리 위 이름표(외형 전용, Cosmetics/Titles): VIP 패스 · Premium · 친구 초대. 캐릭터마다 하나.
+function EngagementService.refreshTitle(player: Player)
+	local profile = PlayerDataService.get(player)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if profile == nil or head == nil or not head:IsA("BasePart") then
+		return
+	end
+	local title = Titles.forPlayer(profile.cosmetics, MonetizationService.entitlements(player))
+	local existing = head:FindFirstChild("StageTitle")
+	if title == nil then
+		if existing then
+			existing:Destroy()
+		end
+		return
+	end
+	local gui = existing
+	if gui == nil then
+		local created = Instance.new("BillboardGui")
+		created.Name = "StageTitle"
+		created.Size = UDim2.fromOffset(120, 28)
+		created.StudsOffset = Vector3.new(0, 2.6, 0)
+		created.MaxDistance = 60
+		local label = Instance.new("TextLabel")
+		label.Name = "Text"
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.TextScaled = true
+		label.Font = Enum.Font.GothamBold
+		label.TextStrokeTransparency = 0.3
+		label.Parent = created
+		created.Parent = head
+		gui = created
+	end
+	local label = (gui :: Instance):FindFirstChild("Text")
+	if label and label:IsA("TextLabel") then
+		label.TextColor3 = Color3.fromRGB(title.color[1], title.color[2], title.color[3])
+		WorldText.apply(label, Strings.DEFAULT_LANGUAGE, title.textKey)
+	end
 end
 
 function EngagementService.equip(player: Player, id: string): boolean
@@ -183,6 +233,8 @@ function EngagementService.start()
 	RewardService.onDailyClaimed(function(player, day)
 		Analytics.custom(analytics, player, Analytics.Events.DailyClaim, day)
 	end)
+
+	MonetizationService.onEntitlementsChanged(EngagementService.refreshTitle)
 
 	NetService.on(Remotes.ToServer.EquipCosmetic, function(player, id)
 		EngagementService.equip(player, id)
