@@ -116,24 +116,16 @@ function Hud.confetti(_e: any)
 	if not match or Store.get("reducedMotion") then
 		return
 	end
+	-- 풀링된 파티클 4번 (예전: 네온 공 24개를 만들고 지움)
 	local colors = { Theme.accent, Theme.accent2, Theme.gold, Theme.good }
-	for i = 1, 24 do
-		local part = Make.new("Part", {
-			Anchored = true,
-			CanCollide = false,
-			CastShadow = false,
-			Shape = Enum.PartType.Ball,
-			Material = Enum.Material.Neon,
-			Size = Vector3.new(0.6, 0.6, 0.6),
-			Color = colors[(i % #colors) + 1],
-			Position = match.origin
-				+ Vector3.new(math.random(-20, 20), 6 + math.random() * 4, math.random(-15, 15)),
-			Parent = workspace,
-		})
-		task.delay(1.5 + math.random(), function()
-			part:Destroy()
-		end)
+	for i, color in colors do
+		Fx.burst(
+			"upgrade",
+			match.origin + Vector3.new(math.random(-20, 20), 6 + i, math.random(-15, 15)),
+			color
+		)
 	end
+	Fx.sound("reward")
 end
 
 -- 부활 오버레이

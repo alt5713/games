@@ -18,6 +18,7 @@ local folder = Make.new("Folder", { Name = "Enemies", Parent = fxFolder })
 
 type Visual = {
 	part: BasePart,
+	fill: Frame?, -- 보스 HP 바 (매 프레임 FindFirstChild 하지 않도록 캐시)
 	def: any,
 	distance: number,
 	target: number,
@@ -92,8 +93,10 @@ local function onSnapshot(snap)
 		if not v then
 			local def = EnemyDefs.byIndex[index]
 			if def then
+				local part = acquire(def)
 				v = {
-					part = acquire(def),
+					part = part,
+					fill = if def.boss then part:FindFirstChild("Fill", true) :: Frame? else nil,
 					def = def,
 					distance = distance,
 					target = distance,
@@ -146,11 +149,9 @@ local function render(dt: number)
 		n += 1
 		parts[n] = v.part
 		cframes[n] = CFrame.new(pos)
-		if v.def.boss then
-			local fill = v.part:FindFirstChild("Fill", true) :: Frame?
-			if fill then
-				fill.Size = UDim2.fromScale(math.clamp(v.hp, 0, 1), 1)
-			end
+		local fill = v.fill
+		if fill then
+			fill.Size = UDim2.fromScale(math.clamp(v.hp, 0, 1), 1)
 		end
 	end
 	if n > 0 then

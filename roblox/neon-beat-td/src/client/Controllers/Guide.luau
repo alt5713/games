@@ -204,9 +204,12 @@ end
 local function follow(dt: number)
 	local h = current
 	if not h or not h.target then
-		highlight.Visible = false
-		arrow.Visible = false
-		worldArrow.Enabled = false
+		-- 대상이 없으면 이미 숨겨져 있을 때 아무것도 쓰지 않는다 (매 프레임 비용 0)
+		if highlight.Visible or arrow.Visible or worldArrow.Enabled then
+			highlight.Visible = false
+			arrow.Visible = false
+			worldArrow.Enabled = false
+		end
 		return
 	end
 	bounce += dt

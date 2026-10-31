@@ -67,6 +67,7 @@ local function build(u: any): Model
 		{ Size = UDim2.fromOffset(70, 22), StudsOffset = Vector3.new(0, 3.2, 0), Parent = base }
 	)
 	Make.label({
+		Name = "Level",
 		Text = Store.t("unit.level", { n = u.level })
 			.. (if u.ownerId == Players.LocalPlayer.UserId then " ★" else ""),
 		Size = UDim2.fromScale(1, 1),
@@ -79,6 +80,45 @@ local function build(u: any): Model
 end
 
 local levels: { [number]: number } = {}
+
+-- 레벨·진화·외형이 바뀌면 모델을 다시 만들지 않고 제자리에서 고친다 (인스턴스 생성 최소화)
+local function update(model: Model, u: any)
+	local def = UnitDefs.byId[u.defId]
+	local b = model:FindFirstChild("Body") :: Part?
+	if b then
+		local bodySize = 1.6 + u.level * 0.2
+		b.Shape = if u.evolved then Enum.PartType.Ball else Enum.PartType.Block
+		b.Size = Vector3.new(bodySize, bodySize, bodySize)
+		b.CFrame = CFrame.new(u.x, 0.6 + bodySize / 2, u.z)
+	end
+	local glow = model:FindFirstChild("Glow") :: Part?
+	if typeof(u.glow) == "Color3" then
+		if glow then
+			glow.Color = u.glow
+		else
+			Make.new("Part", {
+				Name = "Glow",
+				Anchored = true,
+				CanCollide = false,
+				CastShadow = false,
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.2, def.radius * 2 + 0.6, def.radius * 2 + 0.6),
+				CFrame = CFrame.new(u.x, 0.05, u.z) * CFrame.Angles(0, 0, math.rad(90)),
+				Color = u.glow,
+				Material = Enum.Material.Neon,
+				Transparency = 0.2,
+				Parent = model,
+			})
+		end
+	elseif glow then
+		glow:Destroy()
+	end
+	local label = model:FindFirstChild("Level", true) :: TextLabel?
+	if label then
+		label.Text = Store.t("unit.level", { n = u.level })
+			.. (if u.ownerId == Players.LocalPlayer.UserId then " ★" else "")
+	end
+end
 local primed = false -- 매치 시작(또는 재접속) 후 첫 목록은 연출 없이 그린다
 
 local function body(id: number): BasePart?
@@ -94,11 +134,11 @@ local function sync(units: { any }?)
 		local sig = table.concat({ u.level, tostring(u.evolved), u.targeting, tostring(u.glow) }, ":")
 		local existing: Model? = models[u.id]
 		local before = levels[u.id]
-		if existing == nil or signatures[u.id] ~= sig then
-			if existing then
-				existing:Destroy()
-			end
+		if existing == nil then
 			models[u.id] = build(u)
+			signatures[u.id] = sig
+		elseif signatures[u.id] ~= sig then
+			update(existing :: Model, u)
 			signatures[u.id] = sig
 		end
 		levels[u.id] = u.level

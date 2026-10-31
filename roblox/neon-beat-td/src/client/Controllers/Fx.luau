@@ -190,22 +190,9 @@ function Fx.popup(kind: Popups.Kind, amount: number, pos: Vector3)
 		releasePopup(gone.id)
 	end
 	local entry, fresh = Popups.push(queue, kind, amount, pos.X, pos.Y, pos.Z, t)
+	-- 큐가 가득 차면 Popups.push 는 가장 오래된 항목(같은 id)을 재사용하므로 슬롯도 그대로 이어 쓴다
 	local slot = popupSlots[entry.id]
 	if not slot then
-		-- 새 항목이거나 가장 오래된 슬롯을 재사용한 경우
-		for id, s in popupSlots do
-			local alive = false
-			for _, e in queue.entries do
-				if e.id == id then
-					alive = true
-					break
-				end
-			end
-			if not alive then
-				popupSlots[id] = nil
-				table.insert(freePopupSlots, s)
-			end
-		end
 		slot = table.remove(freePopupSlots) or newPopupSlot()
 		popupSlots[entry.id] = slot
 	end
