@@ -28,6 +28,22 @@ local Monetization = require(Game.Config.Monetization)
 
 local MonetizationService = {}
 
+--[[
+	공유 파일 호환(별광맥 항로 C 도 이 서비스를 쓴다): C 의 Config/Monetization 에는 Quality Phase 6 필드
+	(allPasses·allPassByKey·premium·enabled)가 없을 수 있으므로 없으면 예전 동작으로 돌아간다.
+	  - allPasses 없음 → passes, allPassByKey 없음 → passByKey
+	  - enabled 없음(nil) → 켜진 것으로 본다
+	  - premium 없음 → Premium 혜택 없음
+]]
+local config: any = Monetization
+local ALL_PASSES: { any } = config.allPasses or config.passes
+local ALL_PASS_BY_KEY: { [string]: any } = config.allPassByKey or config.passByKey
+local PREMIUM: any = config.premium or { ENABLED = false, UPSELL_PROMPT_ENABLED = false }
+
+local function isEnabled(entry: any): boolean
+	return entry.enabled ~= false
+end
+
 local passCache =
 	GamePassCache.new({ marketplace = MarketplaceService :: any, attempts = 3, wait = task.wait })
 local owned: { [Player]: { [string]: boolean } } = {}
@@ -49,7 +65,7 @@ end
 
 -- Roblox Premium 회원인지(외형·편의 혜택용). 확인 실패는 "아님"
 function MonetizationService.isPremium(player: Player): boolean
-	if not Monetization.premium.ENABLED then
+	if not PREMIUM.ENABLED then
 		return false
 	end
 	local ok, premium = pcall(function()
@@ -63,7 +79,7 @@ end
 	켜기로 결정하면 상점 창의 Premium 줄에서 부른다(원격은 그때 추가).
 ]]
 function MonetizationService.promptPremium(player: Player): boolean
-	if not Monetization.premium.UPSELL_PROMPT_ENABLED or MonetizationService.isPremium(player) then
+	if not PREMIUM.UPSELL_PROMPT_ENABLED or MonetizationService.isPremium(player) then
 		return false
 	end
 	return pcall(function()
@@ -82,7 +98,7 @@ end
 local function refreshPasses(player: Player)
 	local set = owned[player] or {}
 	owned[player] = set
-	for _, pass in Monetization.allPasses do
+	for _, pass in ALL_PASSES do
 		local has = GamePassCache.owns(passCache, player.UserId, pass.id)
 		set[pass.key] = has
 	end
@@ -133,7 +149,7 @@ function MonetizationService.start()
 			return
 		end
 		GamePassCache.grant(passCache, player.UserId, passId)
-		for _, pass in Monetization.allPasses do
+		for _, pass in ALL_PASSES do
 			if pass.id == passId then
 				local set = owned[player] or {}
 				owned[player] = set
@@ -155,9 +171,9 @@ function MonetizationService.start()
 	end)
 
 	NetService.on("PromptPurchase", function(player: Player, key: string)
-		local pass = Monetization.allPassByKey[key]
+		local pass = ALL_PASS_BY_KEY[key]
 		if pass then
-			if not pass.enabled then
+			if not isEnabled(pass) then
 				NetService.notify(player, "shop.disabled") -- 결정 대기(애매한 상품, README 결정 목록)
 				return
 			end
@@ -174,7 +190,7 @@ function MonetizationService.start()
 		end
 		local product = Monetization.productByKey[key]
 		if product then
-			if not product.enabled then
+			if not isEnabled(product) then
 				NetService.notify(player, "shop.disabled")
 				return
 			end

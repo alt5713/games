@@ -1,6 +1,6 @@
 # 별가루 청소단(가칭) + 우주 수집 공통 엔진
 
-> StarRoad 게임개발센터 · Roblox · Rojo 7 + Luau `--!strict` · 서버 권한 · 폴리싱 2026-10-27
+> StarRoad 게임개발센터 · Roblox · Rojo 7 + Luau `--!strict` · 서버 권한 · 폴리싱 2026-10-27 · **품질 단계 2026-10-31**
 >
 > **이 게임은 특정 기획사·아티스트와 무관한 팬메이드 오리지널 작품입니다.**
 > 모든 아트·소리는 오리지널(자리표시 도형·기본 파티클)이며, 다른 회사의 IP·게임 이름·로고·캐릭터, 브릭 모양, 실존 인물은 쓰지 않습니다.
@@ -17,15 +17,17 @@
 
 | 항목 | 상태 |
 |---|---|
-| `rojo build` | ✅ `build/space-collector.rbxl`, 빌드 결과에 소스 90개 모두 들어감(`tests/check_project.luau`) |
-| Lune + TestEZ 헤드리스 테스트 | ✅ **264개 통과**, 실패 0 (폴리싱 시작 시 152개 → +112) |
-| Lune 스모크(실제 Roblox API 덤프로 월드·배·UI 조립) | ✅ **12개 검사 통과** (시작 시 7개) |
-| luau-lsp `--!strict` 타입 검사 | ✅ 오류 0 (시작 시 28건 → 이번에 처음 CI에 넣고 모두 고침) |
-| Selene / StyLua / 컴파일 / 금지어·비밀값 검사 | ✅ 오류·경고 0 |
-| 밸런스 시뮬레이션 | ✅ 첫 15분 목표 이정표 모두 충족 (`docs/balance.md`) |
-| 공통 엔진을 쓰는 C "별광맥 항로" | ✅ 바뀐 엔진으로 C 의 CI 전체 통과(C 100개 + 엔진 264개, 타입 0, 빌드 검사 0 누락) |
-| **Roblox Studio 실제 플레이** | ⚠️ **아직 못 해 봄**(이 작업 환경에 Studio 없음). 8절 체크리스트로 사람이 확인해야 합니다 |
-| 게임 패스·개발자 상품 id | ⚠️ 전부 `0`(아직 없음) → 상점 버튼은 "준비 중" |
+| `rojo build` | ✅ `build/space-collector.rbxl`, 빌드 결과에 소스 **100개** 모두 들어감(`tests/check_project.luau`) |
+| Lune + TestEZ 헤드리스 테스트 | ✅ **373개 통과**, 실패 0 (품질 단계 시작 시 264개 → +109, 스펙 파일 22 → 30) |
+| Lune 스모크(실제 Roblox API 덤프로 월드·배·UI 조립) | ✅ **15개 검사 통과** (시작 시 12개) |
+| luau-lsp `--!strict` 타입 검사 | ✅ 오류 0 |
+| Selene / StyLua / 컴파일 / 금지어·비밀값 / ★문자열 키 / ★원격 등록 검사 | ✅ 오류·경고 0 |
+| 밸런스 시뮬레이션 | ✅ ★**첫 30분** 할 일 공백 보통 0:59 · 느림 1:18 (목표 1:30), 벽 배수 2.45 / 2.10 (목표 3배) (`docs/balance.md`) |
+| 공통 엔진을 쓰는 C "별광맥 항로" | ⚠️ 이 브랜치에 `roblox/star-route` 가 없어 이번에는 C 의 CI 를 못 돌림. 엔진 변경은 **선택 옵션 추가뿐**(13절) |
+| **Roblox Studio 실제 플레이** | ⚠️ **아직 못 해 봄**(이 작업 환경에 Studio 없음). `TEST_GUIDE_KO.md`(아이용)와 8절 체크리스트로 사람이 확인 |
+| 게임 패스·개발자 상품 id | ⚠️ 전부 `0`(아직 없음) → 상점 버튼은 "준비 중", 애매한 상품은 "결정 대기" |
+
+품질 단계(Quality Phase 1~10) 전후 숫자 비교는 [`QUALITY_PLAN.md`](QUALITY_PLAN.md) AFTER 절에 있습니다.
 
 ---
 
@@ -44,7 +46,7 @@ wally install      # (선택) Studio 안에서 TestEZ 를 쓸 때만. 헤드리�
 ### 1-2. 검사 한 번에
 
 ```bash
-./scripts/ci.sh                    # 포맷 → 금지어·비밀값 → Selene → luau-lsp 타입 → 컴파일 → 테스트 → 밸런스 시뮬레이션 → 스모크 → rojo build → 빌드 결과 검사
+./scripts/ci.sh                    # 포맷 → 금지어·비밀값 → Selene → luau-lsp 타입 → 컴파일 → ★문자열 키 → ★원격 등록 → 테스트 → 밸런스(30분) → 스모크 → rojo build → 빌드 결과 검사
 ./scripts/ci.sh --fix              # StyLua 로 포맷을 먼저 고침
 WITH_STAR_ROUTE=1 ./scripts/ci.sh  # 공통 엔진을 고쳤다면: 같은 작업 트리의 ../star-route CI 도 이어서 실행
 ```
@@ -55,19 +57,55 @@ WITH_STAR_ROUTE=1 ./scripts/ci.sh  # 공통 엔진을 고쳤다면: 같은 작�
 lune run tests/run_tests.luau             # 단위 테스트 전체
 lune run tests/run_tests.luau Receipt     # 이름에 Receipt 가 들어간 테스트만
 lune run tests/smoke.luau                 # Roblox 인스턴스 조립 스모크
-lune run scripts/simulate.luau 25 15      # 밸런스 시뮬레이션(시드 25개, 15분) → Markdown 표
+lune run scripts/simulate.luau 25 30      # 밸런스 시뮬레이션(시드 25개, 30분) → Markdown 표(docs/balance.md)
+lune run tests/check_strings.luau         # 코드가 쓰는 문자열 키가 한국어·영어 표에 다 있는지
+lune run tests/check_remotes.luau         # 서버가 연결한 원격 = 선언 = 레이트 리밋·검증 규칙
 rojo build default.project.json -o build/space-collector.rbxl
 ```
 
-### 1-3. Studio 에서 플레이
+### 1-3. Rojo 빌드와 Studio 에서 여는 법
 
-1. `rojo build ...` 결과를 Studio 로 열거나 `rojo serve` + Rojo 플러그인으로 연결합니다.
-2. **게임 설정 → 보안 → "Studio 에서 API 서비스 사용"**을 켜면 실제 DataStore 로 저장됩니다. 꺼져 있으면 메모리 저장소로 바뀌고 경고가 뜹니다(저장 안 됨).
-3. F5. 맵은 코드가 만듭니다(`WorldService`).
-4. 테스트용(Studio 서버 명령줄):
-   - 패스 시험: `workspace:SetAttribute("DebugPasses", "auto_sell,double_tank,vip")` (**Studio 에서만 동작**)
+**처음 한 번**
+
+```bash
+cd roblox/space-collector
+rokit install
+```
+
+**방법 A — 실시간 연결(코드를 고치면 Studio 에 바로 반영, 추천)**
+
+1. 터미널에서 서버를 켭니다.
+
+```bash
+rojo serve default.project.json
+```
+
+2. Roblox Studio 에서 **새 Baseplate** 를 엽니다.
+3. Studio 에 Rojo 플러그인이 없으면 한 번 설치합니다.
+
+```bash
+rojo plugin install
+```
+
+4. Studio 위쪽 **플러그인 → Rojo → Connect** 를 누릅니다(기본 주소 `localhost:34872`). 연결되면 `ReplicatedStorage.Shared`, `ServerScriptService.Server`, `StarterPlayer.StarterPlayerScripts.Client` 가 생깁니다.
+5. **F5**(플레이). 맵·배·UI 는 코드가 만듭니다(`WorldService`).
+
+**방법 B — 파일로 열기**
+
+```bash
+rojo build default.project.json -o build/space-collector.rbxl
+```
+
+만든 `build/space-collector.rbxl` 을 Studio 에서 **파일 → 열기**.
+
+**저장·테스트 도움말**
+
+1. **게임 설정 → 보안 → "Studio 에서 API 서비스 사용"**을 켜면 실제 DataStore 로 저장됩니다. 꺼져 있으면 메모리 저장소로 바뀌고 경고가 뜹니다(저장 안 됨).
+2. 테스트용(Studio 서버 명령줄):
+   - 패스 시험: `workspace:SetAttribute("DebugPasses", "auto_sell,double_tank,vip,comfort")` (**Studio 에서만 동작**)
    - 거대 잔해 바로 소환: `require(game.ServerScriptService.Server.Services.BossService).spawn("meadow")`
-   - 영어 화면 확인: 메뉴 창 위쪽 **English** 버튼
+   - 영어 화면 확인: 메뉴 창 위쪽 **English** 버튼(★고른 언어는 저장되어 다음 접속에도 그대로)
+3. 아이 테스터와 함께 볼 때는 [`TEST_GUIDE_KO.md`](TEST_GUIDE_KO.md)(쉬운 말, 체크박스, 5~10분)를 쓰세요.
 
 ### 1-4. 조작
 
@@ -80,7 +118,37 @@ rojo build default.project.json -o build/space-collector.rbxl
 
 ---
 
-## 2. 폴리싱 변경 요약 (Phase 1~7)
+## 2Q. 품질 단계 변경 요약 (Quality Phase 1~10, 브랜치 `feat/roblox-space-collector-quality`)
+
+각 Phase 끝에 `./scripts/ci.sh` 전체를 통과시킨 뒤 `quality(space-collector): phase N - …` 로 커밋·push 했습니다. 기존 테스트·밸런스 검사·금지어·strict 타입 검사는 하나도 깨지지 않았습니다(14절에 예외 1건 — 버전 번호를 "최신"으로 바꾼 줄).
+
+| Phase | 커밋 | 한 일 | 새 스펙 |
+|---|---|---|---|
+| 1 감사 | `40b8ab9` | 코드·테스트 전체를 읽고 `QUALITY_PLAN.md`(BEFORE 스냅샷, 빈틈 14개, Phase 별 목록) | — |
+| 2 손맛 | `cd4ce0e` | `Config/Juice`(펀치·팝업·파티클·사운드 파라미터), Roblox **기본 내장 소리**(`rbxasset://sounds/…`)를 피치만 바꿔 화음·아르페지오로(외부 음원 없음), 크레딧 "+N" 팝업·펀치, 흡입 "+1" 월드 팝업(합치기), 거대 잔해 "-N", 화면 번쩍임·흔들림, 파티클·팝업 **풀**(이펙트마다 Part 새로 안 만듦), `Ui/ButtonState`(가능/무료/부족/쿨다운/최고/잠김/받기 → **색 + 글자**: "40 모자라요", "잠깐…", "더 큰 배 필요") | Feel 19 + 스모크 1 |
+| 3 UI | `0072d81` | `Ui/UiRules`: 터치 **48px**(기준 56 × 최소 배율 0.86), 글자 최소 **14px**(`UI/Make` 의 UITextSizeConstraint), 화면 맨 위 묶음은 **Scale 위치**. 스모크가 대표 화면 4개(640×360 ~ 1920×1080)에서 부모 사슬로 실제 픽셀을 계산해 모든 버튼·글자 검사. `tests/check_strings.luau`(코드가 쓰는 키 = ko·en 표, CI). `Ui/Onboarding`: 첫 3분 코치 — **짧은 한 문장(한국어 16자 이하)** + 누를 버튼을 가리키는 **화살표(◀▶▼)** + 버튼 테두리 강조, 20초 멈추면 더 크게 | UiOnboarding 12 + 스모크 1 |
+| 4 밸런스 | `8a9a342` | `Config/Progression` 에 비용·수입·난이도 곡선 한곳 모음(Upgrades·Ships·Zones·Tutorial·Daily·Boss·Actions 가 읽음). **청소 배지**(수집·판매·누적 획득·발견·업그레이드 5종, 첫 배 단계는 배지만 → 첫 15분 경제 그대로). 시뮬레이터를 **30분·행성 이동·8분마다 거대 잔해·할 일 기록**으로 확장, 목표 테스트(할 일 공백 ≤ 90초, 다음 구매 ≤ 4:30/5:30, 벽 배수 ≤ 3) | Curves 13 + Balance 5 |
+| 5 리텐션 | `9b22f7e` | HUD **"오늘" 패널**(출석·의뢰 3개·10분 상자 진행 막대, 누르면 오늘 창), **복귀 안내 창**(하루 이상 지나면 한 번: 며칠 만인지·연속 출석·받을 선물·오늘의 행성), **다음 목표 줄 + 진행 막대**(항상 보임, 누르면 그 창: `Game/NextGoal` — 시뮬레이터와 같은 구매 순서), **언어 선택 저장** | Return 18 |
+| 6 수익화 | `a45bf64` | `enabled`/`decision` 플래그: **탱크 2배·크레딧 팩 = 결정 대기(기본 끔)**, **편의 패스**(다 채운 의뢰·상자 자동 받기, 양은 같음), **VIP 도색**(날개 금빛), **Premium 전용 꼬리 빛 + 출석 자동 받기**(Premium Payouts 친화, 능력치 없음), Premium 가입 권유 창은 기본 끔. 모든 id 0·예시 데이터 유지 | Shop 13 |
+| 7 저장 | `b557363` | 프로필 **v3**(milestones·stats.sales·sessions.previousAt·welcome·settings) 마이그레이션(이미 넘은 배지는 받은 것으로만 표시, 소급 지급 없음), 손상된 새 필드·음수·소수 복구, v4 거부, `SessionStore` 선택 옵션 **jitter**(재시도 몰림 방지), 새 필드 저장 왕복, 크기 한도 | SaveSafety 14 |
+| 8 성능·보안 | `09626a6` | `tests/check_remotes.luau`(서버 연결 = 선언 = 규칙 일대일, CI), 모든 원격 규칙 상한·**인자 퍼징**·새 원격 레이트 리밋, `Ui/StateDigest` 로 **메뉴는 그릴 내용이 바뀔 때만 다시 그림**(흡입 중 초당 4번 → 거의 0번), 스냅샷 계산 비용 상한 | Hardening 11 |
+| 9 월드 | `9adbe88` | `Game/WorldLayout`(시드 고정): 행성마다 수정 기둥(쐐기 2개)·가로등(원기둥 + Neon 공, 빛 8개 이하)·떠 있는 고리·바위·패드→게이트 통로 불빛, 패드·판매 거리·게이트 주변 비움. Bloom·Atmosphere. 지면·게이트·거대 잔해·배 재질을 **Neon·SmoothPlastic** 로 통일 | World 4 + 스모크 1 |
+| 10 마무리 | (마지막 커밋) | README(이 절·Rojo/Studio 연결·엔진 영향·결정 목록), `TEST_GUIDE_KO.md`, `QUALITY_PLAN.md` AFTER 표, 공유 서비스 호환 보강(MonetizationService 가 C 설정에 새 필드가 없어도 동작) | — |
+
+### 2Q-1. "게임 손맛" 동작 대응표
+
+요청한 "배치·발사·수집·처치·업그레이드·보상"을 이 게임의 동작에 맞춰 연결했습니다.
+
+| 요청 | 이 게임의 순간 | 연출(Config/Juice) |
+|---|---|---|
+| 발사 | "출발"·워프 | 바람 소리(swoosh), 노란 파티클, 흡입 버튼 펀치 / 워프 보라 번쩍임 |
+| 배치·수집 | 흡입 완료 | "삥"(피치 흔들림), "+1" 월드 팝업(0.35초 안이면 합침), 탱크 막대 펀치 |
+| 처치 | 거대 잔해 깎기·청소 성공 | "-N" 숫자, 타격음 / 청소 성공 3음 화음 + 흔들림 + 번쩍임 |
+| 업그레이드 | 업그레이드·배·항로 구매 | 올라가는 3음 아르페지오, 크레딧 팝업·펀치 |
+| 보상 | 판매·출석·의뢰·배지·튜토리얼 묶음 | 2~4음 화음, "+N" 팝업(100 이상은 크게) |
+| 버튼 | 모든 상태 버튼 | 가능: 딸깍 + 펀치 / 막힘: 낮은 2음 + 글자로 이유 |
+
+## 2. 이전 폴리싱 변경 요약 (Phase 1~7)
 
 각 Phase 끝에 테스트·린트·타입·rojo build 를 통과시킨 뒤 `polish(space-collector): phase N - …` 로 커밋했습니다.
 
@@ -109,7 +177,7 @@ rojo build default.project.json -o build/space-collector.rbxl
 
 ---
 
-## 3. 밸런스 (첫 15분)
+## 3. 밸런스 (첫 15분 → ★첫 30분)
 
 `scripts/simulate.luau` 가 **실제 게임 규칙**(Game/Actions, Engine/Suction, 설정 표)으로 "보통 아이"(조종 효율 70%)와 "느린 아이"(45%)를 각각 25번 돌린 중앙값입니다. 월드만 단순한 2D 모형입니다. 전체 출력: [`docs/balance.md`](docs/balance.md). 모든 수치는 예시 데이터입니다.
 
@@ -176,13 +244,34 @@ rojo build default.project.json -o build/space-collector.rbxl
 |---|---|---|---|---|---|---|---|
 | 참새호 | 무료 | 40 | 10 | 20 | 1.8 | 5 | — |
 | 토끼호 | **900** (조정 전 1,500) | 48 | 13 | 40 | 3 | 10 | 참새호 |
-| 곰돌이호 | 9,000 | 54 | 16 | 80 | 4 | 15 | 토끼호 + 서리 행성 |
+| 곰돌이호 | **4,000** (★품질 단계 전 9,000) | 54 | 16 | 80 | 4 | 15 | 토끼호 + 서리 행성 |
 | 고래호 | 40,000 | 58 | 20 | 150 | 5 | 20 | 곰돌이호 + 노을 행성 |
 | 혜성호 | 150,000 | 66 | 24 | 260 | 6 | 25 | 고래호 + 노을 행성 |
 
 행성: 풀빛(시작) → 서리(항로 2,500, 배 등급 2) → 노을(20,000, 배 등급 3). 모두 PvE 안전 구역.
 
-`Balance.spec` 이 이 목표(첫 판매 2:45, 첫 업그레이드 3:00, 튜토리얼 5:00, 토끼호 보통 9~12분·느림 13분, 공백 4:00 이하, 참새호 상한 5:30 이후)를 고정합니다. 수치를 바꾸면 테스트가 알려 주고, `lune run scripts/simulate.luau` 로 표를 다시 뽑습니다.
+`Balance.spec` 이 이 목표(첫 판매 2:45, 첫 업그레이드 3:00, 튜토리얼 5:00, 토끼호 보통 9~12분·느림 13분, 공백 4:00 이하, 참새호 상한 5:30 이후)를 고정합니다. 수치를 바꾸면 테스트가 알려 주고, `lune run scripts/simulate.luau 25 30` 으로 표를 다시 뽑습니다. ★숫자는 모두 `src/shared/Game/Config/Progression.luau` 한 파일에서 바꿉니다(`Curves.spec` 이 다른 설정 파일이 그 값을 쓰는지 검사).
+
+### 3-6. ★첫 30분: 할 일 공백·난이도 벽 (Quality Phase 4)
+
+같은 시뮬레이터를 30분으로 늘렸습니다(시드 25개 중앙값, 전체 표 `docs/balance.md`). **첫 15분 숫자(위 표)는 그대로**입니다 — 첫 배 단계의 청소 배지는 크레딧 없이 배지·알림만 주기 때문입니다.
+
+| 지표 | 목표(Config/Progression.TARGETS) | 보통 | 느림 |
+|---|---|---|---|
+| 가장 긴 **할 일 공백**(구매·의뢰·배지·발견·묶음 보상·출석·상자·거대 잔해·항로·워프 사이) | 1:30 이하 | **0:59** | **1:18** |
+| 다음 구매까지 가장 긴 기다림 | 보통 4:30 · 느림 5:30 이하 | 4:06 | 5:15 |
+| 벽 배수(그때까지 가장 긴 기다림 대비, 90초 미만은 90초로) | 3배 이하 | 2.45 | 2.10 |
+| 서리 항로 열기 | 보통 20분 이내 | 13:35 | 17:58 |
+| 곰돌이호 구입 | — | 29:07 (22/25) | — |
+| 청소 배지 개수 · 배지 크레딧(30분) | — | 105 · 2,651 | 90 · 1,685 |
+
+**추가 가정:** 배 등급이 되고 다음 행성 항로가 가장 싼 업그레이드의 7배 이하가 되면 항로부터 모은다(HUD "다음 목표"도 같은 규칙). 열면 바로 워프. 거대 잔해는 5:00 뒤 8분마다 참가 보상.
+
+**바뀐 숫자:** 곰돌이호 9,000 → **4,000**(토끼호 업그레이드를 다 산 뒤 7분 넘게 살 것이 없던 벽). 그 밖의 가격·업그레이드 비용·상한·서리 항로 2,500 은 그대로입니다(기존 테스트가 고정).
+
+**조정하며 확인한 것(정직하게):** 토끼호 → 서리 항로(2,500) 구간이 가장 긴 기다림입니다. 느린 아이는 약 5분 모아야 해서 목표를 보통 4:30 / 느림 5:30 으로 나눴고, 그 사이에는 청소 배지·의뢰가 90초 안에 계속 나옵니다. 서리 항로를 1,800 정도로 내리면 느린 아이도 4분대가 되지만 기존 테스트·결정과 얽혀 있어 결정 목록 D8 에 올렸습니다.
+
+**청소 배지(작은 목표):** 진행은 이미 있는 기록으로 저절로 차고, 달성하면 바로 알림 + 작은 크레딧(받기 버튼 없음, 한 번에 종류마다 하나씩). 목표 숫자는 아이가 읽기 쉬운 두 자리 숫자로 다듬고 간격 상한을 둬 뒤쪽에서도 한 번 비우러 가는 동안 하나쯤 나옵니다. 보상 상한: 누적 획득 배지는 목표의 2% 이하, 나머지 60 이하.
 
 ---
 
@@ -197,6 +286,11 @@ Creator Rewards 의 일일 참여 보상은 연구 문서(`game-dev-procedure.md
 | 오늘의 의뢰 3개 · 10분 비행 상자 · 별똥별 행성 +25% | 기존 그대로 |
 | 친구 초대(외형만) | 초대 링크로 들어오면(`Player:GetJoinData().ReferredByPlayerId`) **들어온 친구와 초대한 친구 모두 "우정" 꼬리 빛**. 크레딧·능력치 없음 |
 | 친구와 같은 서버 +10% 판매 | 기존 기능(초대 보상이 아닌 "같이 놀기" 보너스) — 유지 여부는 질문 7 |
+| ★HUD "오늘" 패널 | 오른쪽에 출석·오늘의 의뢰 3개·10분 상자 진행 막대, 받을 것은 초록 "받기!". 세로가 짧은 화면(600 미만)은 제목 줄만("오늘 받기! ×2"). 누르면 오늘 창 |
+| ★복귀 안내 창 | 하루 이상 지나 다시 오면(튜토리얼 수료자) 한 번: "N일 만이에요", 연속 출석이 이어지는지, 출석 선물(바로 받기 버튼), 새 의뢰 3개, 오늘의 별똥별 행성. "좋아요!"를 누르면 그날은 다시 안 뜸 |
+| ★다음 목표 | 맨 위 줄에 항상: 받을 선물 → 지금 살 수 있는 것 → 다음에 모을 것(행성 항로·배·가장 싼 업그레이드) → 가장 가까운 청소 배지. 진행 막대(살 수 있으면 초록), 누르면 그 창 |
+| ★청소 배지 | 3-6절. 1분 안팎마다 "청소 배지!" 알림 |
+| ★언어 저장 | 메뉴의 English/한국어 버튼으로 고른 언어를 프로필에 저장(다음 접속에도 그대로, 질문 8 해결) |
 
 **분석 이벤트(AnalyticsService, `MetricsService` + `Engine/MetricsLogger`)**
 
@@ -214,17 +308,23 @@ Creator Rewards 의 일일 참여 보상은 연구 문서(`game-dev-procedure.md
 
 ## 5. 수익 구조
 
-원칙: **편의·외형·시간 절약만 판다. 능력치·판매가·확률은 팔지 않는다. 유료 가챠 없음.** 가격·구성은 **아직 결정 전이라 지금 그대로 두고 예시 데이터로 표시**합니다(상점 화면에도 "예시 가격"). 바꿀 후보는 11절 질문에만 적었습니다.
+원칙: **편의·외형·시간 절약만 판다. 능력치·판매가·확률은 팔지 않는다. 유료 가챠 없음.** 가격·구성은 **아직 결정 전이라 지금 그대로 두고 예시 데이터로 표시**합니다(상점 화면에도 "예시 가격"). 바꿀 후보는 11절 결정 목록에만 적었습니다. **모든 게임 패스·개발자 상품 id 는 0** 입니다(실제 결제 없음).
 
-| 종류 | 이름 | 예시 가격 | 분류 | 효과 | 페이투윈 방지 장치 |
-|---|---|---|---|---|---|
-| 게임 패스 | 자동 판매 | R$ 149 | 편의 | 탱크가 차면 어디서든 그 행성 기본가로 판매 | 보너스 배율 없음(테스트) |
-| 게임 패스 | 탱크 2배 | R$ 199 | 시간 절약 | 탱크 용량 ×2 | 업그레이드 상한·배 트리 그대로 |
-| 게임 패스 | VIP 꾸미기 | R$ 99 | 외형 | 꼬리 빛 3색 + VIP 이름표 | 능력치 동일(테스트) |
-| 개발자 상품 | 흡입 부스트 30분 | R$ 39 | 시간 절약 | 흡입 속도 ×2 30분(최대 6시간 누적) | 고정 효과 |
-| 개발자 상품 | 크레딧 팩 (소) | R$ 25 | 시간 절약 | 1,000 크레딧 | **순위표(누적 획득) 제외**, 배·행성 조건 못 건너뜀 |
-| 개발자 상품 | 크레딧 팩 (대) | R$ 99 | 시간 절약 | 5,000 크레딧 | 같음 |
-| 무료(플레이) | 탐험가 · 우정 꼬리 빛 | — | 외형 | 튜토리얼 수료 · 친구 초대 | — |
+| 종류 | 이름 | 예시 가격 | 분류 | ★판매 상태 | 효과 | 페이투윈 방지 장치 |
+|---|---|---|---|---|---|---|
+| 게임 패스 | 자동 판매 | R$ 149 (예시 데이터) | 편의 | 켜짐(id 0 → "준비 중") | 탱크가 차면 어디서든 그 행성 기본가로 판매 | 보너스 배율 없음(테스트) |
+| 게임 패스 | 탱크 2배 | R$ 199 (예시 데이터) | 시간 절약 | **결정 대기(D4, 기본 끔)** | 탱크 용량 ×2 | 업그레이드 상한·배 트리 그대로 |
+| 게임 패스 | VIP 꾸미기 | R$ 99 (예시 데이터) | 외형 | 켜짐(id 0) | 꼬리 빛 3색 + VIP 이름표 + ★날개 금빛 도색 | 능력치 동일(테스트) |
+| ★게임 패스 | 편의 패스 | R$ 79 (예시 데이터) | 편의 | 켜짐(id 0) | 다 채운 의뢰·10분 상자 자동 받기 | 받는 양은 손으로 받을 때와 같음(Shop.spec) |
+| 개발자 상품 | 흡입 부스트 30분 | R$ 39 (예시 데이터) | 시간 절약 | 켜짐(id 0) | 흡입 속도 ×2 30분(최대 6시간 누적) | 고정 효과 |
+| 개발자 상품 | 크레딧 팩 (소) | R$ 25 (예시 데이터) | 시간 절약 | **결정 대기(D3, 기본 끔)** | 1,000 크레딧 | 순위표 제외, 배·행성 조건 못 건너뜀 |
+| 개발자 상품 | 크레딧 팩 (대) | R$ 99 (예시 데이터) | 시간 절약 | **결정 대기(D3, 기본 끔)** | 5,000 크레딧 | 같음 |
+| ★Roblox Premium | Premium 별빛 꼬리 빛 · 출석 자동 받기 | (Premium 회원) | 외형·편의 | 켜짐 | Premium Payouts 친화(회원이 머무는 시간) | 능력치·판매가 같음(Shop.spec) |
+| ★Roblox Premium | 가입 권유 창 | — | — | **결정 대기(D5, 기본 끔)** | `MonetizationService.promptPremium` | 아이 대상이라 기본 끔 |
+| 무료(플레이) | 탐험가 · 우정 꼬리 빛 · ★청소 배지 | — | 외형 | — | 튜토리얼 수료 · 친구 초대 · 플레이 | — |
+
+- ★**결정 대기(`enabled = false`):** 상점에 "결정 대기"로만 보이고 구매 창을 띄우지 않습니다. 이미 산 영수증이 오면 지급은 그대로 합니다(돈만 받고 안 주는 일 없음). 켜려면 `Config/Monetization.luau` 에서 `enabled = true` + Creator Hub id.
+- ★**확률:** 유료든 무료든 뽑기 상품이 없습니다. 무료 물체 출현 가중치는 3-3절 표에 공개되어 있습니다. 뽑기를 넣게 되면 게임 재화(크레딧)만, 확률 표시와 함께 넣습니다.
 
 - **결제 UX:** 탐험 HUD 에 결제 버튼 없음. 상점 창에서만, 보라색 버튼, 두 번 눌러야 Roblox 결제 창.
 - **ProcessReceipt:** `MonetizationService.start()` 한 곳에서만 지정. `ReceiptProcessor` 가 지급을 사본에 먼저 해 보고 성공하면 원본 반영 + **PurchaseId 를 같은 프로필에 기록**해 함께 저장. 저장 실패면 `NotProcessedYet` → Roblox 재시도 때 기록 덕분에 다시 지급하지 않음.
@@ -244,51 +344,70 @@ Creator Rewards 의 일일 참여 보상은 연구 문서(`game-dev-procedure.md
 | 두 서버 동시 접속 | 세션 잠금. 잠금을 빼앗기면 저장 중단·킥. 오래 안 풀린 잠금은 약 30초 뒤 인계 |
 | 롤백된 서버 / 손상 데이터 | 더 새 버전 데이터는 로드 거부(덮어쓰기 방지). 손상 필드는 기본값으로 복구 |
 | 비밀값 | 코드에 없음(`.env.example` 만). CI 가 비밀값 패턴 검사 |
+| ★새 원격(AckWelcome·SetLanguage) | 레이트 리밋(2/0.2, 3/0.3) + 허용 목록(`auto`·`ko`·`en`) + pcall. 진행·보상 값은 클라이언트가 보내지 않음(배지·복귀·다음 목표는 서버 기록으로 계산) |
+| ★원격 등록 누락 | `tests/check_remotes.luau`(CI): 서버가 연결한 원격 = `Remotes.ToServer` = 규칙, 두 번 연결·죽은 원격·규칙 없는 원격 모두 실패 |
+| ★이상한 인자 | `Hardening.spec`: 모든 원격에 NaN·무한대·음수·소수·빈 문자열·1,000자·`__index`·테이블·함수·빠진/남는 인자 → 전부 거부. 규칙 상한(용량 ≤ 10, 충전 ≤ 5/초) |
+| ★편의·Premium 판정 | 패스 보유·Premium 회원 여부는 서버만 판단(`MonetizationService`), 자동 받기도 서버 루프 |
+
+### 6-1. ★성능 점검 (Quality Phase 8)
+
+| 반복 작업 | 주기 | 비용·조치 |
+|---|---|---|
+| 서버 흡입 판정(`CollectService`) | 0.15초 × 흡입 중인 플레이어 | 행성 물체(최대 70) 거리 계산. ★수집이 있을 때만 `Progress.after`(배지 ~150개 확인) |
+| 상태 보내기(`StateService`) | 0.25초마다, 바뀐 플레이어만 | `Snapshot.build` 평균 5ms 미만(Hardening.spec 상한, 실측 훨씬 작음) |
+| ★메뉴 창 다시 그리기 | 상태가 올 때 | `Ui/StateDigest` 로 그릴 내용이 같으면 건너뜀(흡입 중 탱크 숫자만 바뀌면 0번) |
+| ★연출 | 이벤트마다 | 파티클 부품 6개·팝업 6칸·소리 3개씩 풀로 돌려 씀(새 Instance 없음) |
+| HUD·튜토리얼 갱신 | 0.25초·0.3초, 화살표 애니메이션은 매 프레임(안내가 없으면 바로 끝) | 가벼움 |
+| ★월드 장식 | 시작 때 한 번 | 행성당 60개 이하, PointLight 8개 이하, 충돌·레이·터치·그림자 끔 |
 
 ---
 
-## 7. 폴더 구조 (바뀐 곳 ★)
+## 7. 폴더 구조 (★ = 품질 단계에서 새로 만들거나 바꾼 곳)
 
 ```
 roblox/space-collector/
-├─ default.project.json / test.project.json(★ tests/balance 마운트)
-├─ rokit.toml(★ luau-lsp) · wally.toml · selene.toml · stylua.toml
-├─ scripts/ci.sh(★ 타입·빌드 결과·시뮬레이션 단계) · scripts/simulate.luau(★)
-├─ docs/balance.md(★ 시뮬레이션 출력)
-├─ src/shared/Engine/          공통 엔진(Roblox API 없음 → Lune 테스트)
-│   Analytics/Funnel(★) · Tutorial/StepFlow(★ 묶음) · Movement/MovementGuard(★ observeStrict·isPlausible)
-│   Data/Migrations(★ repair) · Cargo · Economy · Ships · Upgrades · Zones · Collect · Rewards · Monetization
-│   Events · Security · Util · Extensions · Mining · Travel · Contracts (C 확장)
-├─ src/shared/Game/            A 전용: Config · Data(★ v2) · Locale(★ ko+en) · Net · Actions(★) · Snapshot(★)
-├─ src/server/Engine/          SessionStore(★) · SessionRegistry(★) · ReceiptProcessor(★ forProducts) · MetricsLogger(★)
+├─ QUALITY_PLAN.md(★ 감사·BEFORE/AFTER) · TEST_GUIDE_KO.md(★ 아이 테스터용) · README.md
+├─ default.project.json / test.project.json · rokit.toml · wally.toml · selene.toml · stylua.toml
+├─ scripts/ci.sh(★ 문자열 키·원격 등록 단계, 30분 시뮬레이션) · scripts/simulate.luau(★ 30분·할 일 공백 표)
+├─ docs/balance.md(★ 30분 시뮬레이션 출력)
+├─ src/shared/Engine/          공통 엔진(Roblox API 없음 → Lune 테스트) — 이번에 바꾼 파일 없음
+├─ src/shared/Game/            A 전용
+│   Config: ★Progression(곡선 한곳) · ★Juice(연출) · Upgrades★ · Ships★ · Zones★ · Tutorial★ · Daily★ · Boss★
+│           Monetization★(enabled·편의 패스·Premium) · Items · Audio · Tuning
+│   Ui: ★ButtonState · ★Feedback · ★UiRules · ★Onboarding · ★StateDigest
+│   ★NextGoal · ★Retention · ★WorldLayout · Actions★(배지·자동 받기·언어) · Snapshot★
+│   Data(★ v3) · Locale(★ +80 키, ko·en) · Net/Remotes(★ AckWelcome·SetLanguage)
+├─ src/server/Engine/          SessionStore(★ 선택 jitter) · SessionRegistry · ReceiptProcessor · MetricsLogger
 │                              GamePassCache · Leaderboard · RemoteGuard · MemoryDataStore
-├─ src/server/Services/        Net · World · Data(★) · Monetization(★) · Friend · Metrics(★) · Invite(★) · Progress(★)
-│                              Ship(★) · PlayerContext(★) · State · Collect(★) · Boss · Game(★) · Leaderboard
-├─ src/client/                 Main(★) · Net · Store · UI(Theme · Make · Layout★ · Locale★)
-│                              Controllers(Flight · Suction · Hud★ · Menus★ · Tutorial★ · Effects · Toast)
-└─ tests/  run_tests · smoke(★ 12) · check_compile · check_project(★) · lib/VirtualGame · mocks · balance/BalanceSim(★)
-           specs/ 22개 파일 264개
+├─ src/server/Services/        Net · World★(장식·조명) · Data★(jitter) · Monetization★(Premium·결정 대기) · Friend
+│                              Metrics · Invite · Progress★(배지) · Ship★(VIP 도색·재질) · PlayerContext★(Premium)
+│                              State · Collect★ · Boss★(재질) · Game★(복귀·언어·자동 받기) · Leaderboard
+├─ src/client/                 Main★(언어 적용) · Net · Store · UI(Theme★ · Make★ 글자 최소 · Layout★ · Locale)
+│                              Controllers(Flight · Suction · Hud★ 패널·다음 목표 · Menus★ 상태 버튼·복귀 창
+│                                          · Tutorial★ 코치 화살표 · Effects★ 풀·팝업·펀치 · Toast★)
+└─ tests/  run_tests · smoke(★ 15) · check_compile · check_project · ★check_strings · ★check_remotes
+           lib/VirtualGame · mocks · balance/BalanceSim(★ 30분·행성 이동·할 일 기록)
+           specs/ 30개 파일 373개
 ```
 
-**C 와 함께 쓰는 파일:** `src/shared/Engine/**`, `src/server/Engine/**`, `src/server/Bus.luau`, Services 의 Net·Data·Monetization·Friend·Leaderboard, client 의 Net·Store·UI/Make·Controllers/Toast. 이번 변경은 모두 **추가만** 했고(새 함수·선택 옵션·선택 필드), 기존 함수의 이름·인자·결과는 그대로입니다. C 의 CI 로 확인했습니다.
+**C 와 함께 쓰는 파일:** `src/shared/Engine/**`, `src/server/Engine/**`, `src/server/Bus.luau`, Services 의 Net·Data·Monetization·Friend·Leaderboard, client 의 Net·Store·UI/Make·Controllers/Toast. 바뀐 점과 C 영향은 **13절**에 있습니다.
 
-### 테스트 결과 (264개, 실패 0)
+### 테스트 결과 (373개, 실패 0)
 
-| 파일 | 개수 | 파일 | 개수 |
-|---|---|---|---|
-| Balance(★) | 6 | Purchases | 8 |
-| Content | 7 | ReceiptProcessor | 11 |
-| Economy | 13 | Retention(★) | 19 |
-| Events | 8 | Rewards | 13 |
-| Extensions | 8 | Robustness(★) | 18 |
-| Foundation(★) | 17 | Security | 9 |
-| GameFlow | 21 | SessionStore | 10 |
-| MarketEngine | 11 | Suction | 14 |
-| MiningEngine | 7 | Text(★ +4) | 7 |
-| Monetization(★) | 16 | TravelContractEngine | 13 |
-| Persistence | 8 | Progression | 20 |
+| 파일 | 개수 | 파일 | 개수 | 파일 | 개수 |
+|---|---|---|---|---|---|
+| Balance(★ +5) | 11 | Hardening(★) | 11 | Return(★) | 18 |
+| Content | 7 | MarketEngine | 11 | Rewards | 13 |
+| ★Curves | 13 | MiningEngine | 7 | Robustness | 18 |
+| Economy | 13 | Monetization | 16 | ★SaveSafety | 14 |
+| Events | 8 | Persistence | 8 | Security | 9 |
+| Extensions | 8 | Progression | 20 | SessionStore | 10 |
+| ★Feel | 19 | Purchases | 8 | ★Shop | 13 |
+| Foundation | 17 | ReceiptProcessor | 11 | Suction | 14 |
+| GameFlow | 21 | Retention | 19 | Text | 7 |
+| TravelContractEngine | 13 | ★UiOnboarding | 12 | ★World | 4 |
 
-스모크 12개: 월드·수집물·배 5종·거대 잔해·UI 조립·이동 검사 2·★순간이동 후 신뢰 위치·★재탑승·내렸다 타기 유예·★사라진 배·★분석/초대 서비스·★터치 크기와 언어 전환·Net 전송.
+스모크 15개: 이전 12개 + ★연출(모든 이벤트·풀 크기·펀치 복귀) · ★대표 화면 4개 버튼 48px·글자 14px·Scale 위치 · ★월드·배·거대 잔해 재질·모양.
 
 ---
 
@@ -330,6 +449,18 @@ roblox/space-collector/
 
 **성능**
 - [ ] 3행성 × 70개, 10명 기준 MicroProfiler(서버 흡입 루프 0.15초)
+
+**★품질 단계 확인(TEST_GUIDE_KO.md 와 함께)**
+- [ ] 소리: 흡입 "삥", 판매·업그레이드 화음, 막힌 버튼 낮은 소리가 들린다(Roblox 기본 내장 소리. 안 들리면 Open questions 12)
+- [ ] 숫자 팝업("+1", "+크레딧", "-N")이 너무 많지 않고 잘 읽힌다, 펀치가 어지럽지 않다
+- [ ] 버튼 색+글자: 초록 "50 크레딧" · 주황 "40 모자라요" · 회청 "잠깐…" · 회색 "최고 단계"/"더 큰 배 필요"
+- [ ] 첫 3분 코치: 화살표가 출발 → 흡입 → (패드) → 판매 → 업그레이드 → 흡입 힘 → 성계 지도를 정확히 가리킨다
+- [ ] 폰 가로(640×360)·태블릿·PC 에서 다음 목표 줄·오늘 패널·판매 버튼·조이스틱이 겹치지 않는다
+- [ ] 다음 날 다시 접속하면 복귀 안내 창이 한 번 뜬다(서버 시계를 바꾸거나 하루 뒤 확인)
+- [ ] 언어를 English 로 바꾸고 나갔다 들어오면 English 로 시작한다
+- [ ] 청소 배지 알림이 1분 안팎마다 나오고, 30분 동안 "심심한" 구간이 없다(실제 아이 기록을 3-6절과 비교)
+- [ ] 행성 장식(수정 기둥·가로등·고리)이 비행·판매·워프 게이트를 막지 않는다
+- [ ] 상점: 탱크 2배·크레딧 팩은 "결정 대기", 편의 패스는 "준비 중", Premium 계정이면 "Premium 별빛" 사용 가능
 
 ### 8-2. 출시 체크리스트
 
@@ -376,25 +507,41 @@ Phase 1~6 을 마친 뒤, 제 결론을 주지 않고 코드만 넘긴 **독립 
 3. Creator Hub 에서 패스·상품 생성 후 id 입력, 게임 설정(API 서비스·성숙도 설문·기기).
 4. 아트·사운드 제작(오리지널), 아이콘·썸네일.
 5. 출시 전 Creator Rewards·AnalyticsService 의 현재 기준을 Creator Hub 문서로 다시 확인(아래 Open questions 1·2).
-6. 브랜치 정리: 지시대로 `feat/roblox-space-collector` 에만 push 했고 PR·머지·공개 전환은 하지 않았습니다. C 브랜치(`feat/roblox-star-route`)에 이번 엔진 변경을 합칠지 결정이 필요합니다(질문 12).
+6. 브랜치 정리: 이전 폴리싱은 `feat/roblox-space-collector`, ★품질 단계는 지시대로 `from-hwani-hq/feat-roblox-space-collector` 에서 만든 **`feat/roblox-space-collector-quality` 에만** push 했습니다. PR·머지·main push·Roblox 게시·공개 전환은 하지 않았습니다. C 브랜치에 엔진 변경을 합칠지 결정이 필요합니다(질문 12, 13절).
+7. ★아이 테스트: `TEST_GUIDE_KO.md` 로 5~10분 놀아 보게 하고, 기록(첫 판매·튜토리얼 끝 시각, 헷갈린 버튼)을 3절 시뮬레이션과 비교해 주세요.
 
 ---
 
-## 11. 제환님 결정이 필요한 질문
+## 11. 소유자 결정 목록 (제환님)
 
-1. **정식 게임 이름:** "별가루 청소단"(가칭), 배·행성 이름 확정.
-2. **가격(예시 데이터) 확정:** 자동 판매 149, 탱크 2배 199, VIP 99, 부스트 39, 크레딧 팩 25/99 로벅스.
-3. **크레딧 팩 크기(바꿀 후보):** 밸런스 조정으로 토끼호가 900 이 되어 **크레딧 팩(소) 1,000 하나로 첫 배 업그레이드 10분을 건너뜁니다.** ① 그대로 ② 팩 크기 줄이기(예: 500) ③ 크레딧 팩 빼고 부스트만 ④ 꾸미기 재화로 바꾸기 중 선택.
-4. **탱크 2배 패스(바꿀 후보):** 처음부터 2배라 무료 유저와 체감 차이가 큽니다. ① 2배 유지 ② 1.5배 ③ "자동 정리"처럼 편의로 바꾸기.
-5. **밸런스 목표:** 지금은 "보통 아이가 10분 상자 직후 토끼호". 첫 세션 목표(예: 30분 안에 서리 행성)를 정해 주시면 시뮬레이터로 맞춥니다.
+**★품질 단계에서 새로 정리한 결정(코드에 `decision = "Dn"` 으로 표시)**
+
+| # | 결정할 것 | 지금 상태(가정) |
+|---|---|---|
+| D1 | **정식 게임 이름**(지금 "별가루 청소단(가칭)" / "Stardust Cleanup Crew"), 배·행성 이름 확정 | 가칭 그대로 |
+| D2 | **가격 확정**(전부 예시 데이터): 자동 판매 149 · 탱크 2배 199 · VIP 99 · ★편의 패스 79 · 부스트 39 · 크레딧 팩 25/99 로벅스 | 예시 데이터, id 0 |
+| D3 | **크레딧 팩(소·대) 팔지 여부**: 1,000 크레딧이면 첫 배 단계 10분을 건너뜀. ① 팔지 않음 ② 크기 줄이기(예: 300) ③ 꾸미기 재화로 | **기본 끔**(`enabled = false`) |
+| D4 | **탱크 2배 패스 팔지 여부**: 처음부터 2배라 무료 유저와 차이가 큼. ① 팔지 않음 ② 1.5배 ③ 편의 효과로 바꾸기 | **기본 끔** |
+| D5 | **Roblox Premium 가입 권유 창**(아이 대상) 띄울지 | **기본 끔**(`UPSELL_PROMPT_ENABLED = false`). Premium 전용 꼬리 빛·출석 자동 받기는 켬 |
+| D6 | **편의 패스**(다 채운 의뢰·상자 자동 받기) 유지·가격 | 켬(id 0 → "준비 중") |
+| D7 | **게시(publish) 시점**: 지금은 게시·공개 전환을 하지 않았습니다. 8-1 체크리스트 + `TEST_GUIDE_KO.md` 아이 테스트 → 비공개 → 소규모 공개 순서 제안 | 미게시 |
+| D8 | **서리 항로 가격 2,500**: 느린 아이는 토끼호 뒤 약 5분 모아야 함(3-6절). ① 그대로 ② 1,800 | 그대로(기존 테스트 고정값) |
+| D9 | **곰돌이호 9,000 → 4,000** 조정(30분 벽 제거) 받아들일지 | 4,000 으로 바꿈 |
+| D10 | **청소 배지 보상 크기**(30분에 약 2,650 크레딧, 첫 배 단계는 배지만) | Config/Progression 값 |
+
+**이전부터 남은 질문**
+
+(질문 1·2·3·4 는 위 D1·D2·D3·D4 로 옮겼습니다.)
+
+5. **밸런스 목표:** 지금은 "보통 아이가 10분 상자 직후 토끼호, 13~14분에 서리 행성, 30분 안 할 일 공백 90초 이하"(3-6절). 다른 목표가 있으면 `Config/Progression.TARGETS` 로 맞춥니다.
 6. **튜토리얼 묶음 보상(20/40/60 + 탐험가 꼬리 빛)** 크기와, 건너뛴 아이에게도 꼬리 빛을 줄지.
 7. **친구와 같은 서버 +10% 판매:** "친구 초대 보너스는 외형만" 지시에 맞춰 초대 보상은 꼬리 빛만 주고, 기존 "같이 놀기 +10%"는 초대 보상이 아니라고 보고 남겨 두었습니다. ① 유지 ② 빼기 ③ 꾸미기로 바꾸기.
-8. **언어:** 한국어 아닌 로캘은 모두 영어로 보입니다. 다른 언어(일본어 등)를 추가할까요? 언어 선택을 저장할까요(지금은 접속마다 로캘로 다시 고름)?
+8. **언어:** 한국어 아닌 로캘은 모두 영어로 보입니다. 다른 언어(일본어 등)를 추가할까요? (★언어 선택 저장은 품질 단계에서 넣음)
 9. **도감 → 기지 꾸미기, 친구 로봇 드론**(컨셉 차별점) 다음 업데이트 우선순위.
 10. **최대 인원:** 거대 잔해가 재미있으려면 서버당 8~12명 권장.
 11. **연령·채팅:** 기본 채팅 유지 또는 이모트만.
-12. **C 브랜치 반영:** 이번에 고친 공통 엔진(저장 경합·잠금 인계·퇴장 순서 등)을 `feat/roblox-star-route` 에 합칠까요? (C 의 CI 는 바뀐 엔진으로 통과 확인)
-13. **PR:** 지금은 PR 을 열지 않았습니다. 열까요?
+12. **C 브랜치 반영:** 공통 엔진·공유 파일 변경(13절)을 `feat/roblox-star-route` 에 합칠까요? (이전 폴리싱 엔진은 C CI 통과 확인, 이번 품질 단계 변경은 C 폴더가 없어 미확인)
+13. **PR:** 지금은 PR 을 열지 않았습니다(이번에도 PR·머지·main push 없음). 열까요?
 
 ---
 
@@ -413,6 +560,34 @@ Phase 1~6 을 마친 뒤, 제 결론을 주지 않고 코드만 넘긴 **독립 
 9. **터치 크기 기준:** 화면에서 44pt 이상(모바일 일반 권장), 기준 버튼 56px, 작은 화면 최소 배율 0.8.
 10. **시뮬레이션 모형:** 혼자 서버, 직선 비행, 조종 효율 70%/45% 는 추정입니다. 실제 아이 플레이로 보정이 필요합니다.
 11. **브랜치:** 세션 기본 브랜치가 아니라 지시한 `feat/roblox-space-collector` 에만 커밋·push 했습니다.
+
+**★품질 단계(2026-10-31)에서 정한 가정**
+
+12. **기본 내장 소리:** "Roblox 기본 제공 사운드"를 클라이언트에 들어 있는 `rbxasset://sounds/electronicpingshort.wav`·`snap.wav`·`swoosh.wav`·`hit.wav`·`clickfast.wav` 로 해석했고, 피치(PlaybackSpeed)만 바꿔 화음을 만들었습니다(외부 음원 없음). 파일 이름이 Studio 버전에 따라 다르면 소리만 안 나고 게임은 멈추지 않습니다. 출시용 소리는 `Config/Audio` 의 rbxassetid 자리에 넣습니다.
+13. **"할 일 공백" 정의:** 구매·의뢰 받기·튜토리얼 묶음 보상·출석·10분 상자·거대 잔해 보상·첫 발견·청소 배지·항로 열기·워프 사이 시간으로 정했습니다(그냥 판매·이동은 빼서 엄격하게). 목표 90초는 중앙값(시드 8개 테스트, 25개 표)으로 봅니다.
+14. **느린 아이 기준:** "다음 구매까지 기다림"은 보통 4:30, 느림 5:30 으로 따로 잡았습니다(D8 참고). 벽 배수는 둘 다 3배.
+15. **기존 테스트 한 줄 수정:** `Retention.spec` 의 "v1 이전 결과 버전이 2" 를 "최신 버전(`ProfileTemplate.VERSION`)" 으로 바꿨습니다. 뜻(v1 → 최신 이전)은 같고, v3 를 만들면 바꿀 수밖에 없는 줄입니다. 다른 기존 테스트는 손대지 않았습니다.
+16. **새 패스 목록 분리:** `Purchases.spec` 이 "패스 3개·상품 3개"를 고정해서, 편의 패스는 `Monetization.extraPasses` 에 따로 두고 `allPasses` 로 합쳐 씁니다.
+17. **Premium 혜택:** Premium Payouts(회원이 머무는 시간 기준)에 맞춰 회원 전용 외형(꼬리 빛)·편의(출석 자동 받기)만 줬습니다. 능력치·판매가 차이는 없습니다(Shop.spec).
+18. **복귀 안내 창:** 튜토리얼을 마친 아이가 하루 이상(UTC 날짜 기준) 지나 접속할 때 하루 한 번. 출석 창 자동 열기 대신 뜹니다(안에 출석 받기 버튼).
+19. **터치·글자 기준:** 터치 48px(요청), 글자 최소 14px(TextScaled 하한). `UI/Make` 의 글자 하한은 C 화면에도 적용됩니다(13절).
+20. **맵 재질:** "Neon·SmoothPlastic 만" 을 월드뿐 아니라 배·거대 잔해·수집물에도 적용했습니다(스모크가 검사). 공 모양(Ball)은 원시 도형으로 보고 그대로 씁니다.
+21. **C 브랜치 확인:** 이 브랜치에는 `roblox/star-route` 폴더가 없어 `WITH_STAR_ROUTE=1` 검사를 못 했습니다. 엔진은 선택 옵션만 추가했고, 공유 서비스(MonetizationService)는 C 설정에 새 필드가 없어도 예전처럼 동작하게 만들었습니다(13절).
+
+---
+
+## 13. ★공통 엔진·공유 파일 영향 (C "별광맥 항로")
+
+| 파일 | 바뀐 점 | 공개 API | C 영향 |
+|---|---|---|---|
+| `src/server/Engine/SessionStore.luau` | 선택 옵션 `jitter: (() -> number)?` 추가. 재시도 대기에 `retryDelay × 난수` 를 더함 | 그대로(옵션 추가만) | **없음**: C 가 jitter 를 안 넘기면 대기 시간이 예전과 똑같음(SaveSafety.spec "without jitter") |
+| `src/server/Services/DataService.luau` | SessionStore 에 jitter 를 넘김 | 그대로 | C 도 이 파일을 쓰면 재시도가 조금씩 흩어짐(좋은 쪽) |
+| `src/server/Services/MonetizationService.luau` | `allPasses`·`allPassByKey`·`enabled`·`premium`·`isPremium`·`promptPremium`, 결정 대기 상품은 구매 창 안 띄움 | 기존 함수 그대로 + 새 함수 | **없음**: C 설정에 새 필드가 없으면 `passes`·`passByKey`·"켜짐"·"Premium 없음"으로 동작 |
+| `src/client/UI/Make.luau` | 글자 하한 `MinTextSize = 14`, `Make.TEXT_MIN` | 그대로 | C 의 작은 글자가 14px 아래로 줄지 않음(아주 좁은 칸은 잘릴 수 있음 → C 화면 확인 필요) |
+| `src/client/Controllers/Toast.luau` | 알림 위치를 위에서 120px → 화면 높이 42% (Scale) | 그대로 | C 알림도 같은 자리로 내려감 |
+| `src/shared/Engine/**`, `src/server/Engine/**`(SessionStore 외), `Bus`, `Net`, `Store`, `NetService`, `FriendService`, `LeaderboardService` | 바뀌지 않음 | — | — |
+
+C 에 반영하려면 `WITH_STAR_ROUTE=1 ./scripts/ci.sh` 를 C 폴더가 있는 작업 트리에서 돌려 확인하세요(결정 목록 질문 12).
 
 ---
 
