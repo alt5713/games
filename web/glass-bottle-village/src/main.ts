@@ -20,6 +20,15 @@ const app = new App(root, state, clock);
 app.onChange = () => { if (storage) saveState(storage, app.state); };
 app.start();
 
+// 씨앗 나눔 링크(?seed=코드): 받은 뒤 주소에서 지운다
+const params = new URLSearchParams(location.search);
+const seedCode = params.get('seed');
+if (seedCode) {
+  app.claimSeed(seedCode);
+  params.delete('seed');
+  history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+}
+
 const flush = () => app.onChange();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); else app.tick(); });
 window.addEventListener('pagehide', flush);

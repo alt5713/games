@@ -48,7 +48,7 @@ export function defs(season: SeasonId, shape = 'classic'): string {
 
 export function bottlePath(shape: string): string {
   if (shape === 'gourd') {
-    return 'M108,52 L108,92 C108,112 60,112 60,150 C60,190 105,205 105,232 C105,252 20,262 20,330 L20,560 Q20,598 60,598 L240,598 Q280,598 280,560 L280,330 C280,262 195,252 195,232 C195,205 240,190 240,150 C240,112 192,112 192,92 L192,52 Z';
+    return 'M104,52 L104,96 C104,128 24,128 24,175 C24,240 44,280 40,305 C36,330 20,350 20,400 L20,560 Q20,598 60,598 L240,598 Q280,598 280,560 L280,400 C280,350 264,330 260,305 C256,280 276,240 276,175 C276,128 196,128 196,96 L196,52 Z';
   }
   if (shape === 'lamp') {
     return 'M104,52 L104,96 C104,130 24,140 24,200 L24,560 Q24,598 64,598 L236,598 Q276,598 276,560 L276,200 C276,140 196,130 196,96 L196,52 Z';
@@ -321,6 +321,15 @@ export function bottleSVG(state: SaveState, o: BottleOpts): string {
     const b = LAYER_BOX[layer];
     parts.push(`<g class="lockfog" data-locked="${layer}"><rect x="0" y="${b.y0}" width="300" height="${b.y1 - b.y0}" fill="#ffffff" opacity=".5" filter="url(#soft)"/><text x="150" y="${(b.y0 + b.y1) / 2 + 6}" text-anchor="middle" font-size="20" opacity=".7">🔒</text></g>`);
   }
+  // 작은 조명 팩: 층마다 반딧불 전구줄
+  if (state.shop.owned.includes('light_pack')) {
+    for (const layer of LAYER_IDS) {
+      if (!state.layers[layer].open) continue;
+      const b = LAYER_BOX[layer];
+      parts.push(`<path d="M30,${b.y0 + 12} Q150,${b.y0 + 30} 270,${b.y0 + 12}" stroke="#c39a6b" stroke-width=".8" fill="none" opacity=".7"/>` +
+        [60, 105, 150, 195, 240].map((x) => `<circle cx="${x}" cy="${b.y0 + 12 + 18 * (1 - ((x - 150) / 120) ** 2)}" r="5" fill="url(#warm)" class="glowy"/>`).join(''));
+    }
+  }
   // 날씨(병 속 날씨표)
   parts.push(weatherArt(o.weather, o.night));
   parts.push(`</g>`);
@@ -381,5 +390,5 @@ export function windowBackdrop(o: BottleOpts, state: SaveState): string {
 
 /** 단독 SVG 문서(사진·아이콘용) */
 export function standaloneSVG(state: SaveState, o: BottleOpts, w: number, h: number): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="-40 -80 380 760">${bottleSVG(state, { ...o, forPhoto: true })}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="-40 -80 380 760" preserveAspectRatio="xMidYMid slice">${bottleSVG(state, { ...o, forPhoto: true })}</svg>`;
 }
