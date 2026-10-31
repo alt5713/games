@@ -53,5 +53,13 @@ return function()
 			expect(label.Text).to.equal("Cheer Rail\n25 Fans")
 			expect(WorldText.relocalize(fakeLabel(), "en")).to.equal(false)
 		end)
+
+		it("appends the local pad state line (Phase 2 quality)", function()
+			local label = fakeLabel()
+			WorldText.apply(label, "ko", "b.conveyor_basic", 25)
+			label:SetAttribute(WorldText.STATE, "팬 5 더 필요")
+			WorldText.relocalize(label, "ko")
+			expect(label.Text).to.equal("응원 레일\n25 팬\n팬 5 더 필요")
+		end)
 	end)
 end

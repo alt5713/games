@@ -15,6 +15,8 @@ local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
 local changedEvent = Instance.new("BindableEvent")
 
 StateController.snapshot = {} :: { [string]: any }
+-- 직전 스냅샷(연출 판정용, UI/Feedback). changed 는 (새 스냅샷, 직전 스냅샷) 을 넘긴다.
+StateController.previous = {} :: { [string]: any }
 StateController.changed = changedEvent.Event
 StateController.language = Strings.normalizeLanguage(LocalizationService.RobloxLocaleId)
 
@@ -34,8 +36,9 @@ end
 function StateController.start()
 	StateController.remote(Remotes.ToClient.StateSync).OnClientEvent:Connect(function(snapshot)
 		if type(snapshot) == "table" then
+			StateController.previous = StateController.snapshot
 			StateController.snapshot = snapshot
-			changedEvent:Fire(snapshot)
+			changedEvent:Fire(snapshot, StateController.previous)
 		end
 	end)
 	StateController.send(Remotes.ToServer.RequestSync)

@@ -6,6 +6,7 @@
 	  WorldTextKey   : Strings 키 (필수)
 	  WorldTextCost  : 비용(숫자) → "이름\n비용 팬"
 	  WorldTextLevel : 레벨(숫자) → "이름 Lv.N"
+	  WorldTextState : 상태 문구(문자열, 클라이언트 로컬) → 마지막 줄에 붙음 (예: 건설 패드 "팬 300 더 필요")
 ]]
 
 local Format = require(script.Parent.Parent.Economy.Format)
@@ -16,14 +17,24 @@ local WorldText = {}
 WorldText.KEY = "WorldTextKey"
 WorldText.COST = "WorldTextCost"
 WorldText.LEVEL = "WorldTextLevel"
+WorldText.STATE = "WorldTextState"
 
-function WorldText.compose(language: string, key: string, cost: number?, level: number?): string
+function WorldText.compose(
+	language: string,
+	key: string,
+	cost: number?,
+	level: number?,
+	state: string?
+): string
 	local text = Strings.get(key, language)
 	if cost then
 		text ..= ("\n%s %s"):format(Format.short(cost), Strings.get("ui.fans", language))
 	end
 	if level then
 		text ..= " " .. Strings.format("ui.level", language, { level = level })
+	end
+	if state and state ~= "" then
+		text ..= "\n" .. state
 	end
 	return text
 end
@@ -44,11 +55,13 @@ function WorldText.relocalize(label: any, language: string): boolean
 	end
 	local cost = label:GetAttribute(WorldText.COST)
 	local level = label:GetAttribute(WorldText.LEVEL)
+	local state = label:GetAttribute(WorldText.STATE)
 	label.Text = WorldText.compose(
 		language,
 		key,
 		if type(cost) == "number" then cost else nil,
-		if type(level) == "number" then level else nil
+		if type(level) == "number" then level else nil,
+		if type(state) == "string" then state else nil
 	)
 	return true
 end

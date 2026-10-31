@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Effects = require(ReplicatedStorage.Shared.Config.Effects)
 local HudModel = require(ReplicatedStorage.Shared.UI.HudModel)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 
@@ -46,6 +47,34 @@ local function toggle(name: string)
 end
 
 local toastContainer: Frame
+local popupAnchor: Frame? = nil
+
+-- "+N 팬" 같은 짧은 숫자 팝업: 팬 숫자 옆에서 위로 떠오르며 사라진다(품질 Phase 2).
+function HudController.popup(text: string, color: Color3?)
+	local anchor = popupAnchor
+	if anchor == nil then
+		return
+	end
+	local label = Components.label({
+		Text = text,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		TextColor3 = color or Theme.Warn,
+		MaxTextSize = 30,
+		ZIndex = 25,
+		Parent = anchor,
+	})
+	Components.create("UIStroke", { Thickness = 2, Color = Theme.Background, Parent = label })
+	local info = TweenInfo.new(Effects.POPUP.time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(label, info, {
+		Position = UDim2.new(0.5, 0, 0.5, -Effects.POPUP.hudRise),
+		TextTransparency = 1,
+	}):Play()
+	task.delay(Effects.POPUP.time, function()
+		label:Destroy()
+	end)
+end
 
 function HudController.toast(text: string, color: Color3?)
 	local toast = Components.label({
@@ -76,7 +105,7 @@ function HudController.build(screen: ScreenGui)
 		Name = "Top",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(420, 140),
+		Size = UDim2.fromOffset(420, 170),
 		BackgroundColor3 = Theme.Background,
 		BackgroundTransparency = 0.15,
 		Parent = screen,
@@ -131,6 +160,34 @@ function HudController.build(screen: ScreenGui)
 		MaxTextSize = 18,
 		TextColor3 = Theme.Warn,
 		Parent = top,
+	})
+	popupAnchor = Components.create("Frame", {
+		Name = "PopupAnchor",
+		Size = UDim2.new(1, 0, 0, 40),
+		BackgroundTransparency = 1,
+		Parent = top,
+	})
+
+	-- 다음 목표 칩: 다음에 지을 건물 + 진행 막대 + 상태 글자(살 수 있어요 / 팬 N 더 필요 / 무대 짓는 중)
+	local nextChip = Components.create("Frame", {
+		Name = "NextBuild",
+		Position = UDim2.fromOffset(0, 128),
+		Size = UDim2.new(1, 0, 0, 26),
+		BackgroundColor3 = Theme.PanelLight,
+		Parent = top,
+	}, { Components.corner(UDim.new(0, 8)) })
+	local nextFill = Components.create("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Theme.Good,
+		BackgroundTransparency = 0.35,
+		Parent = nextChip,
+	}, { Components.corner(UDim.new(0, 8)) })
+	local nextText = Components.label({
+		Size = UDim2.fromScale(1, 1),
+		Font = Theme.FontBody,
+		MaxTextSize = 18,
+		ZIndex = 2,
+		Parent = nextChip,
 	})
 
 	-- ── 하단 버튼 바 ──
@@ -249,11 +306,27 @@ function HudController.build(screen: ScreenGui)
 		Components.setEnabled(rebirthConfirm, model.rebirthReady)
 		rebirthButton.BackgroundColor3 = if model.rebirthReady then Theme.Warn else Theme.PanelLight
 
-		local cooldown = snapshot.showCooldown or 0
-		showButton.Text = if cooldown > 0 then ("%s %ds"):format(t("ui.show"), cooldown) else t("ui.show")
-		Components.setEnabled(showButton, cooldown <= 0 and #(snapshot.lineup or {}) > 0, Theme.Good)
-		local daily = snapshot.daily
-		dailyButton.BackgroundColor3 = if daily and daily.canClaim then Theme.Warn else Theme.Accent
+		-- 버튼 상태는 색 + 글자로 (UI/HudModel.actionState)
+		local language = StateController.language
+		local show = HudModel.actionState(snapshot, "show", language)
+		showButton.Text = if show.enabled then t("ui.show") else ("%s\n%s"):format(t("ui.show"), show.text)
+		Components.setEnabled(showButton, show.enabled, show.color)
+		if not show.enabled then
+			showButton.BackgroundColor3 = show.color
+		end
+		local collectState = HudModel.actionState(snapshot, "collect", language)
+		collect.BackgroundColor3 = collectState.color
+		local daily = HudModel.actionState(snapshot, "daily", language)
+		dailyButton.Text = if daily.enabled then ("%s!"):format(t("ui.daily")) else t("ui.daily")
+		dailyButton.BackgroundColor3 = if daily.enabled then Theme.Warn else Theme.Accent
+
+		local goal = HudModel.nextBuild(snapshot, language)
+		nextChip.Visible = goal ~= nil
+		if goal then
+			nextText.Text = goal.text
+			nextFill.Size = UDim2.fromScale(goal.progress, 1)
+			nextFill.BackgroundColor3 = Effects.color(goal.state)
+		end
 	end
 	StateController.changed:Connect(render)
 	render(StateController.snapshot)

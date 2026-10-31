@@ -41,7 +41,7 @@ function EngagementController.build(screen: ScreenGui)
 	local banner = Components.create("Frame", {
 		Name = "Tutorial",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 156),
+		Position = UDim2.new(0.5, 0, 0, 186),
 		Size = UDim2.fromOffset(420, 64),
 		BackgroundColor3 = Theme.Accent,
 		BackgroundTransparency = 0.1,

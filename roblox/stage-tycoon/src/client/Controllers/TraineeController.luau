@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Trainees.Catalog)
 local Format = require(ReplicatedStorage.Shared.Economy.Format)
+local HudModel = require(ReplicatedStorage.Shared.UI.HudModel)
 local OddsView = require(ReplicatedStorage.Shared.Trainees.OddsView)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Show = require(ReplicatedStorage.Shared.Performance.Show)
@@ -41,8 +42,10 @@ function TraineeController.build(screen: ScreenGui)
 			return order
 		end
 
+		local drawState = HudModel.actionState(snapshot, "draw", StateController.language)
+		local drawLabel = t("ui.draw", { cost = Format.short(snapshot.drawCost or 0) })
 		local drawButton = Components.button(
-			t("ui.draw", { cost = Format.short(snapshot.drawCost or 0) }),
+			if drawState.enabled then drawLabel else ("%s · %s"):format(drawLabel, drawState.text),
 			function()
 				StateController.send(Remotes.ToServer.DrawTrainee)
 			end,
@@ -52,7 +55,7 @@ function TraineeController.build(screen: ScreenGui)
 				ZIndex = 11,
 			}
 		)
-		Components.setEnabled(drawButton, (snapshot.fans or 0) >= (snapshot.drawCost or math.huge))
+		Components.setEnabled(drawButton, drawState.enabled)
 		drawButton.Parent = panel.content
 
 		Components.label({
