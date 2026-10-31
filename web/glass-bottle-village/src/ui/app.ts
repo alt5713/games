@@ -76,6 +76,7 @@ export class App {
   /** 게임 시작: 오프라인 경과 계산 → 김 서린 병 닦기 → 밤사이 생긴 일 */
   start(): OpenSummary {
     const sum = openBottle(this.state, this.clock());
+    maybeArriveGuest(this.state, this.clock(), this.weather());
     this.onChange();
     this.renderAll();
     if (sum.misty) {
@@ -153,6 +154,8 @@ export class App {
     const g = this.state.guest;
     if (!g) return;
     advanceTutorial(this.state, TUT.GREET);
+    // 인사 전에 이미 거뒀다면 거두기 단계는 건너뛴다
+    if (this.state.tutorial === TUT.HARVEST && (this.state.produce[NEIGHBOR_BY_ID[g.id].wantPlant] ?? 0) > 0) advanceTutorial(this.state, TUT.HARVEST);
     const n = NEIGHBOR_BY_ID[g.id];
     const ns = this.state.neighbors[g.id];
     const want = PLANT_BY_ID[n.wantPlant];

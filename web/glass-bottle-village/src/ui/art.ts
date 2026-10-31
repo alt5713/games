@@ -310,9 +310,10 @@ export function bottleSVG(state: SaveState, o: BottleOpts): string {
       .filter((id) => homeLayer(id) === layer);
     residents.forEach((id, i) => {
       const b = LAYER_BOX[layer];
-      const x = 52 + ((i * 97 + id.length * 31) % 200);
-      const y = b.y0 + 30 + (i % 2) * 6;
-      parts.push(`<g data-neighbor="${id}" ${o.forPhoto ? '' : 'tabindex="0" role="button"'}>${neighborArt(id, x, y, 0.85, 'resident')}</g>`);
+      // 층 윗면(칸 격자 위)에 서 있게 해서 칸 탭을 가리지 않는다
+      const x = 56 + i * 70 + (id.length * 7) % 20;
+      const y = b.y0 + 21;
+      parts.push(`<g data-neighbor="${id}" ${o.forPhoto ? '' : `tabindex="0" role="button" aria-label="${NEIGHBOR_BY_ID[id].name[state.lang]}"`}>${neighborArt(id, x, y, 0.72, 'resident')}</g>`);
     });
   }
   // 잠긴 층 안개
