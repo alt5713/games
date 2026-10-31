@@ -23,6 +23,7 @@ local PlayerDataService = {}
 
 local STORE_NAME = "PlayerData_v1"
 local AUTOSAVE_SECONDS = 60
+local AUTOSAVE_STAGGER_SECONDS = 0.5
 
 local store: SessionStore.SessionStore? = nil
 local sessions: { [Player]: SessionStore.Session } = {}
@@ -165,8 +166,11 @@ function PlayerDataService.start()
 	task.spawn(function()
 		while true do
 			task.wait(AUTOSAVE_SECONDS)
+			-- 품질 Phase 7: 한꺼번에 저장하지 않고 플레이어마다 조금씩 띄워 DataStore 요청 예산 급증을 막는다.
+			local index = 0
 			for player in sessions do
-				task.spawn(saveSession, player, false)
+				task.delay(index * AUTOSAVE_STAGGER_SECONDS, saveSession, player, false)
+				index += 1
 			end
 		end
 	end)

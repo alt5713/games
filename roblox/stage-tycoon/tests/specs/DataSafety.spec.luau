@@ -301,4 +301,158 @@ return function()
 			expect(profile.owned.conveyor_basic).to.equal(true)
 		end)
 	end)
+
+	describe("Schema v3 and corrupted data (Phase 7 quality)", function()
+		local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
+
+		it("is at schema v3 with quest and settings fields", function()
+			expect(ProfileTemplate.VERSION).to.equal(3)
+			local fresh = ProfileTemplate.new()
+			expect(fresh.settings.sfx).to.equal(true)
+			expect(fresh.settings.reducedMotion).to.equal(false)
+			expect(fresh.quests.day).to.equal(-1)
+		end)
+
+		it("migrates v2 data to v3 and fills prerequisites for the new tier 3 items", function()
+			local v2 = {
+				version = 2,
+				fans = 123,
+				lifetimeFans = 9999,
+				owned = { stage_practice = true, dropper_mic = true, upgrade_hologram = true },
+				tutorial = { step = 3, done = true },
+			}
+			local migrated = Migrations.run(v2)
+			expect(migrated.version).to.equal(3)
+			expect(migrated.fans).to.equal(123)
+			expect(migrated.quests.day).to.equal(-1)
+			expect(migrated.settings.sfx).to.equal(true)
+			-- upgrade_hologram 아래 체인(새로 끼운 포토존·레이저 등 포함)이 모두 소유로 채워진다
+			local building = Buildings.get("upgrade_hologram")
+			while building and building.requires do
+				expect(migrated.owned[building.requires] or building.requires).to.equal(true)
+				building = Buildings.get(building.requires)
+			end
+			expect(migrated.owned.dropper_photo).to.equal(true)
+			expect(migrated.owned.dropper_stream).to.equal(nil)
+		end)
+
+		it("migrates v1 straight to v3", function()
+			local migrated =
+				Migrations.run({ version = 1, lifetimeFans = 10, owned = { conveyor_basic = true } })
+			expect(migrated.version).to.equal(3)
+			expect(migrated.tutorial.done).to.equal(true)
+			expect(migrated.settings.reducedMotion).to.equal(false)
+			expect(migrated.owned.stage_practice).to.equal(true)
+		end)
+
+		it("cleans corrupted fields without adding progress", function()
+			local broken = {
+				version = 3,
+				fans = 50,
+				owned = { stage_practice = true, dropper_mic = "yes", fake_building = true, [5] = true },
+				construction = { id = "nope", finishAt = 10 },
+				dropperTimers = { dropper_mic = 0 / 0, fake = 3 },
+				trainees = {
+					t_dotori = { level = 999, copies = -3 },
+					ghost = { level = 1, copies = 0 },
+					t_bori = "x",
+				},
+				lineup = { "t_dotori", "t_dotori", "ghost", 7 },
+				receipts = { "a", 5, "b" },
+				daily = { lastClaimDay = 0 / 0, streak = -2 },
+				stats = { shows = math.huge, draws = "x" },
+				tutorial = { step = 99, done = "maybe" },
+				cosmetics = {
+					owned = { vip_gold = true, friend_lightstick = true, bogus = true },
+					equipped = "bogus",
+				},
+				quests = { day = 5, list = { { id = 3, progress = "a" } } },
+				settings = { sfx = "loud", reducedMotion = 1 },
+				boostTokens = 2.7,
+				referredBy = -9,
+			}
+			local data = Migrations.run(broken)
+			expect(data.fans).to.equal(50)
+			expect(data.owned.dropper_mic).to.equal(true) -- 시작 건물은 항상 보장
+			expect(data.owned.fake_building).to.equal(nil)
+			expect(data.owned[5]).to.equal(nil)
+			expect(data.construction).to.equal(nil)
+			expect(data.dropperTimers.dropper_mic).to.equal(0)
+			expect(data.dropperTimers.fake).to.equal(nil)
+			expect(data.trainees.t_dotori.level).to.equal(5)
+			expect(data.trainees.t_dotori.copies).to.equal(0)
+			expect(data.trainees.ghost).to.equal(nil)
+			expect(data.trainees.t_bori).to.equal(nil)
+			expect(#data.lineup).to.equal(1)
+			expect(data.lineup[1]).to.equal("t_dotori")
+			expect(#data.receipts).to.equal(2)
+			expect(data.daily.lastClaimDay).to.equal(-1)
+			expect(data.daily.streak).to.equal(0)
+			expect(data.stats.shows).to.equal(0)
+			expect(data.stats.draws).to.equal(0)
+			expect(data.tutorial.step).to.equal(3)
+			expect(data.tutorial.done).to.equal(true)
+			expect(data.cosmetics.owned.vip_gold).to.equal(nil) -- 패스형은 저장하지 않음
+			expect(data.cosmetics.owned.friend_lightstick).to.equal(true)
+			expect(data.cosmetics.equipped).to.equal("default")
+			expect(#data.quests.list).to.equal(0)
+			expect(data.settings.sfx).to.equal(true)
+			expect(data.settings.reducedMotion).to.equal(false)
+			expect(data.boostTokens).to.equal(2)
+			expect(data.referredBy).to.equal(0)
+		end)
+
+		it("resets fields with the wrong type to defaults", function()
+			local data =
+				Migrations.run({ version = 3, daily = "oops", stats = 5, settings = false, quests = "x" })
+			expect(data.daily.streak).to.equal(0)
+			expect(data.stats.shows).to.equal(0)
+			expect(data.settings.sfx).to.equal(true)
+			expect(data.quests.day).to.equal(-1)
+		end)
+
+		it("keeps a valid construction and drops one that is already owned", function()
+			local ok =
+				Migrations.run({ version = 3, construction = { id = "stage_small_theater", finishAt = 500 } })
+			expect(ok.construction.id).to.equal("stage_small_theater")
+			local dup = Migrations.run({
+				version = 3,
+				owned = { stage_small_theater = true },
+				construction = { id = "stage_small_theater", finishAt = 500 },
+			})
+			expect(dup.construction).to.equal(nil)
+		end)
+
+		it("is stable when run repeatedly (sanitize is idempotent)", function()
+			local once = Migrations.run({ version = 2, fans = 7, owned = { dropper_photo = true } })
+			local snapshot = SessionStore.deepCopy(once)
+			local twice = Migrations.run(once)
+			expect(twice.fans).to.equal(snapshot.fans)
+			local countA, countB = 0, 0
+			for _ in snapshot.owned do
+				countA += 1
+			end
+			for _ in twice.owned do
+				countB += 1
+			end
+			expect(countB).to.equal(countA)
+		end)
+
+		it("loads a corrupted record through SessionStore and saves the cleaned data", function()
+			local ds = MockDataStore.new()
+			ds.data.p9 = {
+				data = { version = 2, fans = "lots", owned = 7, trainees = { x = 1 } },
+				meta = { saveCount = 1 },
+			}
+			local store = makeStore(ds, "A", { t = 1000 })
+			local session = SessionStore.load(store, "p9", ProfileTemplate.new, Migrations.run)
+			expect(session).to.be.ok()
+			expect(session.data.version).to.equal(3)
+			expect(session.data.fans).to.equal(0)
+			expect(session.data.owned.dropper_mic).to.equal(true)
+			expect(SessionStore.save(store, session, true)).to.equal(true)
+			expect(ds.data.p9.data.version).to.equal(3)
+			expect(ds.data.p9.meta.lock).to.equal(nil)
+		end)
+	end)
 end
