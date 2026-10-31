@@ -29,7 +29,7 @@ const { openBottle, touch, TUT } = dailyM;
 const { weatherFor } = weatherM;
 const { seasonOf } = seasonM;
 const { ITEMS, ITEM_BY_ID } = itemsM;
-const { PLANTS, PLANT_BY_ID } = plantsM;
+const { PLANTS } = plantsM;
 const { NEIGHBOR_BY_ID } = nbM;
 const { LAYERS, LAYER_IDS } = layersM;
 
