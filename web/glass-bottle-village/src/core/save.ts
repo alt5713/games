@@ -82,6 +82,9 @@ export function normalize(raw: any, now: number): SaveState {
   s.waterCharges = Math.max(0, Math.min(99, Math.floor(s.waterCharges)));
   s.tutorial = Math.max(0, Math.min(6, Math.floor(s.tutorial)));
   s.lang = s.lang === 'en' ? 'en' : 'ko';
+  s.bigText = !!s.bigText;
+  s.calm = !!s.calm;
+  s.sound = s.sound !== false;
   return s as SaveState;
 }
 

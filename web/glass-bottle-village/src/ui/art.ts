@@ -3,9 +3,9 @@ import type { ItemDef, LayerId, PlantDef, SaveState, SeasonId, WeatherId } from 
 import { PLANT_BY_ID } from '../data/plants';
 import { ITEM_BY_ID } from '../data/items';
 import { NEIGHBOR_BY_ID } from '../data/neighbors';
-import { GRID_COLS, GRID_ROWS, LAYER_IDS } from '../data/layers';
+import { GRID_COLS, GRID_ROWS, LAYER_IDS, LAYER_BY_ID } from '../data/layers';
 import { SEASON_TINT } from '../core/season';
-import { growthStage, effectiveNow } from '../core/time';
+import { growthStage, effectiveNow, formatDuration, remainingMs } from '../core/time';
 
 export const VB_W = 300;
 export const VB_H = 640;
@@ -345,7 +345,7 @@ export function bottleSVG(state: SaveState, o: BottleOpts): string {
   parts.push(`<g filter="url(#wc)"><path d="M112,16 Q112,8 120,8 L180,8 Q188,8 188,16 L186,54 L114,54 Z" fill="url(#cork)"/>` +
     [[128, 22], [150, 32], [170, 20], [136, 44], [176, 42]].map(([cx, cy]) => `<circle cx="${cx}" cy="${cy}" r="1.8" fill="#a07650" opacity=".6"/>`).join('') + `</g>`);
   if (state.shop.owned.includes('cork_set')) parts.push(`<path d="M114,50 Q150,60 186,50" stroke="#f3a6bf" stroke-width="4" fill="none"/><path d="M150,54 l-10,10 M150,54 l10,10" stroke="#f3a6bf" stroke-width="3"/>`);
-  if (o.guestId) parts.push(`<g data-guest="${o.guestId}" class="guest" ${o.forPhoto ? '' : 'tabindex="0" role="button"'}>${neighborArt(o.guestId, 210, 52, 1, 'guest-art')}</g>`);
+  if (o.guestId) parts.push(`<g data-guest="${o.guestId}" class="guest" ${o.forPhoto ? '' : `tabindex="0" role="button" aria-label="${NEIGHBOR_BY_ID[o.guestId]?.name[state.lang] ?? ''}"`}>${neighborArt(o.guestId, 210, 52, 1, 'guest-art')}</g>`);
   return parts.join('');
 }
 
@@ -356,11 +356,15 @@ export function homeLayer(id: string): LayerId {
 function cellLabel(state: SaveState, layer: LayerId, idx: number, now: number): string {
   const c = state.layers[layer].cells[idx];
   const lang = state.lang;
-  const base = `${layer}:${idx + 1}`;
+  const row = Math.floor(idx / GRID_COLS) + 1, col = (idx % GRID_COLS) + 1;
+  const ln = LAYER_BY_ID[layer].name[lang];
+  const base = lang === 'ko' ? `${ln} ${row}줄 ${col}번째 칸,` : `${ln}, row ${row} spot ${col},`;
   if (c.plant) {
     const d = PLANT_BY_ID[c.plant.id];
     const st = growthStage(c.plant, now);
-    return `${base} ${d?.name[lang] ?? ''} ${st === 3 ? (lang === 'ko' ? '다 자람' : 'ready') : ''}`;
+    const state2 = st === 3 ? (lang === 'ko' ? '다 자랐어요. 눌러서 거둬요' : 'ready, press to pick')
+      : (lang === 'ko' ? `자라는 중, ${formatDuration(remainingMs(c.plant, now), lang)} 남음` : `growing, ${formatDuration(remainingMs(c.plant, now), lang)} left`) + (c.plant.watered ? (lang === 'ko' ? ', 물 줬음' : ', watered') : '');
+    return `${base} ${d?.name[lang] ?? ''}, ${state2}`;
   }
   if (c.item) return `${base} ${ITEM_BY_ID[c.item.id]?.name[lang] ?? ''}`;
   return `${base} ${lang === 'ko' ? '빈 칸' : 'empty'}`;

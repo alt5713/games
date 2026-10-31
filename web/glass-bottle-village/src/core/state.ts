@@ -51,6 +51,8 @@ export function createInitialState(now: number, seed = 20261031): SaveState {
     claimedSeedCodes: [],
     shop: { owned: [], bottle: 'classic', windowBg: 'sunny', lastSeedBagDay: '' },
     homeHintShown: false,
+    bigText: false,
+    calm: false,
   };
 }
 

@@ -99,6 +99,7 @@ export class App {
     if (sum.misty) {
       showFog(this.els.stage, t('wipeHint'), t('wipeBtn'), () => this.afterWipe(sum), () => this.sfx('rub'));
       this.scheduleCoach();
+      (this.els.stage.querySelector('.fog-label button') as HTMLElement | null)?.focus({ preventScroll: true });
     } else {
       this.afterWipe(sum, true);
     }
@@ -281,7 +282,7 @@ export class App {
       <header class="status" role="banner"></header>
       <main class="stage" aria-label="${esc(t('title'))}">
         <div class="window"><div class="sill"></div></div>
-        <div class="bottle-wrap"><svg class="bottle-svg" viewBox="0 0 ${VB_W} ${VB_H}" role="img"></svg></div>
+        <div class="bottle-wrap"><svg class="bottle-svg" viewBox="0 0 ${VB_W} ${VB_H}" role="group"></svg></div>
         <div class="bubble-slot"></div>
         <div class="layer-nav">
           <button class="icon-btn" data-act="layer-up" aria-label="${esc(t('layerUp'))}">${ICONS.up}</button>
@@ -291,8 +292,8 @@ export class App {
         <div class="tip" hidden></div>
       </main>
       <section class="tray" hidden></section>
-      <nav class="bottom" aria-label="menu"></nav>
-      <div class="toast-wrap" aria-live="polite"></div>
+      <nav class="bottom" aria-label="${esc(t('bottomNav'))}"></nav>
+      <div class="toast-wrap" role="status" aria-live="polite"></div>
       <div class="modal-slot"></div>
       <div class="coach" hidden aria-hidden="true"><span class="tap-ring"></span><svg class="finger" viewBox="0 0 40 48"><path d="M15 6a4 4 0 0 1 8 0v15l9 2.4a5 5 0 0 1 3.6 5.6L34 40a6 6 0 0 1-6 5H18a6 6 0 0 1-4.7-2.3L5.6 33a3.6 3.6 0 0 1 5.4-4.7L15 32z" fill="#fff" stroke="#c0607e" stroke-width="2.4" stroke-linejoin="round"/></svg></div>`;
     const q = <T extends Element>(s: string) => this.root.querySelector(s) as T;
@@ -301,6 +302,7 @@ export class App {
       tray: q('.tray'), bottom: q('.bottom'), tip: q('.tip'), layerName: q('.layer-name'), toasts: q('.toast-wrap'), modal: q('.modal-slot'),
     };
     this.root.addEventListener('click', (e) => this.onClick(e));
+    this.root.addEventListener('keydown', (e) => this.onKey(e));
     this.bindStageGestures();
     this.bindTrayDrag();
     this.els.svg.addEventListener('keydown', (e) => {
@@ -313,7 +315,49 @@ export class App {
     });
   }
 
+  /** 키보드: Esc 닫기, 창 안 Tab 순환, PageUp/PageDown 층 이동, 칸 사이 화살표 이동 */
+  onKey(e: KeyboardEvent) {
+    const modal = this.els.modal.querySelector('.modal') as HTMLElement | null;
+    if (modal) {
+      if (e.key === 'Escape') { e.preventDefault(); this.closeModal(); return; }
+      if (e.key === 'Tab') {
+        const f = [...modal.querySelectorAll<HTMLElement>('button:not([disabled]), textarea, [tabindex="0"]')];
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement as HTMLElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+      return;
+    }
+    if (e.key === 'PageUp') { e.preventDefault(); this.layerStep(1); return; }
+    if (e.key === 'PageDown') { e.preventDefault(); this.layerStep(-1); return; }
+    const cellEl = (e.target as Element).closest?.('[data-cell]') as SVGElement | null;
+    const dirs: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (cellEl && dirs[e.key]) {
+      e.preventDefault();
+      const [l, i] = cellEl.dataset.cell!.split(':');
+      const idx = Number(i), col = idx % 4, row = Math.floor(idx / 4);
+      const [dx, dy] = dirs[e.key];
+      let nc = col + dx, nr = row + dy, layer = l as LayerId;
+      const li = LAYER_IDS.indexOf(layer);
+      // 맨 윗줄에서 위로 = 위층 맨 아랫줄, 맨 아랫줄에서 아래로 = 아래층 맨 윗줄
+      if (nr < 0 && li < LAYER_IDS.length - 1 && this.state.layers[LAYER_IDS[li + 1]].open) { layer = LAYER_IDS[li + 1]; nr = 2; }
+      else if (nr > 2 && li > 0) { layer = LAYER_IDS[li - 1]; nr = 0; }
+      nc = Math.max(0, Math.min(3, nc)); nr = Math.max(0, Math.min(2, nr));
+      if (layer !== this.layer) this.setLayer(layer);
+      (this.els.svg.querySelector(`[data-cell="${layer}:${nr * 4 + nc}"]`) as SVGElement | null)?.focus();
+    }
+  }
+
+  /** 접근성 설정 반영 */
+  applyA11y() {
+    this.root.classList.toggle('big', !!this.state.bigText);
+    this.root.classList.toggle('calm', !!this.state.calm);
+    if (this.fx) this.fx.calm = !!this.state.calm;
+  }
+
   renderAll() {
+    this.applyA11y();
     this.renderStatus();
     this.renderBottle();
     this.renderBottom();
@@ -349,12 +393,16 @@ export class App {
     win.classList.toggle('night', night);
     win.classList.toggle('rainy', this.state.shop.windowBg === 'rainy');
     win.classList.toggle('snowy', this.state.shop.windowBg === 'snowy');
+    // 키보드 초점이 병 안 칸에 있었다면 다시 그린 뒤 같은 칸으로 돌려준다
+    const fe = document.activeElement as SVGElement | null;
+    const keep = fe && this.els.svg.contains(fe) ? (fe.dataset.cell ? `[data-cell="${fe.dataset.cell}"]` : fe.dataset.neighbor ? `[data-neighbor="${fe.dataset.neighbor}"]` : fe.dataset.guest ? '[data-guest]' : null) : null;
     this.els.svg.innerHTML = bottleSVG(this.state, {
       now, season, weather: this.weather(), night, selectedLayer: this.layer,
       guestId: this.state.guest?.id ?? null,
       highlight: this.mode === 'decor' ? this.selPlaced : null,
     });
-    this.els.svg.setAttribute('aria-label', `${t('title')} · ${L(LAYER_SHORT[this.layer])}`);
+    this.els.svg.setAttribute('aria-label', `${t('bottleArea')} · ${L(LAYER_SHORT[this.layer])}`);
+    if (keep) (this.els.svg.querySelector(keep) as SVGElement | null)?.focus({ preventScroll: true });
     this.animateGrowth(now);
     this.els.stage.className = `stage mode-${this.mode}${this.els.tip.hidden ? '' : ' has-tip'}`;
     const idx = LAYER_IDS.indexOf(this.layer);
@@ -556,14 +604,22 @@ export class App {
       ${i < pages.length - 1 ? `<button class="pill primary" data-act="guide-next">${esc(t('next'))}</button>` : `<button class="pill primary" data-act="close-modal">${esc(t('ok'))}</button>`}</div>`, true);
   }
 
+  /** 창을 열기 전 초점이 있던 곳(닫으면 돌려준다) */
+  private modalOpener: HTMLElement | null = null;
   openModal(html: string, center = false) {
-    this.els.modal.innerHTML = `<div class="modal-back" data-act="modal-back"><div class="modal ${center ? 'center' : ''}" role="dialog" aria-modal="true">${html}</div></div>`;
+    if (!this.els.modal.innerHTML) this.modalOpener = document.activeElement as HTMLElement | null;
+    this.els.modal.innerHTML = `<div class="modal-back" data-act="modal-back"><div class="modal ${center ? 'center' : ''}" role="dialog" aria-modal="true" aria-labelledby="modal-title">${html}</div></div>`;
+    const h = this.els.modal.querySelector('.modal h2');
+    if (h) h.id = 'modal-title';
     this.els.tip.hidden = true;
     (this.els.modal.querySelector('.modal button, .modal [tabindex]') as HTMLElement | null)?.focus();
     this.scheduleCoach();
   }
   closeModal() {
+    const had = !!this.els.modal.innerHTML;
     this.els.modal.innerHTML = '';
+    if (had && this.modalOpener?.isConnected) this.modalOpener.focus();
+    this.modalOpener = null;
     this.renderTip();
     if (this.pendingHomeHint && !this.state.homeHintShown) { this.pendingHomeHint = false; this.openHomeHint(); }
   }
@@ -712,6 +768,8 @@ export class App {
       case 'install': this.installEvt?.prompt?.(); this.installEvt = null; return;
       case 'lang': s.lang = s.lang === 'ko' ? 'en' : 'ko'; setLang(s.lang); document.documentElement.lang = s.lang; this.commit(); return this.openMenu();
       case 'sound': s.sound = !s.sound; this.commit(); return this.openMenu();
+      case 'big-text': s.bigText = !s.bigText; this.commit(); this.openMenu(); (this.root.querySelector('[data-act=big-text]') as HTMLElement | null)?.focus(); return;
+      case 'calm': s.calm = !s.calm; this.commit(); this.openMenu(); (this.root.querySelector('[data-act=calm]') as HTMLElement | null)?.focus(); return;
       case 'key-copy': {
         const ta = this.root.querySelector('#key-out') as HTMLTextAreaElement;
         ta.select();
@@ -950,6 +1008,10 @@ export class App {
       <div class="list">
         <button class="pill" data-act="lang">${esc(t('language'))}: ${s.lang === 'ko' ? '한국어' : 'English'}</button>
         <button class="pill" data-act="sound" aria-pressed="${s.sound}">${esc(t('sound'))}: ${esc(t(s.sound ? 'on' : 'off'))}</button>
+      </div>
+      <h3>${esc(t('a11y'))}</h3><div class="list">
+        <button class="pill" data-act="big-text" aria-pressed="${s.bigText}">${esc(t('bigText'))}: ${esc(t(s.bigText ? 'on' : 'off'))}</button>
+        <button class="pill" data-act="calm" aria-pressed="${s.calm}">${esc(t('calm'))}: ${esc(t(s.calm ? 'on' : 'off'))}</button>
       </div>
       <h3>${esc(t('guideHelp'))}</h3><div class="list"><button class="pill" data-act="guide">${esc(t('guide'))}</button>${s.tutorial < TUT.DONE ? `<button class="pill" data-act="tut-skip-all">${esc(t('tutSkipAll'))}</button>` : ''}</div>
       <h3>${esc(t('bottleKey'))}</h3><p>${esc(t('bottleKeyDesc'))}</p>
