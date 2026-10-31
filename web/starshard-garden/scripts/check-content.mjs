@@ -10,7 +10,7 @@ const reversed = [
   'elgoogybsda', '2dagep', 'tneilc-da',
 ];
 const banned = reversed.map((w) => [...w].reverse().join(''));
-const roots = ['src', 'public', 'index.html', 'README.md', 'tests', 'e2e', 'docs', 'scripts', 'firebase.json', '.env.example'];
+const roots = ['src', 'public', 'index.html', 'README.md', 'POLISH_PLAN.md', 'tests', 'e2e', 'docs', 'scripts', 'firebase.json', '.env.example'];
 const exts = new Set(['.ts', '.js', '.mjs', '.html', '.md', '.json', '.webmanifest', '.svg', '.css']);
 
 function walk(p, out) {
