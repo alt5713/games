@@ -34,7 +34,7 @@ export type Options = {
 }
 
 type Lock = { jobId: string, session: string?, time: number }
-type Record = { data: any, lock: Lock? }
+type Record = { data: any, lock: Lock?, corrupt: { at: number, kind: string, raw: string? }? }
 
 type SaveState = { pending: boolean, release: boolean, ok: boolean, err: string? }
 
@@ -53,7 +53,7 @@ type Fields = {
 	saving: { [number]: SaveState },
 	releasing: { [number]: boolean },
 	sessionCounter: number,
-	stats: { retries: number, lockLost: number, saves: number },
+	stats: { retries: number, lockLost: number, saves: number, repaired: number, corrupt: number },
 }
 
 export type DataService = typeof(setmetatable({} :: Fields, DataService))
@@ -74,7 +74,7 @@ function DataService.new(opts: Options): DataService
 		saving = {},
 		releasing = {},
 		sessionCounter = 0,
-		stats = { retries = 0, lockLost = 0, saves = 0 },
+		stats = { retries = 0, lockLost = 0, saves = 0, repaired = 0, corrupt = 0 },
 	}
 	return setmetatable(fields, DataService)
 end
@@ -141,13 +141,28 @@ function DataService._load(self: DataService, userId: number): (Profile.Data?, s
 	for attempt = 1, DataService.LOAD_ATTEMPTS do
 		local lockedByOther = false
 		local tooNew = false
+		local wasCorrupt = false
 		local loaded: any = nil
 		local ok, err = self:_retry(function()
 			return self.store:UpdateAsync(key(userId), function(old: any): any
 				-- UpdateAsync 콜백은 여러 번 호출될 수 있으므로 매번 초기화
-				lockedByOther, tooNew, loaded = false, false, nil
+				lockedByOther, tooNew, loaded, wasCorrupt = false, false, nil, false
 				local now: number = self.now()
 				local record: Record = if type(old) == "table" then old else { data = nil, lock = nil }
+				-- 손상된 레코드(테이블이 아님 / data 가 테이블이 아님): 새 프로필로 시작하되 원본 일부를 남긴다
+				local rawData = if type(old) == "table" then old.data else old
+				if rawData ~= nil and type(rawData) ~= "table" then
+					wasCorrupt = true
+					record = {
+						data = nil,
+						lock = if type(old) == "table" then old.lock else nil,
+						corrupt = {
+							at = now,
+							kind = type(rawData),
+							raw = string.sub(tostring(rawData), 1, 500),
+						},
+					}
+				end
 				local lock = record.lock
 				-- 이 서버의 이전 세션이 남긴 락(해제 저장 실패 등)은 지금 이 유저를 들고 있지 않으면 인수한다
 				local ownStale = lock ~= nil and lock.jobId == self.jobId and self.sessions[userId] == nil
@@ -177,6 +192,15 @@ function DataService._load(self: DataService, userId: number): (Profile.Data?, s
 			return nil, "newer_version"
 		end
 		if not lockedByOther and loaded then
+			if wasCorrupt then
+				self.stats.corrupt += 1
+				warn(
+					string.format(
+						"[DataService] corrupt record for %d: started fresh (original kept in record.corrupt)",
+						userId
+					)
+				)
+			end
 			self.profiles[userId] = loaded
 			self.sessions[userId] = session
 			return loaded, nil
@@ -248,6 +272,12 @@ function DataService._saveOnce(self: DataService, userId: number, release: boole
 	local session = self.sessions[userId]
 	if not data or not session then
 		return false, "not_loaded"
+	end
+	-- 저장 직전 정리: 코드 버그로 NaN·잘못된 타입이 들어가도 DataStore 에 그대로 쓰지 않는다
+	local fixes = Profile.sanitize(data)
+	if fixes > 0 then
+		self.stats.repaired += fixes
+		warn(string.format("[DataService] repaired %d field(s) before saving %d", fixes, userId))
 	end
 	local lost = false
 	local ok, err = self:_retry(function()
