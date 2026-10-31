@@ -16,6 +16,9 @@ local Remotes = {}
 
 Remotes.FOLDER_NAME = "Remotes"
 
+-- SetSetting 으로 바꿀 수 있는 설정 키 (프로필 settings 와 같은 이름)
+Remotes.SETTINGS = table.freeze({ sfx = true, reducedMotion = true })
+
 Remotes.ToServer = table.freeze({
 	Purchase = "Purchase",
 	Collect = "Collect",
@@ -27,6 +30,7 @@ Remotes.ToServer = table.freeze({
 	RequestSync = "RequestSync",
 	EquipCosmetic = "EquipCosmetic",
 	ClaimQuest = "ClaimQuest",
+	SetSetting = "SetSetting",
 })
 
 Remotes.ToClient = table.freeze({
@@ -64,6 +68,8 @@ Remotes.Rules = table.freeze({
 	EquipCosmetic = { args = { Validate.oneOf(CosmeticCatalog.byId) }, capacity = 3, refill = 0.5 },
 	-- 품질 Phase 5: 일일 퀘스트 받기 (1..3 정수만)
 	ClaimQuest = { args = { Validate.number(1, DailyQuests.COUNT, true) }, capacity = 3, refill = 0.5 },
+	-- 품질 Phase 8: 설정(효과음·움직임 줄이기) — 키 허용 목록 + 불리언만
+	SetSetting = { args = { Validate.oneOf(Remotes.SETTINGS), Validate.boolean() }, capacity = 4, refill = 1 },
 } :: { [string]: Rule })
 
 return table.freeze(Remotes)

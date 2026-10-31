@@ -236,6 +236,15 @@ function EngagementService.start()
 
 	MonetizationService.onEntitlementsChanged(EngagementService.refreshTitle)
 
+	-- 설정(품질 Phase 8): 키·값은 Remotes.Rules.SetSetting 이 이미 검증했다(허용 키 + 불리언).
+	NetService.on(Remotes.ToServer.SetSetting, function(player, key, value)
+		local profile = PlayerDataService.get(player)
+		if profile and Remotes.SETTINGS[key] then
+			(profile.settings :: any)[key] = value
+			TycoonService.sync(player)
+		end
+	end)
+
 	NetService.on(Remotes.ToServer.EquipCosmetic, function(player, id)
 		EngagementService.equip(player, id)
 	end)
@@ -245,6 +254,7 @@ function EngagementService.start()
 	end)
 	TycoonService.addSnapshotContributor(function(player, profile, snapshot)
 		snapshot.tutorial = Tutorial.view(profile.tutorial)
+		snapshot.settings = { sfx = profile.settings.sfx, reducedMotion = profile.settings.reducedMotion }
 		snapshot.cosmetics = {
 			owned = CosmeticCatalog.ownedIds(profile.cosmetics, MonetizationService.entitlements(player)),
 			equipped = profile.cosmetics.equipped,

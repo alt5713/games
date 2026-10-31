@@ -18,6 +18,7 @@ local Offline = require(ReplicatedStorage.Shared.Economy.Offline)
 local ProfileTemplate = require(ReplicatedStorage.Shared.Data.ProfileTemplate)
 local Rebirth = require(ReplicatedStorage.Shared.Economy.Rebirth)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local RenderPlan = require(ReplicatedStorage.Shared.Tycoon.RenderPlan)
 local Strings = require(ReplicatedStorage.Shared.Locale.Strings)
 local WorldText = require(ReplicatedStorage.Shared.Locale.WorldText)
 
@@ -257,11 +258,23 @@ local function renderButtons(player: Player, profile: Profile, plot: Model, orig
 		created.Parent = plot
 		folder = created
 	end
-	(folder :: Folder):ClearAllChildren()
-
-	local available = BuildRules.available(profile)
-	for index = 1, math.min(BUTTON_SLOTS, #available) do
-		local building = Buildings.byId[available[index]]
+	-- 증분 갱신(품질 Phase 8): 칸이 바뀐 패드만 다시 만든다(프롬프트 연결 포함).
+	local current: RenderPlan.Signatures = {}
+	for _, child in (folder :: Folder):GetChildren() do
+		local signature = child:GetAttribute("RenderSig")
+		current[child.Name] = if type(signature) == "string" then signature else ""
+	end
+	local desired = RenderPlan.desiredPads(BuildRules.available(profile), BUTTON_SLOTS)
+	local plan = RenderPlan.diff(current, desired)
+	for _, name in plan.remove do
+		local child = (folder :: Folder):FindFirstChild(name)
+		if child then
+			child:Destroy()
+		end
+	end
+	for _, id in plan.add do
+		local index = tonumber(desired[id]) :: number
+		local building = Buildings.byId[id]
 		local slot = BUTTON_POSITIONS[index]
 		local pad = makePart(
 			folder :: Folder,
@@ -271,6 +284,7 @@ local function renderButtons(player: Player, profile: Profile, plot: Model, orig
 			Color3.fromRGB(90, 220, 120)
 		)
 		pad.Material = Enum.Material.Neon
+		pad:SetAttribute("RenderSig", desired[id])
 		pad:SetAttribute("BuildingId", building.id)
 		pad:SetAttribute("Cost", building.cost)
 		addLabel(pad, building.nameKey, 4, building.cost)
@@ -325,23 +339,35 @@ function TycoonService.render(player: Player)
 	end
 	local origin = plotOrigin(plot)
 	local folder = plot:FindFirstChild("Buildings") :: Folder
-	folder:ClearAllChildren()
 
-	-- 같은 자리의 무대는 가장 높은 단계 하나만 보인다.
-	local topTier = BuildRules.stageTier(profile.owned)
+	-- 증분 렌더(품질 Phase 8, Tycoon/RenderPlan): 바뀐 모델만 만들고 지운다. 같은 자리 무대는 가장 높은 단계만.
 	local accent = if accentProvider then accentProvider(player, profile) else nil
-	for _, building in Buildings.list do
-		if profile.owned[building.id] and not (building.kind == "stage" and building.tier ~= topTier) then
-			buildModel(building, origin, false, accent).Parent = folder
+	local desired = RenderPlan.desiredBuildings(
+		profile.owned,
+		profile.construction,
+		if accent then accent:ToHex() else nil
+	)
+	local current: RenderPlan.Signatures = {}
+	for _, child in folder:GetChildren() do
+		local signature = child:GetAttribute("RenderSig")
+		current[child.Name] = if type(signature) == "string" then signature else ""
+	end
+	local plan = RenderPlan.diff(current, desired)
+	for _, name in plan.remove do
+		local child = folder:FindFirstChild(name)
+		if child then
+			child:Destroy()
 		end
 	end
-	local construction = profile.construction
-	if construction then
-		local building = Buildings.byId[construction.id]
+	for _, name in plan.add do
+		local constructing = name:sub(1, #RenderPlan.SCAFFOLD_PREFIX) == RenderPlan.SCAFFOLD_PREFIX
+		local id = if constructing then name:sub(#RenderPlan.SCAFFOLD_PREFIX + 1) else name
+		local building = Buildings.byId[id]
 		if building then
-			local scaffold = buildModel(building, origin, true)
-			scaffold.Name = "Constructing_" .. building.id
-			scaffold.Parent = folder
+			local model = buildModel(building, origin, constructing, if constructing then nil else accent)
+			model.Name = name
+			model:SetAttribute("RenderSig", desired[name])
+			model.Parent = folder
 		end
 	end
 

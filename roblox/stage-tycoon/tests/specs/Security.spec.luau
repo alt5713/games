@@ -156,4 +156,88 @@ return function()
 			expect(RemoteGuard.violationCount(env.guard, player)).to.equal(0)
 		end)
 	end)
+
+	describe("Remote rules coverage (Phase 8 quality)", function()
+		it("registers a rate limit and validators for every client-to-server remote", function()
+			for name in Remotes.ToServer do
+				local rule = Remotes.Rules[name]
+				expect(rule ~= nil or name).to.equal(true)
+				expect(rule.capacity >= 1).to.equal(true)
+				expect(rule.refill > 0).to.equal(true)
+				for _, validator in rule.args do
+					expect(type(validator)).to.equal("function")
+				end
+			end
+			for name in Remotes.Rules do
+				expect(Remotes.ToServer[name] ~= nil or name).to.equal(true)
+			end
+		end)
+
+		it("never shares a name between directions", function()
+			for name in Remotes.ToClient do
+				expect(Remotes.ToServer[name] == nil or name).to.equal(true)
+			end
+		end)
+
+		it("accepts only known setting keys with boolean values", function()
+			local rule = Remotes.Rules.SetSetting
+			expect((Validate.args(rule.args, "sfx", false))).to.equal(true)
+			expect((Validate.args(rule.args, "reducedMotion", true))).to.equal(true)
+			expect((Validate.args(rule.args, "fans", true))).to.equal(false)
+			expect((Validate.args(rule.args, "sfx", "false"))).to.equal(false)
+			expect((Validate.args(rule.args, "sfx", 1))).to.equal(false)
+			expect((Validate.args(rule.args, "sfx", true, "extra"))).to.equal(false)
+			expect((Validate.args(rule.args, "sfx"))).to.equal(false)
+		end)
+
+		it("validates quest claims and building purchases strictly", function()
+			expect((Validate.args(Remotes.Rules.ClaimQuest.args, 3))).to.equal(true)
+			expect((Validate.args(Remotes.Rules.ClaimQuest.args, 0 / 0))).to.equal(false)
+			expect((Validate.args(Remotes.Rules.ClaimQuest.args, math.huge))).to.equal(false)
+			expect((Validate.args(Remotes.Rules.Purchase.args, "dropper_photo"))).to.equal(true)
+			expect((Validate.args(Remotes.Rules.Purchase.args, "__index"))).to.equal(false)
+			expect((Validate.args(Remotes.Rules.Purchase.args, string.rep("a", 500)))).to.equal(false)
+		end)
+
+		it("rate limits ClaimQuest spam through RemoteGuard", function()
+			local clock = { t = 0 }
+			local guard = RemoteGuard.new({
+				now = function()
+					return clock.t
+				end,
+			})
+			local calls = 0
+			local handler = RemoteGuard.wrap(guard, "ClaimQuest", Remotes.Rules.ClaimQuest, function()
+				calls += 1
+			end)
+			local player = { UserId = 1 }
+			for _ = 1, 10 do
+				handler(player, 1)
+			end
+			expect(calls).to.equal(Remotes.Rules.ClaimQuest.capacity)
+			expect(RemoteGuard.violationCount(guard, player)).to.equal(10 - Remotes.Rules.ClaimQuest.capacity)
+		end)
+
+		it("has strings for every setting key", function()
+			local Strings = require(ReplicatedStorage.Shared.Locale.Strings)
+			for key in Remotes.SETTINGS do
+				for _, lang in Strings.SUPPORTED do
+					expect(Strings.tables[lang]["ui.setting." .. key] ~= nil or key).to.equal(true)
+				end
+			end
+		end)
+
+		it("server re-checks purchases: a validated id still fails without funds or prerequisites", function()
+			local BuildRules = require(ReplicatedStorage.Shared.Tycoon.BuildRules)
+			local ProfileTemplate = require(ReplicatedStorage.Shared.Data.ProfileTemplate)
+			local profile = ProfileTemplate.new()
+			local ok, reason = BuildRules.purchase(profile, "dropper_photo", 0)
+			expect(ok).to.equal(false)
+			expect(reason).to.equal("locked")
+			ok, reason = BuildRules.purchase(profile, "conveyor_basic", 0)
+			expect(ok).to.equal(false)
+			expect(reason).to.equal("funds")
+			expect(profile.fans).to.equal(0)
+		end)
+	end)
 end

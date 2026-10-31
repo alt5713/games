@@ -73,6 +73,15 @@ function Validate.array(item: Validator, maxLength: number): Validator
 	end
 end
 
+function Validate.boolean(): Validator
+	return function(value)
+		if type(value) ~= "boolean" then
+			return false, nil
+		end
+		return true, value
+	end
+end
+
 --[[
 	schema 는 위치 인자별 검증기 배열. 인자 개수가 schema 보다 많으면 거부한다.
 	반환: 통과 여부, 정리된 인자 배열
