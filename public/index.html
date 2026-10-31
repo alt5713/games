@@ -1,35 +1,39 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>미니 게임 모음</title>
-  <meta name="description" content="브라우저에서 바로 즐기는 가볍고 귀여운 미니 게임 모음.">
-  <meta property="og:title" content="미니 게임 모음">
-  <meta property="og:description" content="설치 없이 브라우저에서 바로 즐기는 미니 게임.">
-  <style>
-    body{margin:0;min-height:100vh;font-family:'Noto Sans KR',system-ui,sans-serif;background:linear-gradient(160deg,#8ae6fc,#c8f7dc);color:#1e272e;display:flex;flex-direction:column;align-items:center}
-    h1{margin:56px 0 6px;font-size:32px}
-    p.sub{margin:0 0 32px;color:#57606f}
-    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px;width:min(900px,90vw)}
-    a.card{display:block;background:#fff;border-radius:20px;padding:24px;text-decoration:none;color:inherit;box-shadow:0 6px 0 rgba(0,0,0,.12);transition:transform .15s}
-    a.card:hover{transform:translateY(-4px)}
-    .emoji{font-size:48px}
-    .card h2{margin:10px 0 6px;font-size:22px}
-    .card p{margin:0;color:#57606f;font-size:14px;line-height:1.5}
-    footer{margin:auto 0 24px;padding-top:40px;font-size:12px;color:#57606f}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StarRoad 미니게임</title>
+<meta name="description" content="설치 없이 브라우저에서 바로 즐기는 StarRoad 미니게임 모음">
+<meta property="og:title" content="StarRoad 미니게임">
+<meta property="og:description" content="설치 없이 브라우저에서 바로 즐겨요.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,'Noto Sans KR',sans-serif;background:linear-gradient(160deg,#1d2347,#3b2f6b);color:#fff;display:flex;flex-direction:column;align-items:center}
+header{text-align:center;padding:40px 16px 20px}
+h1{margin:0 0 6px;font-size:28px}
+.sub{margin:0;color:#c9c6f0;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;width:min(960px,92vw);padding-bottom:16px}
+.card{background:#fff;color:#1e1e2e;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.card img{width:100%;aspect-ratio:16/9;display:block}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;flex:1}
+.card h2{margin:0 0 4px;font-size:19px}
+.card p{margin:0 0 14px;color:#555;font-size:14px;line-height:1.5;flex:1}
+.play{display:block;text-align:center;background:#ffcf4a;color:#2b2140;font-weight:700;border-radius:12px;padding:12px;text-decoration:none;font-size:16px}
+.play:active{transform:scale(.98)}
+.soon{opacity:.75}.soon .play{background:#ddd;color:#777}
+footer{margin:auto 0 0;padding:28px 0 24px;font-size:12px;color:#c9c6f0}
+</style>
 </head>
 <body>
-  <h1>🎮 미니 게임 모음</h1>
-  <p class="sub">설치 없이 브라우저에서 바로 플레이하세요</p>
-  <div class="grid">
-    <a class="card" href="/tiny-dash/">
-      <div class="emoji">🐸</div>
-      <h2>Tiny Dash</h2>
-      <p>귀여운 복셀 친구들과 차도·강·철길을 뛰어넘어 스테이지를 클리어하세요. 너무 오래 머뭇거리면 허리케인이 찾아와요! 🌪️</p>
-    </a>
-  </div>
-  <footer>© 2026 alt5713</footer>
+<header><h1>⭐ StarRoad 미니게임</h1><p class="sub">설치 없이 바로, 가볍게 한 판!</p></header>
+<main class="grid">
+<article class="card"><img src="/thumbs/tiny-dash.svg" alt="" width="320" height="180"><div class="body"><h2>Tiny Dash</h2><p>차도와 강을 폴짝폴짝 건너며 멀리멀리 달려 보세요.</p><a class="play" href="/tiny-dash/">플레이</a></div></article>
+<article class="card"><img src="/thumbs/beat-conveyor.svg" alt="" width="320" height="180"><div class="body"><h2>비트 컨베이어</h2><p>박자에 맞춰 음표 로봇을 탭하고 픽셀 블록을 지워요.</p><a class="play" href="/beat-conveyor/">플레이</a></div></article>
+<article class="card"><img src="/thumbs/merge-defense.svg" alt="" width="320" height="180"><div class="body"><h2>별길 수호대</h2><p>같은 유닛을 합쳐 더 강하게! 별길을 지켜 주세요.</p><a class="play" href="/merge-defense/">플레이</a></div></article>
+<article class="card"><img src="/thumbs/starroad-survivor.svg" alt="" width="320" height="180"><div class="body"><h2>별길 서바이버</h2><p>한 손으로 움직이고 공격은 자동! 5분을 버텨 보세요.</p><a class="play" href="/starroad-survivor/">플레이</a></div></article>
+<article class="card soon"><img src="/thumbs/garden.svg" alt="" width="320" height="180"><div class="body"><h2>곧 나와요: 별조각 정원</h2><p>별조각을 모아 나만의 작은 정원을 가꾸는 게임이에요.</p><span class="play">준비 중</span></div></article>
+</main>
+<footer>© StarRoad</footer>
 </body>
 </html>

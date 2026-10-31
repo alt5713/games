@@ -1,0 +1,19 @@
+{
+  "name": "별길 수호대 (StarRoad)",
+  "short_name": "별길 수호대",
+  "description": "같은 유닛을 합쳐 소음 몬스터를 막는 머지 타워디펜스 · StarRoad",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0b0920",
+  "theme_color": "#120f2e",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

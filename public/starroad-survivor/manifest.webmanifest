@@ -1,0 +1,18 @@
+{
+  "name": "별길 서바이버 (가칭) - StarRoad",
+  "short_name": "별길 서바이버",
+  "description": "한 손으로 움직이면 자동 공격! 몰려오는 잡음을 버티며 스킬을 고르는 5분 런과, 앱을 꺼도 별조각이 쌓이는 연습실. 이 게임은 특정 기획사·아티스트와 무관한 팬메이드 오리지널 작품입니다.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f0c24",
+  "theme_color": "#0f0c24",
+  "categories": ["games", "action"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
