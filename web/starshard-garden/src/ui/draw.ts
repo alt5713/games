@@ -140,3 +140,64 @@ export function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, r:
   ctx.closePath();
   ctx.fill();
 }
+
+/**
+ * Tutorial hand: a rounded fingertip that presses on the shard, glides to the target
+ * and lifts, on a 1.9 s loop. With reduced motion it rests on the shard and pulses.
+ */
+export function drawFingerGuide(
+  ctx: CanvasRenderingContext2D,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  cell: number,
+  now: number,
+  reduced: boolean,
+): void {
+  const cycle = 1900;
+  const k = reduced ? 0.05 : (now % cycle) / cycle;
+  const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
+  let m = 0;
+  let press = 0;
+  let alpha = 1;
+  if (k < 0.15) press = k / 0.15;
+  else if (k < 0.7) {
+    press = 1;
+    m = ease((k - 0.15) / 0.55);
+  } else if (k < 0.85) {
+    press = 1 - (k - 0.7) / 0.15;
+    m = 1;
+  } else {
+    m = 1;
+    alpha = 1 - (k - 0.85) / 0.15;
+  }
+  if (reduced) alpha = 0.75 + 0.25 * Math.sin(now / 400);
+  const x = from.x + (to.x - from.x) * m;
+  const y = from.y + (to.y - from.y) * m;
+  const s = Math.max(18, cell * 1.25);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // touch ripple
+  ctx.strokeStyle = FX.finger;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = alpha * 0.6 * press;
+  ctx.beginPath();
+  ctx.arc(x, y, s * (0.45 + 0.25 * press), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = alpha;
+  // finger: a tilted rounded bar with a fingertip at (x, y)
+  ctx.translate(x, y + s * 0.1 * press);
+  ctx.rotate(-0.35);
+  ctx.fillStyle = FX.finger;
+  ctx.strokeStyle = FX.textOutline;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-s * 0.22, -s * 0.1, s * 0.44, s * 1.15, s * 0.22);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.roundRect(-s * 0.12, s * 0.02, s * 0.24, s * 0.22, s * 0.08);
+  ctx.strokeStyle = FX.textOutline;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+}

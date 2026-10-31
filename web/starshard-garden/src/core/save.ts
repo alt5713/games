@@ -38,6 +38,8 @@ export interface SaveData {
     glyphs: boolean;
     reduceMotion: boolean;
     seenHowTo: boolean;
+    /** The first-play tutorial was finished or skipped. */
+    tutorialDone: boolean;
   };
   purchases: { adFree: boolean; supporter: boolean; themes: ThemeKey[] };
   theme: ThemeKey;
@@ -61,7 +63,7 @@ export function defaultSave(): SaveData {
     streak: { count: 0, last: null },
     daily: {},
     codex: {},
-    settings: { lang: null, sound: true, music: true, muted: false, glyphs: true, reduceMotion: false, seenHowTo: false },
+    settings: { lang: null, sound: true, music: true, muted: false, glyphs: true, reduceMotion: false, seenHowTo: false, tutorialDone: false },
     purchases: { adFree: false, supporter: false, themes: ['night'] },
     theme: 'night',
   };
@@ -105,6 +107,8 @@ function sanitizeV2(raw: Record<string, unknown>): SaveData {
       glyphs: bool(st.glyphs, true),
       reduceMotion: bool(st.reduceMotion, false),
       seenHowTo: bool(st.seenHowTo, false),
+      // Players from before the tutorial existed already know how to play.
+      tutorialDone: bool(st.tutorialDone, bool(st.seenHowTo, false)),
     };
   }
   if (isObj(raw.purchases)) {

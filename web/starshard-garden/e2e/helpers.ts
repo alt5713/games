@@ -13,9 +13,11 @@ export async function mouseDrag(page: Page, from: Pt, to: Pt, steps = 14): Promi
   await page.mouse.up();
 }
 
-/** Starts a garden round from the menu and dismisses the how-to card if shown. */
+/** Starts a garden round from the menu, skipping the first-play tutorial / how-to card if shown. */
 export async function startRound(page: Page, mode: 'play' | 'daily' = 'play'): Promise<void> {
   await page.getByTestId(mode).click();
+  const skip = page.getByTestId('tutorial-skip');
+  if (await skip.isVisible().catch(() => false)) await skip.click();
   const ok = page.getByTestId('howto-ok');
   if (await ok.isVisible().catch(() => false)) await ok.click();
 }

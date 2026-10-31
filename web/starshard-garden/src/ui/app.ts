@@ -9,7 +9,9 @@ import { CODEX_IDS, codexProgress, dateKeyOf, liveStreak, recordRound, type Roun
 import { browserStorage, defaultSave, loadSave, writeSave, type KV, type SaveData } from '../core/save';
 import { btn, h } from './dom';
 import { GameView } from './gameview';
-import { cellCenter } from './layout';
+import { cellCenter, dragLift, slotCenter } from './layout';
+import { drawFingerGuide } from './draw';
+import { TUTORIAL_STEPS, acceptsDrop, setupStep, stepDone, targetCells } from '../core/tutorial';
 import { renderCard, shareCard } from './sharecard';
 import { FX, GEM, cssVars, themeSwatch } from './theme';
 import { Momo } from './momo';
@@ -37,6 +39,8 @@ export class App {
   readonly particles = new Particles();
   readonly sfx = new Sfx();
   services: Services = createServices();
+  /** First-play lesson in progress. */
+  tutorial: { index: number; anchor: number; then: () => void; waiting: boolean } | null = null;
   /** Theme tried on for one round via a rewarded ad. */
   previewTheme: ThemeKey | null = null;
   /** True between choosing a preview and starting the round it applies to. */
@@ -59,9 +63,11 @@ export class App {
       onSnap: (anchor) => {
         if (anchor !== null) this.sfx.snap();
       },
-      isBusy: () => this.particles.count > 0 || this.momo.isActive(performance.now()),
+      isBusy: () => this.particles.count > 0 || !!this.tutorial || this.momo.isActive(performance.now()),
       drawOverlay: (ctx, l, now) => {
         this.particles.draw(ctx, now);
+        const f = this.tutorialFinger();
+        if (f) drawFingerGuide(ctx, f.from, f.to, l.cell, now, this.reducedMotion);
         const d = this.view.drag;
         if (d) this.momo.lookAt(d.x - l.momo.x, d.y - l.momo.y);
         else this.momo.lookAt(0, 0);
@@ -110,6 +116,12 @@ export class App {
   // ------------------------------------------------------------ rounds
 
   startGame(mode: Mode = 'garden'): void {
+    // First time ever: a tiny guided lesson first, then this round.
+    if (!this.save.settings.tutorialDone) {
+      this.startTutorial(() => this.startGame(mode));
+      return;
+    }
+    this.tutorial = null;
     this.dailyKey = mode === 'daily' ? this.today() : null;
     const seed = this.dailyKey ? dailySeed(this.dailyKey) : (Math.random() * 2 ** 32) >>> 0;
     this.hud.hidden = false;
@@ -130,10 +142,120 @@ export class App {
     this.momo.react('happy', t('momoHello'), performance.now());
     this.clearOverlay();
     this.renderHud();
-    if (!this.save.settings.seenHowTo) this.showHowTo();
+  }
+
+  // ------------------------------------------------------------ tutorial
+
+  /** Starts the first-play lesson; `then` runs when it is finished or skipped. */
+  startTutorial(then: () => void): void {
+    this.tutorial = { index: 0, anchor: -1, then, waiting: false };
+    this.dailyKey = null;
+    this.game = newGame('garden', 20261031);
+    this.view.state = this.game;
+    this.view.clearEffects();
+    this.view.interactive = true;
+    this.particles.clear();
+    this.momo.reset();
+    this.hud.hidden = true;
+    this.setupTutorialStep();
+  }
+
+  private setupTutorialStep(): void {
+    const tut = this.tutorial;
+    const g = this.game;
+    if (!tut || !g) return;
+    const step = TUTORIAL_STEPS[tut.index];
+    tut.anchor = setupStep(g, step);
+    tut.waiting = false;
+    this.view.clearEffects();
+    this.view.hint = targetCells(step);
+    this.view.markDealt();
+    this.view.interactive = true;
+    this.momo.react('happy', '', performance.now(), 600);
+    this.tutorialBanner(t(step.textKey), tut.index + 1);
+    this.announce(t(step.textKey));
+  }
+
+  private tutorialBanner(text: string, n: number): void {
+    const total = TUTORIAL_STEPS.length;
+    const dots = h('div', { class: 'tut-dots', 'aria-label': t('tutProgress', { n, total }) },
+      ...TUTORIAL_STEPS.map((_, i) => h('span', { class: i < n ? 'on' : '' })));
+    this.overlay.replaceChildren(
+      h('div', { class: 'tut-banner', 'data-testid': 'tutorial', role: 'region', 'aria-label': t('howToTitle') },
+        dots,
+        h('p', { 'data-testid': 'tutorial-text' }, text),
+        h('button', { class: 'tut-skip', type: 'button', 'data-testid': 'tutorial-skip', onclick: () => this.finishTutorial() }, t('tutSkip')),
+      ),
+    );
+  }
+
+  private tutorialDrop(slot: number, anchor: number): boolean {
+    const tut = this.tutorial!;
+    const g = this.game;
+    if (!g || tut.waiting) return false;
+    const step = TUTORIAL_STEPS[tut.index];
+    if (!acceptsDrop(step, tut.anchor, anchor)) {
+      this.momo.react('happy', t('tutTryHere'), performance.now());
+      return false;
+    }
+    const res = playMove(g, slot, anchor);
+    if (!res) return false;
+    this.view.hint = [];
+    this.showMoveEffects(res);
+    if (!stepDone(step, res)) return true;
+    tut.waiting = true;
+    this.view.interactive = false;
+    this.sfx.step();
+    this.momo.react('wow', t('tutGreat'), performance.now());
+    window.setTimeout(() => {
+      if (this.tutorial !== tut) return;
+      tut.index++;
+      if (tut.index < TUTORIAL_STEPS.length) this.setupTutorialStep();
+      else this.showTutorialDone();
+    }, 1300);
+    return true;
+  }
+
+  private showTutorialDone(): void {
+    this.view.interactive = false;
+    this.momo.react('happy', '', performance.now());
+    this.screen(
+      h('h2', null, `🌸 ${t('tutDone')}`),
+      btn(t('tutStart'), () => this.finishTutorial(), 'btn primary', undefined, 'tutorial-start'),
+    );
+    this.announce(t('tutDone'));
+  }
+
+  /** Finished or skipped: never shown again automatically. */
+  finishTutorial(): void {
+    const tut = this.tutorial;
+    this.save.settings.tutorialDone = true;
+    this.save.settings.seenHowTo = true;
+    this.persist();
+    this.tutorial = null;
+    this.view.hint = [];
+    this.clearOverlay();
+    tut?.then();
+  }
+
+  /** Where the tutorial finger should go (null when it should not be drawn). */
+  tutorialFinger(): { from: { x: number; y: number }; to: { x: number; y: number } } | null {
+    const tut = this.tutorial;
+    if (!tut || tut.waiting || this.view.drag || !this.game) return null;
+    const step = TUTORIAL_STEPS[tut.index];
+    const l = this.view.layout;
+    const pts = targetCells(step).map((i) => cellCenter(l, i));
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    // On touch the dragged shard floats above the finger, so the finger ends lower.
+    const lift = dragLift(l, coarse ? 'touch' : 'mouse');
+    return {
+      from: slotCenter(l, step.slot),
+      to: { x: pts.reduce((s, p) => s + p.x, 0) / pts.length, y: pts.reduce((s, p) => s + p.y, 0) / pts.length + lift },
+    };
   }
 
   drop(slot: number, anchor: number): boolean {
+    if (this.tutorial) return this.tutorialDrop(slot, anchor);
     const g = this.game;
     if (!g || g.over) return false;
     const res = playMove(g, slot, anchor);
@@ -365,6 +487,7 @@ export class App {
   }
 
   showMenu(): void {
+    this.tutorial = null;
     this.hud.hidden = true;
     this.game = null;
     this.view.state = null;
@@ -614,6 +737,7 @@ export class App {
       toggle(t('glyphs'), t('glyphsSub'), s.glyphs, (v) => (s.glyphs = v), 'glyphs'),
       toggle(t('reduceMotion'), null, s.reduceMotion, (v) => (s.reduceMotion = v), 'motion'),
       btn(t('howToTitle'), () => this.showHowTo(() => this.showSettings(back)), 'btn', undefined, 'howto'),
+      this.game ? null : btn(t('tutorialReplay'), () => this.startTutorial(() => this.showMenu()), 'btn', undefined, 'tutorial-replay'),
       btn(t('resetData'), () => {
         if (!window.confirm(t('resetConfirm'))) return;
         const keep = { ...this.save.settings };

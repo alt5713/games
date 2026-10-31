@@ -20,6 +20,8 @@ for (const rate of [1, 4, 6]) {
   await page.goto(URL, { waitUntil: 'load' });
   const loadMs = Date.now() - t0;
   await page.getByTestId('play').click();
+  const skip = page.getByTestId('tutorial-skip');
+  if (await skip.isVisible().catch(() => false)) await skip.click();
   const ok = page.getByTestId('howto-ok');
   if (await ok.isVisible().catch(() => false)) await ok.click();
   await page.evaluate(() => {
