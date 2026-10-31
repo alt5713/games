@@ -18,7 +18,8 @@ import { Momo } from './momo';
 import { bloomWaveDelays, lineEnds } from './juice';
 import { Particles } from './particles';
 import { Sfx } from '../audio/sfx';
-import { canPlaceAnywhere, validAnchors } from '../core/board';
+import { canPlaceAnywhere, placementCells, validAnchors } from '../core/board';
+import { handleKey, initialKeyState, type KeyState } from './keyboard';
 import { shapeOf } from '../core/pieces';
 
 export class App {
@@ -39,6 +40,8 @@ export class App {
   readonly particles = new Particles();
   readonly sfx = new Sfx();
   services: Services = createServices();
+  /** Keyboard play state (picked slot + cursor). */
+  keyState: KeyState = initialKeyState();
   /** What happened when the save was loaded (corrupt → toast). */
   loadStatus: LoadStatus = 'new';
   private warnedSaveFail = false;
@@ -89,6 +92,9 @@ export class App {
     window.addEventListener('keydown', () => this.sfx.unlock(), { capture: true });
     document.addEventListener('visibilitychange', () => this.onVisibility(document.hidden));
     window.addEventListener('pagehide', () => this.persist());
+    window.addEventListener('keydown', (e) => this.onKey(e));
+    canvas.tabIndex = 0;
+    canvas.setAttribute('aria-describedby', 'kb-help');
     window.addEventListener('resize', () => this.onResize());
     // Another tab saved: pick it up while no round is running here (a round merges on finish).
     window.addEventListener('storage', (e) => {
@@ -113,6 +119,44 @@ export class App {
       this.warnedSaveFail = true;
       this.toast(t('saveFailed'));
     }
+  }
+
+  /**
+   * Keyboard play on the garden (body or canvas focused, no menu screen open).
+   * Buttons keep their own Enter/Space behaviour.
+   */
+  onKey(e: KeyboardEvent): void {
+    const g = this.game;
+    if (!g || g.over || !this.view.interactive || this.overlay.querySelector('.screen')) return;
+    if (document.querySelector('.ad-mock')) return;
+    const target = e.target as HTMLElement | null;
+    if (target && target !== document.body && target !== this.view.canvas) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const prev = this.keyState;
+    const { state, action } = handleKey(prev, e.key, g.hand.map((p) => p !== null));
+    if (action.kind === 'none') return;
+    e.preventDefault();
+    this.keyState = state;
+    if (action.kind === 'pick') {
+      this.sfx.pick();
+      this.view.hint = [];
+      const p = g.hand[action.slot]!;
+      this.announce(t('kbPicked', { n: action.slot + 1, color: t(`color${p.color}` as 'color1'), size: shapeOf(p).size }));
+    } else if (action.kind === 'cancel') {
+      this.announce(t('kbPutBack'));
+    } else if (action.kind === 'move') {
+      const p = state.slot !== null ? g.hand[state.slot] : null;
+      if (p && placementCells(g.board, p, state.cursor)) this.sfx.snap();
+    } else if (action.kind === 'plant') {
+      if (this.drop(action.slot, action.anchor)) {
+        this.keyState = { ...state, slot: null };
+      } else {
+        this.sfx.invalid();
+        this.announce(t('kbCannot'));
+      }
+    }
+    const ks = this.keyState;
+    this.view.kb = ks.slot !== null && this.game?.hand[ks.slot] ? { slot: ks.slot, anchor: ks.cursor } : null;
   }
 
   /** Tab hidden: drop any drag, stop drawing and sound; resume when visible again. */
@@ -152,6 +196,15 @@ export class App {
     this.particles.reduced = this.reducedMotion;
     this.momo.reducedMotion = this.reducedMotion;
     this.view.reduced = this.reducedMotion;
+    const big = this.save.settings.largeText;
+    this.view.textScale = big ? 1.3 : 1;
+    this.momo.textScale = big ? 1.3 : 1;
+    document.documentElement.classList.toggle('large-text', big);
+    document.documentElement.classList.toggle('reduce-motion', this.reducedMotion);
+    const canvas = this.view.canvas;
+    canvas.setAttribute('aria-label', t('canvasLabel'));
+    const help = document.getElementById('kb-help');
+    if (help) help.textContent = t('kbHelp');
     document.documentElement.lang = this.save.settings.lang ?? detectLang(navigator.language);
     const root = document.documentElement;
     for (const [k, v] of Object.entries(cssVars(this.view.opts.theme))) root.style.setProperty(k, v);
@@ -170,6 +223,8 @@ export class App {
       return;
     }
     this.tutorial = null;
+    this.keyState = initialKeyState();
+    this.view.kb = null;
     this.dailyKey = mode === 'daily' ? this.today() : null;
     const seed = this.dailyKey ? dailySeed(this.dailyKey) : (Math.random() * 2 ** 32) >>> 0;
     this.hud.hidden = false;
@@ -571,6 +626,7 @@ export class App {
       h('p', null, t('howTo1')),
       h('p', null, t('howTo2')),
       h('p', null, t('howTo3')),
+      h('p', { class: 'sub' }, `⌨️ ${t('kbHelp')}`),
       btn(t('gotIt'), () => {
         this.save.settings.seenHowTo = true;
         this.persist();
@@ -789,6 +845,7 @@ export class App {
       toggle(t('music'), null, s.music, (v) => (s.music = v), 'music'),
       toggle(t('glyphs'), t('glyphsSub'), s.glyphs, (v) => (s.glyphs = v), 'glyphs'),
       toggle(t('reduceMotion'), null, s.reduceMotion, (v) => (s.reduceMotion = v), 'motion'),
+      toggle(t('largeText'), null, s.largeText, (v) => (s.largeText = v), 'large-text'),
       btn(t('howToTitle'), () => this.showHowTo(() => this.showSettings(back)), 'btn', undefined, 'howto'),
       this.game ? null : btn(t('tutorialReplay'), () => this.startTutorial(() => this.showMenu()), 'btn', undefined, 'tutorial-replay'),
       btn(t('resetData'), () => {

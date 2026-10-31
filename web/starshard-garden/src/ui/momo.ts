@@ -14,6 +14,8 @@ export class Momo {
   private speechUntil = 0;
   private jumpAt = -1e9;
   reducedMotion = false;
+  /** Large-text setting. */
+  textScale = 1;
   /** Where Momo is looking (-1..1 on each axis), eased toward the target. */
   private look = { x: 0, y: 0 };
   private lookTarget = { x: 0, y: 0 };
@@ -66,7 +68,7 @@ export class Momo {
     this.look.x += (this.lookTarget.x - this.look.x) * 0.2;
     this.look.y += (this.lookTarget.y - this.look.y) * 0.2;
     drawMomo(ctx, x, y + dy, size, this.mood, t, this.look);
-    if (t < this.speechUntil && this.speech) drawBubble(ctx, x + size * 0.45, y - size * 0.85 + dy, this.speech, size, bubbleMaxW);
+    if (t < this.speechUntil && this.speech) drawBubble(ctx, x + size * 0.45, y - size * 0.85 + dy, this.speech, size * this.textScale, bubbleMaxW);
   }
 }
 

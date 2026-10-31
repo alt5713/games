@@ -71,6 +71,10 @@ export class GameView {
   beams: { a: number; b: number; t0: number }[] = [];
   /** Constellations drawing their links. */
   links: { edges: [number, number][]; t0: number }[] = [];
+  /** Keyboard play: picked slot and cursor cell (null when not in use). */
+  kb: { slot: number; anchor: number } | null = null;
+  /** Large-text setting scales canvas labels too. */
+  textScale = 1;
   /** Reduced motion: no pops, waves, beams or link drawing. */
   reduced = false;
   /** Eased on-screen offset of the ghost preview from its snap target. */
@@ -379,7 +383,15 @@ export class GameView {
       return;
     }
     const glyph = this.opts.glyphs;
-    const piece = this.drag ? st.hand[this.drag.slot] : null;
+    // Keyboard play shows its own ghost at the cursor (see src/ui/keyboard.ts).
+    const kb = !this.drag && this.kb && st.hand[this.kb.slot] ? this.kb : null;
+    const piece = this.drag ? st.hand[this.drag.slot] : kb ? st.hand[kb.slot] : null;
+    const activeSlot = this.drag?.slot ?? kb?.slot ?? -1;
+    let activeSnap: Snap | null = this.drag?.snap ?? null;
+    if (kb && piece) {
+      const cells = placementCells(st.board, piece, kb.anchor);
+      activeSnap = cells ? { anchor: kb.anchor, cells } : null;
+    }
 
     // reachable cells glow while dragging ("미리 빛남")
     if (piece) {
@@ -538,9 +550,9 @@ export class GameView {
     }
 
     // ghost + bloom preview
-    if (piece && this.drag?.snap) {
-      const snap = this.drag.snap;
-      const bloom = this.hooks?.previewBloom?.(this.drag.slot, snap.cells) ?? [];
+    if (piece && activeSnap) {
+      const snap = activeSnap;
+      const bloom = this.hooks?.previewBloom?.(activeSlot, snap.cells) ?? [];
       if (bloom.length) {
         ctx.fillStyle = this.theme.glow;
         ctx.strokeStyle = this.theme.glow;
@@ -563,8 +575,30 @@ export class GameView {
       }
       for (const i of snap.cells) {
         const p = cellCenter(l, i);
-        drawGem(ctx, piece.color, p.x + (gh?.dx ?? 0), p.y + (gh?.dy ?? 0), l.cell, glyph, dpr, 0.45);
+        drawGem(ctx, piece.color, p.x + (gh?.dx ?? 0), p.y + (gh?.dy ?? 0), l.cell, glyph, dpr, kb ? 0.7 : 0.45);
       }
+    }
+
+    // keyboard cursor: a bright ring; dashed outline of the shard where it would not fit
+    if (kb && piece) {
+      const cur = cellCenter(l, kb.anchor);
+      ctx.strokeStyle = PALETTE.white;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t / 200);
+      hexPath(ctx, cur.x, cur.y, l.cell * 0.98);
+      ctx.stroke();
+      if (!activeSnap) {
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 2;
+        const a = CELLS[kb.anchor];
+        for (const o of shapeOf(piece).cells) {
+          const p = hexToPixel(a.q + o.q, a.r + o.r, l.cell);
+          hexPath(ctx, l.boardCx + p.x, l.boardCy + p.y, l.cell * 0.8);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+      ctx.globalAlpha = 1;
     }
 
     // tray pieces
@@ -574,6 +608,15 @@ export class GameView {
       const fits = canPlaceAnywhere(st.board, hp);
       const k = Math.min(1, Math.max(0, (t - this.dealtAt[s]) / 260));
       const c = slotCenter(l, s);
+      if (kb?.slot === s) {
+        // picked with the keyboard: highlight its tray slot
+        const r = l.slots[s];
+        ctx.strokeStyle = this.theme.glow;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(r.x + 10, r.y + 14, r.w - 20, r.h - 28, 16);
+        ctx.stroke();
+      }
       const scale = 0.6 + 0.4 * easeOutBack(k);
       this.drawPieceAt(hp, c.x, c.y, l.trayCell * scale, fits ? 1 : 0.32);
     }
@@ -601,7 +644,7 @@ export class GameView {
       const k = (t - f.t0) / 1100;
       if (k < 0) continue;
       ctx.globalAlpha = k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25;
-      ctx.font = `800 ${f.size}px system-ui, sans-serif`;
+      ctx.font = `800 ${Math.round(f.size * this.textScale)}px system-ui, sans-serif`;
       ctx.lineWidth = 4;
       ctx.strokeStyle = FX.textOutline;
       const y = f.y - k * 40;
