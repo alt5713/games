@@ -65,9 +65,9 @@ lune run tests/check_strings.luau
 echo "== Lune + TestEZ (unit tests)"
 lune run tests/run_tests.luau
 
-echo "== 밸런스 시뮬레이션 (첫 15분, 결과: build/balance.md)"
-lune run scripts/simulate.luau 25 15 > build/balance.md
-grep "토끼호 구입" build/balance.md | head -1
+echo "== 밸런스 시뮬레이션 (첫 30분, 결과: build/balance.md)"
+lune run scripts/simulate.luau 25 30 > build/balance.md
+grep "토끼호 구입\|가장 긴 할 일 공백" build/balance.md | head -2
 
 echo "== Lune smoke (Roblox instance build)"
 lune run tests/smoke.luau

@@ -275,7 +275,8 @@ return function()
 				p.totalEarned = 5000
 				p.credits = 1234
 				local migrated = ProfileMigrations.prepare(p)
-				expect(migrated.version).to.equal(2)
+				-- (Quality Phase 4: v3 가 생겨 "최신 버전"으로 바꿈. 이 테스트의 뜻은 v1 → 최신 이전 그대로)
+				expect(migrated.version).to.equal(ProfileTemplate.VERSION)
 				expect(migrated.cosmetics.trail).to.equal("gold")
 				expect(migrated.cosmetics.unlocked.explorer).to.equal(true)
 				expect(migrated.onboarding.funnel.starmap).to.equal(true)

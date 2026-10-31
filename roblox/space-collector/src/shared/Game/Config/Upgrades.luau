@@ -10,18 +10,24 @@
 ]]
 
 local Types = require(script.Parent.Parent.Parent.Engine.Types)
+local Progression = require(script.Parent.Progression)
+
+-- 숫자는 Config/Progression(진행 곡선 한곳 모음)에서 읽는다
+local function axis(id: Types.UpgradeAxisId, nameKey: string): Types.UpgradeAxis
+	return {
+		id = id,
+		nameKey = nameKey,
+		maxLevel = Progression.UPGRADE_MAX_LEVEL,
+		baseCost = (Progression.UPGRADE_BASE :: any)[id],
+		growth = Progression.UPGRADE_GROWTH,
+		perLevel = (Progression.UPGRADE_PER_LEVEL :: any)[id],
+	}
+end
 
 local list: { Types.UpgradeAxis } = {
-	{ id = "radius", nameKey = "upgrade.radius", maxLevel = 25, baseCost = 50, growth = 1.45, perLevel = 1 },
-	{
-		id = "capacity",
-		nameKey = "upgrade.capacity",
-		maxLevel = 25,
-		baseCost = 60,
-		growth = 1.45,
-		perLevel = 6,
-	},
-	{ id = "power", nameKey = "upgrade.power", maxLevel = 25, baseCost = 80, growth = 1.45, perLevel = 0.2 },
+	axis("radius", "upgrade.radius"),
+	axis("capacity", "upgrade.capacity"),
+	axis("power", "upgrade.power"),
 }
 
 local byId: { [string]: Types.UpgradeAxis } = {}

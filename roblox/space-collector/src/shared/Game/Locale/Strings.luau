@@ -209,6 +209,14 @@ local ko: { [string]: string } = {
 	["btn.suck_full"] = "가득!",
 	["btn.suck_on"] = "흡입 중",
 
+	-- 청소 배지(작은 목표, Config/Progression.MILESTONES)
+	["goal.collect"] = "{target}개 빨아들이기",
+	["goal.sales"] = "{target}번 팔기",
+	["goal.earn"] = "크레딧 {target} 벌기",
+	["goal.discover"] = "{target}종류 발견하기",
+	["goal.upgrades"] = "업그레이드 {target}번",
+	["msg.milestone"] = "청소 배지! {goalText} (+{credits} 크레딧)",
+
 	-- 첫 3분 온보딩 한 줄(Game/Ui/Onboarding, 한국어 16자 이하)
 	["onb.launch"] = "출발을 눌러요!",
 	["onb.suck"] = "흡입 버튼을 꾹!",
@@ -415,6 +423,13 @@ local en: { [string]: string } = {
 	["btn.suck_board"] = "Board first",
 	["btn.suck_full"] = "Full!",
 	["btn.suck_on"] = "Sucking",
+
+	["goal.collect"] = "Suck up {target} things",
+	["goal.sales"] = "Sell {target} times",
+	["goal.earn"] = "Earn {target} credits",
+	["goal.discover"] = "Discover {target} kinds",
+	["goal.upgrades"] = "Upgrade {target} times",
+	["msg.milestone"] = "Cleanup badge! {goalText} (+{credits} credits)",
 
 	["onb.launch"] = "Tap Launch!",
 	["onb.suck"] = "Hold the Suck button!",

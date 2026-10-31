@@ -31,6 +31,7 @@ local Config = script.Parent.Config
 local Daily = require(Config.Daily)
 local Items = require(Config.Items)
 local Monetization = require(Config.Monetization)
+local Progression = require(Config.Progression)
 local Ships = require(Config.Ships)
 local Tutorial = require(Config.Tutorial)
 local Upgrades = require(Config.Upgrades)
@@ -57,7 +58,7 @@ export type CollectResult = {
 
 local Actions = {}
 
-Actions.DISCOVERY_BONUS_MULTIPLIER = 5 -- 처음 발견하면 기본가 × 5 보너스(예시 데이터)
+Actions.DISCOVERY_BONUS_MULTIPLIER = Progression.DISCOVERY_BONUS_MULTIPLIER -- 처음 발견하면 기본가 × 5 보너스
 
 local fixedPrices = PriceModel.fixed(Items.byId)
 
@@ -234,6 +235,7 @@ function Actions.sell(profile: Profile, ctx: Context, auto: boolean?): (SellReas
 		multiplier = Actions.sellMultiplier(ctx, marketZone),
 	})
 	profile.stats.sold += sale.itemCount
+	profile.stats.sales += 1
 	recordQuest(profile, ctx, "sell", 1)
 	recordQuest(profile, ctx, "earn", sale.earned)
 	tutorialEvent(profile, "sell")
@@ -440,6 +442,85 @@ function Actions.endSession(profile: Profile, seconds: number)
 	local whole = math.max(0, math.floor(seconds))
 	profile.sessions.totalSeconds += whole
 	profile.sessions.longestSeconds = math.max(profile.sessions.longestSeconds, whole)
+end
+
+---------------------------------------------------------------- 청소 배지(작은 목표, Config/Progression.MILESTONES)
+
+-- 배지 종류별 지금 진행 값(이미 있는 기록에서 계산)
+function Actions.milestoneProgress(profile: Profile, kind: string): number
+	if kind == "collect" then
+		return profile.stats.collected
+	elseif kind == "sales" then
+		return profile.stats.sales
+	elseif kind == "earn" then
+		return profile.totalEarned
+	elseif kind == "discover" then
+		local count = 0
+		for _ in profile.discovery do
+			count += 1
+		end
+		return count
+	elseif kind == "upgrades" then
+		local total = 0
+		for _, level in profile.upgrades do
+			total += level
+		end
+		return total
+	end
+	return 0
+end
+
+export type MilestoneGrant = { id: string, kind: string, target: number, credits: number }
+
+--[[
+	달성했지만 아직 안 받은 배지를 모두 준다(각각 한 번만). 서버가 진행이 바뀔 때마다 부른다(Progress.after).
+	배지 보상은 판매처럼 "번 돈"으로 센다(누적 획득·순위표에 들어감) — 플레이로 번 것이므로.
+	한 번에 너무 많이 몰리지 않게 종류마다 가장 낮은 것 하나씩만 준다(다음 호출에서 이어서).
+]]
+function Actions.claimMilestones(profile: Profile): { MilestoneGrant }
+	local granted: { MilestoneGrant } = {}
+	local seenKind: { [string]: boolean } = {}
+	for _, m in Progression.MILESTONES do
+		if not profile.milestones.done[m.id] and not seenKind[m.kind] then
+			if Actions.milestoneProgress(profile, m.kind) >= m.target then
+				seenKind[m.kind] = true
+				profile.milestones.done[m.id] = true
+				local credits = if m.reward > 0 then Wallet.earn(profile, m.reward) else 0
+				table.insert(
+					granted,
+					{ id = m.id, kind = m.kind :: string, target = m.target, credits = credits }
+				)
+			end
+		end
+	end
+	return granted
+end
+
+-- 종류마다 다음 배지(아직 못 받은 것 중 가장 낮은 목표). 화면 "다음 목표"에 쓴다
+function Actions.nextMilestones(profile: Profile): {
+	{
+		id: string,
+		kind: string,
+		target: number,
+		progress: number,
+		reward: number,
+	}
+}
+	local result = {}
+	local seenKind: { [string]: boolean } = {}
+	for _, m in Progression.MILESTONES do
+		if not profile.milestones.done[m.id] and not seenKind[m.kind] then
+			seenKind[m.kind] = true
+			table.insert(result, {
+				id = m.id,
+				kind = m.kind :: string,
+				target = m.target,
+				progress = Actions.milestoneProgress(profile, m.kind),
+				reward = m.reward,
+			})
+		end
+	end
+	return result
 end
 
 -- 개발자 상품 지급(ReceiptProcessor 의 핸들러가 프로필 사본에 대해 부른다)

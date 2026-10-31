@@ -54,6 +54,8 @@ local targets = {
 	{ "savingFor_bunny", "참새호 업그레이드 15개 완료", "5:30 이후" },
 	{ "playtimeBox", "10분 비행 상자", "10:00" },
 	{ "ship_bunny", "토끼호 구입", "보통 9~12분, 느림 13분 이내" },
+	{ "zone_frost", "서리 항로 열기(30분 실행)", "보통 20분 이내" },
+	{ "ship_bear", "곰돌이호 구입(30분 실행)", "-" },
 }
 for _, entry in targets do
 	local med, n, lo, hi = Sim.milestone(reports, entry[1])
@@ -156,6 +158,67 @@ print(
 		t(Sim.median(slowGaps))
 	)
 )
+
+-- Quality Phase 4: "할 일" 공백·구매 기다림·벽 배수 (Config/Progression.TARGETS)
+local T = Sim.TARGETS
+local function perRun(list, fn)
+	local values = {}
+	for _, r in list do
+		table.insert(values, fn(r))
+	end
+	return Sim.median(values) or 0
+end
+local function maxWait(r)
+	local longest = 0
+	for _, w in (Sim.purchaseWaits(r)) do
+		longest = math.max(longest, w)
+	end
+	return longest
+end
+print(("### 할 일 공백·난이도 벽 (첫 %d분, 시드 %d개 중앙값)\n"):format(minutes, seeds))
+row({ "지표", "목표", "보통", "느림" })
+row({ "---", "---", "---", "---" })
+row({
+	"가장 긴 할 일 공백(구매·의뢰·배지·발견·보상)",
+	("%s 이하"):format(t(T.MAX_IDLE_GAP)),
+	t(perRun(reports, function(r)
+		return (Sim.longestActivityGap(r))
+	end)),
+	t(perRun(slowReports, function(r)
+		return (Sim.longestActivityGap(r))
+	end)),
+})
+row({
+	"다음 구매까지 가장 긴 기다림",
+	("보통 %s · 느림 %s 이하"):format(t(T.MAX_PURCHASE_WAIT), t(T.MAX_PURCHASE_WAIT_SLOW)),
+	t(perRun(reports, maxWait)),
+	t(perRun(slowReports, maxWait)),
+})
+row({
+	"벽 배수(그때까지 가장 긴 기다림 대비)",
+	("%.1f배 이하"):format(T.MAX_WAIT_JUMP),
+	("%.2f"):format(perRun(reports, function(r)
+		return Sim.worstWaitJump((Sim.purchaseWaits(r)), T.WAIT_JUMP_FLOOR)
+	end)),
+	("%.2f"):format(perRun(slowReports, function(r)
+		return Sim.worstWaitJump((Sim.purchaseWaits(r)), T.WAIT_JUMP_FLOOR)
+	end)),
+})
+row({
+	"청소 배지 개수 · 배지 크레딧",
+	"-",
+	("%d · %d"):format(perRun(reports, function(r)
+		return r.badges
+	end), perRun(reports, function(r)
+		return r.badgeReward
+	end)),
+	("%d · %d"):format(perRun(slowReports, function(r)
+		return r.badges
+	end), perRun(slowReports, function(r)
+		return r.badgeReward
+	end)),
+})
+print("")
 
 print("### 수집물 (풀빛 행성: 처음 10분에 보이는 것)\n")
 row({

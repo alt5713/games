@@ -8,11 +8,15 @@
 	         - 온보딩 퍼널을 보낸 것으로 표시해 신규 유저 퍼널이 부풀지 않게 하고
 	         - 세션 수를 1로 시작해 "신규 유저"로 세지 않는다.
 	         v1 과 v2 의 튜토리얼 단계 순서는 같다(V1_TUTORIAL_IDS). 순서를 바꾸면 여기서 번호를 옮겨야 한다.
+	  2 → 3: 청소 배지(milestones)·판매 횟수(stats.sales). 기존 플레이어가 이미 넘은 배지는
+	         "받은 것"으로 표시만 하고 크레딧을 한꺼번에 소급 지급하지 않는다(경제가 튀지 않게, v2 와 같은 원칙).
+	         판매 횟수는 예전에 세지 않았으므로 0 에서 시작한다.
 ]]
 
 local Cargo = require(script.Parent.Parent.Parent.Engine.Cargo.Cargo)
 local Items = require(script.Parent.Parent.Config.Items)
 local Migrations = require(script.Parent.Parent.Parent.Engine.Data.Migrations)
+local Progression = require(script.Parent.Parent.Config.Progression)
 local ProfileTemplate = require(script.Parent.ProfileTemplate)
 local Ships = require(script.Parent.Parent.Config.Ships)
 local Zones = require(script.Parent.Parent.Config.Zones)
@@ -72,6 +76,33 @@ local steps: { [number]: Migrations.Step } = {
 			totalSeconds = 0,
 			longestSeconds = 0,
 		}
+	end,
+	[2] = function(data)
+		local stats = asTable(data.stats)
+		data.stats = stats
+		stats.sales = 0
+		local done = {}
+		local upgrades = 0
+		for _, level in asTable(data.upgrades) do
+			upgrades += if type(level) == "number" then level else 0
+		end
+		local kinds = 0
+		for _ in asTable(data.discovery) do
+			kinds += 1
+		end
+		local progress = {
+			collect = tonumber(stats.collected) or 0,
+			sales = 0,
+			earn = tonumber(data.totalEarned) or 0,
+			discover = kinds,
+			upgrades = upgrades,
+		}
+		for _, m in Progression.MILESTONES do
+			if (progress :: any)[m.kind] >= m.target then
+				done[m.id] = true
+			end
+		end
+		data.milestones = { done = done }
 	end,
 }
 

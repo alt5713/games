@@ -27,7 +27,7 @@ export type Profile = {
 	boosts: { [string]: number },
 	cosmetics: { trail: string, unlocked: { [string]: boolean } },
 	receipts: { string },
-	stats: { collected: number, sold: number, bossHits: number, bossesCleared: number },
+	stats: { collected: number, sold: number, bossHits: number, bossesCleared: number, sales: number },
 	-- v2: 첫 세션 리텐션·분석
 	onboarding: {
 		funnel: { [string]: boolean }, -- 이미 보낸 온보딩 퍼널 단계(재접속해도 한 번만)
@@ -43,12 +43,15 @@ export type Profile = {
 		longestSeconds: number,
 	},
 	invites: { count: number, rewardedFrom: { [string]: boolean } }, -- 친구 초대(꾸미기 보상만)
+	-- v3: 청소 배지(작은 목표) — 달성해서 보상을 받은 배지 id
+	milestones: { done: { [string]: boolean } },
 }
 
 local ProfileTemplate = {}
 
 -- v1: 첫 출시 모양 / v2: cosmetics.unlocked, onboarding, sessions, invites 추가(ProfileMigrations steps[1])
-ProfileTemplate.VERSION = 2
+-- v3: milestones, stats.sales 추가(steps[2])
+ProfileTemplate.VERSION = 3
 
 function ProfileTemplate.new(): Profile
 	return {
@@ -67,7 +70,7 @@ function ProfileTemplate.new(): Profile
 		boosts = {},
 		cosmetics = { trail = "default", unlocked = { default = true } },
 		receipts = {},
-		stats = { collected = 0, sold = 0, bossHits = 0, bossesCleared = 0 },
+		stats = { collected = 0, sold = 0, bossHits = 0, bossesCleared = 0, sales = 0 },
 		onboarding = { funnel = {}, stagesRewarded = {} },
 		sessions = {
 			count = 0,
@@ -79,6 +82,7 @@ function ProfileTemplate.new(): Profile
 			longestSeconds = 0,
 		},
 		invites = { count = 0, rewardedFrom = {} },
+		milestones = { done = {} },
 	}
 end
 
