@@ -4,7 +4,7 @@ import type { L10n, LayerDef, LayerId } from '../core/types';
 export const LAYERS: LayerDef[] = [
   { id: 'soil', name: { ko: '흙층', en: 'Soil Floor' }, needResidents: 0, needHarvests: 0 },
   { id: 'moss', name: { ko: '이끼 언덕', en: 'Moss Hill' }, needResidents: 1, needHarvests: 3 },
-  { id: 'sky', name: { ko: '하늘정원', en: 'Sky Garden' }, needResidents: 3, needHarvests: 8 },
+  { id: 'sky', name: { ko: '하늘정원', en: 'Sky Garden' }, needResidents: 4, needHarvests: 15 },
 ];
 export const LAYER_IDS: LayerId[] = LAYERS.map((l) => l.id);
 export const LAYER_BY_ID = Object.fromEntries(LAYERS.map((l) => [l.id, l])) as Record<LayerId, LayerDef>;

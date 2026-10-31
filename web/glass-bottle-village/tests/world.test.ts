@@ -23,10 +23,13 @@ describe('층 열기', () => {
     expect(s.layers.moss.open).toBe(true);
     expect(checkUnlocks(s)).toEqual([]);
   });
-  it('이웃 3명 + 수확 8번이면 하늘정원까지 한 번에', () => {
+  it('이웃 4명 + 수확 15번이면 하늘정원까지 한 번에(Phase 8 밸런스 조정 값)', () => {
     const s = createInitialState(T0);
-    for (const id of ['bangul', 'kkomul', 'ttokttak']) s.neighbors[id].status = 'resident';
-    s.stats.harvests = 8;
+    for (const id of ['bangul', 'kkomul', 'ttokttak', 'jagal']) s.neighbors[id].status = 'resident';
+    s.stats.harvests = 14;
+    expect(checkUnlocks(s)).toEqual(['moss']);
+    s.stats.harvests = 15;
+    s.layers.moss.open = false;
     expect(checkUnlocks(s)).toEqual(['moss', 'sky']);
     const st = layerStatus(s, 'sky');
     expect(st.open && st.ready).toBe(true);

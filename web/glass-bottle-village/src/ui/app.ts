@@ -31,6 +31,8 @@ import { L, SEASON_NAME, WEATHER_NAME, LAYER_SHORT, setLang, t } from '../i18n';
 
 export type Mode = 'view' | 'water' | 'plant' | 'decor';
 
+const NEIGHBORS_LEFT = (s: SaveState) => Object.values(s.neighbors).some((n) => n.status !== 'resident');
+
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 export class App {
@@ -1041,10 +1043,13 @@ export class App {
     const lang = this.state.lang;
     const rc = ripeCount(this.state, this.clock());
     const next = (nh ? t('nextHarvest', { clock: formatClock(nh, lang), t: formatDuration(nh - this.now(), lang) }) : t('noNextHarvest')) + (rc ? ' ' + t('ripeWaiting', { n: rc }) : '');
+    // 이사 뒤 다음 손님까지(예시 값 36시간)의 빈 시간을 알려 준다
+    const waitGuest = !this.state.guest && this.state.tutorial >= TUT.DONE && this.state.nextGuestAt > this.now() && NEIGHBORS_LEFT(this.state)
+      ? `<p>${esc(t('nextGuest', { t: formatDuration(this.state.nextGuestAt - this.now(), lang) }))}</p>` : '';
     this.sfx('lid');
     this.openModal(`<div class="lid"><svg viewBox="0 0 120 160" aria-hidden="true"><path d="M36 50v14c0 10-26 12-26 34v40q0 12 12 12h76q12 0 12-12V98c0-22-26-24-26-34V50z" fill="#e3f1fb" stroke="#c9dfe8" stroke-width="3"/>
       <path d="M12 120c20-8 40 4 54-2s30-6 44 0v20q0 12-12 12H22q-10 0-10-12z" fill="#d9b48f"/><rect x="38" y="30" width="44" height="22" rx="6" fill="#d9b089"/><path d="M28 80c-2 20-2 40 0 56" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/></svg>
-      <h2>${esc(t('lidClosed'))}</h2><p>${esc(next)}</p><p><small>✓ ${esc(t('saved'))}</small></p>
+      <h2>${esc(t('lidClosed'))}</h2><p>${esc(next)}</p>${waitGuest}<p><small>✓ ${esc(t('saved'))}</small></p>
       <div class="actions" style="justify-content:center"><button class="pill primary" data-act="close-modal">${esc(t('reopen'))}</button></div></div>`, true);
   }
 

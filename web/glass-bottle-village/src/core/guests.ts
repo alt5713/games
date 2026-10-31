@@ -8,7 +8,7 @@ import type { Fail, Ok } from './garden';
 import { allPlants } from './garden';
 
 /** 이사 뒤 다음 손님이 오기까지(예시 값) */
-export const GUEST_GAP = 2 * HOUR;
+export const GUEST_GAP = 36 * HOUR;
 export const MAX_INTIMACY = 10;
 export const GIFT_AT = [3, 6, 9];
 const HINT_ORDER: HintKey[] = ['layer', 'plant', 'decor'];

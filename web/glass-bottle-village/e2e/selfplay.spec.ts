@@ -41,10 +41,13 @@ test('셀프 플레이 3일: 오프라인 경과·탭 복귀·시계 되돌리�
   await page.locator('.fog-label button').click();
   await expect(page.locator('.modal')).toContainText('물뿌리개가 가득 찼어요');
   await page.click('.modal [data-act=close-modal]');
-  await expect(page.locator('.bubble')).toBeVisible();
   const day2 = await save(page);
   expect(day2.waterCharges).toBe(5);
-  expect(day2.guest).not.toBeNull();
+  // 첫 이사 뒤 다음 손님은 약 36시간 뒤(예시 값): 뚜껑 화면이 기다릴 시간을 알려 준다
+  expect(day2.guest).toBeNull();
+  await page.click('[data-act=lid]');
+  await expect(page.locator('.modal')).toContainText('다음 손님은 약');
+  await page.click('.modal [data-act=close-modal]');
 
   // 심어 두고 시계를 이틀 되돌려도 오류 없이, 새 날을 다시 받지 않는다
   // 이끼 언덕이 열리며 병이 위층으로 옮겨 갔으므로 흙층으로 내려온다
@@ -74,6 +77,7 @@ test('셀프 플레이 3일: 오프라인 경과·탭 복귀·시계 되돌리�
   await p3.locator('.fog-label button').click();
   await expect(p3.locator('.modal')).toContainText('밤사이');
   await p3.click('.modal [data-act=close-modal]');
+  await expect(p3.locator('.bubble')).toBeVisible();
   const d3 = await save(p3);
   expect(d3.lastDay > day2.lastDay).toBe(true);
   await p3.click('[data-act=layer-down]');

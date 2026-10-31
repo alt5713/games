@@ -150,8 +150,8 @@ describe('Phase 2 회귀: 손님·씨앗 나눔·층 열기', () => {
   });
   it('하늘정원 조건을 먼저 채워도 이끼 언덕부터 차례로 열린다', () => {
     const s = createInitialState(T0);
-    s.stats.harvests = 10;
-    for (const id of ['bangul', 'kkomul', 'ttokttak']) s.neighbors[id].status = 'resident';
+    s.stats.harvests = 20;
+    for (const id of ['bangul', 'kkomul', 'ttokttak', 'jagal']) s.neighbors[id].status = 'resident';
     expect(checkUnlocks(s)).toEqual(['moss', 'sky']);
     expect(checkUnlocks(s)).toEqual([]);
   });
