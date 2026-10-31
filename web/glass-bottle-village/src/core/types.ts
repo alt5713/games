@@ -106,4 +106,6 @@ export interface SaveState {
   rng: number;
   claimedSeedCodes: string[];
   shop: { owned: string[]; bottle: string; windowBg: string; lastSeedBagDay: string };
+  /** 홈 화면 추가 안내를 보여 줬는지 */
+  homeHintShown: boolean;
 }

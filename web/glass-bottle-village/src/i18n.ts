@@ -76,6 +76,7 @@ const STR = {
   lidClosed: { ko: '뚜껑을 살짝 닫아 둘게요', en: "I'll leave the lid gently closed" },
   nextHarvest: { ko: '다음 수확: {clock} (약 {t} 뒤)', en: 'Next harvest: {clock} (in about {t})' },
   noNextHarvest: { ko: '자라는 식물이 없어요. 다음에 씨앗을 심어 주세요.', en: 'Nothing growing. Plant a seed next time.' },
+  ripeWaiting: { ko: '다 자란 식물 {n}개가 거둬 주기를 기다려요.', en: '{n} ready plants are waiting for you.' },
   saved: { ko: '자동 저장했어요', en: 'Saved automatically' },
   reopen: { ko: '다시 열기', en: 'Open again' },
   layerOpened: { ko: '{name}이(가) 열렸어요!', en: '{name} is now open!' },

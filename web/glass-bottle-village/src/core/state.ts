@@ -50,6 +50,7 @@ export function createInitialState(now: number, seed = 20261031): SaveState {
     rng: seed,
     claimedSeedCodes: [],
     shop: { owned: [], bottle: 'classic', windowBg: 'sunny', lastSeedBagDay: '' },
+    homeHintShown: false,
   };
 }
 

@@ -19,6 +19,8 @@ import { LAYER_HINTS } from '../data/layers';
 import type { HintKey } from '../core/types';
 import { checkUnlocks, layerStatus } from '../core/progress';
 import { NEIGHBORS } from '../data/neighbors';
+import { exportKey, importKey } from '../core/save';
+import { nextHarvestAt, ripeCount } from '../core/garden';
 import { showFog } from './fog';
 import type { Mats } from '../core/types';
 import { L, SEASON_NAME, WEATHER_NAME, LAYER_SHORT, setLang, t, type StrKey } from '../i18n';
@@ -59,6 +61,7 @@ export class App {
     this.build();
     this.renderAll();
     window.addEventListener('resize', () => this.layout());
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installEvt = e; });
   }
 
   /** 게임 시작: 오프라인 경과 계산 → 김 서린 병 닦기 → 밤사이 생긴 일 */
@@ -121,7 +124,8 @@ export class App {
   }
 
   celebrateMoveIn(id: string) {
-    advanceTutorial(this.state, TUT.HOME);
+    const firstDone = advanceTutorial(this.state, TUT.HOME);
+    if (firstDone) this.pendingHomeHint = true;
     this.sfx('movein');
     const n = NEIGHBOR_BY_ID[id];
     this.afterHarvest();
@@ -374,6 +378,7 @@ export class App {
   closeModal() {
     this.els.modal.innerHTML = '';
     this.renderTip();
+    if (this.pendingHomeHint && !this.state.homeHintShown) { this.pendingHomeHint = false; this.openHomeHint(); }
   }
 
   /** 무대 크기에 맞춰 병 크기와 층 위치를 맞춤 */
@@ -494,7 +499,42 @@ export class App {
     this.onAction4(act);
   }
   /** phase 8~9 동작 */
-  onAction4(_act: string) {}
+  onAction4(act: string) {
+    const s = this.state;
+    switch (act) {
+      case 'menu': return this.openMenu();
+      case 'inventory': return this.openInventory();
+      case 'lid': return this.openLid();
+      case 'home-hint': return this.openHomeHint();
+      case 'key-export': return this.openKeyExport();
+      case 'key-import': return this.openKeyImport();
+      case 'install': this.installEvt?.prompt?.(); this.installEvt = null; return;
+      case 'lang': s.lang = s.lang === 'ko' ? 'en' : 'ko'; setLang(s.lang); document.documentElement.lang = s.lang; this.commit(); return this.openMenu();
+      case 'sound': s.sound = !s.sound; this.commit(); return this.openMenu();
+      case 'key-copy': {
+        const ta = this.root.querySelector('#key-out') as HTMLTextAreaElement;
+        ta.select();
+        const done = () => this.toast(t('copied'));
+        if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, () => { document.execCommand('copy'); done(); });
+        else { document.execCommand('copy'); done(); }
+        return;
+      }
+      case 'key-apply': {
+        const val = (this.root.querySelector('#key-in') as HTMLTextAreaElement).value;
+        const ns = importKey(val, this.clock());
+        if (!ns) { this.toast(t('importBad')); return; }
+        this.state = ns;
+        setLang(ns.lang);
+        this.closeModal();
+        this.commit();
+        this.toast(t('importOk'));
+        return;
+      }
+    }
+    this.onAction5(act);
+  }
+  /** phase 9 동작 */
+  onAction5(_act: string) {}
 
   checkHome() {
     const r = tryMoveIn(this.state, this.clock());
@@ -610,6 +650,75 @@ export class App {
       this.sfx('unlock');
       this.toast(t('layerOpened', { name: L(LAYER_BY_ID[id].name) }));
     }
+  }
+
+  pendingHomeHint = false;
+  installEvt: (Event & { prompt?: () => void }) | null = null;
+
+  openMenu() {
+    const s = this.state;
+    this.openModal(`<button class="pill x" data-act="close-modal">${esc(t('close'))}</button><h2>${esc(t('settings'))}</h2>
+      <div class="list">
+        <button class="pill" data-act="lang">${esc(t('language'))}: ${s.lang === 'ko' ? '한국어' : 'English'}</button>
+        <button class="pill" data-act="sound" aria-pressed="${s.sound}">${esc(t('sound'))}: ${esc(t(s.sound ? 'on' : 'off'))}</button>
+      </div>
+      <h3>${esc(t('bottleKey'))}</h3><p>${esc(t('bottleKeyDesc'))}</p>
+      <div class="list"><button class="pill primary" data-act="key-export">${esc(t('bottleKey'))}</button><button class="pill" data-act="key-import">${esc(t('importKey'))}</button></div>
+      <h3>${esc(t('homeScreen'))}</h3><div class="list"><button class="pill" data-act="home-hint">${esc(t('homeScreen'))}</button></div>
+      <div id="menu-more"></div>
+      <p><small>${esc(t('privacy'))}<br>${esc(t('credits'))}</small></p>`);
+    this.menuMore();
+  }
+  /** phase 9: 가게·씨앗 나눔 메뉴 */
+  menuMore() {}
+
+  openHomeHint() {
+    this.state.homeHintShown = true;
+    this.onChange();
+    this.openModal(`<h2>${esc(t('homeScreen'))}</h2><p>${esc(t('homeScreenDesc'))}</p>
+      <div class="actions">${this.installEvt ? `<button class="pill" data-act="install">${esc(t('install'))}</button>` : ''}
+      <button class="pill" data-act="key-export">${esc(t('bottleKey'))}</button>
+      <button class="pill primary" data-act="close-modal">${esc(t('ok'))}</button></div>`, true);
+  }
+
+  openKeyExport() {
+    const key = exportKey(this.state);
+    this.openModal(`<h2>${esc(t('bottleKey'))}</h2><p>${esc(t('bottleKeyDesc'))}</p>
+      <textarea readonly aria-label="${esc(t('bottleKey'))}" id="key-out">${esc(key)}</textarea>
+      <div class="actions"><button class="pill" data-act="close-modal">${esc(t('close'))}</button><button class="pill primary" data-act="key-copy">${esc(t('copy'))}</button></div>`, true);
+  }
+
+  openKeyImport() {
+    this.openModal(`<h2>${esc(t('importKey'))}</h2><p>${esc(t('importConfirm'))}</p>
+      <textarea id="key-in" aria-label="${esc(t('importKey'))}" placeholder="${esc(t('importPlaceholder'))}"></textarea>
+      <div class="actions"><button class="pill" data-act="close-modal">${esc(t('close'))}</button><button class="pill primary" data-act="key-apply">${esc(t('importKey'))}</button></div>`, true);
+  }
+
+  openInventory() {
+    const s = this.state;
+    const mats = MATERIAL_IDS.map((m) => `<span class="chip">${MATERIALS[m].icon} ${esc(L(MATERIALS[m].name))} ${s.materials[m]}</span>`).join('');
+    const seeds = Object.entries(s.seeds).map(([id, n]) => `<span class="chip">🌱 ${esc(L(PLANT_BY_ID[id].name))} ${n}</span>`).join('') || '—';
+    const prod = Object.entries(s.produce).map(([id, n]) => `<span class="chip">🧺 ${esc(L(PLANT_BY_ID[id].name))} ${n}</span>`).join('') || '—';
+    const items = Object.entries(s.items).map(([id, n]) => `<span class="chip">🪑 ${esc(L(ITEM_BY_ID[id].name))} ${n}</span>`).join('') || '—';
+    this.openModal(`<button class="pill x" data-act="close-modal">${esc(t('close'))}</button><h2>${esc(t('inventory'))}</h2>
+      <h3>${esc(t('materials'))}</h3><div class="list">${mats}</div>
+      <h3>${esc(t('seeds'))}</h3><div class="list">${seeds}</div>
+      <h3>${esc(t('produce'))}</h3><div class="list">${prod}</div>
+      <h3>${esc(t('tabInv'))}</h3><div class="list">${items}</div>`);
+  }
+
+  /** 하루 마무리: 뚜껑 닫기 + 다음 수확 시각 + 자동 저장 */
+  openLid() {
+    this.commit();
+    const nh = nextHarvestAt(this.state, this.clock());
+    const lang = this.state.lang;
+    const rc = ripeCount(this.state, this.clock());
+    const next = (nh ? t('nextHarvest', { clock: formatClock(nh, lang), t: formatDuration(nh - this.now(), lang) }) : t('noNextHarvest')) + (rc ? ' ' + t('ripeWaiting', { n: rc }) : '');
+    this.sfx('lid');
+    this.openModal(`<div class="lid"><svg viewBox="0 0 120 160" aria-hidden="true"><path d="M36 50v14c0 10-26 12-26 34v40q0 12 12 12h76q12 0 12-12V98c0-22-26-24-26-34V50z" fill="#e3f1fb" stroke="#c9dfe8" stroke-width="3"/>
+      <path d="M12 120c20-8 40 4 54-2s30-6 44 0v20q0 12-12 12H22q-10 0-10-12z" fill="#d9b48f"/><rect x="38" y="30" width="44" height="22" rx="6" fill="#d9b089"/><path d="M28 80c-2 20-2 40 0 56" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/></svg>
+      <h2>${esc(t('lidClosed'))}</h2><p>${esc(next)}</p><p><small>✓ ${esc(t('saved'))}</small></p>
+      <div class="actions" style="justify-content:center"><button class="pill primary" data-act="close-modal">${esc(t('reopen'))}</button></div></div>`, true);
   }
 
   dexTab: 'nb' | 'pl' = 'nb';
