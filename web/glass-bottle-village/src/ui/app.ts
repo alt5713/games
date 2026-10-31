@@ -32,6 +32,7 @@ import { addCount } from '../core/state';
 import { dayKey } from '../core/time';
 import { showFog } from './fog';
 import { Fx } from './fx';
+import { coachStep, TUT_STEPS } from './coach';
 import { growthStage } from '../core/time';
 import type { Mats } from '../core/types';
 import { L, SEASON_NAME, WEATHER_NAME, LAYER_SHORT, setLang, t, type StrKey } from '../i18n';
@@ -77,7 +78,7 @@ export class App {
     this.build();
     this.fx = new Fx(root);
     this.renderAll();
-    window.addEventListener('resize', () => this.layout());
+    window.addEventListener('resize', () => { this.layout(); this.scheduleCoach(); });
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installEvt = e; });
   }
 
@@ -97,6 +98,7 @@ export class App {
     this.renderAll();
     if (sum.misty) {
       showFog(this.els.stage, t('wipeHint'), t('wipeBtn'), () => this.afterWipe(sum), () => this.sfx('rub'));
+      this.scheduleCoach();
     } else {
       this.afterWipe(sum, true);
     }
@@ -189,8 +191,8 @@ export class App {
   }
 
   celebrateMoveIn(id: string) {
-    const firstDone = advanceTutorial(this.state, TUT.HOME);
-    if (firstDone) this.pendingHomeHint = true;
+    advanceTutorial(this.state, TUT.HOME);
+    if (!this.state.homeHintShown && this.state.stats.moveIns === 1) this.pendingHomeHint = true;
     this.sfx('movein');
     const n = NEIGHBOR_BY_ID[id];
     this.afterHarvest();
@@ -291,7 +293,8 @@ export class App {
       <section class="tray" hidden></section>
       <nav class="bottom" aria-label="menu"></nav>
       <div class="toast-wrap" aria-live="polite"></div>
-      <div class="modal-slot"></div>`;
+      <div class="modal-slot"></div>
+      <div class="coach" hidden aria-hidden="true"><span class="tap-ring"></span><svg class="finger" viewBox="0 0 40 48"><path d="M15 6a4 4 0 0 1 8 0v15l9 2.4a5 5 0 0 1 3.6 5.6L34 40a6 6 0 0 1-6 5H18a6 6 0 0 1-4.7-2.3L5.6 33a3.6 3.6 0 0 1 5.4-4.7L15 32z" fill="#fff" stroke="#c0607e" stroke-width="2.4" stroke-linejoin="round"/></svg></div>`;
     const q = <T extends Element>(s: string) => this.root.querySelector(s) as T;
     this.els = {
       status: q('.status'), stage: q('.stage'), wrap: q('.bottle-wrap'), svg: q('.bottle-svg'), bubble: q('.bubble-slot'),
@@ -471,17 +474,92 @@ export class App {
       <svg viewBox="-20 -40 40 46">${defs(this.season())}${neighborArt(g.id, 0, 0, 1)}</svg><span>${esc(t('guestHere', { name: L(n.name) }))}</span></button>`;
   }
 
+  /** 처음 안내: 안내 글 + 단계 + 건너뛰기, 그리고 지금 누를 곳을 가리키는 손가락 */
   renderTip() {
-    const map: Record<number, StrKey> = { [TUT.WATER]: 'tutWater', [TUT.GREET]: 'tutGreet', [TUT.HARVEST]: 'tutHarvest', [TUT.GIVE]: 'tutGive', [TUT.HOME]: 'tutHome' };
-    const key = map[this.state.tutorial];
-    this.els.tip.hidden = !key || !!this.els.modal.innerHTML;
-    if (key) this.els.tip.textContent = t(key);
+    const c = this.coachNow();
+    const T = this.state.tutorial;
+    const show = T > TUT.WIPE && T < TUT.DONE && !this.els.modal.innerHTML && !!c.text;
+    this.els.tip.hidden = !show;
+    if (show) {
+      this.els.tip.innerHTML = `<span class="tip-step">${esc(t('tutStep', { n: T, max: TUT_STEPS - 1 }))}</span><span class="tip-text">${esc(t(c.text!))}</span><button class="tip-skip" data-act="tut-skip">${esc(t('tutSkip'))}</button>`;
+    }
+    this.scheduleCoach();
+  }
+
+  coachNow() {
+    const acts = this.els.modal.innerHTML ? [...this.els.modal.querySelectorAll<HTMLElement>('[data-act]')].filter((b) => !(b as HTMLButtonElement).disabled).map((b) => b.dataset.act!) : null;
+    return coachStep({
+      state: this.state, now: this.now(), mode: this.mode, layer: this.layer, selSeed: this.selSeed, selItem: this.selItem,
+      decorTab: this.decorTab, fog: !!this.els.stage.querySelector('canvas.fog:not(.gone)'), modalActs: acts,
+    });
+  }
+
+  private coachRaf = 0;
+  /** 화면이 바뀐 뒤(병 이동 애니메이션 포함) 손가락 위치를 다시 잡는다 */
+  scheduleCoach() {
+    cancelAnimationFrame(this.coachRaf);
+    this.coachRaf = requestAnimationFrame(() => this.placeCoach());
+    clearTimeout(this.coachLate);
+    this.coachLate = window.setTimeout(() => this.placeCoach(), 520);
+  }
+  private coachLate = 0;
+
+  placeCoach() {
+    const el = this.root.querySelector('.coach') as HTMLElement;
+    const c = this.coachNow();
+    const target = c.sel ? this.root.querySelector(c.sel) : null;
+    const p = target ? this.fx.centerOf(target) : null;
+    if (!p) { el.hidden = true; el.removeAttribute('data-target'); return; }
+    el.hidden = false;
+    el.dataset.target = c.sel!;
+    el.classList.toggle('rub', !!c.rub);
+    // 화면 아래쪽 대상은 손가락을 위에서 내려 가리킨다(화면 밖으로 나가지 않게)
+    el.classList.toggle('flip', !c.rub && p.y > this.root.clientHeight - 80);
+    el.style.left = p.x + 'px';
+    el.style.top = p.y + 'px';
+  }
+
+  /** 지금 단계 건너뛰기(게임 상태가 어긋나지 않게 단계별로 처리) */
+  skipTutorialStep() {
+    const s = this.state;
+    if (s.tutorial === TUT.WATER) { this.wakeBangul(); return; }
+    if (s.tutorial === TUT.HOME) s.tutorial = TUT.DONE;
+    else if (s.tutorial > TUT.WIPE && s.tutorial < TUT.DONE) s.tutorial++;
+    this.commit();
+  }
+
+  /** 처음 안내 전체 건너뛰기: 손님은 곧바로 찾아온다 */
+  skipTutorialAll() {
+    const s = this.state;
+    if (s.tutorial >= TUT.DONE) return;
+    s.tutorial = TUT.DONE;
+    if (!s.guest) s.nextGuestAt = 0;
+    this.closeModal();
+    this.commit();
+    this.afterTick();
+    this.renderBubble();
+    if (this.pendingArrival) setTimeout(() => this.playArrival(), 50);
+  }
+
+  guidePage = 0;
+  openGuide() {
+    const pages = [1, 2, 3, 4, 5, 6] as const;
+    const art = [this.miniPlant('clover'), ICONS.water, '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="#fff" stroke="#a9d8f0" stroke-width="3"/><path d="M20 10v10l7 4" stroke="#7a7f9a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>',
+      this.miniPlant('dewbell'), `<svg viewBox="-22 -40 44 46" aria-hidden="true">${defs(this.season())}${neighborArt('bangul', 0, 0, 1)}</svg>`, this.miniItem('pebble_stool')];
+    const i = Math.max(0, Math.min(pages.length - 1, this.guidePage));
+    const n = pages[i];
+    this.openModal(`<button class="pill x" data-act="close-modal">${esc(t('close'))}</button><h2>${esc(t('guide'))}</h2>
+      <div class="guide"><div class="guide-art">${art[i]}</div><h3>${n}. ${esc(t(`g${n}t` as StrKey))}</h3><p>${esc(t(`g${n}` as StrKey))}</p>
+      <div class="guide-dots" aria-label="${n}/${pages.length}">${pages.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div></div>
+      <div class="actions"><button class="pill" data-act="guide-prev" ${i === 0 ? 'disabled' : ''}>${esc(t('prev'))}</button>
+      ${i < pages.length - 1 ? `<button class="pill primary" data-act="guide-next">${esc(t('next'))}</button>` : `<button class="pill primary" data-act="close-modal">${esc(t('ok'))}</button>`}</div>`, true);
   }
 
   openModal(html: string, center = false) {
     this.els.modal.innerHTML = `<div class="modal-back" data-act="modal-back"><div class="modal ${center ? 'center' : ''}" role="dialog" aria-modal="true">${html}</div></div>`;
     this.els.tip.hidden = true;
     (this.els.modal.querySelector('.modal button, .modal [tabindex]') as HTMLElement | null)?.focus();
+    this.scheduleCoach();
   }
   closeModal() {
     this.els.modal.innerHTML = '';
@@ -517,6 +595,7 @@ export class App {
     this.layer = l;
     this.renderBottle();
     this.layout();
+    this.renderTip();
   }
   layerStep(dir: 1 | -1) {
     const i = LAYER_IDS.indexOf(this.layer) + dir;
@@ -530,6 +609,7 @@ export class App {
     this.renderTray();
     this.renderBottle();
     this.layout();
+    this.renderTip();
   }
 
   onClick(e: Event) {
@@ -543,6 +623,11 @@ export class App {
       case 'layer-up': return this.layerStep(1);
       case 'layer-down': return this.layerStep(-1);
       case 'close-modal': return this.closeModal();
+      case 'tut-skip': return this.skipTutorialStep();
+      case 'tut-skip-all': return this.skipTutorialAll();
+      case 'guide': this.guidePage = 0; return this.openGuide();
+      case 'guide-next': this.guidePage++; return this.openGuide();
+      case 'guide-prev': this.guidePage--; return this.openGuide();
       case 'modal-back': if (e.target === el) this.closeModal(); return;
     }
     this.onAction(act, el, e);
@@ -550,7 +635,7 @@ export class App {
 
   /** 이후 phase에서 늘어나는 버튼 동작 */
   onAction(act: string, el: HTMLElement, e: Event) {
-    if (act === 'dtab-inv' || act === 'dtab-craft') { this.decorTab = act === 'dtab-inv' ? 'inv' : 'craft'; this.selPlaced = null; this.renderTray(); return; }
+    if (act === 'dtab-inv' || act === 'dtab-craft') { this.decorTab = act === 'dtab-inv' ? 'inv' : 'craft'; this.selPlaced = null; this.renderTray(); this.renderTip(); return; }
     if (act.startsWith('craft:')) {
       const id = act.slice(6);
       const r = craftItem(this.state, id);
@@ -859,6 +944,7 @@ export class App {
         <button class="pill" data-act="lang">${esc(t('language'))}: ${s.lang === 'ko' ? '한국어' : 'English'}</button>
         <button class="pill" data-act="sound" aria-pressed="${s.sound}">${esc(t('sound'))}: ${esc(t(s.sound ? 'on' : 'off'))}</button>
       </div>
+      <h3>${esc(t('guideHelp'))}</h3><div class="list"><button class="pill" data-act="guide">${esc(t('guide'))}</button>${s.tutorial < TUT.DONE ? `<button class="pill" data-act="tut-skip-all">${esc(t('tutSkipAll'))}</button>` : ''}</div>
       <h3>${esc(t('bottleKey'))}</h3><p>${esc(t('bottleKeyDesc'))}</p>
       <div class="list"><button class="pill primary" data-act="key-export">${esc(t('bottleKey'))}</button><button class="pill" data-act="key-import">${esc(t('importKey'))}</button></div>
       <h3>${esc(t('homeScreen'))}</h3><div class="list"><button class="pill" data-act="home-hint">${esc(t('homeScreen'))}</button></div>
@@ -1243,10 +1329,12 @@ export class App {
       this.selSeed = this.selSeed === id ? null : id;
       if (this.selSeed) this.toast(t('seedPick', { name: L(PLANT_BY_ID[id].name) }));
       this.renderTray();
+      this.renderTip();
     } else if (kind === 'item') {
       this.selItem = this.selItem === id ? null : id;
       this.selPlaced = null;
       this.renderTray();
+      this.renderTip();
     } else if (kind === 'placed' && _from) {
       this.handleCell(_from.layer, _from.idx);
     }
