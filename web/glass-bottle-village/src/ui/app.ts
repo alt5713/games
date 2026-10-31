@@ -185,9 +185,14 @@ export class App {
       { transform: 'none', opacity: 1 },
     ], 800);
     const p = this.fx.centerOf(g);
-    if (p) {
+    const stageTop = this.els.stage.getBoundingClientRect().top - this.root.getBoundingClientRect().top;
+    if (p && p.y > stageTop + 40) {
       setTimeout(() => { this.fx.ring(p, '#fff3b0'); this.fx.burst(p, { colors: ['#fff6b0', '#ffd6e4', '#cfeeff'], shape: 'star', n: 7, spread: 30 }); }, 480);
-      this.fx.say({ x: Math.min(p.x, this.root.clientWidth - 110), y: p.y - 30 }, L(NEIGHBOR_BY_ID[id].hello));
+      this.fx.say({ x: Math.min(Math.max(p.x, 110), this.root.clientWidth - 110), y: p.y - 30 }, L(NEIGHBOR_BY_ID[id].hello));
+    } else {
+      // 병 입구가 화면 밖(아래층을 보는 중)이면 손님 말풍선 아래에 대사를 띄운다
+      const b = this.fx.centerOf(this.els.bubble.querySelector('.bubble'));
+      if (b) this.fx.say({ x: Math.min(Math.max(b.x, 110), this.root.clientWidth - 110), y: b.y + 110 }, L(NEIGHBOR_BY_ID[id].hello));
     }
     this.fx.bump(this.els.bubble.querySelector('.bubble'), 1.08);
   }

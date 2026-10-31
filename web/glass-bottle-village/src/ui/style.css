@@ -200,7 +200,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card svg { width: 48px; height: 44px; display: block; margin: 0 auto; pointer-events: none; }
 .card .n { position: absolute; right: 4px; top: 3px; font-size: calc(11px * var(--fs)); background: var(--paper-2); border-radius: 8px; padding: 0 5px; }
 .card.sel { border-color: #f2c94c; background: #fffbe6; }
-.card.dim { opacity: .45; }
+.card.dim { opacity: .72; background: #f7f3ee; }
+.card.dim .cost { color: #a8466b; }
 .card .cost { font-size: calc(10px * var(--fs)); color: var(--ink-soft); margin-top: 2px; }
 .card.recipe { width: calc(92px * var(--fs)); }
 .sel-actions { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
