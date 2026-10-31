@@ -3,6 +3,7 @@
 -- 모든 명령은 (ok, reason) 을 반환하며, 클라이언트 입력은 여기서 최종 검증된다.
 -- Roblox API 를 쓰지 않으므로 Lune 에서 그대로 테스트한다.
 
+local Balance = require(script.Parent.Parent.Config.Balance)
 local BeatClock = require(script.Parent.Parent.Beat.BeatClock)
 local ModeDefs = require(script.Parent.Parent.Sim.ModeDefs)
 local Placement = require(script.Parent.Parent.Units.Placement)
@@ -18,7 +19,7 @@ MatchState.MAX_UNITS_PER_PLAYER = 15
 MatchState.MAX_VOLTS = 9_999_999
 MatchState.REVIVE_WINDOW = 15
 MatchState.STEP = 1 / 20
-MatchState.ENDLESS_MILESTONE_GEMS = 25
+MatchState.ENDLESS_MILESTONE_GEMS = Balance.ECONOMY.ENDLESS_MILESTONE_GEMS
 MatchState.DEFAULT_BPM = 120
 
 export type LoadoutEntry = { defId: string, evolved: boolean }
@@ -80,6 +81,8 @@ type Fields = {
 	bpm: number,
 	beatSteps: number, -- 진행 중(playing) 고정 스텝 수 → 비트 시계
 	hype: { meter: number, beatsLeft: number },
+	-- 웨이브별 진행 (중간 보너스): wave → { resolved, total, midPaid }
+	waveProgress: { [number]: { resolved: number, total: number, midPaid: number } },
 }
 
 export type MatchState = typeof(setmetatable({} :: Fields, MatchState))
@@ -111,6 +114,7 @@ function MatchState.new(opts: Options): MatchState
 		bpm = opts.bpm or MatchState.DEFAULT_BPM,
 		beatSteps = 0,
 		hype = { meter = 0, beatsLeft = 0 },
+		waveProgress = {},
 	}
 	local self = setmetatable(fields, MatchState)
 	local startVolts = ModeDefs[opts.modeId].startVolts
@@ -316,7 +320,7 @@ function MatchState.setTargeting(self: MatchState, userId: number, unitId: any, 
 end
 
 function MatchState.earlyBonus(self: MatchState): number
-	return 20 + 5 * (self.sim.wave + 1)
+	return Balance.earlyBonus(self.sim.wave + 1)
 end
 
 -- 다음 웨이브 조기 시작 (누구나 가능, 적이 남아 있으면 전원에게 보너스)
@@ -396,16 +400,19 @@ function MatchState._unitsStep(self: MatchState, dt: number)
 			end
 			local dealt, killed = sim:damage(enemy, s.damage * mult)
 			unit.damageDealt += dealt
+			local paid = if enemy.def.boss then self:_bossShards(enemy, owner, killed) else 0
+			local reward = enemy.def.reward - paid
 			if killed and owner then
-				self:_addVolts(owner, enemy.def.reward)
+				self:_addVolts(owner, reward)
 				owner.kills += 1
 			end
 			if killed then
+				self:_resolve(enemy.wave)
 				-- 연출 전용 (FxBatch → 클라이언트 숫자 팝업·소리). 상태 권위는 스냅샷
 				self:_emit({
 					type = "kill",
 					ownerId = unit.ownerId,
-					reward = enemy.def.reward,
+					reward = reward,
 					distance = enemy.distance,
 					defIndex = enemy.def.index,
 				})
@@ -415,13 +422,69 @@ function MatchState._unitsStep(self: MatchState, dt: number)
 	end
 end
 
+-- 보스 조각 볼트: HP 가 1/(SHARDS+1) 씩 줄 때마다 때린 유닛 주인에게 지급. 반환: 지금까지 준 합계
+-- (처치 볼트는 reward - 합계 → 보스 하나의 볼트 합계는 언제나 def.reward)
+function MatchState._bossShards(self: MatchState, enemy: any, owner: PlayerState?, killed: boolean): number
+	local W = Balance.WAVE
+	local slices = W.BOSS_SHARDS + 1
+	local lost = 1 - math.max(0, enemy.hp) / enemy.maxHp
+	local due = if killed then W.BOSS_SHARDS else math.min(W.BOSS_SHARDS, math.floor(lost * slices + 1e-9))
+	local got = enemy.shards or 0
+	if due > got then
+		local volts = (due - got) * W.BOSS_SHARD_VOLTS
+		enemy.shards = due
+		if owner then
+			self:_addVolts(owner, volts)
+			if not killed then
+				self:_emit({
+					type = "kill", -- 연출: 보스 조각 볼트 팝업 (처치는 아님)
+					ownerId = owner.userId,
+					reward = volts,
+					distance = enemy.distance,
+					defIndex = enemy.def.index,
+					shard = true,
+				})
+			end
+		end
+	end
+	return (enemy.shards or 0) * W.BOSS_SHARD_VOLTS
+end
+
+-- 웨이브 몬스터 하나가 처리됨(처치·골인). 절반을 넘기면 중간 보너스를 전원에게 먼저 준다
+function MatchState._resolve(self: MatchState, wave: number?)
+	if wave == nil then
+		return
+	end
+	local w: number = wave
+	local prog = self.waveProgress[w]
+	if not prog then
+		prog = { resolved = 0, total = Waves.enemyCount(Waves.generate(self.modeId, w)), midPaid = 0 }
+		self.waveProgress[w] = prog
+	end
+	local p = prog :: { resolved: number, total: number, midPaid: number }
+	p.resolved += 1
+	if p.midPaid == 0 and p.resolved * 2 >= p.total then
+		local bonus = Balance.midBonus(self.modeId, w)
+		p.midPaid = bonus
+		if bonus > 0 then
+			for _, player in self.players do
+				self:_addVolts(player, bonus)
+			end
+			self:_emit({ type = "waveHalf", wave = w, bonus = bonus })
+		end
+	end
+end
+
 function MatchState._onWaveCleared(self: MatchState, event: WaveSimulator.Event)
 	local cleared = event.cleared or 1
 	local lastWave = event.wave or self.sim.wave
 	self.wavesCleared += cleared
 	local bonus = 0
 	for w = lastWave - cleared + 1, lastWave do
-		bonus += Waves.generate(self.modeId, w).clearBonus
+		-- 중간 보너스로 이미 준 만큼은 빼고 (합계 = 클리어 보너스)
+		local prog = self.waveProgress[w]
+		bonus += Waves.generate(self.modeId, w).clearBonus - (if prog then prog.midPaid else 0)
+		self.waveProgress[w] = nil
 	end
 	for _, p in self.players do
 		self:_addVolts(p, bonus)
@@ -452,7 +515,9 @@ function MatchState._fixedStep(self: MatchState, dt: number)
 	local events = self.sim:step(dt)
 	self:_updateEnemyPositions()
 	for _, e in events do
-		if e.type == "waveCleared" then
+		if e.type == "leak" then
+			self:_resolve(e.wave)
+		elseif e.type == "waveCleared" then
 			self:_onWaveCleared(e)
 		elseif e.type == "victory" then
 			self.status = "victory"

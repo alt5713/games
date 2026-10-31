@@ -2,6 +2,7 @@
 -- 일일 퀘스트 + 출석 보상. 날짜는 UTC 기준 일(day) 번호.
 -- Creator Rewards(일일 참여) 설계: 플레이 시간 퀘스트, 무한 모드 목표, 연속 출석 보상(7일째 외형).
 
+local Balance = require(script.Parent.Parent.Config.Balance)
 local Rng = require(script.Parent.Parent.Util.Rng)
 local Cosmetics = require(script.Parent.Cosmetics)
 
@@ -19,14 +20,7 @@ export type Quest = {
 }
 
 -- 종류별 후보 (target, reward). 보상은 보석. 수치는 예시 데이터.
-Quests.POOL = {
-	kill = { { 150, 25 }, { 300, 40 } },
-	waves = { { 10, 25 }, { 25, 45 } },
-	place = { { 15, 20 }, { 30, 35 } },
-	win = { { 1, 40 }, { 2, 60 } },
-	play = { { 15, 30 }, { 30, 50 } }, -- 분
-	endless = { { 15, 50 } }, -- 무한 모드 도달 웨이브
-} :: { [string]: { { number } } }
+Quests.POOL = Balance.ECONOMY.QUEST_POOL
 Quests.KINDS = { "kill", "waves", "place", "win", "play", "endless" }
 
 -- 최대값으로 기록하는 종류 (누적이 아님)
@@ -108,7 +102,7 @@ function Quests.claim(data: any, questId: any, now: number, userId: number): (bo
 end
 
 -- 출석 보상: 하루 1회. 연속 출석일수에 따라 증가, 7일째 소환권 1장. 하루라도 빠지면 1일째부터.
-Quests.DAILY_REWARDS = { 20, 25, 30, 35, 40, 50, 80 }
+Quests.DAILY_REWARDS = Balance.ECONOMY.DAILY_REWARDS
 
 function Quests.dailyStatus(data: any, now: number): (boolean, number)
 	local day = Quests.dayNumber(now)
@@ -131,9 +125,9 @@ function Quests.claimDaily(data: any, now: number): (boolean, any)
 	data.daily.lastDay = Quests.dayNumber(now)
 	data.daily.streak = streak
 	data.gems += gems
-	local tickets = if index == #Quests.DAILY_REWARDS then 1 else 0
+	local tickets = if index == Balance.ECONOMY.DAILY_TICKET_DAY then 1 else 0
 	data.summonTickets += tickets
-	local revive = if index == 4 then 1 else 0 -- 부활 토큰은 판매하지 않고 출석으로만 지급
+	local revive = if index == Balance.ECONOMY.DAILY_REVIVE_DAY then 1 else 0 -- 부활 토큰은 판매하지 않고 출석으로만 지급
 	data.reviveTokens += revive
 	-- 7일 연속 출석: 외형 보상 (한 번만)
 	local cosmetic = if streak >= 7 and Cosmetics.grant(data, "glow_violet") then "glow_violet" else nil

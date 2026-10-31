@@ -3,6 +3,7 @@
 -- 천장(pity): PITY 회 안에 전설 등급이 반드시 나온다 (마지막 회차에서 확정).
 -- 확률·가격(보석)은 예시 데이터이며, 바꾸면 UI 확률표도 자동으로 따라간다.
 
+local Balance = require(script.Parent.Parent.Config.Balance)
 local Inventory = require(script.Parent.Inventory)
 local UnitDefs = require(script.Parent.Parent.Units.UnitDefs)
 
@@ -21,15 +22,10 @@ Summon.RARITY_ORDER = { "common", "rare", "epic", "legendary" }
 Summon.banners = {
 	standard = {
 		id = "standard",
-		costOne = 50,
-		costTen = 450,
-		pity = 60,
-		rates = {
-			{ rarity = "common", weight = 0.62 },
-			{ rarity = "rare", weight = 0.28 },
-			{ rarity = "epic", weight = 0.09 },
-			{ rarity = "legendary", weight = 0.01 },
-		},
+		costOne = Balance.ECONOMY.SUMMON_ONE,
+		costTen = Balance.ECONOMY.SUMMON_TEN,
+		pity = Balance.ECONOMY.SUMMON_PITY,
+		rates = Balance.ECONOMY.SUMMON_RATES,
 	},
 } :: { [string]: Banner }
 

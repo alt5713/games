@@ -2,6 +2,7 @@
 -- 웨이브 구성 생성기. 순수 함수: (모드, 웨이브 번호) → 스폰 그룹 목록.
 -- 10의 배수 웨이브는 보스(볼륨 킹) 웨이브. 구성 수치는 예시 데이터.
 
+local Balance = require(script.Parent.Parent.Config.Balance)
 local ModeDefs = require(script.Parent.ModeDefs)
 
 local Waves = {}
@@ -20,12 +21,12 @@ export type Wave = {
 	clearBonus: number, -- 웨이브 클리어 시 모든 플레이어 볼트
 }
 
-Waves.ENDLESS_START_SCALING = 20
-Waves.ENDLESS_GROWTH = 1.15
+Waves.ENDLESS_START_SCALING = Balance.WAVE.ENDLESS_START_SCALING
+Waves.ENDLESS_GROWTH = Balance.WAVE.ENDLESS_GROWTH
 
 function Waves.hpMultiplier(modeId: string, n: number): number
 	local mode = ModeDefs[modeId]
-	local m = mode.hpMult * (1 + (n - 1) * 0.12)
+	local m = mode.hpMult * (1 + (n - 1) * Balance.WAVE.HP_GROWTH)
 	if mode.totalWaves == nil and n > Waves.ENDLESS_START_SCALING then
 		m *= Waves.ENDLESS_GROWTH ^ (n - Waves.ENDLESS_START_SCALING)
 	end
@@ -34,7 +35,7 @@ end
 
 -- 협동 인원 보정: 플레이어마다 시작 볼트·클리어 보너스를 따로 받으므로 적 HP 도 인원에 따라 늘린다.
 -- 4인 = ×2.8 (자원은 ×4 이지만 자리·사거리 제약과 협동 손실을 감안). 예시 데이터, 시뮬레이션으로 검증.
-Waves.PARTY_HP_PER_EXTRA = 0.6
+Waves.PARTY_HP_PER_EXTRA = Balance.WAVE.PARTY_HP_PER_EXTRA
 function Waves.partyHpMultiplier(partySize: number): number
 	return 1 + Waves.PARTY_HP_PER_EXTRA * (math.clamp(partySize, 1, 4) - 1)
 end
@@ -49,39 +50,25 @@ function Waves.generate(modeId: string, n: number): Wave
 	assert(n >= 1 and n == math.floor(n), "wave number must be a positive integer")
 	local groups: { Group } = {}
 
-	-- 기본 잡몹: 웨이브가 오를수록 수 증가, 간격 감소
-	table.insert(groups, {
-		enemy = "static_blob",
-		count = math.min(6 + n * 2, 40),
-		interval = math.max(0.35, 1.0 - n * 0.03),
-		delay = 0,
-	})
-	if n >= 3 then
-		table.insert(groups, {
-			enemy = "howl_bat",
-			count = math.min(2 + n, 30),
-			interval = math.max(0.3, 0.8 - n * 0.02),
-			delay = 2,
-		})
+	-- 잡몹 그룹: 웨이브가 오를수록 수 증가, 간격 감소 (곡선은 Config/Balance.WAVE.GROUPS)
+	for _, g in Balance.WAVE.GROUPS do
+		if n >= g.from then
+			table.insert(groups, {
+				enemy = g.enemy,
+				count = Balance.groupCount(g, n),
+				interval = Balance.groupInterval(g, n),
+				delay = g.delay,
+			})
+		end
 	end
-	if n >= 5 then
+	local boss = Balance.WAVE.BOSS
+	if n % Balance.WAVE.BOSS_EVERY == 0 then
 		table.insert(groups, {
-			enemy = "distortion_brute",
-			count = math.min(1 + (n - 5) // 2, 15),
-			interval = 1.6,
-			delay = 4,
+			enemy = boss.enemy,
+			count = 1 + (n // 30) * boss.perThirty,
+			interval = boss.interval,
+			delay = boss.delay,
 		})
-	end
-	if n >= 8 then
-		table.insert(groups, {
-			enemy = "glitch_wisp",
-			count = math.min(2 + (n - 8), 25),
-			interval = 0.9,
-			delay = 3,
-		})
-	end
-	if n % 10 == 0 then
-		table.insert(groups, { enemy = "volume_king", count = 1 + (n // 30), interval = 4, delay = 6 })
 	end
 
 	return {
@@ -89,7 +76,7 @@ function Waves.generate(modeId: string, n: number): Wave
 		groups = groups,
 		hpMult = Waves.hpMultiplier(modeId, n),
 		speedMult = mode.speedMult,
-		clearBonus = math.floor((100 + n * 15) * mode.waveBonusMult),
+		clearBonus = Balance.clearBonus(modeId, n),
 	}
 end
 

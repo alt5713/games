@@ -225,7 +225,7 @@ return function()
 			end
 			expect(placed ~= false).to.equal(true)
 			m.sim:startNextWave()
-			local kills, volts, bonus = 0, 0, nil
+			local kills, volts, bonus, half = 0, 0, nil, nil
 			for _ = 1, 20 * 120 do
 				for _, e in m:tick(1 / 20) do
 					if e.type == "kill" then
@@ -234,6 +234,8 @@ return function()
 						volts += e.reward
 					elseif e.type == "waveCleared" then
 						bonus = bonus or e.bonus
+					elseif e.type == "waveHalf" then
+						half = half or e.bonus
 					end
 				end
 				if bonus then
@@ -242,7 +244,10 @@ return function()
 			end
 			expect(kills > 0).to.equal(true)
 			expect(m.players[1].kills).to.equal(kills)
-			expect(bonus).to.equal(115) -- 1웨이브 클리어 보너스 (100 + 15×1)
+			-- 1웨이브 클리어 보너스 115 (100 + 15×1) = 중간 보너스(절반 처리 시) + 클리어 때 나머지
+			local Balance = ctx:shared("Config/Balance")
+			expect(half).to.equal(Balance.midBonus("normal", 1))
+			expect(half + bonus).to.equal(115)
 			expect(volts > 0).to.equal(true)
 		end)
 	end)

@@ -105,6 +105,8 @@ Net.on("MatchEvent", function(e)
 		MatchFx.onFx(e)
 	elseif e.type == "waveCleared" then
 		MatchFx.onWaveCleared(e)
+	elseif e.type == "waveHalf" then
+		MatchFx.onWaveHalf(e)
 	elseif e.type == "reward" then
 		MatchFx.onReward(e)
 	elseif e.type == "tap" then

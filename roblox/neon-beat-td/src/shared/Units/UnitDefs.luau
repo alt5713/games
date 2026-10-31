@@ -28,41 +28,36 @@ export type UnitDef = {
 	levels: { LevelStats },
 }
 
-local MAX_LEVEL = 5
-local EVOLVED_DAMAGE = 1.5
-local EVOLVED_RANGE = 1.1
+local Balance = require(script.Parent.Parent.Config.Balance)
+local L = Balance.LEVEL
 
-type Base = {
-	cost: number,
-	damage: number,
-	range: number,
-	cooldown: number,
-	splash: number?,
-	slow: number?,
-	slowDuration: number?,
-	income: number?,
-}
+local MAX_LEVEL = L.MAX
+local EVOLVED_DAMAGE = L.EVOLVED_DAMAGE
+local EVOLVED_RANGE = L.EVOLVED_RANGE
 
--- 레벨별 스탯을 기본값에서 일관된 규칙으로 생성
+type Base = Balance.UnitBase
+
+-- 레벨별 스탯을 기본값에서 일관된 규칙으로 생성 (곡선: Config/Balance.LEVEL)
 local function buildLevels(base: Base): { LevelStats }
 	local levels = {}
 	for lvl = 1, MAX_LEVEL do
 		local k = lvl - 1
 		levels[lvl] = {
-			cost = if lvl == 1 then base.cost else math.floor(base.cost * (0.55 + 0.3 * k) / 5 + 0.5) * 5,
-			damage = base.damage * (1.35 ^ k),
-			range = base.range + math.min(k * 1.5, 5),
-			cooldown = base.cooldown * (0.93 ^ k),
-			splash = if base.splash then base.splash + k * 0.5 else 0,
-			slow = if base.slow then math.max(0.3, base.slow - k * 0.05) else 0,
+			cost = Balance.upgradeCost(base.cost, lvl),
+			damage = base.damage * (L.DAMAGE_MULT ^ k),
+			range = base.range + math.min(k * L.RANGE_PLUS, L.RANGE_PLUS_MAX),
+			cooldown = base.cooldown * (L.COOLDOWN_MULT ^ k),
+			splash = if base.splash then base.splash + k * L.SPLASH_PLUS else 0,
+			slow = if base.slow then math.max(L.SLOW_FLOOR, base.slow - k * L.SLOW_MINUS) else 0,
 			slowDuration = base.slowDuration or 0,
-			income = if base.income then math.floor(base.income * (1 + 0.5 * k)) else 0,
+			income = if base.income then math.floor(base.income * (1 + L.INCOME_PLUS * k)) else 0,
 		}
 	end
 	return levels
 end
 
-local list: { UnitDef } = {
+-- 비용·전투 수치·배치 한도는 Config/Balance.UNITS 에서 채운다
+local raw: { any } = {
 	{
 		id = "kick_drummer",
 		index = 1,
@@ -71,9 +66,7 @@ local list: { UnitDef } = {
 		rarity = "common",
 		color = Color3.fromRGB(80, 160, 255),
 		radius = 1.5,
-		placementLimit = 8,
 		defaultTargeting = "first",
-		levels = buildLevels({ cost = 200, damage = 8, range = 14, cooldown = 0.8 }),
 	},
 	{
 		id = "hihat_sprite",
@@ -83,9 +76,7 @@ local list: { UnitDef } = {
 		rarity = "common",
 		color = Color3.fromRGB(255, 230, 90),
 		radius = 1.2,
-		placementLimit = 8,
 		defaultTargeting = "first",
-		levels = buildLevels({ cost = 250, damage = 3, range = 12, cooldown = 0.25 }),
 	},
 	{
 		id = "synth_caster",
@@ -95,9 +86,7 @@ local list: { UnitDef } = {
 		rarity = "rare",
 		color = Color3.fromRGB(190, 110, 255),
 		radius = 1.5,
-		placementLimit = 6,
 		defaultTargeting = "first",
-		levels = buildLevels({ cost = 450, damage = 10, range = 16, cooldown = 1.2, splash = 5 }),
 	},
 	{
 		id = "bass_golem",
@@ -107,17 +96,7 @@ local list: { UnitDef } = {
 		rarity = "rare",
 		color = Color3.fromRGB(60, 220, 140),
 		radius = 2,
-		placementLimit = 4,
 		defaultTargeting = "first",
-		levels = buildLevels({
-			cost = 400,
-			damage = 7,
-			range = 11,
-			cooldown = 1.0,
-			splash = 4,
-			slow = 0.6,
-			slowDuration = 1.5,
-		}),
 	},
 	{
 		id = "echo_sniper",
@@ -127,9 +106,7 @@ local list: { UnitDef } = {
 		rarity = "epic",
 		color = Color3.fromRGB(255, 120, 90),
 		radius = 1.5,
-		placementLimit = 4,
 		defaultTargeting = "strongest",
-		levels = buildLevels({ cost = 800, damage = 60, range = 40, cooldown = 2.5 }),
 	},
 	{
 		id = "chorus_angel",
@@ -139,9 +116,7 @@ local list: { UnitDef } = {
 		rarity = "epic",
 		color = Color3.fromRGB(255, 200, 240),
 		radius = 1.5,
-		placementLimit = 3,
 		defaultTargeting = "first",
-		levels = buildLevels({ cost = 600, damage = 0, range = 0, cooldown = 1, income = 80 }),
 	},
 	{
 		id = "prism_diva",
@@ -151,11 +126,17 @@ local list: { UnitDef } = {
 		rarity = "legendary",
 		color = Color3.fromRGB(120, 255, 255),
 		radius = 2,
-		placementLimit = 2,
 		defaultTargeting = "strongest",
-		levels = buildLevels({ cost = 1500, damage = 30, range = 20, cooldown = 1.2, splash = 7 }),
 	},
 }
+
+local list: { UnitDef } = {}
+for _, u in raw do
+	local b = assert(Balance.UNITS[u.id], "missing balance for unit " .. u.id)
+	u.placementLimit = b.placementLimit
+	u.levels = buildLevels(b)
+	table.insert(list, u :: UnitDef)
+end
 
 local UnitDefs = {
 	MAX_LEVEL = MAX_LEVEL,
@@ -192,7 +173,7 @@ function UnitDefs.totalSpent(def: UnitDef, level: number): number
 	return total
 end
 
-UnitDefs.SELL_RATIO = 0.7
+UnitDefs.SELL_RATIO = L.SELL_RATIO
 
 function UnitDefs.sellValue(def: UnitDef, level: number): number
 	return math.floor(UnitDefs.totalSpent(def, level) * UnitDefs.SELL_RATIO)

@@ -3,13 +3,14 @@
 -- 버전 규칙: 스키마를 바꾸면 VERSION 을 올리고 MIGRATIONS[이전 버전] 에 변환 함수를 추가한다.
 -- 로드 순서: isNewer 검사(새 버전 데이터는 거부) → MIGRATIONS 순차 적용 → reconcile(누락 필드 보정).
 
+local Balance = require(script.Parent.Parent.Config.Balance)
 local Cosmetics = require(script.Parent.Cosmetics)
 local Referral = require(script.Parent.Referral)
 
 local Profile = {}
 
 Profile.VERSION = 4
-Profile.STARTING_GEMS = 300
+Profile.STARTING_GEMS = Balance.ECONOMY.STARTING_GEMS
 Profile.PURCHASE_HISTORY_LIMIT = 100
 
 export type OwnedUnit = { defId: string, evolved: boolean, obtainedAt: number }

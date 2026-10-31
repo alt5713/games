@@ -601,6 +601,78 @@ emit(string.format("(시뮬레이션 %d개, %.1f초)", #scenarios * #maps, os.cl
 emit("")
 
 -- ---------------------------------------------------------------------------
+-- 3-2. 신규 유저 첫 30분 페이싱 (Sim/Pacing: 초보 봇 + 로비 소환·장착 루프)
+-- ---------------------------------------------------------------------------
+do
+	local Pacing = ctx:shared("Sim/Pacing")
+	local Balance = ctx:shared("Config/Balance")
+	local P = Balance.PACING
+	local seeds = if QUICK then { 7, 11 } else { 7, 11, 23 }
+	emit(
+		"### 신규 유저 첫 "
+			.. P.MAX_MINUTES
+			.. "분 페이싱 (초보 봇, 결정적 시드 "
+			.. #seeds
+			.. "개)"
+	)
+	emit("")
+	emit(
+		"| 맵 | 할 일 공백 최대 (기준 ≤"
+			.. P.MAX_IDLE_SECONDS
+			.. "초) | 구매 공백 최대 (기준 ≤"
+			.. P.MAX_PURCHASE_GAP
+			.. "초) | 웨이브 하나 최대 라이프 손실 (기준 ≤"
+			.. math.floor(P.MAX_WAVE_LIFE_LOSS * 100)
+			.. "%) | 첫 매치 | 30분 안 소환 |"
+	)
+	emit("| --- | --- | --- | --- | --- | --- |")
+	local t1 = os.clock()
+	for _, mapId in maps do
+		local idle, buy, loss, summons = 0, 0, 0, math.huge
+		local first = ""
+		for _, seed in seeds do
+			local r = Pacing.run({ minutes = P.MAX_MINUTES, maps = { mapId }, seed = seed })
+			idle = math.max(idle, r.maxIdle)
+			buy = math.max(buy, r.maxPurchaseIdle)
+			summons = math.min(summons, r.summons)
+			for _, m in r.matches do
+				loss = math.max(loss, m.maxWaveLifeLoss)
+			end
+			local m1 = r.matches[1]
+			if seed == seeds[1] and m1 then
+				first = string.format(
+					"%s · 웨이브 %d · %d분",
+					if m1.won then "승리" else "진행 중/패배",
+					m1.waves,
+					math.floor(m1.seconds / 60)
+				)
+			end
+			for _, v in Pacing.violations(r) do
+				expectThat(false, "페이싱 @ " .. mapId .. " seed " .. seed .. ": " .. v)
+			end
+		end
+		emit(
+			string.format(
+				"| %s | %s초 | %s초 | %d%% | %s | %d회 이상 |",
+				mapId,
+				fmt(idle, 0),
+				fmt(buy, 0),
+				math.floor(loss * 100 + 0.5),
+				first,
+				summons
+			)
+		)
+		expectThat(summons >= 1, "첫 30분 안에 소환을 한 번도 못 함 @ " .. mapId)
+	end
+	emit("")
+	emit(
+		"할 일 = 살 수 있는 유닛·업그레이드가 있거나 웨이브 시작(조기 시작 포함) 버튼을 누를 수 있음. 비트 탭은 세지 않는다."
+	)
+	emit(string.format("(페이싱 시뮬레이션 %.1f초)", os.clock() - t1))
+	emit("")
+end
+
+-- ---------------------------------------------------------------------------
 -- 4. 보석(무료 재화) 경제
 -- ---------------------------------------------------------------------------
 local normal, hard = ModeDefs.normal, ModeDefs.hard

@@ -313,7 +313,13 @@ local function step(dt: number)
 						end
 					end
 				end
-			elseif t == "waveStarted" or t == "revived" or t == "defeat" or t == "hype" then
+			elseif
+				t == "waveStarted"
+				or t == "revived"
+				or t == "defeat"
+				or t == "hype"
+				or t == "waveHalf"
+			then
 				broadcast(match, "MatchEvent", e)
 			end
 		end

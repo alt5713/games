@@ -1,6 +1,8 @@
 --!strict
 -- 소음 몬스터 정의 (모두 오리지널 캐릭터). 수치는 예시 데이터. speed 단위: stud/초.
 
+local Balance = require(script.Parent.Parent.Config.Balance)
+
 export type EnemyDef = {
 	id: string,
 	index: number, -- 스냅샷 직렬화용 1바이트 인덱스
@@ -17,17 +19,12 @@ export type EnemyDef = {
 	size: number,
 }
 
-local list: { EnemyDef } = {
+-- 전투 수치(hp·speed·reward·lifeDamage·armor·regen)는 Config/Balance.ENEMIES 에서 채운다
+local raw: { any } = {
 	{
 		id = "static_blob",
 		index = 1,
 		name = { ko = "잡음 블롭", en = "Static Blob" },
-		hp = 20,
-		speed = 6,
-		reward = 4,
-		lifeDamage = 1,
-		armor = 0,
-		regen = 0,
 		slowImmune = false,
 		boss = false,
 		color = Color3.fromRGB(170, 170, 190),
@@ -37,12 +34,6 @@ local list: { EnemyDef } = {
 		id = "howl_bat",
 		index = 2,
 		name = { ko = "하울링 박쥐", en = "Howl Bat" },
-		hp = 12,
-		speed = 11,
-		reward = 4,
-		lifeDamage = 1,
-		armor = 0,
-		regen = 0,
 		slowImmune = false,
 		boss = false,
 		color = Color3.fromRGB(255, 120, 200),
@@ -52,12 +43,6 @@ local list: { EnemyDef } = {
 		id = "distortion_brute",
 		index = 3,
 		name = { ko = "디스토션 브루트", en = "Distortion Brute" },
-		hp = 90,
-		speed = 4,
-		reward = 10,
-		lifeDamage = 3,
-		armor = 0.2,
-		regen = 0,
 		slowImmune = false,
 		boss = false,
 		color = Color3.fromRGB(255, 90, 60),
@@ -67,12 +52,6 @@ local list: { EnemyDef } = {
 		id = "glitch_wisp",
 		index = 4,
 		name = { ko = "글리치 위스프", en = "Glitch Wisp" },
-		hp = 35,
-		speed = 8,
-		reward = 6,
-		lifeDamage = 1,
-		armor = 0,
-		regen = 3,
 		slowImmune = false,
 		boss = false,
 		color = Color3.fromRGB(90, 255, 220),
@@ -82,18 +61,20 @@ local list: { EnemyDef } = {
 		id = "volume_king",
 		index = 5,
 		name = { ko = "볼륨 킹", en = "Volume King" },
-		hp = 1200,
-		speed = 3,
-		reward = 150,
-		lifeDamage = 15,
-		armor = 0.25,
-		regen = 0,
 		slowImmune = true,
 		boss = true,
 		color = Color3.fromRGB(255, 220, 60),
 		size = 5,
 	},
 }
+
+local list: { EnemyDef } = {}
+for _, e in raw do
+	local b = assert(Balance.ENEMIES[e.id], "missing balance for enemy " .. e.id)
+	e.hp, e.speed, e.reward = b.hp, b.speed, b.reward
+	e.lifeDamage, e.armor, e.regen = b.lifeDamage, b.armor, b.regen
+	table.insert(list, e :: EnemyDef)
+end
 
 local EnemyDefs = { list = list, byId = {} :: { [string]: EnemyDef }, byIndex = {} :: { [number]: EnemyDef } }
 for _, def in list do

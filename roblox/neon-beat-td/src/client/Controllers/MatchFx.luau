@@ -73,6 +73,15 @@ function MatchFx.onWaveCleared(e: any)
 	Fx.reward(Popups.text("bonus", e.bonus) .. "  " .. Store.t("fx.waveClear", { n = e.wave or 0 }))
 end
 
+-- 웨이브 절반 돌파: 중간 보너스 (클리어 보너스의 일부를 먼저)
+function MatchFx.onWaveHalf(e: any)
+	if type(e.bonus) ~= "number" or e.bonus <= 0 then
+		return
+	end
+	Fx.sound("collect")
+	Fx.reward(Popups.text("bonus", e.bonus) .. "  " .. Store.t("fx.waveHalf"))
+end
+
 function MatchFx.onReward(e: any)
 	if type(e.gems) ~= "number" or e.gems <= 0 then
 		return

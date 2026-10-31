@@ -1,17 +1,13 @@
 --!strict
 -- 진화: 같은 종류의 중복 유닛(미장착, 미진화)을 소모하고 보석을 내 진화형으로 바꾼다. 조건 수치는 예시 데이터.
 
+local Balance = require(script.Parent.Parent.Config.Balance)
 local Inventory = require(script.Parent.Inventory)
 local UnitDefs = require(script.Parent.Parent.Units.UnitDefs)
 
 local Evolution = {}
 
-Evolution.requirements = {
-	common = { dupes = 2, gems = 100 },
-	rare = { dupes = 2, gems = 250 },
-	epic = { dupes = 3, gems = 600 },
-	legendary = { dupes = 3, gems = 1500 },
-} :: { [string]: { dupes: number, gems: number } }
+Evolution.requirements = Balance.ECONOMY.EVOLUTION
 
 function Evolution.requirementFor(defId: string): { dupes: number, gems: number }?
 	local def = UnitDefs.byId[defId]

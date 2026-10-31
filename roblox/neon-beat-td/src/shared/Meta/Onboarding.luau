@@ -4,6 +4,7 @@
 --   1) 유닛 배치  2) 유닛 업그레이드  3) 웨이브 3개 클리어
 -- 단계는 순서대로만 진행되고, 완료 보상(보석 + 외형)은 한 번만 지급된다.
 
+local Balance = require(script.Parent.Parent.Config.Balance)
 local Cosmetics = require(script.Parent.Cosmetics)
 
 local Onboarding = {}
@@ -13,7 +14,7 @@ Onboarding.STEPS = {
 	{ id = "upgrade", key = "tutorial.step2" },
 	{ id = "waves", key = "tutorial.step3", target = 3 },
 }
-Onboarding.FINISH_GEMS = 100 -- 예시 데이터
+Onboarding.FINISH_GEMS = Balance.ECONOMY.TUTORIAL_GEMS -- 예시 데이터
 Onboarding.FINISH_COSMETIC = "glow_magenta"
 
 -- 이벤트 반영. event: "place" | "upgrade" | "waveCleared"(value = 이번 매치 누적 클리어 수)

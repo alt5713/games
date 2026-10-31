@@ -2,6 +2,7 @@
 -- 웨이브·적 이동 시뮬레이션 (순수 로직, Roblox 인스턴스 없음).
 -- 서버는 고정 스텝으로 step(dt) 를 호출하고, 클라이언트에는 스냅샷만 보낸다.
 
+local Balance = require(script.Parent.Parent.Config.Balance)
 local EnemyDefs = require(script.Parent.EnemyDefs)
 local ModeDefs = require(script.Parent.ModeDefs)
 local Path = require(script.Parent.Path)
@@ -22,6 +23,7 @@ export type Enemy = {
 	alive: boolean,
 	wave: number,
 	index: number, -- self.enemies 안의 위치 (O(1) 제거용)
+	shards: number?, -- 보스: 이미 지급한 조각 볼트 수 (MatchState)
 }
 
 export type State = "idle" | "running" | "intermission" | "victory" | "defeat"
@@ -46,7 +48,7 @@ export type Options = {
 }
 
 local MIN_SLOW = 0.3 -- 최대 70% 감속까지만
-WaveSimulator.FIRST_WAVE_DELAY = 20
+WaveSimulator.FIRST_WAVE_DELAY = Balance.WAVE.FIRST_DELAY
 
 type SpawnEntry = { t: number, enemy: string, hpMult: number, speedMult: number, wave: number }
 
@@ -85,7 +87,7 @@ function WaveSimulator.new(opts: Options): WaveSimulator
 		path = opts.path,
 		modeId = opts.modeId,
 		mode = mode,
-		intermission = opts.intermission or 8,
+		intermission = opts.intermission or Balance.WAVE.INTERMISSION,
 		autoStart = autoStart,
 		maxEnemies = opts.maxEnemies or 300,
 		partyHpMult = Waves.partyHpMultiplier(opts.partySize or 1),
@@ -297,7 +299,7 @@ function WaveSimulator.step(self: WaveSimulator, dt: number): { Event }
 			list[i] = last
 			last.index = i
 			list[#list] = nil
-			table.insert(events, { type = "leak", enemyId = e.id, amount = e.def.lifeDamage })
+			table.insert(events, { type = "leak", enemyId = e.id, amount = e.def.lifeDamage, wave = e.wave })
 		else
 			i += 1
 		end
