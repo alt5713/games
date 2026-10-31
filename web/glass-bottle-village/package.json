@@ -1,0 +1,26 @@
+{
+  "name": "glass-bottle-village",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "유리병 마을 (가칭) - StarRoad 게임개발센터 모바일 세로 웹 힐링 꾸미기 게임",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "vitest run",
+    "lint": "tsc --noEmit && eslint . && node scripts/check-words.mjs",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.13.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.72.1",
+    "vite": "^8.3.5",
+    "vitest": "^5.0.5"
+  }
+}
