@@ -8,6 +8,7 @@
 local Buildings = require(script.Parent.Parent.Config.Buildings)
 local CosmeticCatalog = require(script.Parent.Parent.Cosmetics.Catalog)
 local Catalog = require(script.Parent.Parent.Trainees.Catalog)
+local DailyQuests = require(script.Parent.Parent.Rewards.DailyQuests)
 local Show = require(script.Parent.Parent.Performance.Show)
 local Validate = require(script.Parent.Parent.Security.Validate)
 
@@ -25,6 +26,7 @@ Remotes.ToServer = table.freeze({
 	ClaimDaily = "ClaimDaily",
 	RequestSync = "RequestSync",
 	EquipCosmetic = "EquipCosmetic",
+	ClaimQuest = "ClaimQuest",
 })
 
 Remotes.ToClient = table.freeze({
@@ -33,6 +35,7 @@ Remotes.ToClient = table.freeze({
 	DrawResult = "DrawResult",
 	ShowResult = "ShowResult",
 	Celebrate = "Celebrate",
+	OfflineReport = "OfflineReport",
 })
 
 export type Rule = {
@@ -59,6 +62,8 @@ Remotes.Rules = table.freeze({
 	ClaimDaily = { args = {}, capacity = 2, refill = 0.2 },
 	RequestSync = { args = {}, capacity = 3, refill = 0.5 },
 	EquipCosmetic = { args = { Validate.oneOf(CosmeticCatalog.byId) }, capacity = 3, refill = 0.5 },
+	-- 품질 Phase 5: 일일 퀘스트 받기 (1..3 정수만)
+	ClaimQuest = { args = { Validate.number(1, DailyQuests.COUNT, true) }, capacity = 3, refill = 0.5 },
 } :: { [string]: Rule })
 
 return table.freeze(Remotes)

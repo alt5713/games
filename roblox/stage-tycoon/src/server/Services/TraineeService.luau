@@ -25,6 +25,12 @@ local TycoonService = require(script.Parent.TycoonService)
 local TraineeService = {}
 
 local random = Random.new()
+local drawListeners: { (Player, string) -> () } = {}
+
+-- 뽑기 알림(퀘스트용)
+function TraineeService.onDraw(callback: (Player, string) -> ())
+	table.insert(drawListeners, callback)
+end
 
 local function rng(): number
 	return random:NextNumber()
@@ -174,6 +180,9 @@ function TraineeService.drawStandard(player: Player): boolean
 		table.insert(profile.lineup, id)
 	end
 	announce(player, "standard", id, result, level)
+	for _, callback in drawListeners do
+		task.spawn(callback, player, id)
+	end
 	TraineeService.renderLineup(player)
 	TycoonService.sync(player)
 	return true

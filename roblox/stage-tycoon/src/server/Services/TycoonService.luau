@@ -12,7 +12,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
 local BuildRules = require(ReplicatedStorage.Shared.Tycoon.BuildRules)
-local Format = require(ReplicatedStorage.Shared.Economy.Format)
 local Grants = require(ReplicatedStorage.Shared.Monetization.Grants)
 local Income = require(ReplicatedStorage.Shared.Economy.Income)
 local Offline = require(ReplicatedStorage.Shared.Economy.Offline)
@@ -47,6 +46,9 @@ local multiplierProviders: { (Player, Profile) -> number } = {}
 local autoCollectProviders: { (Player, Profile) -> boolean } = {}
 local snapshotContributors: { (Player, Profile, { [string]: any }) -> () } = {}
 local lastDrops: { [Player]: { [string]: number } } = {}
+-- 자동 수집 보유자의 "수집" 행동 알림 간격(초). 튜토리얼·퀘스트의 수집 단계를 자동 수집으로도 넘길 수 있게 한다.
+local AUTO_COLLECT_ACTION_SECONDS = 10
+local lastAutoCollectAction: { [Player]: number } = {}
 local actionListeners: { (Player, string, any) -> () } = {}
 local accentProvider: ((Player, Profile) -> Color3?)? = nil
 
@@ -452,11 +454,12 @@ local function grantOffline(player: Player, profile: Profile)
 	end
 	offlineGranted[player] = true
 	local perSecond = Income.perSecond(profile.owned, TycoonService.multiplierFor(player, profile))
-	local reward = Offline.reward(perSecond, profile.lastSeen, os.time())
+	local summary = Offline.summary(perSecond, profile.lastSeen, os.time())
 	profile.lastSeen = os.time()
-	if reward > 0 then
-		TycoonService.bank(profile, reward)
-		NetService.notify(player, "ui.offline", { amount = Format.short(reward) })
+	if summary then
+		TycoonService.bank(profile, summary.amount)
+		-- 복귀 안내 창(품질 Phase 5): 쉬었던 시간·받은 팬·상한(8시간) 안내
+		NetService.fire(player, Remotes.ToClient.OfflineReport, summary)
 	end
 end
 
@@ -471,8 +474,13 @@ local function tickPlayer(player: Player, profile: Profile, dt: number)
 	if TycoonService.isAutoCollect(player, profile) then
 		TycoonService.bank(profile, profile.pending + result.earned)
 		profile.pending = 0
-		-- 자동 수집 보유자도 튜토리얼 "수집" 단계를 넘길 수 있게 한다(튜토리얼 중에만 알림).
-		if result.earned > 0 and not profile.tutorial.done then
+		-- 자동 수집 보유자도 튜토리얼·퀘스트 "수집"을 넘길 수 있게 10초마다 한 번 수집으로 알린다.
+		local now = os.clock()
+		if
+			result.earned > 0
+			and now - (lastAutoCollectAction[player] or 0) >= AUTO_COLLECT_ACTION_SECONDS
+		then
+			lastAutoCollectAction[player] = now
 			emit(player, "collect", result.earned)
 		end
 	else
@@ -527,6 +535,7 @@ function TycoonService.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		lastDrops[player] = nil
+		lastAutoCollectAction[player] = nil
 	end)
 
 	task.spawn(function()

@@ -29,6 +29,8 @@ export type Profile = {
 	cosmetics: { owned: { [string]: boolean }, equipped: string },
 	referredBy: number,
 	boostTokens: number,
+	-- 품질 Phase 5 (v3): 일일 퀘스트
+	quests: { day: number, list: { { id: string, progress: number, claimed: boolean } } },
 }
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
@@ -66,6 +68,7 @@ function ProfileTemplate.new(): Profile
 		cosmetics = { owned = {}, equipped = "default" },
 		referredBy = 0,
 		boostTokens = 0,
+		quests = { day = -1, list = {} },
 	}
 end
 

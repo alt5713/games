@@ -26,6 +26,8 @@ local openers: { [string]: Opener } = {}
 
 -- 튜토리얼 화살표가 가리킬 HUD 버튼 (collect · trainees · show …)
 HudController.buttons = {} :: { [string]: GuiObject }
+-- 하단 버튼 수 (상점·연습생·공연·출석·퀘스트·리버스·친구·정보)
+HudController.BAR_BUTTONS = 8
 
 function HudController.registerPanel(name: string, opener: Opener)
 	openers[name] = opener
@@ -225,7 +227,7 @@ function HudController.build(screen: ScreenGui)
 	}, {
 		Components.create(
 			"UISizeConstraint",
-			{ MaxSize = Vector2.new(7 * (Theme.TouchSize + 36), math.huge) }
+			{ MaxSize = Vector2.new(HudController.BAR_BUTTONS * (Theme.TouchSize + 36), math.huge) }
 		),
 		Components.create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
@@ -257,13 +259,17 @@ function HudController.build(screen: ScreenGui)
 	local dailyButton = barButton(4, "ui.daily", function()
 		toggle("daily")
 	end)
-	local rebirthButton = barButton(5, "ui.rebirth", function()
+	local questButton = barButton(5, "ui.quests", function()
+		toggle("quests")
+	end)
+	HudController.buttons.quests = questButton
+	local rebirthButton = barButton(6, "ui.rebirth", function()
 		toggle("rebirth")
 	end, Theme.PanelLight)
-	barButton(6, "ui.friends", function()
+	barButton(7, "ui.friends", function()
 		toggle("friends")
 	end)
-	barButton(7, "ui.info", function()
+	barButton(8, "ui.info", function()
 		toggle("info")
 	end, Theme.PanelLight)
 
@@ -344,6 +350,10 @@ function HudController.build(screen: ScreenGui)
 		local daily = HudModel.actionState(snapshot, "daily", language)
 		dailyButton.Text = if daily.enabled then ("%s!"):format(t("ui.daily")) else t("ui.daily")
 		dailyButton.BackgroundColor3 = if daily.enabled then Theme.Warn else Theme.Accent
+
+		local claimable = snapshot.questClaimable == true
+		questButton.Text = if claimable then ("%s!"):format(t("ui.quests")) else t("ui.quests")
+		questButton.BackgroundColor3 = if claimable then Theme.Warn else Theme.Accent
 
 		local goal = HudModel.nextBuild(snapshot, language)
 		nextChip.Visible = goal ~= nil

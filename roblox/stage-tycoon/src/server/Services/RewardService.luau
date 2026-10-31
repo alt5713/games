@@ -100,6 +100,9 @@ function RewardService.start()
 		}
 		local started = joinedAt[player]
 		snapshot.nextGoalIn = started and SessionGoals.nextIn(os.clock() - started)
+		-- 퀘스트 창의 "오래 놀면 받는 보너스" 목록 (품질 Phase 5)
+		snapshot.sessionGoals = started
+			and SessionGoals.view(os.clock() - started, goalsClaimed[player] or {}, rate)
 	end)
 
 	task.spawn(function()

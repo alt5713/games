@@ -24,4 +24,30 @@ function Offline.reward(perSecond: number, lastSeen: number, now: number): (numb
 	return math.floor(counted * perSecond * Offline.RATE), counted
 end
 
+export type Summary = {
+	amount: number, -- 받은 팬
+	away: number, -- 실제로 비운 시간(초)
+	counted: number, -- 보상에 센 시간(초, 상한 적용)
+	capped: boolean, -- 상한(MAX_SECONDS)에 걸렸는지
+	maxHours: number,
+	ratePercent: number,
+}
+
+-- 복귀 안내 창용 요약 (품질 Phase 5). 보상이 없으면 nil
+function Offline.summary(perSecond: number, lastSeen: number, now: number): Summary?
+	local amount, counted = Offline.reward(perSecond, lastSeen, now)
+	if amount <= 0 then
+		return nil
+	end
+	local away = now - lastSeen
+	return {
+		amount = amount,
+		away = away,
+		counted = counted,
+		capped = away > Offline.MAX_SECONDS,
+		maxHours = Offline.MAX_SECONDS // 3600,
+		ratePercent = math.floor(Offline.RATE * 100 + 0.5),
+	}
+end
+
 return Offline

@@ -20,6 +20,7 @@ local DailyController = require(Controllers.DailyController)
 local InfoController = require(Controllers.InfoController)
 local EngagementController = require(Controllers.EngagementController)
 local EffectsController = require(Controllers.EffectsController)
+local QuestController = require(Controllers.QuestController)
 
 local player = Players.LocalPlayer
 
@@ -47,6 +48,7 @@ TraineeController.build(screen)
 DailyController.build(screen)
 InfoController.build(screen)
 EngagementController.build(screen)
+QuestController.build(screen)
 
 screen.Parent = player:WaitForChild("PlayerGui")
 

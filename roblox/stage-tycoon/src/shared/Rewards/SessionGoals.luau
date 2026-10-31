@@ -46,4 +46,21 @@ function SessionGoals.nextIn(elapsed: number): number?
 	return nil
 end
 
+export type GoalRow = { index: number, minutes: number, reward: number, done: boolean, remaining: number }
+
+-- 퀘스트 창 표시용(품질 Phase 5): 목표별 분·보상·달성 여부·남은 초
+function SessionGoals.view(elapsed: number, claimed: { [number]: boolean }, perSecond: number): { GoalRow }
+	local rows: { GoalRow } = {}
+	for index, goal in SessionGoals.MILESTONES do
+		table.insert(rows, {
+			index = index,
+			minutes = goal.seconds // 60,
+			reward = SessionGoals.reward(index, perSecond),
+			done = claimed[index] == true or elapsed >= goal.seconds,
+			remaining = math.max(0, math.ceil(goal.seconds - elapsed)),
+		})
+	end
+	return rows
+end
+
 return SessionGoals
