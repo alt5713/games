@@ -27,14 +27,30 @@ local TABS = { "shop", "summon", "units", "cosmetics", "quests", "settings" }
 local ICONS =
 	{ shop = "🛒", summon = "✨", units = "🎵", cosmetics = "🌈", quests = "📋", settings = "⚙" }
 
+-- 왼쪽 아래 메뉴 버튼. 화면 높이가 낮으면(휴대폰 가로) 2열로 접는다 (Layout.menuColumns)
+local SIDE_W = 150
 local side = Make.new("Frame", {
 	Name = "MenuButtons",
 	BackgroundTransparency = 1,
-	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 8, 0.5, 0),
-	Size = UDim2.fromOffset(150, #TABS * (Layout.BUTTON_H + 8)),
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, Layout.EDGE, 1, -40),
+	Size = UDim2.fromOffset(SIDE_W, #TABS * (Layout.BUTTON_H + 8) - 8),
 	Parent = Root.gui,
-}, { Make.new("UIListLayout", { Padding = UDim.new(0, 8) }) })
+})
+local sideGrid = Make.new("UIGridLayout", {
+	CellSize = UDim2.fromOffset(SIDE_W, Layout.BUTTON_H),
+	CellPadding = UDim2.fromOffset(8, 8),
+	FillDirection = Enum.FillDirection.Horizontal,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	Parent = side,
+})
+
+local function layoutSide()
+	local cols = Layout.menuColumns(#TABS, Layout.BUTTON_H, 8, Root.viewport().Y, Root.uiScale())
+	local rows = math.ceil(#TABS / cols)
+	sideGrid.FillDirectionMaxCells = cols
+	side.Size = UDim2.fromOffset(cols * (SIDE_W + 8) - 8, rows * (Layout.BUTTON_H + 8) - 8)
+end
 
 local modal = Make.panel({
 	Name = "Menu",
@@ -441,8 +457,15 @@ function Menu.open(tab: string?)
 end
 
 function Menu.init()
-	for _, key in TABS do
-		local b = Make.button({ Name = key, Size = UDim2.fromOffset(150, Layout.BUTTON_H), Parent = side })
+	layoutSide()
+	Store.on("textScale", layoutSide)
+	for i, key in TABS do
+		local b = Make.button({
+			Name = key,
+			LayoutOrder = i,
+			Size = UDim2.fromOffset(SIDE_W, Layout.BUTTON_H),
+			Parent = side,
+		})
 		b.Activated:Connect(function()
 			Menu.open(key)
 		end)

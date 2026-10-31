@@ -18,6 +18,8 @@ Store.state = {
 	reducedMotion = false,
 	textScale = 1,
 	sfx = true,
+	dailyPopup = false, -- 출석 팝업이 열려 있는지 (가이드 순서)
+	pointer = false, -- (터치) 배치 위치를 골랐는지
 }
 
 local listeners: { [string]: { (any) -> () } } = {}

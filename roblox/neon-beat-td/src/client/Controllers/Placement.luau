@@ -50,7 +50,7 @@ local hint = Make.label({
 	Name = "PlacementHint",
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -130),
-	Size = UDim2.fromOffset(480, 34),
+	Size = UDim2.new(0.5, 0, 0, 34),
 	BackgroundTransparency = 0.2,
 	BackgroundColor3 = Theme.panel,
 	Visible = false,
@@ -61,7 +61,7 @@ local touchBar = Make.new("Frame", {
 	BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -170),
-	Size = UDim2.fromOffset(340, 64),
+	Size = UDim2.fromOffset(312, 64),
 	Visible = false,
 	Parent = Root.gui,
 }, {
@@ -72,12 +72,13 @@ local touchBar = Make.new("Frame", {
 	}),
 })
 local placeBtn = Make.button({
-	Size = UDim2.fromOffset(160, Layout.BUTTON_H),
+	Name = "PlaceButton",
+	Size = UDim2.fromOffset(150, Layout.BUTTON_H),
 	BackgroundColor3 = Theme.good,
 	TextColor3 = Theme.background,
 	Parent = touchBar,
 })
-local cancelBtn = Make.button({ Size = UDim2.fromOffset(160, Layout.BUTTON_H), Parent = touchBar })
+local cancelBtn = Make.button({ Size = UDim2.fromOffset(150, Layout.BUTTON_H), Parent = touchBar })
 
 local current: { slot: number, defId: string, evolved: boolean }? = nil
 local pointer: Vector2? = nil
@@ -100,6 +101,11 @@ function Placement.isActive(): boolean
 	return current ~= nil
 end
 
+-- (터치) 배치할 위치를 이미 골랐는지 — 가이드가 "✓ 배치를 눌러요" 로 넘어가는 기준
+function Placement.hasPointer(): boolean
+	return current ~= nil and pointer ~= nil
+end
+
 function Placement.cancel()
 	current = nil
 	lastResult = nil
@@ -113,6 +119,7 @@ function Placement.begin(slot: number, entry: { defId: string, evolved: boolean 
 	end
 	current = { slot = slot, defId = entry.defId, evolved = entry.evolved }
 	pointer = nil
+	Store.set("pointer", false)
 	setVisible(true)
 	hint.Text = Store.t(if Root.isTouch then "placement.hintTouch" else "placement.hintPc")
 	placeBtn.Text = "✓ " .. Store.t("unit.place")
@@ -212,6 +219,7 @@ function Placement.init()
 		if input.UserInputType == Enum.UserInputType.Touch and not processed then
 			pointer = Vector2.new(input.Position.X, input.Position.Y)
 			pointerIsScreen = true
+			Store.set("pointer", true)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not processed then
 			if Placement.confirm() and not UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
 				Placement.cancel()

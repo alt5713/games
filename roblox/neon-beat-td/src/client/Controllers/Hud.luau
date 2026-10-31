@@ -23,7 +23,7 @@ local bar = Make.panel({
 	Name = "Hud",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 8),
-	Size = UDim2.fromOffset(640, 56),
+	Size = UDim2.new(0.5, 0, 0, 56), -- 화면 폭의 절반 (휴대폰에서도 ☰ 버튼·오른쪽 버튼과 겹치지 않음)
 	Visible = false,
 	Parent = Root.gui,
 })
@@ -36,7 +36,7 @@ Make.new("UIListLayout", {
 })
 
 local function stat(name: string, color: Color3): TextLabel
-	return Make.label({ Name = name, Size = UDim2.fromOffset(140, 36), TextColor3 = color, Parent = bar })
+	return Make.label({ Name = name, Size = UDim2.new(0.23, 0, 0, 36), TextColor3 = color, Parent = bar })
 end
 
 local waveLabel = stat("Wave", Theme.text)
@@ -48,8 +48,8 @@ local controls = Make.new("Frame", {
 	Name = "Controls",
 	BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -8, 0, 72),
-	Size = UDim2.fromOffset(200, 3 * Layout.BUTTON_H + 16),
+	Position = UDim2.new(1, -Layout.EDGE, 0, 72),
+	Size = UDim2.fromOffset(Layout.CONTROLS_W, 3 * Layout.BUTTON_H + 16),
 	Visible = false,
 	Parent = Root.gui,
 }, {
@@ -59,10 +59,16 @@ local controls = Make.new("Frame", {
 	),
 })
 
-local nextWaveBtn =
-	Make.button({ Name = "NextWave", Size = UDim2.fromOffset(200, Layout.BUTTON_H), Parent = controls })
-local speedBtn =
-	Make.button({ Name = "Speed", Size = UDim2.fromOffset(200, Layout.BUTTON_H), Parent = controls })
+local nextWaveBtn = Make.button({
+	Name = "NextWave",
+	Size = UDim2.fromOffset(Layout.CONTROLS_W, Layout.BUTTON_H),
+	Parent = controls,
+})
+local speedBtn = Make.button({
+	Name = "Speed",
+	Size = UDim2.fromOffset(Layout.CONTROLS_W, Layout.BUTTON_H),
+	Parent = controls,
+})
 function Hud.waveButtonState(): ButtonState.State
 	local snap = Store.get("snapshot")
 	return ButtonState.evaluate({
@@ -96,7 +102,7 @@ speedBtn.Activated:Connect(function()
 end)
 local confettiBtn = Make.button({
 	Name = "Confetti",
-	Size = UDim2.fromOffset(200, Layout.BUTTON_H),
+	Size = UDim2.fromOffset(Layout.CONTROLS_W, Layout.BUTTON_H),
 	Visible = false,
 	Parent = controls,
 })
@@ -181,7 +187,8 @@ local function render()
 	local match = Store.get("match")
 	local active = match ~= nil and snap ~= nil
 	bar.Visible = active
-	controls.Visible = active
+	-- 배치 중이거나 유닛 패널이 열려 있으면 같은 자리(오른쪽 위)를 비워 준다 (휴대폰 화면 겹침 방지)
+	controls.Visible = active and Store.get("placing") == nil and Store.get("selectedUnitId") == nil
 	if not active then
 		reviveFrame.Visible = false
 		return
@@ -223,6 +230,8 @@ function Hud.init()
 	Store.on("profile", render)
 	Store.on("lang", render)
 	Store.on("match", render)
+	Store.on("placing", render)
+	Store.on("selectedUnitId", render)
 	Net.on("MatchEvent", function(e)
 		if e.type == "result" then
 			reviveFrame.Visible = false

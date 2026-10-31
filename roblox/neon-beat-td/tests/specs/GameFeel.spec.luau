@@ -372,12 +372,7 @@ return function()
 			Store.set("selectedUnitId", 1)
 			h:advance(0.1)
 			local panel = h:find("UnitPanel")
-			local upgrade
-			for _, c in panel:GetChildren() do
-				if c.ClassName == "TextButton" and string.find(c.Text, "⬆", 1, true) then
-					upgrade = c
-				end
-			end
+			local upgrade = h:find("Upgrade")
 			expect(upgrade).to.be.ok()
 			expect(upgrade:GetAttribute("State")).to.equal("short")
 			local before = #h.sent
@@ -386,7 +381,7 @@ return function()
 			h:serverFire("MatchEvent", { type = "units", units = { unit(1, 5) } })
 			h:advance(0.1)
 			local maxed = false
-			for _, c in panel:GetChildren() do
+			for _, c in panel:GetDescendants() do
 				if c.ClassName == "TextButton" and c:GetAttribute("State") == "maxed" then
 					maxed = true
 				end

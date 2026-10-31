@@ -12,6 +12,12 @@ Layout.TAP_BUTTON = 96 -- 비트 탭 버튼 (자주 누르는 버튼이라 크�
 Layout.REFERENCE = Vector2.new(1280, 720)
 Layout.MIN_SCALE = 0.7
 Layout.MAX_SCALE = 1.4
+-- 글자 최소 크기 (실제 화면 px). TextScaled 라벨·버튼의 UITextSizeConstraint.MinTextSize 하한
+Layout.MIN_TEXT = 14
+-- 화면 가장자리 여백 (기준 px)
+Layout.EDGE = 8
+-- 매치 HUD 오른쪽 위 버튼 묶음(다음 웨이브·배속·폭죽) 폭 (기준 px)
+Layout.CONTROLS_W = 160
 
 export type Hotbar = { buttonSize: number, spacing: number, totalWidth: number, rows: number, perRow: number }
 
@@ -50,6 +56,41 @@ function Layout.hotbar(slotCount: number, viewportWidth: number, isTouch: boolea
 		rows = rows,
 		perRow = perRow,
 	}
+end
+
+export type Rect = { x: number, y: number, w: number, h: number }
+
+-- UDim2 위치·크기 → 실제 화면 사각형 (px).
+-- 루트 ScreenGui 의 UIScale 은 "가상 해상도" 처럼 동작한다고 본다: Scale 성분은 화면 비율 그대로,
+-- Offset 성분만 uiScale 배로 커진다. (Studio 기기 에뮬레이터로 확인할 것 — README Open questions)
+function Layout.rect(position: UDim2, size: UDim2, anchor: Vector2, viewport: Vector2, uiScale: number): Rect
+	local w = size.X.Scale * viewport.X + size.X.Offset * uiScale
+	local h = size.Y.Scale * viewport.Y + size.Y.Offset * uiScale
+	local x = position.X.Scale * viewport.X + position.X.Offset * uiScale - anchor.X * w
+	local y = position.Y.Scale * viewport.Y + position.Y.Offset * uiScale - anchor.Y * h
+	return { x = x, y = y, w = w, h = h }
+end
+
+function Layout.inside(r: Rect, viewport: Vector2, tolerance: number?): boolean
+	local t = tolerance or 0.5
+	return r.x >= -t and r.y >= -t and r.x + r.w <= viewport.X + t and r.y + r.h <= viewport.Y + t
+end
+
+function Layout.overlaps(a: Rect, b: Rect): boolean
+	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
+-- 세로 메뉴 버튼이 화면 높이에 다 들어가도록 열 수 계산 (작은 휴대폰 가로 화면은 2열)
+function Layout.menuColumns(
+	count: number,
+	buttonH: number,
+	gap: number,
+	viewportY: number,
+	uiScale: number
+): number
+	local available = viewportY * 0.8 / uiScale
+	local perColumn = math.max(1, math.floor((available + gap) / (buttonH + gap)))
+	return math.max(1, math.ceil(count / perColumn))
 end
 
 -- 화면 비율로 레이아웃 모드 결정

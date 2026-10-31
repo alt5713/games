@@ -42,7 +42,7 @@ local function makePadPart(def: any, parent: Instance)
 	part.Parent = parent
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Join"
+	prompt.ActionText = Strings.get("ko", "lobby.join") .. " · " .. Strings.get("en", "lobby.join")
 	prompt.ObjectText = Strings.get("en", "map." .. def.mapId)
 		.. " / "
 		.. Strings.get("en", "mode." .. def.modeId)

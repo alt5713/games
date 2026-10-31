@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ButtonState = require(ReplicatedStorage.Shared.UI.ButtonState)
+local Layout = require(ReplicatedStorage.Shared.UI.Layout)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 
 local function Make(className: string, props: { [string]: any }?, children: { any }?): any
@@ -56,8 +57,11 @@ function M.label(props: { [string]: any }): TextLabel
 	for k, v in props do
 		p[k] = v
 	end
-	local label =
-		Make("TextLabel", p, { Make("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 12 }) })
+	local label = Make(
+		"TextLabel",
+		p,
+		{ Make("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = Layout.MIN_TEXT }) }
+	)
 	return label
 end
 
@@ -76,7 +80,7 @@ function M.button(props: { [string]: any }): TextButton
 	local button = Make("TextButton", p, {
 		M.corner() :: any,
 		M.padding(6),
-		Make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 12 }),
+		Make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = Layout.MIN_TEXT }),
 		Make(
 			"UIStroke",
 			{ Color = Theme.accent2, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }

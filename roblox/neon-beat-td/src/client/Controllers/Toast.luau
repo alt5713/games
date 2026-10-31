@@ -13,8 +13,8 @@ local container = Make.new("Frame", {
 	Name = "Toasts",
 	BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 70),
-	Size = UDim2.fromOffset(420, 200),
+	Position = UDim2.new(0.5, 0, 0, 142), -- 가이드 띠(72~136) 아래
+	Size = UDim2.new(0.46, 0, 0, 200),
 	Parent = Root.gui,
 }, {
 	Make.new(
@@ -26,7 +26,7 @@ local container = Make.new("Frame", {
 function Toast.show(key: string, args: { [string]: any }?)
 	local label = Make.label({
 		Text = Store.t(key, args),
-		Size = UDim2.fromOffset(400, 36),
+		Size = UDim2.new(1, 0, 0, 36),
 		BackgroundTransparency = 0.15,
 		BackgroundColor3 = Color3.fromRGB(30, 26, 60),
 		Parent = container,

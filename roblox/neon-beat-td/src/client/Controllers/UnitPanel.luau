@@ -20,26 +20,50 @@ local UnitRenderer = require(script.Parent.UnitRenderer)
 
 local UnitPanel = {}
 
+-- 오른쪽 위 (매치 버튼 묶음 자리). 열려 있는 동안 웨이브·배속 버튼은 숨는다. 버튼 2×2 → 휴대폰 가로 화면에 들어감
+local PANEL_W = 300
 local panel = Make.panel({
 	Name = "UnitPanel",
-	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -12, 1, -130),
-	Size = UDim2.fromOffset(260, 30 + 4 * (Layout.BUTTON_H + 6) + 20),
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -Layout.EDGE, 0, 72),
+	Size = UDim2.fromOffset(PANEL_W, 20 + 30 + 6 + 2 * (Layout.BUTTON_H + 6)),
 	Visible = false,
 	Parent = Root.gui,
 })
-Make.new(
-	"UIListLayout",
-	{ Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = panel }
-)
 local title = Make.label({ Size = UDim2.new(1, 0, 0, 30), Parent = panel })
-local upgradeBtn = Make.button({ Size = UDim2.new(1, 0, 0, Layout.BUTTON_H), Parent = panel })
-local sellBtn = Make.button({ Size = UDim2.new(1, 0, 0, Layout.BUTTON_H), Parent = panel })
-local targetBtn = Make.button({ Size = UDim2.new(1, 0, 0, Layout.BUTTON_H), Parent = panel })
+local grid = Make.new("Frame", {
+	Name = "Buttons",
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(0, 36),
+	Size = UDim2.new(1, 0, 0, 2 * (Layout.BUTTON_H + 6)),
+	Parent = panel,
+}, {
+	Make.new("UIGridLayout", {
+		CellSize = UDim2.new(0.5, -3, 0, Layout.BUTTON_H),
+		CellPadding = UDim2.fromOffset(6, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+local upgradeBtn = Make.button({
+	Name = "Upgrade",
+	LayoutOrder = 1,
+	Size = UDim2.new(1, 0, 0, Layout.BUTTON_H),
+	Parent = grid,
+})
+local sellBtn =
+	Make.button({ Name = "Sell", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, Layout.BUTTON_H), Parent = grid })
+local targetBtn = Make.button({
+	Name = "Target",
+	LayoutOrder = 3,
+	Size = UDim2.new(1, 0, 0, Layout.BUTTON_H),
+	Parent = grid,
+})
 local closeBtn = Make.button({
+	Name = "ClosePanel",
+	LayoutOrder = 4,
 	Size = UDim2.new(1, 0, 0, Layout.BUTTON_H),
 	BackgroundColor3 = Theme.panel,
-	Parent = panel,
+	Parent = grid,
 })
 
 local function selectedUnit()
