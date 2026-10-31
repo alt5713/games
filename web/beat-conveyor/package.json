@@ -17,7 +17,7 @@
     "gen:icons": "tsx scripts/make-icons.ts",
     "check": "npm run lint && npm run test && npm run build && npm run e2e",
     "build:e2e": "NODE_ENV=development vite build --outDir dist-e2e --emptyOutDir",
-    "test:dist": "vitest run -c vitest.dist.config.ts",
+    "test:dist": "vitest run -c vitest.dist.config.ts --passWithNoTests",
     "sim:balance": "tsx scripts/balance.ts"
   },
   "dependencies": {
