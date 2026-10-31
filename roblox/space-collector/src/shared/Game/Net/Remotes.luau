@@ -57,7 +57,7 @@ export type Rule = {
 local tutorialEvents = { launch = true, open_starmap = true }
 local languageChoices = { auto = true, ko = true, en = true }
 local purchasable: { [string]: boolean } = {}
-for _, pass in Monetization.passes do
+for _, pass in Monetization.allPasses do
 	purchasable[pass.key] = true
 end
 for _, product in Monetization.products do

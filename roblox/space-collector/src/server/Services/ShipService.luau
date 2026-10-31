@@ -130,6 +130,13 @@ local function buildModel(player: Player, shipId: string, trailId: string, vip: 
 	for _, p in { nose, canopy, wingL, wingR, field } do
 		weld(hull, p)
 	end
+	-- VIP 도색(외형만, Quality Phase 6): 날개를 금빛 Neon 으로
+	if vip then
+		for _, wing in { wingL, wingR } do
+			wing.Color = rgb(Monetization.VIP_PAINT)
+			wing.Material = Enum.Material.Neon
+		end
+	end
 
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = "Seat"

@@ -300,9 +300,21 @@ renderers.book = function(state)
 	end
 end
 
-local function purchaseButton(r: Frame, key: string, price: number, owned: boolean, ready: boolean)
+local function purchaseButton(
+	r: Frame,
+	key: string,
+	price: number,
+	owned: boolean,
+	ready: boolean,
+	enabled: boolean?
+)
 	if owned then
 		rowButton(r, Strings.get("shop.owned"), Theme.DISABLED, nil)
+		return
+	end
+	if enabled == false then
+		-- 애매한 상품: 결정 전까지 팔지 않음(README 결정 목록)
+		rowButton(r, Strings.get("shop.disabled"), Theme.DISABLED, nil)
 		return
 	end
 	if not ready then
@@ -332,15 +344,22 @@ renderers.shop = function(state)
 		Parent = body,
 	})
 
-	for _, pass in Monetization.passes do
+	for _, pass in Monetization.allPasses do
 		local r = row(70)
 		rowText(r, Strings.get(pass.nameKey), Strings.get(pass.descKey))
-		purchaseButton(r, pass.key, pass.examplePriceRobux, state.passes[pass.key] == true, pass.id > 0)
+		purchaseButton(
+			r,
+			pass.key,
+			pass.examplePriceRobux,
+			state.passes[pass.key] == true,
+			pass.id > 0,
+			pass.enabled
+		)
 	end
 	for _, product in Monetization.products do
 		local r = row(70)
 		rowText(r, Strings.get(product.nameKey), Strings.get(product.descKey))
-		purchaseButton(r, product.key, product.examplePriceRobux, false, product.id > 0)
+		purchaseButton(r, product.key, product.examplePriceRobux, false, product.id > 0, product.enabled)
 	end
 	header(Strings.get("ui.trail"))
 	local order = { "default" }
@@ -350,6 +369,11 @@ renderers.shop = function(state)
 	for _, id in Monetization.VIP_TRAILS do
 		table.insert(order, id)
 	end
+	if Monetization.premium.ENABLED then
+		for _, id in Monetization.PREMIUM_TRAILS do
+			table.insert(order, id)
+		end
+	end
 	for _, trailId in order do
 		local c = Monetization.trails[trailId]
 		local r = row(48)
@@ -357,6 +381,9 @@ renderers.shop = function(state)
 		local hint = if usable
 			then nil
 			elseif table.find(Monetization.VIP_TRAILS, trailId) then Strings.get("ui.trail_locked.vip")
+			elseif table.find(Monetization.PREMIUM_TRAILS, trailId) then Strings.get(
+				"ui.trail_locked.premium"
+			)
 			else Strings.get("ui.trail_locked." .. trailId)
 		rowText(r, Strings.get("trail." .. trailId), hint)
 		if state.trail == trailId then

@@ -21,6 +21,7 @@ function PlayerContext.build(player: Player): Actions.Context
 		now = os.time(),
 		passes = MonetizationService.passesFor(player),
 		friendInServer = FriendService.hasFriendInServer(player),
+		premium = MonetizationService.isPremium(player),
 		atSellPad = if position and ShipService.isSeated(player)
 			then WorldService.padZoneNear(position)
 			else nil,

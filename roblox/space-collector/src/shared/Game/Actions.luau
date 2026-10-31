@@ -46,6 +46,7 @@ export type Context = {
 	passes: { [string]: boolean },
 	friendInServer: boolean?,
 	atSellPad: string?, -- 판매 가능 거리 안에 있는 정거장 패드의 구역 id
+	premium: boolean?, -- Roblox Premium 회원(외형·편의만, 능력치 없음)
 }
 
 export type CollectResult = {
@@ -355,10 +356,13 @@ end
 
 ---------------------------------------------------------------- 꾸미기·결제
 
--- 이 꼬리 빛을 쓸 수 있는지: 기본 / 플레이로 연 것 / VIP 패스 전용
+-- 이 꼬리 빛을 쓸 수 있는지: 기본 / 플레이로 연 것 / VIP 패스 전용 / Premium 회원 전용
 function Actions.canUseTrail(profile: Profile, trailId: string, ctx: Context): boolean
 	if Monetization.trails[trailId] == nil then
 		return false
+	end
+	if table.find(Monetization.PREMIUM_TRAILS, trailId) then
+		return Monetization.premium.ENABLED and ctx.premium == true
 	end
 	if trailId == "default" or profile.cosmetics.unlocked[trailId] == true then
 		return true
@@ -522,6 +526,46 @@ function Actions.nextMilestones(profile: Profile): {
 		end
 	end
 	return result
+end
+
+---------------------------------------------------------------- 편의 패스·Premium 편의(Quality Phase 6)
+
+function Actions.hasPass(ctx: Context, key: string): boolean
+	return ctx.passes[key] == true
+end
+
+export type AutoClaim = { quests: { { index: number, credits: number } }, playtime: number? }
+
+--[[
+	편의 패스(comfort): 다 채운 오늘의 의뢰·10분 비행 상자를 저절로 받는다.
+	받는 양은 손으로 받을 때(claimQuest·claimPlaytime)와 똑같다 → 돈이 더 생기지 않는다(Shop.spec).
+	패스가 없으면 아무것도 하지 않는다. 반환: 이번에 받은 것(없으면 nil)
+]]
+function Actions.autoClaim(profile: Profile, ctx: Context): AutoClaim?
+	local effect = Monetization.extraPassEffects.comfort
+	if not (effect and effect.autoClaim and Actions.hasPass(ctx, "comfort")) then
+		return nil
+	end
+	local result: AutoClaim = { quests = {}, playtime = nil }
+	for index = 1, #profile.quests.ids do
+		local credits = Actions.claimQuest(profile, index, ctx)
+		if credits then
+			table.insert(result.quests, { index = index, credits = credits })
+		end
+	end
+	result.playtime = Actions.claimPlaytime(profile, ctx)
+	if #result.quests == 0 and result.playtime == nil then
+		return nil
+	end
+	return result
+end
+
+-- Premium 편의: 접속하면 오늘 출석 보상을 저절로 받는다(양은 같음). 반환: 받은 보상(없으면 nil), 연속 일수
+function Actions.premiumAutoDaily(profile: Profile, ctx: Context): (DailyReward.Reward?, number)
+	if not (Monetization.premium.ENABLED and Monetization.premium.AUTO_CLAIM_DAILY and ctx.premium) then
+		return nil, profile.daily.streak
+	end
+	return Actions.claimDaily(profile, ctx)
 end
 
 -- 언어 설정 저장("auto" = 기기 로캘). 반환: 바뀌었는지

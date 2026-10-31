@@ -5,6 +5,8 @@
 	  - 개발자 상품: MarketplaceService.ProcessReceipt 는 이 파일에서 한 번만 지정한다(단일 콜백).
 	    ReceiptProcessor 가 PurchaseId 를 프로필에 기록해 같은 영수증을 두 번 지급하지 않는다.
 	  - id 가 0(아직 Creator Hub 에서 안 만듦)인 상품은 구매 창을 띄우지 않는다.
+	  - enabled = false(애매한 상품, 결정 대기)도 구매 창을 띄우지 않는다. 이미 산 영수증은 그대로 지급한다.
+	  - Premium 회원 판정(isPremium)과 가입 권유(promptPremium, 기본 끔).
 	  - Studio 테스트용: 패스 id 가 0 이면 서버 속성 DebugPasses(예: "auto_sell,vip")로 켤 수 있다
 	    (Studio 에서만 동작).
 ]]
@@ -45,6 +47,30 @@ local function debugPasses(): { [string]: boolean }
 	return result
 end
 
+-- Roblox Premium 회원인지(외형·편의 혜택용). 확인 실패는 "아님"
+function MonetizationService.isPremium(player: Player): boolean
+	if not Monetization.premium.ENABLED then
+		return false
+	end
+	local ok, premium = pcall(function()
+		return player.MembershipType == Enum.MembershipType.Premium
+	end)
+	return ok and premium == true
+end
+
+--[[
+	Premium 가입 권유 창(PromptPremiumPurchase). 아이 대상 게임이라 애매해서 기본 끔(Config: UPSELL_PROMPT_ENABLED).
+	켜기로 결정하면 상점 창의 Premium 줄에서 부른다(원격은 그때 추가).
+]]
+function MonetizationService.promptPremium(player: Player): boolean
+	if not Monetization.premium.UPSELL_PROMPT_ENABLED or MonetizationService.isPremium(player) then
+		return false
+	end
+	return pcall(function()
+		MarketplaceService:PromptPremiumPurchase(player)
+	end)
+end
+
 function MonetizationService.passesFor(player: Player): { [string]: boolean }
 	local result = table.clone(owned[player] or {})
 	for key in debugPasses() do
@@ -56,7 +82,7 @@ end
 local function refreshPasses(player: Player)
 	local set = owned[player] or {}
 	owned[player] = set
-	for _, pass in Monetization.passes do
+	for _, pass in Monetization.allPasses do
 		local has = GamePassCache.owns(passCache, player.UserId, pass.id)
 		set[pass.key] = has
 	end
@@ -107,7 +133,7 @@ function MonetizationService.start()
 			return
 		end
 		GamePassCache.grant(passCache, player.UserId, passId)
-		for _, pass in Monetization.passes do
+		for _, pass in Monetization.allPasses do
 			if pass.id == passId then
 				local set = owned[player] or {}
 				owned[player] = set
@@ -119,14 +145,22 @@ function MonetizationService.start()
 	end)
 
 	Bus.profileLoaded:connect(refreshPasses)
+	-- Premium 가입·해지가 게임 중에 바뀌면 혜택 표시를 다시 보낸다
+	Players.PlayerMembershipChanged:Connect(function(player)
+		Bus.dirty:fire(player)
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		owned[player] = nil
 		GamePassCache.clear(passCache, player.UserId)
 	end)
 
 	NetService.on("PromptPurchase", function(player: Player, key: string)
-		local pass = Monetization.passByKey[key]
+		local pass = Monetization.allPassByKey[key]
 		if pass then
+			if not pass.enabled then
+				NetService.notify(player, "shop.disabled") -- 결정 대기(애매한 상품, README 결정 목록)
+				return
+			end
 			if pass.id <= 0 then
 				NetService.notify(player, "shop.not_ready")
 				return
@@ -140,6 +174,10 @@ function MonetizationService.start()
 		end
 		local product = Monetization.productByKey[key]
 		if product then
+			if not product.enabled then
+				NetService.notify(player, "shop.disabled")
+				return
+			end
 			if product.id <= 0 then
 				NetService.notify(player, "shop.not_ready")
 				return

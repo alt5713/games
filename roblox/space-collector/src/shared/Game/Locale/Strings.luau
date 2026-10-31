@@ -60,6 +60,13 @@ local ko: { [string]: string } = {
 	["shop.not_ready"] = "준비 중",
 	["shop.confirm"] = "정말 살까요? 한 번 더 누르면 결제 창이 열려요.",
 	["shop.owned"] = "보유 중",
+	["shop.disabled"] = "결정 대기",
+	["pass.comfort"] = "편의 패스",
+	["pass.comfort.desc"] = "다 채운 의뢰와 10분 상자를 저절로 받아요. 받는 양은 같아요.",
+	["msg.auto_claimed"] = "편의 패스: {credits} 크레딧을 저절로 받았어요",
+	["msg.premium_daily"] = "Premium 회원 출석 자동 받기: {streak}일째 {credits} 크레딧",
+	["trail.premium"] = "Premium 별빛",
+	["ui.trail_locked.premium"] = "Roblox Premium 회원 전용(외형만)",
 
 	-- 튜토리얼
 	["tut.launch"] = "'출발' 버튼을 눌러 우주선에 타요!",
@@ -301,6 +308,13 @@ local en: { [string]: string } = {
 	["shop.not_ready"] = "Coming soon",
 	["shop.confirm"] = "Are you sure? Tap again to open the Roblox purchase window.",
 	["shop.owned"] = "Owned",
+	["shop.disabled"] = "On hold",
+	["pass.comfort"] = "Comfort Pass",
+	["pass.comfort.desc"] = "Finished jobs and the 10-minute box are claimed for you. Same rewards.",
+	["msg.auto_claimed"] = "Comfort Pass: claimed {credits} credits for you",
+	["msg.premium_daily"] = "Premium auto login reward: day {streak}, {credits} credits",
+	["trail.premium"] = "Premium Starlight",
+	["ui.trail_locked.premium"] = "Roblox Premium members only (looks only)",
 
 	["tut.launch"] = "Tap 'Launch' to hop into your ship!",
 	["tut.first_suck"] = "Fly close to the sparkly stardust and hold the Suck button! ({progress}/{count})",

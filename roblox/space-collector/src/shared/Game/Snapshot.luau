@@ -102,7 +102,7 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 		trails[trailId] = Actions.canUseTrail(profile, trailId, ctx)
 	end
 	local passes = {}
-	for _, pass in Monetization.passes do
+	for _, pass in Monetization.allPasses do
 		passes[pass.key] = ctx.passes[pass.key] == true
 	end
 
@@ -174,6 +174,7 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 		dailyPanel = Retention.dailyPanel(profile, now),
 		welcome = Retention.welcome(profile, now),
 		language = profile.settings.language,
+		premium = ctx.premium == true, -- Quality Phase 6: Premium 전용 외형 표시
 	}
 end
 
