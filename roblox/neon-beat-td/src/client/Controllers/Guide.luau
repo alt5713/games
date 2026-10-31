@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local GuideLogic = require(ReplicatedStorage.Shared.Meta.Guide)
 local Onboarding = require(ReplicatedStorage.Shared.Meta.Onboarding)
+local Retention = require(ReplicatedStorage.Shared.Meta.Retention)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 local Make = require(script.Parent.Parent.UI.Make)
 local Root = require(script.Parent.Parent.UI.Root)
@@ -136,10 +137,18 @@ end
 -- 하이라이트 대상 GUI (이름으로 찾음)
 local function targetGui(name: string): GuiObject?
 	local found = Root.gui:FindFirstChild(name, true)
-	if found and found:IsA("GuiObject") and (found :: GuiObject).Visible then
-		return found :: GuiObject
+	if not found or not found:IsA("GuiObject") then
+		return nil
 	end
-	return nil
+	-- 부모 중 하나라도 숨겨져 있으면 화면에 없는 것
+	local node: Instance? = found
+	while node and node ~= Root.gui do
+		if node:IsA("GuiObject") and not (node :: GuiObject).Visible then
+			return nil
+		end
+		node = node.Parent
+	end
+	return found :: GuiObject
 end
 
 local function worldTarget(name: string): Instance?
@@ -163,12 +172,27 @@ local function refresh()
 	current = h
 	local profile = Store.get("profile")
 	if not h then
-		hint.Visible = false
 		highlight.Visible = false
 		arrow.Visible = false
 		worldArrow.Enabled = false
+		-- 가이드가 끝나면 같은 자리에 "다음 목표" 를 항상 보여 준다
+		if not profile then
+			hint.Visible = false
+			return
+		end
+		local snap = Store.get("snapshot")
+		local goal = Retention.nextGoal(profile, Store.get("match") ~= nil, if snap then snap.wave else nil)
+		local args = goal.args
+		if args and args.quest then
+			args = table.clone(args)
+			args.quest = Store.t(args.quest, { n = args.n })
+		end
+		hintLabel.Text = Store.t("goal.prefix") .. "\n" .. Store.t(goal.key, args)
+		hint:SetAttribute("Goal", goal.key)
+		hint.Visible = true
 		return
 	end
+	hint:SetAttribute("Goal", nil)
 	local stepKey = if profile and Store.get("match") ~= nil then Onboarding.currentKey(profile) else nil
 	local sentence = Store.t(h.textKey, h.args)
 	hintLabel.Text = if stepKey then Store.t(stepKey) .. "\n" .. sentence else sentence
@@ -231,10 +255,11 @@ function Guide.init()
 	end
 	local lastSim: string? = nil
 	local lastVolts = -1
+	local lastWave = -1
 	Store.on("snapshot", function(snap)
 		-- 인터미션 ↔ 진행, 볼트 변화(업그레이드 가능 여부)일 때만 다시 판정
-		if snap and (snap.simState ~= lastSim or snap.volts ~= lastVolts) then
-			lastSim, lastVolts = snap.simState, snap.volts
+		if snap and (snap.simState ~= lastSim or snap.volts ~= lastVolts or snap.wave ~= lastWave) then
+			lastSim, lastVolts, lastWave = snap.simState, snap.volts, snap.wave
 			refresh()
 		end
 	end)

@@ -38,7 +38,7 @@ export type Data = {
 	createdAt: number,
 	-- v2: 첫 세션 리텐션 / 세션 지표
 	tutorial: { step: number, done: boolean },
-	sessions: { count: number, lastDay: number, totalSeconds: number },
+	sessions: { count: number, lastDay: number, totalSeconds: number, lastSeenAt: number },
 	-- v3: 외형 / 친구 초대
 	cosmetics: { owned: { [string]: boolean }, equipped: { [string]: string } },
 	invites: { referredBy: number, count: number, credited: { number } },
@@ -67,7 +67,7 @@ function Profile.default(now: number?): Data
 		settings = { lang = nil, reducedMotion = false, textScale = 1, sfx = true },
 		createdAt = now or 0,
 		tutorial = { step = 0, done = false },
-		sessions = { count = 0, lastDay = 0, totalSeconds = 0 },
+		sessions = { count = 0, lastDay = 0, totalSeconds = 0, lastSeenAt = 0 },
 		cosmetics = Cosmetics.defaultState(),
 		invites = Referral.defaultState(),
 		charges = { confetti = 0 },

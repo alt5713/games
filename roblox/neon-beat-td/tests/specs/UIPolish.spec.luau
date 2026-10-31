@@ -259,7 +259,7 @@ return function()
 					-- 로비 (출석 팝업은 모달이라 제외)
 					h:click(h:findButtonByText("나중에"))
 					h:advance(0.1)
-					check(h, screen, { "MenuButtons", "TutorialHint" })
+					check(h, screen, { "MenuButtons", "TutorialHint", "TodayPanel" })
 					-- 매치 HUD
 					startMatch(h)
 					local match = check(

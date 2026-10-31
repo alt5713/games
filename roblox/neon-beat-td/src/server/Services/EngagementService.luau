@@ -13,6 +13,7 @@ local Cosmetics = require(ReplicatedStorage.Shared.Meta.Cosmetics)
 local Onboarding = require(ReplicatedStorage.Shared.Meta.Onboarding)
 local Quests = require(ReplicatedStorage.Shared.Meta.Quests)
 local Referral = require(ReplicatedStorage.Shared.Meta.Referral)
+local Retention = require(ReplicatedStorage.Shared.Meta.Retention)
 local Analytics = require(script.Parent.Analytics)
 local RemoteService = require(script.Parent.RemoteService)
 
@@ -30,6 +31,12 @@ export type Deps = {
 
 local deps: Deps
 local joinedAt: { [Player]: number } = {}
+local returnInfo: { [Player]: Retention.ReturnInfo? } = {}
+
+-- 이번 세션의 복귀 요약 (오래 쉬다 왔을 때만). MetaService 가 공개 프로필에 붙인다
+function EngagementService.returnInfo(player: Player): Retention.ReturnInfo?
+	return returnInfo[player]
+end
 
 local function notifyCosmetics(player: Player, ids: { string })
 	for _, id in ids do
@@ -131,6 +138,13 @@ function EngagementService.onLoaded(player: Player, data: any)
 	local today = Quests.dayNumber(now)
 	local s = data.sessions
 	local firstSession = s.count == 0
+	-- 복귀 안내: 지난번에 나간 시각과 비교 (출석·퀘스트 상태는 아직 갱신 전)
+	local info = Retention.returnSummary(data, s.lastSeenAt, now)
+	returnInfo[player] = info
+	if info then
+		deps.analytics:custom(player, "ReturnAfterHours", info.hours)
+	end
+	s.lastSeenAt = now
 	if s.lastDay == today - 1 then
 		deps.analytics:custom(player, "ReturnNextDay", s.count)
 	end
@@ -165,6 +179,7 @@ end
 function EngagementService.beforeRelease(player: Player)
 	local started = joinedAt[player]
 	joinedAt[player] = nil
+	returnInfo[player] = nil
 	deps.analytics:forget(player)
 	if not started then
 		return
@@ -172,6 +187,7 @@ function EngagementService.beforeRelease(player: Player)
 	local seconds = math.max(0, deps.now() - started)
 	deps.data:update(player.UserId, function(data: any)
 		data.sessions.totalSeconds += seconds
+		data.sessions.lastSeenAt = deps.now()
 		return true
 	end)
 	deps.analytics:custom(player, "SessionLengthSec", seconds)

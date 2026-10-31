@@ -24,6 +24,8 @@ export type Deps = {
 	onLoaded: ((Player, Profile.Data) -> ())?,
 	-- 퇴장 시 프로필을 해제하기 "전에" 호출 (매치 중간 보상 지급 등). 순서 보장을 위해 여기서 부른다.
 	beforeRelease: ((Player) -> ())?,
+	-- 공개 프로필에 덧붙일 세션 정보 (복귀 안내 등)
+	decorate: ((Player, { [string]: any }) -> ())?,
 }
 
 local deps: Deps
@@ -51,6 +53,9 @@ local function publicFor(player: Player, data: Profile.Data)
 		end
 	end
 	public.passes = passes
+	if deps.decorate then
+		deps.decorate(player, public)
+	end
 	return public
 end
 

@@ -165,6 +165,9 @@ MetaService.init({
 		MatchService.handleLeave(player) -- 중간 정산(보석)은 프로필이 아직 로드된 상태에서
 		EngagementService.beforeRelease(player)
 	end,
+	decorate = function(player, public)
+		public.returnInfo = EngagementService.returnInfo(player)
+	end,
 })
 monetization:start()
 
