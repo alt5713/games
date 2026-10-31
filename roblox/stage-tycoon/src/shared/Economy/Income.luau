@@ -11,12 +11,13 @@
 ]]
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
+local Economy = require(script.Parent.Parent.Config.Economy)
 
 local Income = {}
 
 -- 수집기에 쌓일 수 있는 최대 시간(초). 자동 수집 패스가 없으면 이만큼만 쌓인다.
-Income.COLLECTOR_CAP_SECONDS = 15 * 60
-Income.MIN_COLLECTOR_CAP = 100
+Income.COLLECTOR_CAP_SECONDS = Economy.COLLECTOR.capSeconds
+Income.MIN_COLLECTOR_CAP = Economy.COLLECTOR.minCap
 
 function Income.lineMultiplier(owned: { [string]: boolean }): number
 	local multiplier = 1

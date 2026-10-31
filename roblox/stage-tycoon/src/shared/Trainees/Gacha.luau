@@ -9,6 +9,7 @@
 ]]
 
 local Catalog = require(script.Parent.Catalog)
+local Economy = require(script.Parent.Parent.Config.Economy)
 
 local Gacha = {}
 
@@ -17,8 +18,8 @@ Gacha.POOLS = {
 } :: { [string]: { [string]: number } }
 
 -- 팬 뽑기 가격: 현재 초당 팬 2분치, 최소 200 (예시 데이터)
-Gacha.STANDARD_COST_SECONDS = 120
-Gacha.STANDARD_COST_MIN = 200
+Gacha.STANDARD_COST_SECONDS = Economy.GACHA.costSeconds
+Gacha.STANDARD_COST_MIN = Economy.GACHA.costMin
 
 -- ownedCount 가 0 이면(첫 연습생) 무료: 첫 공연까지 걸리는 시간을 줄인다(Phase 3 밸런스).
 function Gacha.standardCost(perSecond: number, ownedCount: number?): number

@@ -5,12 +5,14 @@
 	보상 = max(BASE × 일차, 초당 팬 × MINUTES_PER_DAY분 × 일차) (7일차는 ×DAY7_BONUS)
 ]]
 
+local Economy = require(script.Parent.Parent.Config.Economy)
+
 local DailyLogin = {}
 
-DailyLogin.CYCLE = 7
-DailyLogin.BASE = 100
-DailyLogin.MINUTES_PER_DAY = 2
-DailyLogin.DAY7_BONUS = 3
+DailyLogin.CYCLE = Economy.DAILY.cycle
+DailyLogin.BASE = Economy.DAILY.base
+DailyLogin.MINUTES_PER_DAY = Economy.DAILY.minutesPerDay
+DailyLogin.DAY7_BONUS = Economy.DAILY.day7Bonus
 
 export type DailyState = { lastClaimDay: number, streak: number }
 

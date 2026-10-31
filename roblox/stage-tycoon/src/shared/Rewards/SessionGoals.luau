@@ -7,11 +7,13 @@
 local SessionGoals = {}
 
 -- seconds: 접속 후 경과 시간, minutes: 보상 = 초당 팬 × minutes분 (최소 minimum)
+-- 품질 Phase 4: 15·30·60분 보너스가 생산 5·10·20분치라 첫 리버스를 15분 지점에서 한 번에 열어 버렸다 →
+-- 3·4·6분치로 줄여 "소소한 보너스"로 되돌림(첫 리버스 20~30분 목표, BalanceSim).
 SessionGoals.MILESTONES = {
 	{ seconds = 5 * 60, minutes = 2, minimum = 100 },
-	{ seconds = 15 * 60, minutes = 5, minimum = 300 },
-	{ seconds = 30 * 60, minutes = 10, minimum = 800 },
-	{ seconds = 60 * 60, minutes = 20, minimum = 2000 },
+	{ seconds = 15 * 60, minutes = 3, minimum = 300 },
+	{ seconds = 30 * 60, minutes = 4, minimum = 800 },
+	{ seconds = 60 * 60, minutes = 6, minimum = 2000 },
 }
 
 -- 이번에 새로 달성한 목표 인덱스 목록 (claimed 는 { [index] = true } 이며 갱신된다)

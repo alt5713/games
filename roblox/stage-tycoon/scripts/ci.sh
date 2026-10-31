@@ -36,7 +36,7 @@ echo "== luau-lsp (strict type check)"
 echo "== Lune + TestEZ (unit tests)"
 lune run tests/run_tests.luau
 
-echo "== 밸런스 시뮬레이션 (첫 10분 목표)"
+echo "== 밸런스 시뮬레이션 (첫 10분 + 첫 리버스 목표)"
 lune run scripts/balance.luau > /dev/null
 
 echo "== Rojo build"

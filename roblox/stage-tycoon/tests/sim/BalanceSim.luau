@@ -24,6 +24,7 @@ local SessionGoals = require(Shared.Rewards.SessionGoals)
 local DailyLogin = require(Shared.Rewards.DailyLogin)
 local ProfileTemplate = require(Shared.Data.ProfileTemplate)
 local Tutorial = require(Shared.Onboarding.Tutorial)
+local Rebirth = require(Shared.Economy.Rebirth)
 
 local BalanceSim = {}
 
@@ -32,6 +33,8 @@ export type Options = {
 	collectEvery: number?,
 	doShows: boolean?,
 	claimDaily: boolean?,
+	-- 리버스 버튼이 켜지면 바로 리버스하는 유저(품질 Phase 4). 첫 리버스 시각을 기록하고 그 시점에 멈춘다.
+	stopAtRebirth: boolean?,
 }
 
 export type Purchase = { t: number, id: string, cost: number, perSecondAfter: number }
@@ -51,6 +54,7 @@ function BalanceSim.run(options: Options?)
 	local firstShowAt: number? = nil
 	local firstDrawAt: number? = nil
 	local claimedGoals = {}
+	local firstRebirthAt: number? = nil
 
 	local function bank(amount: number, source: string)
 		profile.fans += amount
@@ -85,6 +89,11 @@ function BalanceSim.run(options: Options?)
 
 		for _, index in SessionGoals.due(t, claimedGoals) do
 			bank(SessionGoals.reward(index, perSecond), "goals")
+		end
+
+		if opts.stopAtRebirth and Rebirth.canRebirth(profile) then
+			firstRebirthAt = t
+			break
 		end
 
 		-- 살 수 있는 만큼 산다
@@ -161,6 +170,7 @@ function BalanceSim.run(options: Options?)
 		tierReachedAt = tierReachedAt,
 		maxGap = maxGap,
 		finalPerSecond = Income.perSecond(profile.owned),
+		firstRebirthAt = firstRebirthAt,
 	}
 end
 
@@ -206,7 +216,46 @@ BalanceSim.TARGETS = {
 	tier2Latest = 6 * 60,
 	firstShowBy = 180, -- 첫 공연까지 (초)
 	maxPaybackSeconds = 600, -- 드로퍼·배수 건물 회수 시간 상한 (초, 배수 1 기준)
+	-- 품질 Phase 4: 첫 리버스까지
+	firstRebirthEarliest = 20 * 60, -- 첫 리버스 가능 시각 범위 (초)
+	firstRebirthLatest = 30 * 60,
+	maxGapUntilRebirth = 90, -- 첫 리버스까지 구매(리버스 포함) 간격 최대 (초)
 }
+
+-- 첫 리버스 목표 검사 (stopAtRebirth = true 로 돌린 결과)
+function BalanceSim.checkRebirth(run): { string }
+	local T = BalanceSim.TARGETS
+	local problems = {}
+	local at = run.firstRebirthAt
+	if at == nil or at < T.firstRebirthEarliest or at > T.firstRebirthLatest then
+		table.insert(problems, ("first rebirth at %s"):format(tostring(at)))
+	end
+	local gap, last = 0, 0
+	for _, p in run.purchases do
+		gap = math.max(gap, p.t - last)
+		last = p.t
+	end
+	if at then
+		gap = math.max(gap, at - last)
+	end
+	if gap > T.maxGapUntilRebirth then
+		table.insert(problems, ("purchase gap %ds before first rebirth"):format(gap))
+	end
+	return problems
+end
+
+-- 구매(와 첫 리버스) 사이 가장 긴 공백 (초)
+function BalanceSim.maxGap(run): number
+	local gap, last = 0, 0
+	for _, p in run.purchases do
+		gap = math.max(gap, p.t - last)
+		last = p.t
+	end
+	if run.firstRebirthAt then
+		gap = math.max(gap, run.firstRebirthAt - last)
+	end
+	return gap
+end
 
 function BalanceSim.check(run, costRows): { string }
 	local T = BalanceSim.TARGETS

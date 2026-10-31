@@ -7,13 +7,14 @@
 ]]
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
+local Economy = require(script.Parent.Parent.Config.Economy)
 
 local Rebirth = {}
 
-Rebirth.BASE_COST = 1000000
-Rebirth.COST_GROWTH = 5
-Rebirth.PER_REBIRTH = 0.5
-Rebirth.MAX_REBIRTHS = 100
+Rebirth.BASE_COST = Economy.REBIRTH.baseCost
+Rebirth.COST_GROWTH = Economy.REBIRTH.growth
+Rebirth.PER_REBIRTH = Economy.REBIRTH.perRebirth
+Rebirth.MAX_REBIRTHS = Economy.REBIRTH.max
 
 function Rebirth.cost(rebirths: number): number
 	return Rebirth.BASE_COST * Rebirth.COST_GROWTH ^ rebirths

@@ -84,7 +84,29 @@ print(
 	)
 )
 
+-- 품질 Phase 4: 첫 리버스까지 (리버스 버튼이 켜지면 바로 누르는 유저)
+local untilRebirth = BalanceSim.run({ seconds = 45 * 60, stopAtRebirth = true })
+print("\n### 첫 리버스까지 구매 타임라인 (10분 이후)\n")
+print("| 시각 | 건물 | 비용 | 간격 |")
+print("| --- | --- | --- | --- |")
+local previousT = 0
+for _, p in untilRebirth.purchases do
+	if p.t > 600 then
+		print(("| %s | `%s` | %s | %ds |"):format(clock(p.t), p.id, Format.short(p.cost), p.t - previousT))
+	end
+	previousT = p.t
+end
+print(
+	("\n첫 리버스 가능 %s · 첫 리버스까지 최대 구매 간격 %ds"):format(
+		clock(untilRebirth.firstRebirthAt),
+		BalanceSim.maxGap(untilRebirth)
+	)
+)
+
 local problems = BalanceSim.check(run, rows)
+for _, problem in BalanceSim.checkRebirth(untilRebirth) do
+	table.insert(problems, problem)
+end
 if #problems > 0 then
 	print("\n목표 미달: " .. table.concat(problems, "; "))
 	process.exit(1)

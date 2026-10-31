@@ -10,14 +10,15 @@
 ]]
 
 local Catalog = require(script.Parent.Parent.Trainees.Catalog)
+local Economy = require(script.Parent.Parent.Config.Economy)
 
 local Show = {}
 
-Show.LINEUP_MAX = 5
-Show.COOLDOWN = 60
-Show.BASE_SECONDS = 30
-Show.BASE_FLAT = 20
-Show.POWER_BONUS = 0.1
+Show.LINEUP_MAX = Economy.SHOW.lineupMax
+Show.COOLDOWN = Economy.SHOW.cooldown
+Show.BASE_SECONDS = Economy.SHOW.baseSeconds
+Show.BASE_FLAT = Economy.SHOW.baseFlat
+Show.POWER_BONUS = Economy.SHOW.powerBonus
 
 -- 라인업 검증: 배열, 문자열 id, 중복 없음, 보유한 연습생, 최대 인원
 function Show.validateLineup(trainees: { [string]: any }, ids: any): (boolean, { string }?)
@@ -62,7 +63,7 @@ function Show.cooldownRemaining(lastShowAt: number, now: number): number
 end
 
 -- 무대 단계 배수: 1단계 ×1 → 5단계 ×2 (Phase 3: 단계 그대로 곱하면 후반 공연 수입이 생산의 2.5배가 됨)
-Show.STAGE_STEP = 0.25
+Show.STAGE_STEP = Economy.SHOW.stageStep
 function Show.stageFactor(stageTier: number): number
 	return 1 + Show.STAGE_STEP * (math.max(1, stageTier) - 1)
 end
