@@ -4,31 +4,32 @@
   "greedy": {
     "games": 1000,
     "score": {
-      "mean": 2467,
-      "p10": 1175,
-      "p50": 2296,
-      "p90": 3916,
-      "max": 9002
+      "mean": 2776,
+      "p10": 1300,
+      "p50": 2601,
+      "p90": 4340,
+      "max": 9960
     },
     "moves": {
-      "mean": 105,
-      "p10": 56,
-      "p50": 101,
-      "p90": 158,
-      "max": 337
+      "mean": 120,
+      "p10": 65,
+      "p50": 116,
+      "p90": 176,
+      "max": 331
     },
     "estMinutes": {
-      "mean": 5.6,
-      "p10": 3,
-      "p50": 5.4,
-      "p90": 8.4
+      "mean": 6.4,
+      "p10": 3.5,
+      "p50": 6.2,
+      "p90": 9.4
     },
     "perRound": {
-      "lines": 40.7,
-      "cross": 1.01,
-      "constellations": 34.8,
-      "combos": 7.35,
-      "bigPieceShare": 0.247
+      "lines": 46.3,
+      "cross": 1.14,
+      "constellations": 39.5,
+      "combos": 8.32,
+      "bigPieceShare": 0.226,
+      "mercies": 0.03
     },
     "hitMoveCap": 0,
     "histogram": [
@@ -38,92 +39,93 @@
       },
       {
         "range": "250–499",
-        "count": 2
+        "count": 1
       },
       {
         "range": "500–999",
-        "count": 58
+        "count": 47
       },
       {
         "range": "1000–1499",
-        "count": 134
+        "count": 88
       },
       {
         "range": "1500–1999",
-        "count": 202
+        "count": 155
       },
       {
         "range": "2000–2999",
-        "count": 345
+        "count": 330
       },
       {
         "range": "3000–4999",
-        "count": 224
+        "count": 329
       },
       {
         "range": "5000–",
-        "count": 35
+        "count": 50
       }
     ]
   },
   "casual": {
     "games": 1000,
     "score": {
-      "mean": 1324,
-      "p10": 446,
-      "p50": 1139,
-      "p90": 2421,
-      "max": 6751
+      "mean": 1425,
+      "p10": 484,
+      "p50": 1268,
+      "p90": 2631,
+      "max": 5248
     },
     "moves": {
-      "mean": 59,
-      "p10": 26,
-      "p50": 53,
-      "p90": 98,
-      "max": 233
+      "mean": 65,
+      "p10": 29,
+      "p50": 59,
+      "p90": 110,
+      "max": 191
     },
     "estMinutes": {
-      "mean": 3.1,
-      "p10": 1.4,
-      "p50": 2.8,
-      "p90": 5.2
+      "mean": 3.5,
+      "p10": 1.5,
+      "p50": 3.1,
+      "p90": 5.9
     },
     "perRound": {
-      "lines": 18.7,
-      "cross": 0.96,
-      "constellations": 18.6,
-      "combos": 4.64,
-      "bigPieceShare": 0.191
+      "lines": 20.5,
+      "cross": 1.01,
+      "constellations": 20.4,
+      "combos": 4.98,
+      "bigPieceShare": 0.17,
+      "mercies": 0.01
     },
     "hitMoveCap": 0,
     "histogram": [
       {
         "range": "0–249",
-        "count": 22
+        "count": 17
       },
       {
         "range": "250–499",
-        "count": 112
+        "count": 88
       },
       {
         "range": "500–999",
-        "count": 273
+        "count": 269
       },
       {
         "range": "1000–1499",
-        "count": 261
+        "count": 226
       },
       {
         "range": "1500–1999",
-        "count": 145
+        "count": 168
       },
       {
         "range": "2000–2999",
-        "count": 147
+        "count": 185
       },
       {
         "range": "3000–4999",
-        "count": 39
+        "count": 46
       },
       {
         "range": "5000–",
@@ -131,5 +133,5 @@
       }
     ]
   },
-  "elapsedSec": 17.6
+  "elapsedSec": 13.8
 }

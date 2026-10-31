@@ -10,15 +10,10 @@
  */
 import type { Board } from './board';
 import { CELL_COUNT, LINES, NEIGHBORS, type LineDir } from './hex';
+import { BALANCE } from './config';
 
-export const SCORE = {
-  perPlantedCell: 1,
-  lineBase: 10,
-  linePerCell: 2,
-  constellationPerCell: 5,
-  constellationMin: 3,
-  comboMultiplier: 2,
-} as const;
+/** Scoring constants (see src/core/config.ts). */
+export const SCORE = BALANCE.score;
 
 export type ConstellationTier = 1 | 2 | 3 | 4;
 

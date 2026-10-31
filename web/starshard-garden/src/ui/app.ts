@@ -233,6 +233,7 @@ export class App {
       if (res.newHand) this.momo.react('happy', '', now, 500);
     }
     if (res.newHand) window.setTimeout(() => this.sfx.newHand(), 120);
+    if (res.mercy) this.momo.react('happy', t('momoMercy'), now);
     const g = this.game;
     if (g && !res.gameOver) {
       const room = g.hand.reduce((n, p) => n + (p ? validAnchors(g.board, p).length : 0), 0);

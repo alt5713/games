@@ -1,16 +1,17 @@
 /** Deals star-shard pieces into the hand. */
 import { nextInt, pickWeighted, type Rng } from './rng';
 import { COLOR_COUNT, SHAPES_BY_SIZE, type ColorId, type Piece } from './pieces';
+import { BALANCE } from './config';
 
-export const HAND_SIZE = 3;
-
+// Re-exported from the balance config (single source of truth).
+export const HAND_SIZE = BALANCE.hand.size;
 /** Size weights (1..4 cells) at the easiest and hardest difficulty. */
-export const EASY_WEIGHTS = [0.2, 0.32, 0.34, 0.14] as const;
-export const HARD_WEIGHTS = [0.06, 0.16, 0.34, 0.44] as const;
+export const EASY_WEIGHTS = BALANCE.dealer.easyWeights;
+export const HARD_WEIGHTS = BALANCE.dealer.hardWeights;
 /** Score at which the garden mode reaches full difficulty. */
-export const SCORE_FOR_MAX_LEVEL = 3000;
+export const SCORE_FOR_MAX_LEVEL = BALANCE.dealer.scoreForMaxLevel;
 /** Deal number at which today's garden reaches full difficulty. */
-export const DEALS_FOR_MAX_LEVEL = 26;
+export const DEALS_FOR_MAX_LEVEL = BALANCE.dealer.dealsForMaxLevel;
 
 /** Relative weight of piece sizes 1..4 for a difficulty level in [0, 1]: big pieces grow more common. */
 export function sizeWeights(level: number): number[] {
