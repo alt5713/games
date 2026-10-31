@@ -581,5 +581,55 @@ check("effects play every event with pooled particles and popups", function()
 	assert(played > 0, "no sound played")
 end)
 
+-- Quality Phase 9: 월드·배·거대 잔해·수집물은 원시 도형(Part·WedgePart)과 Neon·SmoothPlastic 재질만,
+-- 돌기(스터드) 표면·메시·텍스처 없음
+check("world, ships, boss and items use only primitive shapes with Neon / SmoothPlastic", function()
+	local allowedMaterial =
+		{ [roblox.Enum.Material.Neon] = true, [roblox.Enum.Material.SmoothPlastic] = true }
+	local allowedClass = { Part = true, WedgePart = true, SpawnLocation = true, VehicleSeat = true }
+	local problems = {}
+	local parts = 0
+	for _, root in { realWorkspace } do
+		for _, inst in root:GetDescendants() do
+			if inst:IsA("BasePart") and inst.Name ~= "Burst" and inst.Name ~= "Popup" then
+				parts += 1
+				if not allowedClass[inst.ClassName] then
+					table.insert(problems, "class " .. inst.ClassName .. " " .. inst:GetFullName())
+				end
+				if not allowedMaterial[inst.Material] then
+					table.insert(
+						problems,
+						"material " .. tostring(inst.Material) .. " " .. inst:GetFullName()
+					)
+				end
+				if inst.ClassName ~= "SpawnLocation" then
+					for _, face in { "TopSurface", "BottomSurface" } do
+						if inst[face] ~= roblox.Enum.SurfaceType.Smooth then
+							table.insert(problems, face .. " " .. inst:GetFullName())
+						end
+					end
+				end
+			elseif inst:IsA("Decal") or inst:IsA("Texture") or inst:IsA("SpecialMesh") then
+				table.insert(problems, "asset " .. inst.ClassName .. " " .. inst:GetFullName())
+			end
+		end
+	end
+	-- 거대 잔해는 부모 없이 만들어 검사
+	local BossService = virtualRequire(Server.Services.BossService)
+	local boss = BossService._buildModel(roblox.Vector3.new(0, 10, 0))
+	for _, inst in boss:GetDescendants() do
+		if inst:IsA("BasePart") and not allowedMaterial[inst.Material] then
+			table.insert(problems, "boss material " .. tostring(inst.Material))
+		end
+	end
+	assert(parts > 200, "too few parts scanned: " .. parts)
+	assert(#problems == 0, table.concat(problems, "\n"))
+	-- 장식은 행성마다 만들어졌다
+	for _, zoneId in { "meadow", "frost", "ember" } do
+		local decor = realWorkspace.World[zoneId]:FindFirstChild("Decor")
+		assert(decor and #decor:GetChildren() > 20, "decor for " .. zoneId)
+	end
+end)
+
 print(("SMOKE OK: %d checks"):format(checks))
 process.exit(0)

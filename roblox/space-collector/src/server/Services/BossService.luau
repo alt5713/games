@@ -53,7 +53,9 @@ local function buildModel(origin: Vector3): (Model, BasePart)
 	center.Shape = Enum.PartType.Ball
 	center.Size = Vector3.one * Boss.SIZE
 	center.Color = Color3.fromRGB(Boss.COLOR[1], Boss.COLOR[2], Boss.COLOR[3])
-	center.Material = Enum.Material.Slate
+	center.Material = Enum.Material.SmoothPlastic
+	center.TopSurface = Enum.SurfaceType.Smooth
+	center.BottomSurface = Enum.SurfaceType.Smooth
 	center.Anchored = true
 	center.CanCollide = false
 	center.Position = origin
@@ -66,7 +68,9 @@ local function buildModel(origin: Vector3): (Model, BasePart)
 		local size = rng:NextNumber(4, 8)
 		chunk.Size = Vector3.new(size, size * 0.7, size)
 		chunk.Color = center.Color:Lerp(Color3.new(0.6, 0.6, 0.7), 0.4)
-		chunk.Material = Enum.Material.Metal
+		chunk.Material = if i % 3 == 0 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		chunk.TopSurface = Enum.SurfaceType.Smooth
+		chunk.BottomSurface = Enum.SurfaceType.Smooth
 		chunk.Anchored = true
 		chunk.CanCollide = false
 		local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.5, 1), rng:NextNumber(-1, 1)).Unit
