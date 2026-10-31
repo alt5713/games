@@ -1,0 +1,135 @@
+{
+  "generatedBy": "scripts/balance-sim.ts",
+  "secondsPerMoveAssumption": 3.2,
+  "greedy": {
+    "games": 1000,
+    "score": {
+      "mean": 2467,
+      "p10": 1175,
+      "p50": 2296,
+      "p90": 3916,
+      "max": 9002
+    },
+    "moves": {
+      "mean": 105,
+      "p10": 56,
+      "p50": 101,
+      "p90": 158,
+      "max": 337
+    },
+    "estMinutes": {
+      "mean": 5.6,
+      "p10": 3,
+      "p50": 5.4,
+      "p90": 8.4
+    },
+    "perRound": {
+      "lines": 40.7,
+      "cross": 1.01,
+      "constellations": 34.8,
+      "combos": 7.35,
+      "bigPieceShare": 0.247
+    },
+    "hitMoveCap": 0,
+    "histogram": [
+      {
+        "range": "0–249",
+        "count": 0
+      },
+      {
+        "range": "250–499",
+        "count": 2
+      },
+      {
+        "range": "500–999",
+        "count": 58
+      },
+      {
+        "range": "1000–1499",
+        "count": 134
+      },
+      {
+        "range": "1500–1999",
+        "count": 202
+      },
+      {
+        "range": "2000–2999",
+        "count": 345
+      },
+      {
+        "range": "3000–4999",
+        "count": 224
+      },
+      {
+        "range": "5000–",
+        "count": 35
+      }
+    ]
+  },
+  "casual": {
+    "games": 1000,
+    "score": {
+      "mean": 1324,
+      "p10": 446,
+      "p50": 1139,
+      "p90": 2421,
+      "max": 6751
+    },
+    "moves": {
+      "mean": 59,
+      "p10": 26,
+      "p50": 53,
+      "p90": 98,
+      "max": 233
+    },
+    "estMinutes": {
+      "mean": 3.1,
+      "p10": 1.4,
+      "p50": 2.8,
+      "p90": 5.2
+    },
+    "perRound": {
+      "lines": 18.7,
+      "cross": 0.96,
+      "constellations": 18.6,
+      "combos": 4.64,
+      "bigPieceShare": 0.191
+    },
+    "hitMoveCap": 0,
+    "histogram": [
+      {
+        "range": "0–249",
+        "count": 22
+      },
+      {
+        "range": "250–499",
+        "count": 112
+      },
+      {
+        "range": "500–999",
+        "count": 273
+      },
+      {
+        "range": "1000–1499",
+        "count": 261
+      },
+      {
+        "range": "1500–1999",
+        "count": 145
+      },
+      {
+        "range": "2000–2999",
+        "count": 147
+      },
+      {
+        "range": "3000–4999",
+        "count": 39
+      },
+      {
+        "range": "5000–",
+        "count": 1
+      }
+    ]
+  },
+  "elapsedSec": 17.6
+}

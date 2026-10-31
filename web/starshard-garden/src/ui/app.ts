@@ -1,0 +1,602 @@
+/** App shell: owns the current round, save data, HUD and overlay screens. */
+import { MAX_HINTS, canContinue, canHint, dailySeed, newGame, playMove, previewBloom, rescue, type GameState, type Mode, type MoveResult } from '../core/game';
+import { bestMove } from '../core/bot';
+import { CATALOG, formatKrw, type ProductId, type RewardPlacement } from '../platform/catalog';
+import { createServices, type Services } from '../platform/services';
+import type { ThemeKey } from '../core/save';
+import { detectLang, setLang, t, type Lang } from '../core/i18n';
+import { CODEX_IDS, codexProgress, dateKeyOf, liveStreak, recordRound, type RoundRecord } from '../core/meta';
+import { browserStorage, defaultSave, loadSave, writeSave, type KV, type SaveData } from '../core/save';
+import { btn, h } from './dom';
+import { GameView } from './gameview';
+import { cellCenter } from './layout';
+import { renderCard, shareCard } from './sharecard';
+import { GEM } from './theme';
+import { Momo } from './momo';
+import { Particles } from './particles';
+import { Sfx } from '../audio/sfx';
+import { validAnchors } from '../core/board';
+import { shapeOf } from '../core/pieces';
+
+export class App {
+  view: GameView;
+  game: GameState | null = null;
+  save: SaveData;
+  kv: KV | null;
+  /** Date key of the today's garden being played (daily mode only). */
+  dailyKey: string | null = null;
+  lastRecord: RoundRecord | null = null;
+  private recordedRound: GameState | null = null;
+  private recordedSnapshot: { score: number; codex: Record<string, number> } | null = null;
+  private hud = document.getElementById('hud')!;
+  private overlay = document.getElementById('overlay')!;
+  private toastEl = document.getElementById('toast')!;
+  private toastTimer = 0;
+  readonly momo = new Momo();
+  readonly particles = new Particles();
+  readonly sfx = new Sfx();
+  services: Services = createServices();
+  /** Theme tried on for one round via a rewarded ad. */
+  previewTheme: ThemeKey | null = null;
+  /** True between choosing a preview and starting the round it applies to. */
+  private previewArmed = false;
+  private sr = document.getElementById('sr');
+  /** Injectable clock (tests). */
+  now: () => number = () => Date.now();
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.kv = browserStorage();
+    this.save = loadSave(this.kv);
+    setLang(this.save.settings.lang ?? detectLang(navigator.language));
+    this.view = new GameView(canvas);
+    this.applySettings();
+    this.view.hooks = {
+      onDrop: (slot, anchor) => this.drop(slot, anchor),
+      previewBloom: (slot, cells) => (this.game ? previewBloom(this.game, slot, cells) : []),
+      onPick: () => this.sfx.pick(),
+      onCancel: () => this.sfx.invalid(),
+      isBusy: () => this.particles.count > 0 || this.momo.isActive(performance.now()),
+      drawOverlay: (ctx, l, now) => {
+        this.particles.draw(ctx, now);
+        this.momo.draw(ctx, l.momo.x, l.momo.y, l.momo.size, now, l.column.w * 0.6);
+      },
+    };
+    // Unlock WebAudio on the first gesture anywhere.
+    window.addEventListener('pointerdown', () => this.sfx.unlock(), { capture: true });
+    window.addEventListener('resize', () => this.renderHud());
+  }
+
+  boot(): void {
+    void this.services.ads.init();
+    this.view.start();
+    this.showMenu();
+  }
+
+  persist(): void {
+    writeSave(this.kv, this.save);
+  }
+
+  get reducedMotion(): boolean {
+    return this.save.settings.reduceMotion || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+  }
+
+  applySettings(): void {
+    this.view.opts = { glyphs: this.save.settings.glyphs, theme: this.previewTheme ?? this.save.theme };
+    this.sfx.enabled = this.save.settings.sound;
+    this.particles.reduced = this.reducedMotion;
+    this.momo.reducedMotion = this.reducedMotion;
+    document.documentElement.lang = this.save.settings.lang ?? detectLang(navigator.language);
+  }
+
+  today(): string {
+    return dateKeyOf(this.now());
+  }
+
+  // ------------------------------------------------------------ rounds
+
+  startGame(mode: Mode = 'garden'): void {
+    this.dailyKey = mode === 'daily' ? this.today() : null;
+    const seed = this.dailyKey ? dailySeed(this.dailyKey) : (Math.random() * 2 ** 32) >>> 0;
+    this.hud.hidden = false;
+    this.game = newGame(mode, seed);
+    this.view.state = this.game;
+    this.view.hint = [];
+    this.view.fading.clear();
+    this.view.interactive = true;
+    if (this.previewArmed) {
+      this.previewArmed = false;
+    } else if (this.previewTheme) {
+      this.previewTheme = null;
+      this.applySettings();
+    }
+    this.view.markDealt();
+    this.particles.clear();
+    this.momo.reset();
+    this.momo.react('happy', t('momoHello'), performance.now());
+    this.clearOverlay();
+    this.renderHud();
+    if (!this.save.settings.seenHowTo) this.showHowTo();
+  }
+
+  drop(slot: number, anchor: number): boolean {
+    const g = this.game;
+    if (!g || g.over) return false;
+    const res = playMove(g, slot, anchor);
+    if (!res) return false;
+    if (res.newHand) this.view.markDealt();
+    this.showMoveEffects(res);
+    this.renderHud();
+    if (res.gameOver) this.onNightOver();
+    return true;
+  }
+
+  onNightOver(): void {
+    this.view.interactive = false;
+    this.momo.react('sleep', t('momoNight'), performance.now());
+    this.sfx.nightEnd();
+    this.announce(t('nightEnd'));
+    const g = this.game;
+    // Let the last bloom play out; skip if the player already left this round.
+    window.setTimeout(() => {
+      if (this.game === g && g?.over) this.finishRound();
+    }, 900);
+  }
+
+  finishRound(): void {
+    const g = this.game;
+    if (!g) return;
+    // Continued rounds were recorded once already at their first night end: only the
+    // score delta and the newly bloomed constellations are added the second time.
+    const delta = this.recordedRound === g ? this.recordedSnapshot : null;
+    this.lastRecord = recordRound(this.save, g, this.today(), this.dailyKey ?? undefined, delta ?? undefined);
+    this.recordedRound = g;
+    this.recordedSnapshot = { score: g.score, codex: { ...g.bloomedCodex } };
+    this.persist();
+    this.showResult();
+  }
+
+  showMoveEffects(res: MoveResult): void {
+    const v = this.view;
+    const l = v.layout;
+    const now = performance.now();
+    res.bloom.cleared.forEach((i, k) => v.fading.set(i, { color: res.clearedColors[k], t0: now }));
+    const pts = res.placed.map((i) => cellCenter(l, i));
+    const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+    const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+    const b = res.bloom;
+    this.reactTo(res, cx, cy);
+    if (b.points > 0) {
+      v.floatText(`+${res.scoreGained}`, cx, cy - l.cell, '#fff3b0', 26);
+      const labels: string[] = [];
+      if (b.lines.length) labels.push(b.directions >= 2 ? t('cross', { n: b.crossMultiplier }) : t('bloom'));
+      if (b.constellations.length) labels.push(t('constellation'));
+      if (b.comboMultiplier > 1) labels.push(t('combo', { n: b.comboMultiplier }));
+      labels.forEach((s, k) => v.floatText(s, l.boardCx, l.boardCy - l.cell * 5.2 + k * 32, '#ffd1e3', 24, 120 + k * 140));
+      this.announce(`${labels.join(' ')} +${res.scoreGained}`);
+    } else {
+      v.floatText(`+${res.scoreGained}`, cx, cy - l.cell * 0.6, '#ffffff', 18);
+    }
+  }
+
+  /** Particles, sound and Momo's reaction for a move. */
+  reactTo(res: MoveResult, cx: number, cy: number): void {
+    const l = this.view.layout;
+    const now = performance.now();
+    const b = res.bloom;
+    res.bloom.cleared.forEach((i, k) => {
+      const p = cellCenter(l, i);
+      this.particles.bloomAt(p.x, p.y, l.cell * 1.05, GEM[res.clearedColors[k]] ?? '#fff', now, (k % 9) * 25);
+    });
+    if (b.comboMultiplier > 1) {
+      this.sfx.combo();
+      this.particles.shower(l.boardCx, l.boardCy, l.cell * 6, now, 40);
+      this.momo.react('wow', t('momoCombo'), now);
+    } else if (b.directions >= 2) {
+      this.sfx.cross(b.directions);
+      this.particles.ring(cx, cy, l.cell * 2, '#fff3b0', now);
+      this.particles.shower(cx, cy, l.cell * 3, now, 24);
+      this.momo.react('wow', t('momoCross'), now);
+    } else if (b.constellations.length) {
+      this.sfx.constellation();
+      for (const c of b.constellations) for (const i of c.cells) {
+        const p = cellCenter(l, i);
+        this.particles.shower(p.x, p.y, l.cell * 0.6, now, 3);
+      }
+      this.momo.react('happy', t('momoConst'), now);
+    } else if (b.lines.length) {
+      this.sfx.bloom(b.lines.length);
+      this.momo.react('happy', t('momoBloom'), now);
+    } else {
+      this.sfx.place(shapeOf(res.piece).size);
+    }
+    if (res.newHand) window.setTimeout(() => this.sfx.newHand(), 120);
+    const g = this.game;
+    if (g && !res.gameOver) {
+      const room = g.hand.reduce((n, p) => n + (p ? validAnchors(g.board, p).length : 0), 0);
+      if (room <= 4) this.momo.react('worry', b.points ? '' : t('momoWorry'), now);
+      else this.momo.calm();
+    }
+  }
+
+  /** Screen-reader announcement. */
+  announce(msg: string): void {
+    if (this.sr) this.sr.textContent = msg;
+  }
+
+  // ------------------------------------------------------------ HUD
+
+  renderHud(): void {
+    const g = this.game;
+    if (!g || this.hud.hidden) return;
+    const l = this.view.layout;
+    this.hud.style.width = `${l.column.w}px`;
+    const best = g.mode === 'daily' && this.dailyKey ? this.save.daily[this.dailyKey]?.best ?? 0 : this.save.best;
+    const mode = g.mode === 'daily' ? t('modeDaily', { date: this.dailyKey ?? '' }) : t('modeGarden');
+    this.hud.replaceChildren(
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('menu'), 'data-testid': 'menu-btn', onclick: () => this.showPause() }, '☰'),
+      h('div', { class: 'score-box' },
+        h('div', { class: 'mode' }, mode),
+        h('div', { class: 'score', id: 'score', 'aria-live': 'polite', 'aria-label': t('score') }, g.score),
+        h('div', { class: 'best' }, t('best', { score: Math.max(best, g.score) })),
+      ),
+      g.mode === 'garden'
+        ? h('button', {
+            class: 'icon-btn', type: 'button', 'data-testid': 'hint-btn', 'aria-label': `${t('hint')} (${t('hintLeft', { n: MAX_HINTS - g.hintsUsed })})`,
+            disabled: !canHint(g), onclick: () => void this.useHint(),
+          }, '💡', h('span', { class: 'badge' }, MAX_HINTS - g.hintsUsed))
+        : h('span', { style: 'width:44px' }),
+    );
+  }
+
+  /** Grants a rewarded-ad benefit: instantly for ad-free supporters, otherwise after a rewarded ad. */
+  async reward(placement: RewardPlacement): Promise<boolean> {
+    if (this.save.purchases.adFree) return true;
+    const ads = this.services.ads;
+    if (!ads.isRewardedReady(placement)) {
+      this.toast(t('adNotReady'));
+      return false;
+    }
+    this.view.interactive = false;
+    const outcome = await ads.showRewarded(placement);
+    this.view.interactive = !!this.game && !this.game.over;
+    return outcome === 'rewarded';
+  }
+
+  async useHint(): Promise<void> {
+    const g = this.game;
+    if (!g) return;
+    if (!canHint(g)) {
+      this.toast(g.mode === 'daily' ? t('hintDailyOff') : t('hintLeft', { n: 0 }));
+      return;
+    }
+    if (!(await this.reward('hint')) || this.game !== g) return;
+    const mv = bestMove(g);
+    if (!mv) {
+      this.toast(t('hintNone'));
+      return;
+    }
+    g.hintsUsed++;
+    this.view.hint = mv.cells;
+    this.renderHud();
+  }
+
+  async continueRound(): Promise<void> {
+    const g = this.game;
+    if (!g || !canContinue(g)) return;
+    if (!(await this.reward('continue')) || this.game !== g) return;
+    const cleared = rescue(g);
+    if (!cleared) return;
+    const l = this.view.layout;
+    const now = performance.now();
+    cleared.forEach((i, k) => {
+      const p = cellCenter(l, i);
+      this.particles.bloomAt(p.x, p.y, l.cell, '#fff3b0', now, k * 20);
+    });
+    this.momo.react('happy', t('continued'), now);
+    this.announce(t('continued'));
+    this.clearOverlay();
+    this.hud.hidden = false;
+    this.view.interactive = true;
+    this.renderHud();
+    if (g.over) this.onNightOver();
+  }
+
+  // ------------------------------------------------------------ screens
+
+  clearOverlay(): void {
+    this.overlay.replaceChildren();
+  }
+
+  private screen(...children: (Node | null | false)[]): HTMLElement {
+    const el = h('div', { class: 'screen', role: 'dialog', 'aria-modal': 'true' }, ...children);
+    this.overlay.replaceChildren(el);
+    el.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+    return el;
+  }
+
+  toast(msg: string): void {
+    this.toastEl.textContent = msg;
+    this.toastEl.classList.add('show');
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), 1800);
+  }
+
+  showMenu(): void {
+    this.hud.hidden = true;
+    this.game = null;
+    this.view.state = null;
+    const streak = liveStreak(this.save, this.today());
+    const dailyBest = this.save.daily[this.today()]?.best ?? 0;
+    const codex = codexProgress(this.save);
+    this.screen(
+      h('div', { class: 'title-logo' }, t('company')),
+      h('h1', null, t('title')),
+      h('p', null, t('tagline')),
+      streak > 0 ? h('div', { class: 'streak', 'data-testid': 'streak' }, `🌙 ${t('streak', { n: streak })}`) : null,
+      this.save.best > 0 ? h('div', { class: 'sub' }, t('best', { score: this.save.best })) : null,
+      btn(t('play'), () => this.startGame('garden'), 'btn primary', t('playSub'), 'play'),
+      btn(t('daily'), () => this.startGame('daily'), 'btn pink', dailyBest > 0 ? t('dailyBest', { score: dailyBest }) : t('dailySub'), 'daily'),
+      h('div', { class: 'row' },
+        btn(t('codex'), () => this.showCodex(), 'btn', `${codex.found}/${codex.total}`, 'codex'),
+        btn(t('shop'), () => this.showShop(), 'btn', undefined, 'shop'),
+      ),
+      btn(t('settings'), () => this.showSettings(), 'btn', undefined, 'settings'),
+      this.save.purchases.supporter ? h('div', { style: 'margin-top:10px' }, h('span', { class: 'badge-sup' }, `♥ ${t('supporterBadge')}`)) : null,
+    );
+  }
+
+  showHowTo(after?: () => void): void {
+    this.view.interactive = false;
+    this.screen(
+      h('h2', null, t('howToTitle')),
+      h('p', null, t('howTo1')),
+      h('p', null, t('howTo2')),
+      h('p', null, t('howTo3')),
+      btn(t('gotIt'), () => {
+        this.save.settings.seenHowTo = true;
+        this.persist();
+        if (after) {
+          after();
+          return;
+        }
+        this.view.interactive = true;
+        this.clearOverlay();
+      }, 'btn primary', undefined, 'howto-ok'),
+    );
+  }
+
+  showPause(): void {
+    if (!this.game) return;
+    this.view.interactive = false;
+    const resume = () => {
+      this.view.interactive = !this.game?.over;
+      this.clearOverlay();
+    };
+    this.screen(
+      h('h2', null, t('menu')),
+      btn(t('back'), resume, 'btn primary', undefined, 'resume'),
+      btn(t('again'), () => this.startGame(this.game?.mode ?? 'garden'), 'btn', undefined, 'restart'),
+      btn(t('settings'), () => this.showSettings(() => this.showPause()), 'btn'),
+      btn(t('toMenu'), () => this.showMenu(), 'btn', undefined, 'to-menu'),
+    );
+  }
+
+  showResult(): void {
+    const g = this.game;
+    const rec = this.lastRecord;
+    if (!g || !rec) return;
+    this.hud.hidden = true;
+    const codex = Object.entries(g.bloomedCodex);
+    this.screen(
+      h('div', { class: 'title-logo' }, g.mode === 'daily' ? `${t('cardDaily')} · ${this.dailyKey}` : t('cardGarden')),
+      h('h2', { 'data-testid': 'night-end' }, `🌙 ${t('nightEnd')}`),
+      h('p', null, t('nightEndSub')),
+      h('div', { class: 'big-score', 'data-testid': 'final-score' }, g.score),
+      rec.newBest ? h('div', { class: 'new-best', 'data-testid': 'new-best' }, `★ ${t('newBest')}`) : null,
+      h('div', { class: 'stat-grid' },
+        stat(t('resultBest'), rec.best),
+        stat(t('resultMoves'), g.moves),
+        stat(t('resultLines'), g.linesBloomed),
+        stat(t('resultCross'), g.crossBlooms),
+      ),
+      h('div', { class: 'sub' }, `${t('resultConst')} ${g.constellations}`),
+      codex.length
+        ? h('div', { class: 'chips' }, ...codex.map(([id, n]) => h('span', { class: 'chip' }, `${codexName(id)} ×${n}`)))
+        : h('div', { class: 'sub' }, t('noConst')),
+      canContinue(g)
+        ? btn(this.save.purchases.adFree ? t('continueFree') : t('continueAd'), () => void this.continueRound(), 'btn pink', undefined, 'continue')
+        : null,
+      btn(t('again'), () => this.startGame(g.mode), 'btn primary', undefined, 'again'),
+      g.mode === 'garden' ? btn(t('daily'), () => this.startGame('daily'), 'btn pink', undefined, 'result-daily') : null,
+      h('div', { class: 'row' },
+        btn(t('share'), () => void this.share(), 'btn', undefined, 'share'),
+        btn(t('toMenu'), () => this.showMenu(), 'btn', undefined, 'result-menu'),
+      ),
+      g.mode === 'daily' ? h('div', { class: 'sub' }, t('dailyNoContinue')) : null,
+      this.save.purchases.adFree ? null : h('div', { class: 'banner-slot', 'data-testid': 'banner-slot' }, t('bannerSlot')),
+    );
+  }
+
+  async share(): Promise<void> {
+    const g = this.game;
+    const rec = this.lastRecord;
+    if (!g || !rec) return;
+    const cv = renderCard({
+      score: g.score,
+      best: rec.best,
+      newBest: rec.newBest,
+      modeLabel: g.mode === 'daily' ? t('cardDaily') : t('cardGarden'),
+      dateLabel: this.dailyKey ?? this.today(),
+      lines: g.linesBloomed,
+      cross: g.crossBlooms,
+      codex: Object.entries(g.bloomedCodex),
+      codexName,
+      supporter: this.save.purchases.supporter,
+    });
+    const res = await shareCard(cv, `starshard-garden-${this.dailyKey ?? this.today()}-${g.score}.png`);
+    if (res !== 'failed') this.toast(t('shared'));
+  }
+
+  async buy(id: ProductId): Promise<void> {
+    const out = await this.services.purchases.purchase(id);
+    if (out !== 'purchased') {
+      if (out === 'failed') this.toast(t('purchaseFailed'));
+      this.showShop();
+      return;
+    }
+    this.grant(id);
+    this.toast(t('purchased'));
+    this.showShop();
+  }
+
+  grant(id: ProductId): void {
+    const p = this.save.purchases;
+    if (id === 'ad_free') p.adFree = true;
+    else if (id === 'supporter') p.supporter = true;
+    else {
+      const theme = id === 'theme_dawn' ? 'dawn' : 'aurora';
+      if (!p.themes.includes(theme)) p.themes.push(theme);
+    }
+    this.persist();
+  }
+
+  async restorePurchases(): Promise<void> {
+    for (const id of await this.services.purchases.restore()) this.grant(id);
+    this.toast(t('purchased'));
+    this.showShop();
+  }
+
+  async previewThemeFor(theme: ThemeKey): Promise<void> {
+    if (!(await this.reward('theme_preview'))) {
+      this.showShop();
+      return;
+    }
+    this.previewTheme = theme;
+    this.previewArmed = true;
+    this.applySettings();
+    this.toast(t('themePreviewOn', { name: t(THEME_NAME[theme]) }));
+    this.showShop();
+  }
+
+  showShop(): void {
+    const pur = this.save.purchases;
+    const owned = (id: ProductId) =>
+      id === 'ad_free' ? pur.adFree : id === 'supporter' ? pur.supporter : pur.themes.includes(id === 'theme_dawn' ? 'dawn' : 'aurora');
+    const items = CATALOG.filter((p) => p.kind === 'convenience' || p.id === 'supporter').map((p) =>
+      h('div', { class: 'setting' },
+        h('div', null, t(p.nameKey), p.descKey ? h('div', { class: 'sub' }, t(p.descKey)) : null),
+        owned(p.id)
+          ? h('span', { class: 'chip' }, t('owned'))
+          : h('button', { class: 'toggle', type: 'button', 'data-testid': `buy-${p.id}`, onclick: () => void this.buy(p.id) }, formatKrw(p.priceKrw)),
+      ),
+    );
+    const themes = (['night', 'dawn', 'aurora'] as ThemeKey[]).map((th) => {
+      const has = pur.themes.includes(th);
+      const product = CATALOG.find((p) => p.id === `theme_${th}`);
+      const inUse = (this.previewTheme ?? this.save.theme) === th;
+      return h('div', { class: 'setting' },
+        h('div', null, h('span', { style: `display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;background:linear-gradient(${THEME_SWATCH[th]})` }), t(THEME_NAME[th])),
+        h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end' },
+          inUse
+            ? h('span', { class: 'chip' }, this.previewTheme === th ? t('themeTrying') : t('themeInUse'))
+            : has
+              ? h('button', { class: 'toggle', type: 'button', 'data-testid': `use-${th}`, onclick: () => { this.save.theme = th; this.persist(); this.applySettings(); this.showShop(); } }, t('themeUse'))
+              : h('button', { class: 'toggle', type: 'button', 'data-testid': `preview-${th}`, onclick: () => void this.previewThemeFor(th) }, `📺 ${t('themeTry')}`),
+          !has && product
+            ? h('button', { class: 'toggle', type: 'button', 'data-testid': `buy-${product.id}`, onclick: () => void this.buy(product.id) }, formatKrw(product.priceKrw))
+            : null,
+        ),
+      );
+    });
+    this.screen(
+      h('h2', null, t('shopTitle')),
+      h('p', { class: 'sub' }, t('shopNote')),
+      ...items,
+      h('div', { class: 'sub', style: 'margin-top:12px;text-align:left' }, `🎨 ${t('themePreview')}`),
+      ...themes,
+      h('p', { class: 'example' }, `※ ${t('priceExample')}`),
+      btn(t('restore'), () => void this.restorePurchases(), 'btn', undefined, 'restore'),
+      btn(t('back'), () => this.showMenu(), 'btn primary', undefined, 'shop-back'),
+    );
+  }
+
+  showCodex(): void {
+    const prog = codexProgress(this.save);
+    const cells = CODEX_IDS.map((id) => {
+      const n = this.save.codex[id] ?? 0;
+      const color = Number(id[1]);
+      return h('div', { class: `cell ${n > 0 ? 'on' : 'off'}`, 'data-testid': `codex-${id}` },
+        h('span', { class: 'g', style: `color:${GEM[color]}` }, GLYPH_CHAR[color]),
+        n > 0 ? codexName(id) : '？',
+        n > 0 ? h('div', { class: 'sub' }, `×${n}`) : null,
+      );
+    });
+    this.screen(
+      h('h2', null, t('codexTitle')),
+      h('div', { class: 'sub' }, t('codexProgress', { n: prog.found, total: prog.total })),
+      h('div', { class: 'codex' }, ...cells),
+      h('p', { class: 'sub' }, t('codexHint')),
+      btn(t('back'), () => this.showMenu(), 'btn primary', undefined, 'codex-back'),
+    );
+  }
+
+  showSettings(back: () => void = () => this.showMenu()): void {
+    const s = this.save.settings;
+    const toggle = (label: string, sub: string | null, val: boolean, set: (v: boolean) => void, id: string) =>
+      h('div', { class: 'setting' },
+        h('div', null, label, sub ? h('div', { class: 'sub' }, sub) : null),
+        h('button', {
+          class: 'toggle', type: 'button', 'aria-pressed': String(val), 'data-testid': id,
+          onclick: () => { set(!val); this.persist(); this.applySettings(); this.showSettings(back); },
+        }, val ? t('on') : t('off')),
+      );
+    const lang = (s.lang ?? detectLang(navigator.language)) as Lang;
+    this.screen(
+      h('h2', null, t('settingsTitle')),
+      h('div', { class: 'setting' },
+        h('div', null, t('language')),
+        h('button', {
+          class: 'toggle', type: 'button', 'data-testid': 'lang',
+          onclick: () => {
+            s.lang = lang === 'ko' ? 'en' : 'ko';
+            setLang(s.lang);
+            this.persist();
+            this.applySettings();
+            this.showSettings(back);
+          },
+        }, lang === 'ko' ? '한국어' : 'English'),
+      ),
+      toggle(t('sound'), null, s.sound, (v) => (s.sound = v), 'sound'),
+      toggle(t('glyphs'), t('glyphsSub'), s.glyphs, (v) => (s.glyphs = v), 'glyphs'),
+      toggle(t('reduceMotion'), null, s.reduceMotion, (v) => (s.reduceMotion = v), 'motion'),
+      btn(t('howToTitle'), () => this.showHowTo(() => this.showSettings(back)), 'btn', undefined, 'howto'),
+      btn(t('resetData'), () => {
+        if (!window.confirm(t('resetConfirm'))) return;
+        const keep = { ...this.save.settings };
+        const purchases = { ...this.save.purchases };
+        this.save = defaultSave();
+        this.save.settings = keep;
+        this.save.purchases = purchases;
+        this.persist();
+        this.showSettings(back);
+      }, 'btn'),
+      btn(t('back'), back, 'btn primary', undefined, 'settings-back'),
+    );
+  }
+}
+
+/** Text stand-ins for the in-game colour glyphs (circle, triangle, diamond, sparkle, ring). */
+const GLYPH_CHAR = ['', '●', '▲', '◆', '✦', '◎'];
+
+const THEME_NAME: Record<ThemeKey, 'themeNight' | 'themeDawn' | 'themeAurora'> = { night: 'themeNight', dawn: 'themeDawn', aurora: 'themeAurora' };
+const THEME_SWATCH: Record<ThemeKey, string> = { night: '#0d0b2b, #2a1f5c', dawn: '#2b1b45, #c4708a', aurora: '#06202a, #1f4f5a' };
+
+function stat(label: string, value: number | string): HTMLElement {
+  return h('div', { class: 'stat' }, h('b', null, value), h('span', null, label));
+}
+
+export function codexName(id: string): string {
+  const m = /^c(\d)-t(\d)$/.exec(id);
+  if (!m) return id;
+  return `${t(`color${m[1]}` as 'color1')} ${t(`tier${m[2]}` as 'tier1')}`;
+}

@@ -1,0 +1,41 @@
+[
+  {
+    "cpuThrottle": "1x",
+    "loadMs": 69,
+    "transferredKB": 25.7,
+    "frames": 361,
+    "fps": 59.8,
+    "p50ms": 16.7,
+    "p95ms": 16.8,
+    "p99ms": 16.8,
+    "over33ms": 0.3,
+    "drags": 40,
+    "heapMB": 9.5
+  },
+  {
+    "cpuThrottle": "4x",
+    "loadMs": 187,
+    "transferredKB": 25.7,
+    "frames": 260,
+    "fps": 41.5,
+    "p50ms": 16.7,
+    "p95ms": 33.4,
+    "p99ms": 50,
+    "over33ms": 11.9,
+    "drags": 10,
+    "heapMB": 9.5
+  },
+  {
+    "cpuThrottle": "6x",
+    "loadMs": 401,
+    "transferredKB": 25.7,
+    "frames": 186,
+    "fps": 30.2,
+    "p50ms": 33.3,
+    "p95ms": 50,
+    "p99ms": 66.7,
+    "over33ms": 27.4,
+    "drags": 7,
+    "heapMB": 9.5
+  }
+]

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#14123a" />
+    <meta name="description" content="StarRoad 별조각 정원 - 시간 압박 없는 육각 배치 퍼즐" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <title>별조각 정원 · StarRoad</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="stage" aria-label="별조각 정원 게임 화면"></canvas>
+      <div id="hud" hidden></div>
+      <div id="overlay"></div>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="sr" class="sr-only" aria-live="polite"></div>
+    </div>
+    <noscript>JavaScript가 필요합니다 / JavaScript is required.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
