@@ -197,9 +197,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .say { background: #fff; border-radius: 14px; padding: 10px 12px; margin: 8px 0; font-size: 14px; box-shadow: 0 1px 4px rgba(90,80,110,.08); }
 .taste { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 13px; }
 .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-.dex-card { background: #fff; border-radius: 14px; padding: 6px; text-align: center; font-size: 12px; box-shadow: 0 1px 4px rgba(90,80,110,.08); }
+.dex-card { border: 0; background: #fff; border-radius: 14px; padding: 6px; text-align: center; font-size: 12px; box-shadow: 0 1px 4px rgba(90,80,110,.08); }
 .dex-card svg { width: 64px; height: 56px; }
-.dex-card.unk svg { filter: grayscale(1) brightness(1.4) opacity(.4); }
+.dex-card.unk svg { filter: brightness(0) opacity(.18); }
 .dex-detail { background: #fff; border-radius: 14px; padding: 10px; margin-top: 10px; font-size: 13px; }
 .hearts { color: #f08aa8; letter-spacing: 1px; }
 .list { display: flex; flex-wrap: wrap; gap: 6px; }

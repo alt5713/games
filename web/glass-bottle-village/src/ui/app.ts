@@ -17,6 +17,8 @@ import { chatWith, feedResident, giveToGuest, maybeArriveGuest, tasteSatisfied, 
 import { PLANT_TAG_HINTS, DECOR_TAG_HINTS } from '../data/neighbors';
 import { LAYER_HINTS } from '../data/layers';
 import type { HintKey } from '../core/types';
+import { checkUnlocks, layerStatus } from '../core/progress';
+import { NEIGHBORS } from '../data/neighbors';
 import { showFog } from './fog';
 import type { Mats } from '../core/types';
 import { L, SEASON_NAME, WEATHER_NAME, LAYER_SHORT, setLang, t, type StrKey } from '../i18n';
@@ -273,7 +275,8 @@ export class App {
     this.els.svg.setAttribute('aria-label', `${t('title')} · ${L(LAYER_SHORT[this.layer])}`);
     this.els.stage.className = `stage mode-${this.mode}`;
     const idx = LAYER_IDS.indexOf(this.layer);
-    this.els.layerName.innerHTML = `${esc(L(LAYER_BY_ID[this.layer].name))}${this.state.layers[this.layer].open ? '' : ' 🔒'}<span class="layer-dots">${LAYER_IDS.map((_, i) => `<i class="${i === LAYER_IDS.length - 1 - idx ? 'on' : ''}"></i>`).join('')}</span>`;
+    const ls = layerStatus(this.state, this.layer);
+    this.els.layerName.innerHTML = `${esc(L(LAYER_BY_ID[this.layer].name))}${ls.open ? '' : ` 🔒 <small>${esc(t('lockNeed', { r: ls.needResidents, h: ls.needHarvests }))} (${ls.residents}/${ls.needResidents} · ${ls.harvests}/${ls.needHarvests})</small>`}<span class="layer-dots">${LAYER_IDS.map((_, i) => `<i class="${i === LAYER_IDS.length - 1 - idx ? 'on' : ''}"></i>`).join('')}</span>`;
   }
 
   renderBottom() {
@@ -484,7 +487,14 @@ export class App {
     this.onAction3(act);
   }
   /** phase 7~9 동작 */
-  onAction3(_act: string) {}
+  onAction3(act: string) {
+    if (act === 'dex') { this.dexSel = null; return this.openDex(); }
+    if (act === 'dex-nb' || act === 'dex-pl') { this.dexTab = act === 'dex-nb' ? 'nb' : 'pl'; this.dexSel = null; return this.openDex(); }
+    if (act.startsWith('dexsel:')) { this.dexSel = act.slice(7); return this.openDex(); }
+    this.onAction4(act);
+  }
+  /** phase 8~9 동작 */
+  onAction4(_act: string) {}
 
   checkHome() {
     const r = tryMoveIn(this.state, this.clock());
@@ -498,7 +508,7 @@ export class App {
   /** 칸 탭: 모드별 동작 */
   handleCell(layer: LayerId, idx: number) {
     const s = this.state;
-    if (!s.layers[layer].open) { this.toast(t('layerLockedToast')); return; }
+    if (!s.layers[layer].open) { const ls = layerStatus(s, layer); this.toast(t('lockNeed', { r: ls.needResidents, h: ls.needHarvests })); return; }
     const cell = s.layers[layer].cells[idx];
     const now = this.clock();
     const p = cell.plant;
@@ -594,8 +604,54 @@ export class App {
     this.afterHarvest();
     this.commit();
   }
-  /** phase 7: 층 열기 확인 */
-  afterHarvest() {}
+  /** 층 열기 확인 */
+  afterHarvest() {
+    for (const id of checkUnlocks(this.state)) {
+      this.sfx('unlock');
+      this.toast(t('layerOpened', { name: L(LAYER_BY_ID[id].name) }));
+    }
+  }
+
+  dexTab: 'nb' | 'pl' = 'nb';
+  dexSel: string | null = null;
+
+  openDex() {
+    const s = this.state;
+    const tabs = `<div class="tabs" role="tablist"><button role="tab" data-act="dex-nb" aria-selected="${this.dexTab === 'nb'}">${esc(t('dexNeighbors'))} ${NEIGHBORS.filter((n) => s.neighbors[n.id].status === 'resident').length}/${NEIGHBORS.length}</button>
+      <button role="tab" data-act="dex-pl" aria-selected="${this.dexTab === 'pl'}">${esc(t('dexPlants'))} ${PLANTS.filter((p) => s.plantDex[p.id]?.harvested).length}/${PLANTS.length}</button></div>`;
+    const d = defs(this.season());
+    let grid = '', detail = '';
+    if (this.dexTab === 'nb') {
+      grid = NEIGHBORS.map((n) => {
+        const st = s.neighbors[n.id].status;
+        return `<button class="dex-card ${st === 'unknown' ? 'unk' : ''}" data-act="dexsel:${n.id}" aria-label="${esc(st === 'unknown' ? t('notMet') : L(n.name))}">
+          <svg viewBox="-22 -40 44 46" aria-hidden="true">${d}${neighborArt(n.id, 0, 0, 1)}</svg><br>${esc(st === 'unknown' ? '???' : L(n.name))}<br><small>${esc(st === 'resident' ? t('resident') : st === 'met' ? t('met') : t('notMet'))}</small></button>`;
+      }).join('');
+      const sel = this.dexSel && NEIGHBOR_BY_ID[this.dexSel];
+      if (sel && s.neighbors[sel.id].status !== 'unknown') {
+        const ns = s.neighbors[sel.id];
+        const row = (k: HintKey, label: string) => `<span>${esc(label)}</span><span>${ns.hints.includes(k) ? esc(this.hintText(sel.id, k)) : esc(t('unknownTaste'))}</span>`;
+        detail = `<div class="dex-detail"><b>${esc(L(sel.name))}</b><p>${esc(L(sel.desc))}</p>
+          <p>${esc(t('guestWants', { plant: L(PLANT_BY_ID[sel.wantPlant].name) }))}</p>
+          <div class="taste">${row('layer', t('hintLayer'))}${row('plant', t('hintPlant'))}${row('decor', t('hintDecor'))}</div>
+          ${ns.status === 'resident' ? `<p>${esc(t('intimacy'))} <span class="hearts">${'♥'.repeat(Math.ceil(ns.intimacy / 2))}${'♡'.repeat(5 - Math.ceil(ns.intimacy / 2))}</span></p>` : ''}</div>`;
+      }
+    } else {
+      grid = PLANTS.map((p) => {
+        const known = !!s.plantDex[p.id]?.harvested || !!s.plantDex[p.id]?.planted;
+        return `<button class="dex-card ${known ? '' : 'unk'}" data-act="dexsel:${p.id}" aria-label="${esc(known ? L(p.name) : t('undiscovered'))}">
+          <svg viewBox="-22 -44 44 48" aria-hidden="true">${plantArt(p, 3, 0, 0, 1.05)}</svg><br>${esc(known ? L(p.name) : '???')}${p.seasons.length ? `<br><small>${esc(L(SEASON_NAME[p.seasons[0]]))}</small>` : ''}</button>`;
+      }).join('');
+      const p = this.dexSel ? PLANT_BY_ID[this.dexSel] : null;
+      if (p) {
+        const known = !!s.plantDex[p.id]?.planted;
+        detail = `<div class="dex-detail"><b>${esc(known ? L(p.name) : '???')}</b>${known ? `<p>${esc(L(p.desc))}</p>` : `<p>${esc(t('undiscovered'))}</p>`}
+          <p>${esc(t('grow'))}: ${esc(formatDuration(growMs(p.id), s.lang))}${p.seasons.length ? ` · ${esc(t('seasonOnly', { s: L(SEASON_NAME[p.seasons[0]]) }))}` : ''}</p>
+          <p>${Object.entries(p.yields).map(([k, v]) => `${MATERIALS[k as keyof typeof MATERIALS].icon}${v}`).join(' ')} · ${esc(t('harvestedN', { n: s.plantDex[p.id]?.harvested ?? 0 }))}</p></div>`;
+      }
+    }
+    this.openModal(`<button class="pill x" data-act="close-modal">${esc(t('close'))}</button><h2>${esc(t('btnDex'))}</h2>${tabs}${detail}<div class="dex-grid" style="margin-top:10px">${grid}</div>`);
+  }
 
   wakeBangul() {
     const s = this.state;
