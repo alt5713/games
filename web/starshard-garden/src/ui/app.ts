@@ -859,6 +859,7 @@ export class App {
         this.showSettings(back);
       }, 'btn'),
       btn(t('back'), back, 'btn primary', undefined, 'settings-back'),
+      navigator.serviceWorker?.controller ? h('p', { class: 'sub' }, `📶 ${t('offline')}`) : null,
     );
   }
 }
