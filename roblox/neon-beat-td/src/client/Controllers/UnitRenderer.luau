@@ -4,10 +4,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Juice = require(ReplicatedStorage.Shared.UI.Juice)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 local UnitDefs = require(ReplicatedStorage.Shared.Units.UnitDefs)
 local Make = require(script.Parent.Parent.UI.Make)
 local Store = require(script.Parent.Parent.Store)
+local Fx = require(script.Parent.Fx)
 
 local UnitRenderer = {}
 
@@ -76,12 +78,22 @@ local function build(u: any): Model
 	return model
 end
 
+local levels: { [number]: number } = {}
+local primed = false -- 매치 시작(또는 재접속) 후 첫 목록은 연출 없이 그린다
+
+local function body(id: number): BasePart?
+	local model = models[id]
+	return if model then model:FindFirstChild("Body") :: BasePart? else nil
+end
+
 local function sync(units: { any }?)
 	local alive = {}
+	local localId = Players.LocalPlayer.UserId
 	for _, u: any in (units or {}) :: { any } do
 		alive[u.id] = true
 		local sig = table.concat({ u.level, tostring(u.evolved), u.targeting, tostring(u.glow) }, ":")
 		local existing: Model? = models[u.id]
+		local before = levels[u.id]
 		if existing == nil or signatures[u.id] ~= sig then
 			if existing then
 				existing:Destroy()
@@ -89,14 +101,72 @@ local function sync(units: { any }?)
 			models[u.id] = build(u)
 			signatures[u.id] = sig
 		end
+		levels[u.id] = u.level
+		if primed then
+			local def = UnitDefs.byId[u.defId]
+			local pos = Vector3.new(u.x, 2, u.z)
+			local b = body(u.id)
+			if before == nil then
+				-- 배치: 고리 파티클 + 쉭 소리 + 몸통 펀치
+				Fx.burst("place", pos, Theme.rarity[def.rarity])
+				Fx.sound("place", if u.ownerId == localId then 0 else -5)
+				if b then
+					Fx.punchPart(b, "unit")
+				end
+			elseif u.level > before then
+				-- 업그레이드: 반짝 + 3화음 + "Lv.N" 팝업
+				Fx.burst("upgrade", pos, Theme.gold)
+				Fx.sound("upgrade", if u.ownerId == localId then 0 else -5)
+				Fx.popup("level", u.level, pos + Vector3.new(0, 3, 0))
+				if b then
+					Fx.punchPart(b, "unit")
+				end
+			end
+		end
 	end
+	primed = true
 	for id, model in models do
 		if not alive[id] then
 			model:Destroy()
 			models[id] = nil
 			signatures[id] = nil
+			levels[id] = nil
 		end
 	end
+end
+
+-- 발사 섬광: 몸통 색을 잠깐 밝혔다 되돌린다 (프레임당 상한)
+local flashFrame = 0
+local flashCount = 0
+local flashing: { [number]: boolean } = {}
+function UnitRenderer.flash(id: number)
+	local b = body(id)
+	if not b or flashing[id] or Store.get("reducedMotion") then
+		return
+	end
+	local frame = math.floor(os.clock() * 60)
+	if frame ~= flashFrame then
+		flashFrame, flashCount = frame, 0
+	end
+	if flashCount >= Juice.FIRE_FLASH.maxPerFrame then
+		return
+	end
+	flashCount += 1
+	flashing[id] = true
+	local part = b :: BasePart
+	local base = part.Color
+	part.Color = base:Lerp(Color3.new(1, 1, 1), Juice.FIRE_FLASH.brighten)
+	task.delay(Juice.FIRE_FLASH.duration, function()
+		flashing[id] = nil
+		if part.Parent then
+			part.Color = base
+		end
+	end)
+end
+
+function UnitRenderer.position(id: number): Vector3?
+	local b = body(id)
+	return if b then b.Position else nil
 end
 
 function UnitRenderer.init()
@@ -105,6 +175,7 @@ function UnitRenderer.init()
 		if m == nil then
 			sync({})
 		end
+		primed = false
 	end)
 end
 

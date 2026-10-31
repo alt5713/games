@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local FxBatch = require(ReplicatedStorage.Shared.Net.FxBatch)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local MatchFactory = require(ReplicatedStorage.Shared.Match.MatchFactory)
 local ServerTime = require(ReplicatedStorage.Shared.Util.ServerTime)
@@ -185,6 +186,7 @@ function MatchService.start(players: { Player }, data: { mapId: string, modeId: 
 		connections = {} :: { RBXScriptConnection },
 		players = party,
 		snapshotAcc = 0,
+		fx = FxBatch.new(), -- 발사·처치 연출 묶음 (스냅샷과 같은 주기로 전송, 보기 전용)
 		unitsDirty = true,
 		ended = false,
 		map = nil :: Instance?,
@@ -295,16 +297,20 @@ local function step(dt: number)
 		end
 		match.pausedAt = nil
 		local events = match.state:tick(dt)
+		match.fx:absorb(events)
 		for _, e in events do
 			local t = e.type
 			if t == "unitPlaced" or t == "unitUpgraded" or t == "unitSold" then
 				match.unitsDirty = true
-			elseif t == "waveCleared" and deps.onStat then
-				for _, player in match.players do
-					deps.onStat(player, "waves", e.cleared or 1)
-					deps.onStat(player, "waveReached", e.wave)
-					if match.modeId == "endless" then
-						deps.onStat(player, "endlessWave", e.wave)
+			elseif t == "waveCleared" then
+				broadcast(match, "MatchEvent", { type = "waveCleared", wave = e.wave, bonus = e.bonus or 0 })
+				if deps.onStat then
+					for _, player in match.players do
+						deps.onStat(player, "waves", e.cleared or 1)
+						deps.onStat(player, "waveReached", e.wave)
+						if match.modeId == "endless" then
+							deps.onStat(player, "endlessWave", e.wave)
+						end
 					end
 				end
 			elseif t == "waveStarted" or t == "revived" or t == "defeat" or t == "hype" then
@@ -315,6 +321,10 @@ local function step(dt: number)
 		if match.snapshotAcc >= 1 / GameConfig.SNAPSHOT_RATE then
 			match.snapshotAcc = 0
 			sendSnapshot(match)
+			local fx = match.fx:flush()
+			if fx then
+				broadcast(match, "MatchEvent", fx)
+			end
 			if match.unitsDirty then
 				match.unitsDirty = false
 				broadcast(match, "MatchEvent", { type = "units", units = unitList(match) })

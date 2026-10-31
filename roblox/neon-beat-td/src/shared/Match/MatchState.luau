@@ -400,6 +400,16 @@ function MatchState._unitsStep(self: MatchState, dt: number)
 				self:_addVolts(owner, enemy.def.reward)
 				owner.kills += 1
 			end
+			if killed then
+				-- 연출 전용 (FxBatch → 클라이언트 숫자 팝업·소리). 상태 권위는 스냅샷
+				self:_emit({
+					type = "kill",
+					ownerId = unit.ownerId,
+					reward = enemy.def.reward,
+					distance = enemy.distance,
+					defIndex = enemy.def.index,
+				})
+			end
 		end
 		self:_emit({ type = "attack", unitId = unit.id, targetId = target.id })
 	end
@@ -416,6 +426,9 @@ function MatchState._onWaveCleared(self: MatchState, event: WaveSimulator.Event)
 	for _, p in self.players do
 		self:_addVolts(p, bonus)
 	end
+	-- 클라이언트 보상 팝업용 (같은 이벤트가 그대로 _emit 된다)
+	local ev: any = event
+	ev.bonus = bonus
 	-- 농장형 유닛 수입
 	for _, unit in self.units do
 		if unit.stats.income > 0 then

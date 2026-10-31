@@ -14,8 +14,10 @@ local Store = require(script.Parent.Store)
 
 local BeatController = require(Controllers.BeatController)
 local EnemyRenderer = require(Controllers.EnemyRenderer)
+local Fx = require(Controllers.Fx)
 local Hotbar = require(Controllers.Hotbar)
 local Hud = require(Controllers.Hud)
+local MatchFx = require(Controllers.MatchFx)
 local Menu = require(Controllers.Menu)
 local Placement = require(Controllers.Placement)
 local Toast = require(Controllers.Toast)
@@ -50,12 +52,16 @@ local function applyProfile(profile)
 	if settings.reducedMotion ~= Store.get("reducedMotion") then
 		Store.set("reducedMotion", settings.reducedMotion == true)
 	end
+	if (settings.sfx ~= false) ~= Store.get("sfx") then
+		Store.set("sfx", settings.sfx ~= false)
+	end
 	if settings.textScale and settings.textScale ~= Store.get("textScale") then
 		Store.set("textScale", settings.textScale)
 	end
 	Store.set("profile", profile)
 end
 
+Fx.init()
 Placement.init()
 UnitRenderer.init()
 EnemyRenderer.init()
@@ -93,6 +99,12 @@ Net.on("MatchEvent", function(e)
 		if e.rejoined then
 			Toast.show("match.rejoined")
 		end
+	elseif e.type == "fx" then
+		MatchFx.onFx(e)
+	elseif e.type == "waveCleared" then
+		MatchFx.onWaveCleared(e)
+	elseif e.type == "reward" then
+		MatchFx.onReward(e)
 	elseif e.type == "tap" then
 		BeatController.onTapResult(e)
 	elseif e.type == "confetti" then

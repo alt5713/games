@@ -45,6 +45,7 @@ function QuestService.init(d: Deps)
 		if ok then
 			deps.data:markDirty(player.UserId)
 			RemoteService.fire("Notify", player, "hud.gems", { n = "+" .. tostring(reward) })
+			RemoteService.fire("MatchEvent", player, { type = "reward", gems = reward, source = "quest" })
 			deps.push(player)
 		end
 	end)
@@ -57,6 +58,11 @@ function QuestService.init(d: Deps)
 		if ok then
 			deps.data:markDirty(player.UserId)
 			RemoteService.fire("Notify", player, "hud.gems", { n = "+" .. tostring(result.gems) })
+			RemoteService.fire(
+				"MatchEvent",
+				player,
+				{ type = "reward", gems = result.gems, source = "daily" }
+			)
 			if deps.onDailyClaimed then
 				deps.onDailyClaimed(player, result)
 			end

@@ -33,7 +33,7 @@ export type Data = {
 	quests: { day: number, list: { any } },
 	daily: { lastDay: number, streak: number },
 	purchaseHistory: { string }, -- 지급 완료한 PurchaseId (중복 지급 방지)
-	settings: { lang: string?, reducedMotion: boolean, textScale: number },
+	settings: { lang: string?, reducedMotion: boolean, textScale: number, sfx: boolean },
 	createdAt: number,
 	-- v2: 첫 세션 리텐션 / 세션 지표
 	tutorial: { step: number, done: boolean },
@@ -63,7 +63,7 @@ function Profile.default(now: number?): Data
 		quests = { day = 0, list = {} },
 		daily = { lastDay = 0, streak = 0 },
 		purchaseHistory = {},
-		settings = { lang = nil, reducedMotion = false, textScale = 1 },
+		settings = { lang = nil, reducedMotion = false, textScale = 1, sfx = true },
 		createdAt = now or 0,
 		tutorial = { step = 0, done = false },
 		sessions = { count = 0, lastDay = 0, totalSeconds = 0 },
@@ -178,6 +178,11 @@ function Profile.applySetting(data: Data, key: any, value: any): boolean
 	elseif key == "reducedMotion" then
 		if type(value) == "boolean" then
 			data.settings.reducedMotion = value
+			return true
+		end
+	elseif key == "sfx" then
+		if type(value) == "boolean" then
+			data.settings.sfx = value
 			return true
 		end
 	elseif key == "textScale" then

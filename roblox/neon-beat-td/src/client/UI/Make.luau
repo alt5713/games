@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ButtonState = require(ReplicatedStorage.Shared.UI.ButtonState)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 
 local function Make(className: string, props: { [string]: any }?, children: { any }?): any
@@ -28,6 +29,12 @@ end
 
 local M = {}
 M.new = Make
+
+-- 버튼 누름 연출 훅 (Fx 컨트롤러가 등록). Make 는 Fx 를 모르므로 순환 의존이 없다.
+local pressHook: ((GuiObject) -> ())? = nil
+function M.setPressHook(fn: ((GuiObject) -> ())?)
+	pressHook = fn
+end
 
 function M.corner(radius: number?): UICorner
 	return Make("UICorner", { CornerRadius = UDim.new(0, radius or Theme.corner) })
@@ -66,7 +73,7 @@ function M.button(props: { [string]: any }): TextButton
 	for k, v in props do
 		p[k] = v
 	end
-	return Make("TextButton", p, {
+	local button = Make("TextButton", p, {
 		M.corner() :: any,
 		M.padding(6),
 		Make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 12 }),
@@ -75,6 +82,27 @@ function M.button(props: { [string]: any }): TextButton
 			{ Color = Theme.accent2, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }
 		),
 	})
+	button.Activated:Connect(function()
+		local hook = pressHook
+		if hook then
+			hook(button)
+		end
+	end)
+	return button
+end
+
+-- 버튼 상태(ButtonState) 색 적용: 배경·글자·테두리 + 누름 가능 여부
+function M.applyState(button: TextButton, state: ButtonState.State)
+	local colors = ButtonState.COLORS[state.kind]
+	button.BackgroundColor3 = colors.bg
+	button.TextColor3 = colors.text
+	button.AutoButtonColor = state.enabled
+	button.BackgroundTransparency = 0
+	local stroke = button:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Color = colors.stroke
+	end
+	button:SetAttribute("State", state.kind)
 end
 
 function M.panel(props: { [string]: any }, children: { any }?): Frame

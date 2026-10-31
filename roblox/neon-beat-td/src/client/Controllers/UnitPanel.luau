@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local ButtonState = require(ReplicatedStorage.Shared.UI.ButtonState)
 local Targeting = require(ReplicatedStorage.Shared.Units.Targeting)
 local Layout = require(ReplicatedStorage.Shared.UI.Layout)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
@@ -13,6 +14,7 @@ local Make = require(script.Parent.Parent.UI.Make)
 local Net = require(script.Parent.Parent.Net)
 local Root = require(script.Parent.Parent.UI.Root)
 local Store = require(script.Parent.Parent.Store)
+local Fx = require(script.Parent.Fx)
 local Placement = require(script.Parent.Placement)
 local UnitRenderer = require(script.Parent.UnitRenderer)
 
@@ -65,10 +67,12 @@ local function render()
 	title.Text = name .. " " .. Store.t("unit.level", { n = u.level })
 	title.TextColor3 = Theme.rarity[def.rarity]
 	local mine = u.ownerId == Players.LocalPlayer.UserId
+	local st = UnitPanel.upgradeState(u)
 	local nextLevel = def.levels[u.level + 1]
 	upgradeBtn.Text = if nextLevel
-		then "⬆ " .. Store.t("unit.upgrade", { cost = nextLevel.cost })
-		else Store.t("unit.maxLevel")
+		then ButtonState.label("⬆ " .. Store.t("unit.upgrade", { cost = nextLevel.cost }), st, Store.t)
+		else st.glyph .. " " .. Store.t("unit.maxLevel")
+	Make.applyState(upgradeBtn, st)
 	sellBtn.Text = "💰 " .. Store.t("unit.sell", { refund = UnitDefs.sellValue(def, u.level) })
 	targetBtn.Text = "🎯 " .. Store.t("target." .. u.targeting)
 	for _, b in { upgradeBtn, sellBtn, targetBtn } do
@@ -78,10 +82,27 @@ local function render()
 	closeBtn.Text = Store.t("menu.close")
 end
 
+-- 업그레이드 버튼 상태: 가능 / 볼트 부족 / 최대 레벨
+function UnitPanel.upgradeState(u: any): ButtonState.State
+	local def = UnitDefs.byId[u.defId]
+	local nextLevel = def.levels[u.level + 1]
+	local snap = Store.get("snapshot")
+	return ButtonState.evaluate({
+		maxed = nextLevel == nil,
+		cost = if nextLevel then nextLevel.cost else nil,
+		have = if snap then snap.volts else 0,
+	})
+end
+
 function UnitPanel.init()
 	upgradeBtn.Activated:Connect(function()
 		local u = selectedUnit()
 		if u then
+			if UnitPanel.upgradeState(u).kind ~= "ready" then
+				Fx.punch(upgradeBtn, "deny")
+				Fx.sound("deny")
+				return
+			end
 			Net.fire("UpgradeUnit", u.id)
 		end
 	end)
@@ -104,6 +125,14 @@ function UnitPanel.init()
 	end)
 	Store.on("units", render)
 	Store.on("selectedUnitId", render)
+	local lastVolts = -1
+	Store.on("snapshot", function(snap)
+		-- 볼트가 바뀌면 업그레이드 가능/부족 표시를 다시 그린다
+		if snap and snap.volts ~= lastVolts and Store.get("selectedUnitId") then
+			lastVolts = snap.volts
+			render()
+		end
+	end)
 	Store.on("lang", render)
 
 	local params = RaycastParams.new()

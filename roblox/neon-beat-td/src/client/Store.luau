@@ -17,6 +17,7 @@ Store.state = {
 	placing = nil :: any,
 	reducedMotion = false,
 	textScale = 1,
+	sfx = true,
 }
 
 local listeners: { [string]: { (any) -> () } } = {}

@@ -173,6 +173,11 @@ Strings.tables = {
 		["preset.save"] = "{n}번 저장",
 		["preset.load"] = "{n}번 불러오기",
 		["preset.locked"] = "로드아웃 프리셋 패스로 사용할 수 있어요",
+		["state.short"] = "{n} 부족",
+		["state.cooldown"] = "{sec}초 기다려요",
+		["state.maxed"] = "최대",
+		["fx.waveClear"] = "웨이브 {n} 클리어!",
+		["settings.sfx"] = "효과음",
 	},
 	en = {
 		["game.title"] = "Neon Beat Tower Defense",
@@ -336,6 +341,11 @@ Strings.tables = {
 		["preset.save"] = "Save {n}",
 		["preset.load"] = "Load {n}",
 		["preset.locked"] = "Unlock with the Loadout Presets pass",
+		["state.short"] = "Need {n} more",
+		["state.cooldown"] = "Wait {sec}s",
+		["state.maxed"] = "Max",
+		["fx.waveClear"] = "Wave {n} cleared!",
+		["settings.sfx"] = "Sound effects",
 	},
 } :: { [string]: { [string]: string } }
 

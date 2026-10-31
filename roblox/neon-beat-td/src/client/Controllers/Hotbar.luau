@@ -4,12 +4,14 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local ButtonState = require(ReplicatedStorage.Shared.UI.ButtonState)
 local Layout = require(ReplicatedStorage.Shared.UI.Layout)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 local UnitDefs = require(ReplicatedStorage.Shared.Units.UnitDefs)
 local Make = require(script.Parent.Parent.UI.Make)
 local Root = require(script.Parent.Parent.UI.Root)
 local Store = require(script.Parent.Parent.Store)
+local Fx = require(script.Parent.Fx)
 local Placement = require(script.Parent.Placement)
 
 local Hotbar = {}
@@ -50,16 +52,56 @@ local function entries(): { { defId: string, evolved: boolean } }
 	return out
 end
 
-local buttons: { { button: TextButton, cost: number } } = {}
+type SlotButton = {
+	button: TextButton,
+	cost: number,
+	defId: string,
+	title: string,
+	rarity: string,
+	evolved: boolean,
+}
+local buttons: { SlotButton } = {}
 
--- 볼트 변화에 따라 구매 가능 표시만 갱신 (버튼을 다시 만들지 않음 → 누르는 중인 버튼이 사라지지 않게)
-local function refreshAffordable()
+-- 내가 이미 놓은 같은 종류 유닛 수 (배치 한도 표시용)
+local function ownedCount(defId: string): number
+	local me = game:GetService("Players").LocalPlayer.UserId
+	local n = 0
+	for _, u in Store.get("units") or {} do
+		if u.ownerId == me and u.defId == defId then
+			n += 1
+		end
+	end
+	return n
+end
+
+function Hotbar.slotState(entry: SlotButton): ButtonState.State
 	local snap = Store.get("snapshot")
-	local volts = if snap then snap.volts else 0
+	local def = UnitDefs.byId[entry.defId]
+	return ButtonState.evaluate({
+		cost = entry.cost,
+		have = if snap then snap.volts else 0,
+		maxed = ownedCount(entry.defId) >= def.placementLimit,
+	})
+end
+
+-- 볼트 변화에 따라 상태(가능/부족/최대) 표시만 갱신 (버튼을 다시 만들지 않음 → 누르는 중인 버튼이 사라지지 않게)
+local function refreshAffordable()
 	for _, entry in buttons do
-		local affordable = volts >= entry.cost
-		entry.button.BackgroundColor3 = if affordable then Theme.panelLight else Theme.panel
-		entry.button.TextColor3 = if affordable then Theme.text else Theme.textDim
+		local st = Hotbar.slotState(entry)
+		Make.applyState(entry.button, st)
+		local costLine = st.glyph .. " ⚡" .. entry.cost
+		if st.kind == "short" then
+			costLine ..= " (-" .. st.missing .. ")"
+		elseif st.kind == "maxed" then
+			costLine = st.glyph .. " " .. Store.t("state.maxed")
+		end
+		entry.button.Text = entry.title .. "\n" .. costLine
+		-- 등급 색 테두리는 유지 (상태는 배경·글자·기호로 표시)
+		local stroke = entry.button:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Color = if st.kind == "ready" then Theme.rarity[entry.rarity] else stroke.Color
+			stroke.Thickness = if entry.evolved then 3 else 1.5
+		end
 	end
 end
 
@@ -89,13 +131,23 @@ local function rebuild()
 			Text = key .. name .. "\n⚡" .. cost,
 			Parent = frame,
 		})
-		table.insert(buttons, { button = btn, cost = cost })
-		local stroke = btn:FindFirstChildOfClass("UIStroke")
-		if stroke then
-			stroke.Color = Theme.rarity[def.rarity]
-			stroke.Thickness = if entry.evolved then 3 else 1.5
-		end
+		local entryButton: SlotButton = {
+			button = btn,
+			cost = cost,
+			defId = entry.defId,
+			title = key .. name,
+			rarity = def.rarity,
+			evolved = entry.evolved,
+		}
+		table.insert(buttons, entryButton)
 		btn.Activated:Connect(function()
+			local st = Hotbar.slotState(entryButton)
+			if st.kind ~= "ready" then
+				-- 부족/최대: 배치 모드로 들어가지 않고 이유를 바로 알려 준다
+				Fx.punch(btn, "deny")
+				Fx.sound("deny")
+				return
+			end
 			Placement.begin(slot, entry)
 		end)
 	end
@@ -106,6 +158,9 @@ local lastVolts = -1
 function Hotbar.init()
 	Store.on("profile", rebuild)
 	Store.on("lang", rebuild)
+	Store.on("units", function()
+		refreshAffordable()
+	end)
 	Store.on("match", function(m)
 		frame.Visible = m ~= nil
 		rebuild()

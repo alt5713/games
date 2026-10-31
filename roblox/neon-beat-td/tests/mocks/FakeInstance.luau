@@ -228,6 +228,14 @@ function FakeInstance.new(className: string, parent: any?): any
 	function methods.PivotTo(_, cf)
 		props.CFrame = cf
 	end
+	-- Sound / ParticleEmitter: 호출 횟수만 기록 (연출 테스트용)
+	function methods.Play(s)
+		s.PlayCount = (s.PlayCount or 0) + 1
+	end
+	function methods.Stop() end
+	function methods.Emit(s, n: number?)
+		s.EmitCount = (s.EmitCount or 0) + (n or 1)
+	end
 	function methods.GetPivot()
 		return props.CFrame or roblox.CFrame.new()
 	end

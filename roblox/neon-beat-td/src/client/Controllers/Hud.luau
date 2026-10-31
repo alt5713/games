@@ -3,15 +3,21 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ButtonState = require(ReplicatedStorage.Shared.UI.ButtonState)
 local Format = require(ReplicatedStorage.Shared.UI.Format)
 local Layout = require(ReplicatedStorage.Shared.UI.Layout)
+local ServerTime = require(ReplicatedStorage.Shared.Util.ServerTime)
 local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 local Make = require(script.Parent.Parent.UI.Make)
 local Net = require(script.Parent.Parent.Net)
 local Root = require(script.Parent.Parent.UI.Root)
 local Store = require(script.Parent.Parent.Store)
+local Fx = require(script.Parent.Fx)
 
 local Hud = {}
+
+Hud.WAVE_BUTTON_COOLDOWN = 1.5 -- 초: 조기 시작 버튼 연타 방지 표시 (서버도 웨이브당 1회만 허용)
+local lastWavePress: number? = nil
 
 local bar = Make.panel({
 	Name = "Hud",
@@ -57,8 +63,25 @@ local nextWaveBtn =
 	Make.button({ Name = "NextWave", Size = UDim2.fromOffset(200, Layout.BUTTON_H), Parent = controls })
 local speedBtn =
 	Make.button({ Name = "Speed", Size = UDim2.fromOffset(200, Layout.BUTTON_H), Parent = controls })
+function Hud.waveButtonState(): ButtonState.State
+	local snap = Store.get("snapshot")
+	return ButtonState.evaluate({
+		locked = snap == nil or snap.status ~= "playing",
+		cooldownLeft = ButtonState.cooldownLeft(lastWavePress, Hud.WAVE_BUTTON_COOLDOWN, ServerTime.now()),
+	})
+end
 nextWaveBtn.Activated:Connect(function()
+	if Hud.waveButtonState().kind ~= "ready" then
+		Fx.punch(nextWaveBtn, "deny")
+		Fx.sound("deny")
+		return
+	end
+	lastWavePress = ServerTime.now()
 	Net.fire("StartWave")
+	-- 쿨다운이 끝나면 버튼 표시를 다시 "가능" 으로 (스냅샷이 오지 않아도)
+	task.delay(Hud.WAVE_BUTTON_COOLDOWN + 0.05, function()
+		Store.set("snapshot", Store.get("snapshot"))
+	end)
 end)
 speedBtn.Activated:Connect(function()
 	local profile = Store.get("profile")
@@ -170,11 +193,12 @@ local function render()
 	livesLabel.Text = "♥ " .. t("hud.lives", { n = snap.lives })
 	voltsLabel.Text = "⚡ " .. t("hud.volts", { n = Format.short(snap.volts) })
 	enemyLabel.Text = t("hud.enemies", { n = snap.enemyCount or 0 })
-	if snap.simState == "intermission" then
-		nextWaveBtn.Text = t("hud.intermission", { sec = math.ceil(snap.timer) }) .. " ▶"
-	else
-		nextWaveBtn.Text = t("hud.nextWave") .. " ▶"
-	end
+	local waveState = Hud.waveButtonState()
+	local waveText = if snap.simState == "intermission"
+		then t("hud.intermission", { sec = math.ceil(snap.timer) }) .. " ▶"
+		else t("hud.nextWave") .. " ▶"
+	nextWaveBtn.Text = ButtonState.label(waveText, waveState, t)
+	Make.applyState(nextWaveBtn, waveState)
 	speedBtn.Text = if snap.speed == 2 then "⏩ " .. t("hud.speed2") else "▶ " .. t("hud.speed1")
 	local profile = Store.get("profile")
 	local confetti = if profile and profile.charges then profile.charges.confetti else 0
@@ -186,7 +210,11 @@ local function render()
 	if reviving then
 		local tokens = if profile then profile.reviveTokens else 0
 		reviveLabel.Text = t("hud.reviveCountdown", { sec = math.max(0, math.ceil(snap.timer)) })
-		reviveBtn.Text = if tokens > 0 then t("hud.revive", { n = tokens }) else t("hud.reviveNone")
+		local reviveState = ButtonState.evaluate({ locked = tokens <= 0 })
+		reviveBtn.Text = reviveState.glyph
+			.. " "
+			.. (if tokens > 0 then t("hud.revive", { n = tokens }) else t("hud.reviveNone"))
+		Make.applyState(reviveBtn, reviveState)
 	end
 end
 
@@ -204,6 +232,12 @@ function Hud.init()
 			resultLabel.TextColor3 = if e.victory then Theme.gold else Theme.text
 			resultBtn.Text = Store.t("result.close")
 			resultFrame.Visible = true
+			Fx.punch(resultLabel, "popup")
+			if e.victory then
+				Fx.sound("reward")
+			else
+				Fx.sound("deny")
+			end
 		end
 	end)
 end

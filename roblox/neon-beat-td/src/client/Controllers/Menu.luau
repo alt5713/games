@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ButtonState = require(ReplicatedStorage.Shared.UI.ButtonState)
 local Config = require(ReplicatedStorage.Shared.Monetization.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Meta.Cosmetics)
 local Evolution = require(ReplicatedStorage.Shared.Meta.Evolution)
@@ -133,6 +134,17 @@ local function action(parent: Instance, str: string, onClick: () -> (), enabled:
 	return b
 end
 
+-- 상태(ButtonState)가 있는 버튼: 색 + 기호 + 부가 문구. 누를 수 없는 상태면 누를 때 거절 연출만
+local function stateAction(parent: Instance, base: string, st: ButtonState.State, onClick: () -> ())
+	local b = action(parent, ButtonState.label(base, st, Store.t), function()
+		if st.enabled then
+			onClick()
+		end
+	end)
+	Make.applyState(b, st)
+	return b
+end
+
 local function unitName(defId: string, evolved: boolean): string
 	local def = UnitDefs.byId[defId]
 	local lang = Store.get("lang")
@@ -193,12 +205,21 @@ function renderers.summon(profile)
 	)
 	text(row(30), t("summon.pity", { n = banner.pity - profile.pity }), 1, Theme.textDim)
 	local r = row(60)
-	action(r, t("summon.one", { cost = banner.costOne }), function()
+	-- 소환권이 있으면 1회는 소환권으로 (보석 부족 표시 안 함)
+	local oneState = if profile.summonTickets > 0
+		then ButtonState.evaluate({})
+		else ButtonState.evaluate({ cost = banner.costOne, have = profile.gems })
+	stateAction(r, t("summon.one", { cost = banner.costOne }), oneState, function()
 		Net.fire("Summon", "standard", 1)
 	end)
-	action(r, t("summon.ten", { cost = banner.costTen }), function()
-		Net.fire("Summon", "standard", 10)
-	end)
+	stateAction(
+		r,
+		t("summon.ten", { cost = banner.costTen }),
+		ButtonState.evaluate({ cost = banner.costTen, have = profile.gems }),
+		function()
+			Net.fire("Summon", "standard", 10)
+		end
+	)
 	-- 확률 공개 (소환 화면에 항상 표시)
 	text(row(34), t("rates.title"), 1, Theme.accent2)
 	local rates: { any } = Summon.ratesTable("standard") or {}
@@ -337,9 +358,14 @@ function renderers.quests(profile)
 	local daily = profile.daily
 	local r = row(56)
 	text(r, t("quest.daily", { day = daily.nextStreak or daily.streak or 1 }), 0.68, Theme.gold)
-	action(r, if daily.canClaim then t("quest.claim") else t("quest.claimed"), function()
-		Net.fire("ClaimDaily")
-	end, daily.canClaim == true)
+	stateAction(
+		r,
+		if daily.canClaim then t("quest.claim") else t("quest.claimed"),
+		ButtonState.evaluate({ done = daily.canClaim ~= true }),
+		function()
+			Net.fire("ClaimDaily")
+		end
+	)
 	text(row(34), t("quest.title"), 1, Theme.accent2)
 	for _, q: any in (profile.quests.list or {}) :: { any } do
 		local qr = row(56)
@@ -350,9 +376,14 @@ function renderers.quests(profile)
 				.. string.format("  (%d/%d)  💎%d", progress, q.target, q.reward),
 			0.68
 		)
-		action(qr, if q.claimed then t("quest.claimed") else t("quest.claim"), function()
-			Net.fire("ClaimQuest", q.id)
-		end, not q.claimed and q.progress >= q.target)
+		stateAction(
+			qr,
+			if q.claimed then t("quest.claimed") else t("quest.claim"),
+			ButtonState.evaluate({ done = q.claimed, locked = q.progress < q.target }),
+			function()
+				Net.fire("ClaimQuest", q.id)
+			end
+		)
 	end
 end
 
@@ -368,6 +399,11 @@ function renderers.settings(profile)
 	text(r2, t("settings.reducedMotion"), 0.68)
 	action(r2, if settings.reducedMotion then t("settings.on") else t("settings.off"), function()
 		Net.fire("SetSetting", "reducedMotion", not settings.reducedMotion)
+	end)
+	local rs = row()
+	text(rs, t("settings.sfx"), 0.68)
+	action(rs, if settings.sfx ~= false then t("settings.on") else t("settings.off"), function()
+		Net.fire("SetSetting", "sfx", settings.sfx == false)
 	end)
 	local r3 = row()
 	text(r3, t("settings.textScale") .. " ×" .. tostring(settings.textScale or 1), 0.68)

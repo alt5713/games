@@ -153,6 +153,7 @@ function ClientHarness.new(opts: Options?)
 				self.invites += 1
 			end,
 		},
+		SoundService = FakeInstance.new("SoundService"),
 		TweenService = {
 			Create = function()
 				return { Play = function() end, Cancel = function() end, Completed = Signal.new() }
@@ -200,6 +201,8 @@ function ClientHarness.new(opts: Options?)
 			Instance = instanceShim,
 			typeof = FakeInstance.typeof,
 			Enum = h.Enum,
+			ColorSequence = roblox.ColorSequence,
+			NumberSequence = roblox.NumberSequence,
 			RaycastParams = {
 				new = function()
 					return {}
