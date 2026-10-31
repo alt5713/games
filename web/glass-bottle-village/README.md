@@ -7,6 +7,21 @@ StarRoad 게임개발센터 · 모바일 세로 웹 힐링 꾸미기 게임 · M
 - 기획 근거: 브랜치 `feat/cozy-village-research` 의 `research/cozy-village/` (컨셉 B, ip-risk.md, README). 그 브랜치는 수정하지 않았다.
 - 이 폴더(`web/glass-bottle-village/`) 밖은 건드리지 않았다. 배포·PR·머지는 하지 않았다.
 
+## 폴리싱 기록 (2026-10-31~)
+
+MVP(phase 10, `d9d8632`) 위에서 같은 브랜치로 폴리싱 Phase 1~11을 이어서 진행한다.
+
+### 시작 전 기준 수치 (Phase 1 측정)
+
+| 항목 | 기준(지시서) | Phase 1 실측 |
+|---|---|---|
+| 단위 테스트 | 62개 (9파일) | 62개 (9파일) 모두 통과 |
+| e2e | 4개 | 4개 모두 통과 |
+| 첫 로드 | 약 139KB | 135.8KB (`npm run size`, HTML+JS+CSS+manifest+SVG+sw) |
+| gzip | 약 50KB | 46.8KB (gzip -9 합계) |
+
+Phase 1 점검 결과: `npm ci`, `npm run lint`, `npm test`, `npm run build`, `npm run e2e` 모두 깨진 곳 없이 통과. 크기 측정 스크립트 `scripts/measure-size.mjs`(`npm run size`, 1MB 넘으면 실패)를 추가했다.
+
 ## 실행법
 
 Node.js 20 이상(개발 환경 22).
