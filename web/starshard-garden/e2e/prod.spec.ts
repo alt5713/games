@@ -34,3 +34,17 @@ test('production build works offline after the first visit', async ({ page, cont
   await expect(page.getByTestId('play')).toBeVisible();
   await context.setOffline(false);
 });
+
+test('production build: first play shows the tutorial; skip and mute are remembered', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('play').click();
+  await expect(page.getByTestId('tutorial')).toBeVisible();
+  await page.getByTestId('tutorial-skip').click();
+  await expect(page.locator('#score')).toHaveText('0');
+  await page.getByTestId('mute-btn').click();
+  await expect(page.getByTestId('mute-btn')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await page.getByTestId('play').click();
+  await expect(page.getByTestId('tutorial')).toHaveCount(0);
+  await expect(page.getByTestId('mute-btn')).toHaveAttribute('aria-pressed', 'true');
+});
