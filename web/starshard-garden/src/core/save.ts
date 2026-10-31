@@ -27,7 +27,18 @@ export interface SaveData {
   daily: Record<string, DailyRecord>;
   /** Constellation codex id → times bloomed (lifetime). */
   codex: Record<string, number>;
-  settings: { lang: Lang | null; sound: boolean; glyphs: boolean; reduceMotion: boolean; seenHowTo: boolean };
+  settings: {
+    lang: Lang | null;
+    /** Effect sounds. */
+    sound: boolean;
+    /** Calm background ambient. */
+    music: boolean;
+    /** Master mute from the in-game speaker button (wins over sound/music). */
+    muted: boolean;
+    glyphs: boolean;
+    reduceMotion: boolean;
+    seenHowTo: boolean;
+  };
   purchases: { adFree: boolean; supporter: boolean; themes: ThemeKey[] };
   theme: ThemeKey;
 }
@@ -50,7 +61,7 @@ export function defaultSave(): SaveData {
     streak: { count: 0, last: null },
     daily: {},
     codex: {},
-    settings: { lang: null, sound: true, glyphs: true, reduceMotion: false, seenHowTo: false },
+    settings: { lang: null, sound: true, music: true, muted: false, glyphs: true, reduceMotion: false, seenHowTo: false },
     purchases: { adFree: false, supporter: false, themes: ['night'] },
     theme: 'night',
   };
@@ -89,6 +100,8 @@ function sanitizeV2(raw: Record<string, unknown>): SaveData {
     s.settings = {
       lang: st.lang === 'ko' || st.lang === 'en' ? st.lang : null,
       sound: bool(st.sound, true),
+      music: bool(st.music, true),
+      muted: bool(st.muted, false),
       glyphs: bool(st.glyphs, true),
       reduceMotion: bool(st.reduceMotion, false),
       seenHowTo: bool(st.seenHowTo, false),

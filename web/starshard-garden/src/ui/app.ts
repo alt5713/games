@@ -63,6 +63,8 @@ export class App {
     };
     // Unlock WebAudio on the first gesture anywhere.
     window.addEventListener('pointerdown', () => this.sfx.unlock(), { capture: true });
+    window.addEventListener('keydown', () => this.sfx.unlock(), { capture: true });
+    document.addEventListener('visibilitychange', () => this.sfx.setHidden(document.hidden));
     window.addEventListener('resize', () => this.renderHud());
   }
 
@@ -83,6 +85,9 @@ export class App {
   applySettings(): void {
     this.view.opts = { glyphs: this.save.settings.glyphs, theme: this.previewTheme ?? this.save.theme };
     this.sfx.enabled = this.save.settings.sound;
+    this.sfx.musicOn = this.save.settings.music;
+    this.sfx.muted = this.save.settings.muted;
+    this.sfx.refresh();
     this.particles.reduced = this.reducedMotion;
     this.momo.reducedMotion = this.reducedMotion;
     document.documentElement.lang = this.save.settings.lang ?? detectLang(navigator.language);
@@ -154,6 +159,7 @@ export class App {
     this.recordedRound = g;
     this.recordedSnapshot = { score: g.score, codex: { ...g.bloomedCodex } };
     this.persist();
+    if (this.lastRecord.newBest) this.sfx.fanfare();
     this.showResult();
   }
 
@@ -235,19 +241,38 @@ export class App {
     const best = g.mode === 'daily' && this.dailyKey ? this.save.daily[this.dailyKey]?.best ?? 0 : this.save.best;
     const mode = g.mode === 'daily' ? t('modeDaily', { date: this.dailyKey ?? '' }) : t('modeGarden');
     this.hud.replaceChildren(
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('menu'), 'data-testid': 'menu-btn', onclick: () => this.showPause() }, '☰'),
+      h('div', { class: 'hud-left' },
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('menu'), 'data-testid': 'menu-btn', onclick: () => this.showPause() }, '☰'),
+      ),
       h('div', { class: 'score-box' },
         h('div', { class: 'mode' }, mode),
         h('div', { class: 'score', id: 'score', 'aria-live': 'polite', 'aria-label': t('score') }, g.score),
         h('div', { class: 'best' }, t('best', { score: Math.max(best, g.score) })),
       ),
-      g.mode === 'garden'
+      h('div', { class: 'hud-right' },
+        h('button', {
+          class: 'icon-btn', type: 'button', 'data-testid': 'mute-btn',
+          'aria-label': this.save.settings.muted ? t('unmute') : t('mute'), 'aria-pressed': String(this.save.settings.muted),
+          onclick: () => this.toggleMute(),
+        }, this.save.settings.muted ? '🔇' : '🔊'),
+        g.mode === 'garden'
         ? h('button', {
             class: 'icon-btn', type: 'button', 'data-testid': 'hint-btn', 'aria-label': `${t('hint')} (${t('hintLeft', { n: MAX_HINTS - g.hintsUsed })})`,
             disabled: !canHint(g), onclick: () => void this.useHint(),
           }, '💡', h('span', { class: 'badge' }, MAX_HINTS - g.hintsUsed))
-        : h('span', { style: 'width:44px' }),
+        : null,
+      ),
     );
+  }
+
+  /** HUD speaker button: master mute, saved immediately. */
+  toggleMute(): void {
+    this.save.settings.muted = !this.save.settings.muted;
+    this.persist();
+    this.applySettings();
+    if (!this.save.settings.muted) this.sfx.unlock();
+    this.toast(this.save.settings.muted ? t('mute') : t('unmute'));
+    this.renderHud();
   }
 
   /** Grants a rewarded-ad benefit: instantly for ad-free supporters, otherwise after a rewarded ad. */
@@ -569,6 +594,7 @@ export class App {
         }, lang === 'ko' ? '한국어' : 'English'),
       ),
       toggle(t('sound'), null, s.sound, (v) => (s.sound = v), 'sound'),
+      toggle(t('music'), null, s.music, (v) => (s.music = v), 'music'),
       toggle(t('glyphs'), t('glyphsSub'), s.glyphs, (v) => (s.glyphs = v), 'glyphs'),
       toggle(t('reduceMotion'), null, s.reduceMotion, (v) => (s.reduceMotion = v), 'motion'),
       btn(t('howToTitle'), () => this.showHowTo(() => this.showSettings(back)), 'btn', undefined, 'howto'),

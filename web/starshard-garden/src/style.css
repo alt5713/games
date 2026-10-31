@@ -32,6 +32,8 @@ html, body {
 #hud .best { font-size: 12px; color: var(--ink-dim); }
 #hud .mode { font-size: 12px; color: var(--accent); }
 #hud button { pointer-events: auto; }
+#hud .hud-left, #hud .hud-right { display: flex; gap: 6px; min-width: 94px; }
+#hud .hud-right { justify-content: flex-end; }
 .icon-btn {
   width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--panel-edge);
   background: rgba(255, 255, 255, 0.08); color: var(--ink); font-size: 20px; cursor: pointer;
