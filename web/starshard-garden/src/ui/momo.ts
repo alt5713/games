@@ -14,6 +14,19 @@ export class Momo {
   private speechUntil = 0;
   private jumpAt = -1e9;
   reducedMotion = false;
+  /** Where Momo is looking (-1..1 on each axis), eased toward the target. */
+  private look = { x: 0, y: 0 };
+  private lookTarget = { x: 0, y: 0 };
+
+  /** Look toward a point given relative to Momo (e.g. the dragged shard). */
+  lookAt(dx: number, dy: number): void {
+    const len = Math.hypot(dx, dy);
+    this.lookTarget = len < 1 ? { x: 0, y: 0 } : { x: dx / Math.max(len, 60), y: dy / Math.max(len, 60) };
+  }
+
+  get gaze(): { x: number; y: number } {
+    return { ...this.look };
+  }
 
   react(mood: Mood, speech: string, now: number, holdMs = 1600): void {
     this.mood = mood;
@@ -50,12 +63,16 @@ export class Momo {
       if (jumpK >= 0 && jumpK < 1) dy -= Math.sin(jumpK * Math.PI) * size * 0.28;
       if (this.mood === 'sleep') dy = Math.sin(t / 1200) * size * 0.015;
     }
-    drawMomo(ctx, x, y + dy, size, this.mood, t);
+    this.look.x += (this.lookTarget.x - this.look.x) * 0.2;
+    this.look.y += (this.lookTarget.y - this.look.y) * 0.2;
+    drawMomo(ctx, x, y + dy, size, this.mood, t, this.look);
     if (t < this.speechUntil && this.speech) drawBubble(ctx, x + size * 0.45, y - size * 0.85 + dy, this.speech, size, bubbleMaxW);
   }
 }
 
-export function drawMomo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, mood: Mood, t: number): void {
+export function drawMomo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, mood: Mood, t: number, look = { x: 0, y: 0 }): void {
+  const lx = look.x * 2.2;
+  const ly = look.y * 1.8;
   const s = size / 100;
   ctx.save();
   ctx.translate(x, y);
@@ -163,13 +180,13 @@ export function drawMomo(ctx: CanvasRenderingContext2D, x: number, y: number, si
   } else {
     for (const ex of [-11, 11]) {
       ctx.beginPath();
-      ctx.ellipse(ex, -3, 3.4, 4.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(ex + lx, -3 + ly, 3.4, 4.4, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.fillStyle = MOMO.eyeShine;
     ctx.beginPath();
-    ctx.arc(-10, -4.5, 1.2, 0, Math.PI * 2);
-    ctx.arc(12, -4.5, 1.2, 0, Math.PI * 2);
+    ctx.arc(-10 + lx, -4.5 + ly, 1.2, 0, Math.PI * 2);
+    ctx.arc(12 + lx, -4.5 + ly, 1.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = MOMO.face;
   }

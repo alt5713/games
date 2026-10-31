@@ -11,6 +11,7 @@ import { pieceCentroid, slotAt, snapAnchor, type Snap } from './drag';
 import { cellCenter, computeLayout, dragLift, slotCenter, type Layout } from './layout';
 import { FX, PALETTE, THEMES, type Theme, type ThemeId } from './theme';
 import { rgba } from './color';
+import { JUICE, approach, constellationEdges, litLinks, settleScale } from './juice';
 
 export interface DragState {
   slot: number;
@@ -27,6 +28,8 @@ export interface ViewHooks {
   onDrop(slot: number, anchor: number): boolean;
   onPick?(slot: number): void;
   onCancel?(slot: number): void;
+  /** The drag snapped to a different anchor (or lost its snap). */
+  onSnap?(anchor: number | null): void;
   /** Cells that would bloom if the current snap were played (for preview glow). */
   previewBloom?(slot: number, cells: number[]): number[];
   /** True while overlay effects need full-rate frames. */
@@ -62,6 +65,17 @@ export class GameView {
   fading = new Map<number, { color: number; t0: number }>();
   /** Slot → time a piece arrived (deal-in animation). */
   private dealtAt: number[] = [0, 0, 0];
+  /** Just-planted cells → time planted (settle pop). */
+  planted = new Map<number, number>();
+  /** Light beams across bloomed lines. */
+  beams: { a: number; b: number; t0: number }[] = [];
+  /** Constellations drawing their links. */
+  links: { edges: [number, number][]; t0: number }[] = [];
+  /** Reduced motion: no pops, waves, beams or link drawing. */
+  reduced = false;
+  /** Eased on-screen offset of the ghost preview from its snap target. */
+  private ghost: { anchor: number; dx: number; dy: number } | null = null;
+  private lastFrameAt = 0;
   /** Floating score labels. */
   floaters: { text: string; x: number; y: number; t0: number; color: string; size: number }[] = [];
   private stars: BgStar[] = [];
@@ -124,7 +138,10 @@ export class GameView {
 
   /** True while something moves fast enough to need every frame. */
   isBusy(): boolean {
-    return !!this.drag || this.fading.size > 0 || this.floaters.length > 0 || !!this.hooks?.isBusy?.();
+    return (
+      !!this.drag || this.fading.size > 0 || this.floaters.length > 0 || this.planted.size > 0 ||
+      this.beams.length > 0 || this.links.length > 0 || !!this.hooks?.isBusy?.()
+    );
   }
 
   /**
@@ -148,6 +165,33 @@ export class GameView {
   stop(): void {
     this.running = false;
     cancelAnimationFrame(this.raf);
+  }
+
+  /** Planting pop for these cells. */
+  markPlanted(cells: readonly number[], now = performance.now()): void {
+    if (this.reduced) return;
+    for (const i of cells) this.planted.set(i, now);
+  }
+
+  /** Light streaks along bloomed lines. */
+  addBeams(ends: readonly [number, number][], now = performance.now()): void {
+    if (this.reduced) return;
+    for (const [a, b] of ends) this.beams.push({ a, b, t0: now });
+  }
+
+  /** New constellations draw their star links one by one. */
+  addConstellations(groups: readonly (readonly number[])[], now = performance.now()): void {
+    for (const g of groups) this.links.push({ edges: constellationEdges(g), t0: this.reduced ? now - JUICE.linkDrawMs : now });
+  }
+
+  /** Clears transient effects (new round). */
+  clearEffects(): void {
+    this.fading.clear();
+    this.planted.clear();
+    this.beams = [];
+    this.links = [];
+    this.floaters = [];
+    this.ghost = null;
   }
 
   markDealt(): void {
@@ -202,7 +246,20 @@ export class GameView {
     const piece = this.state.hand[d.slot];
     if (!piece) return;
     const c = this.dragCentroid(d);
+    const prev = d.snap?.anchor ?? null;
     d.snap = snapAnchor(this.layout, this.state.board, piece, c.x, c.y);
+    const next = d.snap?.anchor ?? null;
+    if (next !== prev) {
+      // Ghost slides from where it was shown to the new anchor instead of jumping.
+      if (next !== null && prev !== null && this.ghost && !this.reduced) {
+        const a = cellCenter(this.layout, prev);
+        const b = cellCenter(this.layout, next);
+        this.ghost = { anchor: next, dx: this.ghost.dx + a.x - b.x, dy: this.ghost.dy + a.y - b.y };
+      } else {
+        this.ghost = next === null ? null : { anchor: next, dx: 0, dy: 0 };
+      }
+      this.hooks?.onSnap?.(next);
+    }
   }
 
   // ---------------------------------------------------------------- render
@@ -316,6 +373,27 @@ export class GameView {
       ctx.globalAlpha = 1;
     }
 
+    const dt = this.lastFrameAt ? Math.min(100, t - this.lastFrameAt) : 16;
+    this.lastFrameAt = t;
+
+    // resting star pattern: faint links between neighbouring lit shards of one colour
+    const rest = litLinks(st.board.color, st.board.lit);
+    if (rest.length) {
+      ctx.strokeStyle = FX.constellationLine;
+      ctx.lineWidth = Math.max(1.5, l.cell * 0.09);
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.32 + 0.1 * Math.sin(t / 600);
+      ctx.beginPath();
+      for (const [a, b] of rest) {
+        const p = cellCenter(l, a);
+        const q = cellCenter(l, b);
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(q.x, q.y);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
     // planted shards; constellation (lit) shards get a starlight halo and a twinkle
     for (let i = 0; i < CELL_COUNT; i++) {
       const c = st.board.color[i];
@@ -328,7 +406,14 @@ export class GameView {
         ctx.fill();
         ctx.globalAlpha = 1;
       }
-      drawGem(ctx, c, p.x, p.y, l.cell, glyph, dpr);
+      const t0 = this.planted.get(i);
+      let size = l.cell;
+      if (t0 !== undefined) {
+        const k = (t - t0) / JUICE.settleMs;
+        if (k >= 1) this.planted.delete(i);
+        else size = l.cell * settleScale(k);
+      }
+      drawGem(ctx, c, p.x, p.y, size, glyph, dpr);
     }
     ctx.fillStyle = PALETTE.starlight;
     ctx.strokeStyle = this.theme.glow;
@@ -344,14 +429,78 @@ export class GameView {
       drawStar(ctx, p.x + l.cell * 0.42, p.y - l.cell * 0.45, l.cell * (0.12 + 0.12 * k));
     }
     // fading (just bloomed) shards
+    // (the bloom wave has not reached a cell yet → it still shows in full)
     for (const [i, f] of this.fading) {
-      const k = (t - f.t0) / 380;
-      if (k >= 1 || k < 0) {
-        if (k >= 1) this.fading.delete(i);
+      const k = (t - f.t0) / JUICE.fadeMs;
+      const p = cellCenter(l, i);
+      if (k < 0) {
+        drawGem(ctx, f.color, p.x, p.y, l.cell, glyph, dpr);
         continue;
       }
-      const p = cellCenter(l, i);
-      drawGem(ctx, f.color, p.x, p.y - k * l.cell * 0.4, l.cell * (1 + k * 0.25), glyph, dpr, 1 - k);
+      if (k >= 1) {
+        this.fading.delete(i);
+        continue;
+      }
+      const lift = this.reduced ? 0 : k * l.cell * 0.4;
+      const grow = this.reduced ? 1 : 1 + 0.3 * Math.sin(Math.min(1, k * 1.6) * Math.PI);
+      drawGem(ctx, f.color, p.x, p.y - lift, l.cell * grow, glyph, dpr, 1 - k);
+    }
+
+    // light beams along bloomed lines
+    if (this.beams.length) {
+      this.beams = this.beams.filter((b) => t - b.t0 < JUICE.beamMs);
+      ctx.lineCap = 'round';
+      for (const b of this.beams) {
+        const k = (t - b.t0) / JUICE.beamMs;
+        if (k < 0) continue;
+        const p = cellCenter(l, b.a);
+        const q = cellCenter(l, b.b);
+        const ext = l.cell * 0.9;
+        const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+        const ux = (q.x - p.x) / len;
+        const uy = (q.y - p.y) / len;
+        ctx.strokeStyle = this.theme.glow;
+        ctx.globalAlpha = (1 - k) * 0.85;
+        ctx.lineWidth = l.cell * (0.9 - 0.6 * k);
+        ctx.beginPath();
+        ctx.moveTo(p.x - ux * ext, p.y - uy * ext);
+        ctx.lineTo(q.x + ux * ext, q.y + uy * ext);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // new constellations: links draw one by one, then glow and fade into the resting pattern
+    if (this.links.length) {
+      this.links = this.links.filter((c) => t - c.t0 < JUICE.linkDrawMs + JUICE.linkHoldMs);
+      ctx.strokeStyle = FX.constellationLine;
+      ctx.fillStyle = FX.constellationLine;
+      ctx.lineCap = 'round';
+      for (const c of this.links) {
+        const age = t - c.t0;
+        if (age < 0 || !c.edges.length) continue;
+        const shown = Math.min(c.edges.length, (age / JUICE.linkDrawMs) * c.edges.length);
+        const fade = age < JUICE.linkDrawMs ? 1 : 1 - (age - JUICE.linkDrawMs) / JUICE.linkHoldMs;
+        ctx.globalAlpha = Math.max(0, fade);
+        ctx.lineWidth = Math.max(2, l.cell * 0.16);
+        ctx.beginPath();
+        for (let e = 0; e < Math.ceil(shown); e++) {
+          const [a, b] = c.edges[e];
+          const p = cellCenter(l, a);
+          const q = cellCenter(l, b);
+          const part = Math.min(1, shown - e);
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x + (q.x - p.x) * part, p.y + (q.y - p.y) * part);
+        }
+        ctx.stroke();
+        for (let e = 0; e < Math.floor(shown); e++) {
+          const q = cellCenter(l, c.edges[e][1]);
+          drawStar(ctx, q.x, q.y, l.cell * 0.32);
+        }
+        const first = cellCenter(l, c.edges[0][0]);
+        drawStar(ctx, first.x, first.y, l.cell * 0.32);
+      }
+      ctx.globalAlpha = 1;
     }
 
     // hint
@@ -386,9 +535,14 @@ export class GameView {
         }
         ctx.globalAlpha = 1;
       }
+      const gh = this.ghost && this.ghost.anchor === snap.anchor ? this.ghost : null;
+      if (gh) {
+        gh.dx = approach(gh.dx, 0, dt);
+        gh.dy = approach(gh.dy, 0, dt);
+      }
       for (const i of snap.cells) {
         const p = cellCenter(l, i);
-        drawGem(ctx, piece.color, p.x, p.y, l.cell, glyph, dpr, 0.45);
+        drawGem(ctx, piece.color, p.x + (gh?.dx ?? 0), p.y + (gh?.dy ?? 0), l.cell, glyph, dpr, 0.45);
       }
     }
 
@@ -430,9 +584,13 @@ export class GameView {
       ctx.lineWidth = 4;
       ctx.strokeStyle = FX.textOutline;
       const y = f.y - k * 40;
-      ctx.strokeText(f.text, f.x, y);
+      // keep the label inside the play column
+      const half = ctx.measureText(f.text).width / 2 + 6;
+      const col = this.layout.column;
+      const x = Math.min(col.x + col.w - half, Math.max(col.x + half, f.x));
+      ctx.strokeText(f.text, x, y);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, y);
+      ctx.fillText(f.text, x, y);
     }
     ctx.globalAlpha = 1;
   }

@@ -13,6 +13,7 @@ import { cellCenter } from './layout';
 import { renderCard, shareCard } from './sharecard';
 import { FX, GEM, cssVars, themeSwatch } from './theme';
 import { Momo } from './momo';
+import { bloomWaveDelays, lineEnds } from './juice';
 import { Particles } from './particles';
 import { Sfx } from '../audio/sfx';
 import { validAnchors } from '../core/board';
@@ -55,9 +56,15 @@ export class App {
       previewBloom: (slot, cells) => (this.game ? previewBloom(this.game, slot, cells) : []),
       onPick: () => this.sfx.pick(),
       onCancel: () => this.sfx.invalid(),
+      onSnap: (anchor) => {
+        if (anchor !== null) this.sfx.snap();
+      },
       isBusy: () => this.particles.count > 0 || this.momo.isActive(performance.now()),
       drawOverlay: (ctx, l, now) => {
         this.particles.draw(ctx, now);
+        const d = this.view.drag;
+        if (d) this.momo.lookAt(d.x - l.momo.x, d.y - l.momo.y);
+        else this.momo.lookAt(0, 0);
         this.momo.draw(ctx, l.momo.x, l.momo.y, l.momo.size, now, l.column.w * 0.6);
       },
     };
@@ -90,6 +97,7 @@ export class App {
     this.sfx.refresh();
     this.particles.reduced = this.reducedMotion;
     this.momo.reducedMotion = this.reducedMotion;
+    this.view.reduced = this.reducedMotion;
     document.documentElement.lang = this.save.settings.lang ?? detectLang(navigator.language);
     const root = document.documentElement;
     for (const [k, v] of Object.entries(cssVars(this.view.opts.theme))) root.style.setProperty(k, v);
@@ -108,7 +116,7 @@ export class App {
     this.game = newGame(mode, seed);
     this.view.state = this.game;
     this.view.hint = [];
-    this.view.fading.clear();
+    this.view.clearEffects();
     this.view.interactive = true;
     if (this.previewArmed) {
       this.previewArmed = false;
@@ -167,7 +175,12 @@ export class App {
     const v = this.view;
     const l = v.layout;
     const now = performance.now();
-    res.bloom.cleared.forEach((i, k) => v.fading.set(i, { color: res.clearedColors[k], t0: now }));
+    const waves = this.reducedMotion ? res.bloom.cleared.map(() => 0) : bloomWaveDelays(res.bloom.cleared, res.placed);
+    res.bloom.cleared.forEach((i, k) => v.fading.set(i, { color: res.clearedColors[k], t0: now + waves[k] }));
+    const cleared = new Set(res.bloom.cleared);
+    v.markPlanted(res.placed.filter((i) => !cleared.has(i)), now);
+    v.addBeams(res.bloom.lines.map((ln) => lineEnds(ln.id)), now);
+    v.addConstellations(res.bloom.constellations.map((c) => c.cells), now);
     const pts = res.placed.map((i) => cellCenter(l, i));
     const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
     const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
@@ -191,9 +204,10 @@ export class App {
     const l = this.view.layout;
     const now = performance.now();
     const b = res.bloom;
+    const waves = this.reducedMotion ? res.bloom.cleared.map(() => 0) : bloomWaveDelays(res.bloom.cleared, res.placed);
     res.bloom.cleared.forEach((i, k) => {
       const p = cellCenter(l, i);
-      this.particles.bloomAt(p.x, p.y, l.cell * 1.05, GEM[res.clearedColors[k]] || FX.spark, now, (k % 9) * 25);
+      this.particles.bloomAt(p.x, p.y, l.cell * 1.05, GEM[res.clearedColors[k]] || FX.spark, now, waves[k]);
     });
     if (b.comboMultiplier > 1) {
       this.sfx.combo();
@@ -216,6 +230,7 @@ export class App {
       this.momo.react('happy', t('momoBloom'), now);
     } else {
       this.sfx.place(shapeOf(res.piece).size);
+      if (res.newHand) this.momo.react('happy', '', now, 500);
     }
     if (res.newHand) window.setTimeout(() => this.sfx.newHand(), 120);
     const g = this.game;
