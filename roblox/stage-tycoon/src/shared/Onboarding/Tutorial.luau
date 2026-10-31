@@ -41,15 +41,52 @@ function Tutorial.advance(state: State, event: string): (boolean, number, number
 	return true, step.reward, state.step
 end
 
+export type View = { active: boolean, index: number, total: number, textKey: string?, id: string? }
+
 -- 클라이언트 표시용
-function Tutorial.view(state: State): { active: boolean, index: number, total: number, textKey: string? }
+function Tutorial.view(state: State): View
 	local step = Tutorial.current(state)
 	return {
 		active = step ~= nil,
 		index = state.step + 1,
 		total = #Tutorial.STEPS,
 		textKey = step and step.textKey,
+		id = step and step.id,
 	}
+end
+
+--[[
+	화살표·하이라이트 안내 (품질 Phase 3, 아이 대상 첫 3분). 배너의 긴 문장 대신 "어디를 누를지"를 가리킨다.
+	target
+	  pad             : 내 플롯의 첫 번째 건설 패드 (월드 화살표 + 하이라이트)
+	  collector       : 수집기 패드 (월드) — 자동 수집이면 HUD 수집 막대
+	  trainees_button : 하단 '연습생' 버튼 (화면 화살표)
+	  show_button     : 하단 '공연' 버튼 (화면 화살표)
+	튜토리얼이 끝난 뒤에도 접속 후 POST_HINT_SECONDS 동안은 다음 건설 패드를 가리킨다(살 수 있을 때만).
+]]
+export type Hint = { target: string, textKey: string }
+export type HintContext = { hasTrainee: boolean, canAffordNext: boolean, sessionSeconds: number }
+
+Tutorial.POST_HINT_SECONDS = 180
+
+function Tutorial.hint(view: View?, context: HintContext): Hint?
+	if view and view.active then
+		if view.id == "build" then
+			return { target = "pad", textKey = "tut.hint.build" }
+		elseif view.id == "collect" then
+			return { target = "collector", textKey = "tut.hint.collect" }
+		elseif view.id == "show" then
+			if context.hasTrainee then
+				return { target = "show_button", textKey = "tut.hint.perform" }
+			end
+			return { target = "trainees_button", textKey = "tut.hint.draw" }
+		end
+		return nil
+	end
+	if context.sessionSeconds < Tutorial.POST_HINT_SECONDS and context.canAffordNext then
+		return { target = "pad", textKey = "tut.hint.next" }
+	end
+	return nil
 end
 
 return Tutorial

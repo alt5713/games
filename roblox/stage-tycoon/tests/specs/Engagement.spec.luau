@@ -190,4 +190,41 @@ return function()
 			expect(Analytics.onboardingStep(none, {}, 1)).to.equal(false)
 		end)
 	end)
+
+	describe("Tutorial hints (Phase 3 quality)", function()
+		local ctx = { hasTrainee = false, canAffordNext = false, sessionSeconds = 10 }
+
+		it("points at the right thing for each step", function()
+			local state = { step = 0, done = false }
+			expect(Tutorial.hint(Tutorial.view(state), ctx).target).to.equal("pad")
+			Tutorial.advance(state, "build")
+			expect(Tutorial.hint(Tutorial.view(state), ctx).target).to.equal("collector")
+			Tutorial.advance(state, "collect")
+			expect(Tutorial.hint(Tutorial.view(state), ctx).target).to.equal("trainees_button")
+			local withTrainee = table.clone(ctx)
+			withTrainee.hasTrainee = true
+			local hint = Tutorial.hint(Tutorial.view(state), withTrainee)
+			expect(hint.target).to.equal("show_button")
+			expect(hint.textKey).to.equal("tut.hint.perform")
+		end)
+
+		it("keeps pointing at affordable pads for the first 3 minutes after the tutorial", function()
+			local done = Tutorial.view({ step = 3, done = true })
+			expect(Tutorial.hint(done, ctx)).to.equal(nil)
+			local affordable = { hasTrainee = true, canAffordNext = true, sessionSeconds = 60 }
+			expect(Tutorial.hint(done, affordable).textKey).to.equal("tut.hint.next")
+			affordable.sessionSeconds = Tutorial.POST_HINT_SECONDS + 1
+			expect(Tutorial.hint(done, affordable)).to.equal(nil)
+			expect(Tutorial.hint(nil, ctx)).to.equal(nil)
+		end)
+
+		it("uses short hint sentences in both languages", function()
+			for _, key in
+				{ "tut.hint.build", "tut.hint.collect", "tut.hint.draw", "tut.hint.perform", "tut.hint.next" }
+			do
+				expect(utf8.len(Strings.get(key, "ko")) <= 16 or key).to.equal(true)
+				expect(#Strings.get(key, "en") <= 32 or key).to.equal(true)
+			end
+		end)
+	end)
 end

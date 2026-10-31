@@ -38,6 +38,7 @@ local function updateScale()
 		return
 	end
 	scale.Scale = TouchTarget.scaleFor(camera.ViewportSize)
+	HudController.relayout(camera.ViewportSize, scale.Scale)
 end
 
 HudController.build(screen)

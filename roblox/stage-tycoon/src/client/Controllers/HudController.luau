@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Effects = require(ReplicatedStorage.Shared.Config.Effects)
 local HudModel = require(ReplicatedStorage.Shared.UI.HudModel)
+local Layout = require(ReplicatedStorage.Shared.UI.Layout)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 
 local Components = require(script.Parent.Parent.UI.Components)
@@ -22,6 +23,9 @@ local t = StateController.t
 export type Opener = { open: () -> (), close: () -> (), isOpen: () -> boolean }
 
 local openers: { [string]: Opener } = {}
+
+-- 튜토리얼 화살표가 가리킬 HUD 버튼 (collect · trainees · show …)
+HudController.buttons = {} :: { [string]: GuiObject }
 
 function HudController.registerPanel(name: string, opener: Opener)
 	openers[name] = opener
@@ -46,7 +50,7 @@ local function toggle(name: string)
 	end
 end
 
-local toastContainer: Frame
+local toastContainer: Frame? = nil
 local popupAnchor: Frame? = nil
 
 -- "+N 팬" 같은 짧은 숫자 팝업: 팬 숫자 옆에서 위로 떠오르며 사라진다(품질 Phase 2).
@@ -99,17 +103,34 @@ function HudController.toast(text: string, color: Color3?)
 	end)
 end
 
+-- 화면 크기가 바뀌면(회전 등) 알림 위치를 다시 잡는다. 좁은 화면에서는 HUD 아래로 내려 겹치지 않게.
+function HudController.relayout(viewport: Vector2, scale: number)
+	local container = toastContainer
+	if container == nil then
+		return
+	end
+	local box = Layout.toasts(viewport.X, scale)
+	container.AnchorPoint = box.anchor
+	container.Position = box.position
+	container.Size = box.size
+end
+
 function HudController.build(screen: ScreenGui)
 	-- ── 상단 정보 ──
+	local hudBox = Layout.hudTop()
 	local top = Components.create("Frame", {
 		Name = "Top",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(420, 170),
+		AnchorPoint = hudBox.anchor,
+		Position = hudBox.position,
+		Size = hudBox.size,
 		BackgroundColor3 = Theme.Background,
 		BackgroundTransparency = 0.15,
 		Parent = screen,
-	}, { Components.corner(), Components.padding(8) })
+	}, {
+		Components.corner(),
+		Components.padding(8),
+		Components.create("UISizeConstraint", { MaxSize = hudBox.maxSize }),
+	})
 
 	local fans = Components.label({
 		Name = "Fans",
@@ -152,6 +173,7 @@ function HudController.build(screen: ScreenGui)
 		BackgroundColor3 = Theme.Good,
 	})
 	collect.Parent = top
+	HudController.buttons.collect = collect
 	local status = Components.label({
 		Name = "Status",
 		Position = UDim2.fromOffset(0, 102),
@@ -225,12 +247,13 @@ function HudController.build(screen: ScreenGui)
 	barButton(1, "ui.shop", function()
 		toggle("shop")
 	end)
-	barButton(2, "ui.trainees", function()
+	HudController.buttons.trainees = barButton(2, "ui.trainees", function()
 		toggle("trainees")
 	end)
 	local showButton = barButton(3, "ui.show", function()
 		StateController.send(Remotes.ToServer.PerformShow)
 	end, Theme.Good)
+	HudController.buttons.show = showButton
 	local dailyButton = barButton(4, "ui.daily", function()
 		toggle("daily")
 	end)
@@ -261,14 +284,16 @@ function HudController.build(screen: ScreenGui)
 	HudController.registerPanel("rebirth", rebirthPanel)
 
 	-- ── 알림 ──
+	local toastBox = Layout.toasts(1280, 1)
 	toastContainer = Components.create("Frame", {
 		Name = "Toasts",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 0, 8),
-		Size = UDim2.fromOffset(320, 300),
+		AnchorPoint = toastBox.anchor,
+		Position = toastBox.position,
+		Size = toastBox.size,
 		BackgroundTransparency = 1,
 		Parent = screen,
 	}, {
+		Components.create("UISizeConstraint", { MaxSize = toastBox.maxSize }),
 		Components.create("UIListLayout", {
 			Padding = UDim.new(0, 6),
 			VerticalAlignment = Enum.VerticalAlignment.Top,

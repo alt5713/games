@@ -3,6 +3,9 @@
 	간단한 UI 생성 도우미. 모든 UI 는 코드로 만든다(외부 에셋 없음).
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Layout = require(ReplicatedStorage.Shared.UI.Layout)
+
 local Theme = require(script.Parent.Theme)
 
 local Components = {}
@@ -54,7 +57,10 @@ function Components.label(props: { [string]: any }): TextLabel
 	local maxTextSize = defaults.MaxTextSize or 28
 	defaults.MaxTextSize = nil
 	local label = Components.create("TextLabel", defaults)
-	Components.create("UITextSizeConstraint", { MaxTextSize = maxTextSize, MinTextSize = 12, Parent = label })
+	Components.create(
+		"UITextSizeConstraint",
+		{ MaxTextSize = maxTextSize, MinTextSize = Layout.MIN_TEXT, Parent = label }
+	)
 	return label
 end
 
@@ -75,7 +81,10 @@ function Components.button(text: string, onClick: () -> (), props: { [string]: a
 		Components.corner(),
 		Components.padding(6),
 	})
-	Components.create("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 12, Parent = button })
+	Components.create(
+		"UITextSizeConstraint",
+		{ MaxTextSize = 24, MinTextSize = Layout.MIN_TEXT, Parent = button }
+	)
 	-- 모바일 터치 대상 최소 크기 보장(UI/TouchTarget)
 	Components.create(
 		"UISizeConstraint",
@@ -106,18 +115,19 @@ local openPanel: Panel? = nil
 
 -- 화면 중앙의 모달 패널. 한 번에 하나만 열린다.
 function Components.panel(parent: Instance, titleText: string, closeText: string): Panel
+	local box = Layout.panel()
 	local frame = Components.create("Frame", {
 		Name = "Panel",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.47),
-		Size = UDim2.fromScale(0.9, 0.78),
+		AnchorPoint = box.anchor,
+		Position = box.position,
+		Size = box.size,
 		BackgroundColor3 = Theme.Panel,
 		Visible = false,
 		ZIndex = 10,
 		Parent = parent,
 	}, {
 		Components.corner(),
-		Components.create("UISizeConstraint", { MaxSize = Vector2.new(720, 560) }),
+		Components.create("UISizeConstraint", { MaxSize = box.maxSize }),
 		Components.create("UIStroke", { Color = Theme.Accent, Thickness = 2 }),
 	})
 	local title = Components.label({

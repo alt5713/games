@@ -38,7 +38,7 @@ function InfoController.build(screen: ScreenGui)
 		Text = t("ui.notice"),
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -(Theme.TouchSize + 20)),
-		Size = UDim2.fromOffset(560, 40),
+		Size = UDim2.new(0.92, 0, 0, 48),
 		BackgroundTransparency = 0.2,
 		BackgroundColor3 = Theme.Background,
 		Font = Theme.FontBody,
@@ -46,6 +46,7 @@ function InfoController.build(screen: ScreenGui)
 		Parent = screen,
 	})
 	Components.corner(UDim.new(0, 8)).Parent = banner
+	Components.create("UISizeConstraint", { MaxSize = Vector2.new(600, 48), Parent = banner })
 	task.delay(8, function()
 		banner:Destroy()
 	end)
