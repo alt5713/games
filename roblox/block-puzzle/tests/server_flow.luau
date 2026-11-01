@@ -150,6 +150,9 @@ local stubs = {
 	},
 	MarketplaceService = marketplace,
 	DataStoreService = {
+		GetRequestBudgetForRequestType = function()
+			return 100
+		end,
 		GetDataStore = function(_self, name)
 			datastores[name] = datastores[name] or MockDataStore.new()
 			return datastores[name]

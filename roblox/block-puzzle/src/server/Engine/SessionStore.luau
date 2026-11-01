@@ -33,6 +33,10 @@ export type Options = {
 	retryDelay: number?,
 	saveAttempts: number?,
 	maxDelay: number?,
+	-- DataStore 요청 예산(GetRequestBudgetForRequestType). 자동 저장 전에 예산이 0 이면 잠깐 기다린다.
+	-- 퇴장·서버 종료 저장(release)은 기다리지 않는다(데이터를 잃지 않는 쪽이 먼저).
+	budget: (() -> number)?,
+	budgetWait: number?,
 }
 
 export type Session = {
@@ -55,6 +59,8 @@ export type SessionStore = {
 	retryDelay: number,
 	saveAttempts: number,
 	maxDelay: number,
+	budget: (() -> number)?,
+	budgetWait: number,
 	-- 이 서버에서 지금 살아 있는 세션(key → sessionId)
 	live: { [string]: string },
 }
@@ -96,6 +102,8 @@ function SessionStore.new(options: Options): SessionStore
 		retryDelay = options.retryDelay or 3,
 		saveAttempts = options.saveAttempts or 3,
 		maxDelay = options.maxDelay or 15,
+		budget = options.budget,
+		budgetWait = options.budgetWait or 5,
 		live = {},
 	}
 end
@@ -182,6 +190,24 @@ function SessionStore.load(
 	return nil, lastReason
 end
 
+-- 요청 예산이 없으면 budgetWait 초까지 0.5초씩 기다린다. 반환: 기다린 뒤 예산이 있었는지
+function SessionStore.waitForBudget(self: SessionStore): boolean
+	local budget = self.budget
+	if budget == nil then
+		return true
+	end
+	local waited = 0
+	while waited < self.budgetWait do
+		local ok, left = pcall(budget)
+		if not ok or type(left) ~= "number" or left > 0 then
+			return true -- 예산을 못 읽으면 그냥 시도한다(재시도·백오프가 따로 있다)
+		end
+		self.wait(0.5)
+		waited += 0.5
+	end
+	return false
+end
+
 --[[
 	저장한다. release=true 면 락을 풀고 세션을 비활성화한다.
 	반환: 성공 여부
@@ -196,6 +222,9 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 		end
 	end
 	local attempts = if release then self.saveAttempts + 2 else self.saveAttempts
+	if not release then
+		SessionStore.waitForBudget(self)
+	end
 	for attempt = 1, attempts do
 		local now = self.now()
 		local stillOurs = false

@@ -3,6 +3,7 @@
 	플레이어 프로필(DataStore 에 저장되는 값). 버전이 바뀌면 ProfileMigrations 에 단계를 추가한다.
 	  v1: 첫 버전
 	  v2: tutorialDone(불리언) → tutorial{ step, done }, 진행 중인 판 resume, 세션 지표 stats, 친구 초대 invite
+	  v3: 무료 스킵 skips, 일일 퀘스트 quests, 출석 달력 login, 무료 외형 unlocks (품질 개선 Phase 4~6)
 ]]
 
 export type LevelRecord = {
@@ -69,7 +70,7 @@ export type Profile = {
 
 local ProfileTemplate = {}
 
-ProfileTemplate.VERSION = 2
+ProfileTemplate.VERSION = 3
 
 function ProfileTemplate.emptyResume(): Resume
 	return {

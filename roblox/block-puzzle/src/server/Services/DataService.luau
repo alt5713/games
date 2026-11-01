@@ -75,6 +75,10 @@ function DataService.init()
 		retryDelay = 1,
 		maxDelay = 8,
 		saveAttempts = 3,
+		budget = function()
+			return DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.UpdateAsync)
+		end,
+		budgetWait = 5,
 	})
 end
 

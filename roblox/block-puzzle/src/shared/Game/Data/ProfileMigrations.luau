@@ -6,6 +6,9 @@
 	  1 → 2 : tutorialDone → tutorial{ step, done }, 영수증 중복 제거, 별이 있는데 skipped 인 기록 정리,
 	          v1 에서 온 플레이어는 "이미 플레이한 사람"으로 stats 를 채운다(세션 1, 온보딩 퍼널 전부 기록됨)
 	          → 업데이트 뒤 첫 접속을 신규 유저로 세거나(초대 보너스·NewUserSession) 온보딩 퍼널을 다시 밟지 않게
+	  2 → 3 : 새 필드(skips·quests·login·unlocks)를 기본값으로 만든다. 이미 친구 초대 보너스를 받은 사람은
+	          그대로(invite.rewarded). 출석 달력은 0일부터(지난 출석을 소급하지 않음 — 공정하게 모두 같은 출발선).
+	          예전 버전에서 잘못 들어간 같은 이름의 필드가 있으면 타입이 맞지 않으므로 버리고 새로 만든다.
 	저장된 버전이 코드보다 새로우면 error → SessionStore 가 로드를 거부하고 잠금을 푼다(롤백 서버 보호).
 ]]
 
@@ -13,6 +16,19 @@ local Levels = require(script.Parent.Parent.Parent.Levels)
 local ProfileTemplate = require(script.Parent.ProfileTemplate)
 local Skins = require(script.Parent.Parent.Config.Skins)
 local Tuning = require(script.Parent.Parent.Config.Tuning)
+local Balance = require(script.Parent.Parent.Config.Balance)
+
+-- 일일 퀘스트 키 → 목표 수(DailyQuests 를 require 하면 순환이 생겨 같은 표를 여기서 짧게 둔다; quests.spec 이 둘이 같은지 검사)
+local DailyQuestKeys: { [string]: number } = {
+	place10 = 10,
+	place20 = 20,
+	rotate5 = 5,
+	clear2 = 2,
+	clear3 = 3,
+	star1 = 1,
+	daily1 = 1,
+}
+local QUESTS_PER_DAY = Balance.QUESTS.PER_DAY
 
 local ProfileMigrations = {}
 
@@ -61,10 +77,17 @@ local steps: { [number]: (any) -> () } = {
 			end
 		end
 	end,
+	[2] = function(data)
+		data.skips = { day = -1, freeUsed = 0 }
+		data.quests = { day = -1, keys = {}, progress = {}, claimed = {} }
+		data.login = { lastDay = -1, days = 0 }
+		data.unlocks = {}
+	end,
 }
 
 ProfileMigrations.TUTORIAL_STEPS = TUTORIAL_STEPS
 ProfileMigrations.ONBOARDING_ALL = ONBOARDING_ALL
+ProfileMigrations.QUEST_TARGETS = table.freeze(table.clone(DailyQuestKeys))
 
 local function count(value: any): number
 	if type(value) ~= "number" or value ~= value or value < 0 or value == math.huge then
@@ -135,7 +158,16 @@ function ProfileMigrations.prepare(data: any): ProfileTemplate.Profile
 	data.tutorial.step = math.clamp(count(data.tutorial.step), 0, TUTORIAL_STEPS)
 	data.tutorial.done = data.tutorial.done == true or data.tutorial.step >= TUTORIAL_STEPS
 	local resume = data.resume
-	if Levels.byId[resume.levelId] == nil or type(resume.items) ~= "table" then
+	local function finite(v: any): boolean
+		return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+	end
+	if
+		Levels.byId[resume.levelId] == nil
+		or type(resume.items) ~= "table"
+		or type(resume.mode) ~= "string"
+		or not finite(resume.savedAt)
+		or not finite(resume.day)
+	then
 		data.resume = ProfileTemplate.emptyResume()
 	else
 		resume.moves = count(resume.moves)
@@ -155,6 +187,44 @@ function ProfileMigrations.prepare(data: any): ProfileTemplate.Profile
 		end
 	end
 	data.invite.friends = friends
+	-- v3 필드 검사(손상·조작 데이터 → 안전한 기본값)
+	data.skips.freeUsed = count(data.skips.freeUsed)
+	if type(data.skips.day) ~= "number" or data.skips.day ~= data.skips.day then
+		data.skips.day = -1
+	end
+	data.login.days = count(data.login.days)
+	if type(data.login.lastDay) ~= "number" or data.login.lastDay ~= data.login.lastDay then
+		data.login.lastDay = -1
+	end
+	local q = data.quests
+	local questsOk = type(q.day) == "number"
+		and type(q.keys) == "table"
+		and type(q.progress) == "table"
+		and type(q.claimed) == "table"
+		and #q.keys <= QUESTS_PER_DAY
+		and #q.keys == #q.progress
+		and #q.keys == #q.claimed
+	if questsOk then
+		for i, key in q.keys do
+			if type(key) ~= "string" or DailyQuestKeys[key] == nil then
+				questsOk = false
+				break
+			end
+			q.progress[i] = math.min(count(q.progress[i]), DailyQuestKeys[key])
+			q.claimed[i] = q.claimed[i] == true
+		end
+	end
+	if not questsOk then
+		data.quests = { day = -1, keys = {}, progress = {}, claimed = {} }
+	end
+	local unlocks = {}
+	for key, value in data.unlocks do
+		local skin = if type(key) == "string" then Skins.byKey[key] else nil
+		if value == true and skin and skin.unlock == "login" then
+			unlocks[key] = true
+		end
+	end
+	data.unlocks = unlocks
 	local receipts = {}
 	for _, id in data.receipts do
 		if type(id) == "string" then

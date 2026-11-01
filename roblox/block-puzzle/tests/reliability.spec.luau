@@ -137,7 +137,7 @@ return function()
 
 		it("moves tutorialDone into tutorial{step, done} and adds new fields", function()
 			local data = ProfileMigrations.prepare(v1Profile())
-			expect(data.version).to.equal(2)
+			expect(data.version).to.equal(ProfileTemplate.VERSION) -- 현재 버전(v3)까지 이전
 			expect(data.tutorialDone).to.equal(nil)
 			expect(data.tutorial.done).to.equal(true)
 			expect(data.tutorial.step).to.equal(ProfileMigrations.TUTORIAL_STEPS)
@@ -165,7 +165,7 @@ return function()
 		it("is idempotent and survives a save/load round trip", function()
 			local data = ProfileMigrations.prepare(v1Profile())
 			local again = ProfileMigrations.prepare(SessionStore.deepCopy(data))
-			expect(again.version).to.equal(2)
+			expect(again.version).to.equal(ProfileTemplate.VERSION) -- 현재 버전(v3)까지 이전
 			expect(table.concat(again.receipts, ",")).to.equal("A,B")
 			expect(again.tutorial.step).to.equal(ProfileMigrations.TUTORIAL_STEPS)
 		end)
@@ -187,9 +187,9 @@ return function()
 			ds.data.p = { data = v1Profile(), meta = { saveCount = 3 } }
 			local store = makeStore(ds, "A", { t = 10 })
 			local session = SessionStore.load(store, "p", ProfileTemplate.new, ProfileMigrations.prepare)
-			expect(session.data.version).to.equal(2)
+			expect(session.data.version).to.equal(ProfileTemplate.VERSION) -- 현재 버전(v3)까지 이전
 			SessionStore.save(store, session, true)
-			expect(ds.data.p.data.version).to.equal(2)
+			expect(ds.data.p.data.version).to.equal(ProfileTemplate.VERSION) -- 현재 버전(v3)까지 이전
 			expect(ds.data.p.data.tutorialDone).to.equal(nil)
 		end)
 	end)

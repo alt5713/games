@@ -90,16 +90,29 @@ end
 
 -- ── 친구 초대 크레딧 큐(초대한 사람이 이 서버에 없을 때) ──
 
-local function queueCredit(inviterId: number, friendId: number)
-	pcall(function()
-		inviteStore:UpdateAsync("inviter_" .. inviterId, function(old: any): any
-			local list = if type(old) == "table" then old else {}
-			if not table.find(list, friendId) and #list < Retention.MAX_FRIENDS_TRACKED then
-				table.insert(list, friendId)
-			end
-			return list
+RetentionService.QUEUE_ATTEMPTS = 3
+
+-- 초대 크레딧을 큐에 적는다. 일시 오류면 짧게 기다렸다 다시(최대 QUEUE_ATTEMPTS 번). 같은 친구는 한 번만 적힌다(멱등).
+local function queueCredit(inviterId: number, friendId: number): boolean
+	for attempt = 1, RetentionService.QUEUE_ATTEMPTS do
+		local ok = pcall(function()
+			inviteStore:UpdateAsync("inviter_" .. inviterId, function(old: any): any
+				local list = if type(old) == "table" then old else {}
+				if not table.find(list, friendId) and #list < Retention.MAX_FRIENDS_TRACKED then
+					table.insert(list, friendId)
+				end
+				return list
+			end)
 		end)
-	end)
+		if ok then
+			return true
+		end
+		if attempt < RetentionService.QUEUE_ATTEMPTS then
+			task.wait(attempt)
+		end
+	end
+	warn(("[Retention] invite credit for %d could not be queued"):format(inviterId))
+	return false
 end
 
 local function claimCredits(player: Player)
