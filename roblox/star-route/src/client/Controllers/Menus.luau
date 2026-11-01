@@ -767,6 +767,7 @@ function Menus.mount(screen: ScreenGui)
 	-- 언어 바꾸기(한국어 ↔ English). 메뉴 내용은 Store 를 다시 그려서, 고정 글자는 Locale.bind 로 바뀐다
 	Make.button(Strings.get("ui.language"), Theme.ROW, function()
 		Locale.toggle()
+		Net.send("SetLanguage", Strings.language()) -- 다음 접속에도 이 언어로(서버 저장)
 		if current then
 			title.Text = Strings.get(TITLES[current :: string])
 		end

@@ -55,6 +55,11 @@ for _, className in { "Frame", "ScrollingFrame" } do
 	end)
 end
 
+-- Sound:Play/Stop 대체(Lune 에 소리 재생 없음): 연출 코드가 오류 없이 도는지만 본다
+for _, method in { "Play", "Stop" } do
+	roblox.implementMethod("Sound", method, function() end)
+end
+
 -- Model:PivotTo 대체(Lune 에 없음): 주 부품만 옮긴다(스모크 전용)
 roblox.implementMethod("Model", "PivotTo", function(model, cf)
 	local primary = model.PrimaryPart
@@ -281,6 +286,7 @@ check("Client UI mounts and renders every menu", function()
 	local Toast = virtualRequire(Client.Controllers.Toast)
 	local Tutorial = virtualRequire(Client.Controllers.Tutorial)
 	local Effects = virtualRequire(Client.Controllers.Effects)
+	local Today = virtualRequire(Client.Controllers.Today)
 	local Store = virtualRequire(Client.Store)
 	local screen = roblox.Instance.new("ScreenGui")
 	screen.Parent = playerGui
@@ -290,6 +296,7 @@ check("Client UI mounts and renders every menu", function()
 	Toast.mount(screen)
 	Tutorial.mount(screen)
 	Effects.mount(screen)
+	Today.mount(screen)
 
 	local Snapshot = virtualRequire(Shared.Game.Snapshot)
 	local ProfileTemplate = virtualRequire(Shared.Game.Data.ProfileTemplate)
@@ -318,6 +325,19 @@ check("Client UI mounts and renders every menu", function()
 		end
 		Menus.close()
 	end
+	-- Quality Phase 5: 튜토리얼을 마친 복귀 유저 → 다음 목표 줄·오늘 패널·복귀 안내 창
+	local veteran = ProfileTemplate.new()
+	Actions.skipTutorial(veteran)
+	Actions.beginSession(veteran, ctx.now - 3 * 86400)
+	Actions.beginSession(veteran, ctx.now)
+	ctx.dockedAt = "anchor_station"
+	local vstate = Snapshot.build(veteran, ctx)
+	assert(vstate.nextGoal and vstate.welcome and vstate.dailyPanel, "retention fields missing")
+	Store.state = vstate
+	Hud.render(vstate)
+	Today.render(vstate)
+	assert(screen:FindFirstChild("Welcome").Visible, "welcome window not shown")
+	assert(screen:FindFirstChild("TodayPanel").Visible, "today panel not shown")
 	Hud.renderRaid({ phase = "active", systemId = "sunset", hp = 50, maxHp = 100, endsAt = os.time() + 60 })
 	Laser.showResult("ok", 0.7)
 	Toast.show("smoke")

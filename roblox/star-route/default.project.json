@@ -126,6 +126,9 @@
 						"Tutorial": {
 							"$path": "src/client/Controllers/Tutorial.luau"
 						},
+						"Today": {
+							"$path": "src/client/Controllers/Today.luau"
+						},
 						"Toast": {
 							"$path": "../space-collector/src/client/Controllers/Toast.luau"
 						}

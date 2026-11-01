@@ -32,6 +32,20 @@ Progression.SHIP_UPGRADE_CAP = table.freeze({ sparrow = 7, mole = 10, turtle = 1
 Progression.ZONE_UNLOCK = table.freeze({ anchor = 0, sunset = 1800, abyss = 20000 })
 Progression.ZONE_TIER = table.freeze({ anchor = 1, sunset = 2, abyss = 3 })
 
+-- 큰 목표 순서: HUD "다음 목표"(Game/NextGoal)와 밸런스 시뮬레이터가 같은 순서를 쓴다.
+-- 큰 목표 값의 SAVE_FROM 넘게 모였으면 업그레이드보다 큰 목표를 권한다(거의 다 모았으면 참기)
+export type GoalStep = { kind: "ship" | "zone", id: string }
+local goalOrder: { GoalStep } = {
+	{ kind = "ship", id = "mole" },
+	{ kind = "zone", id = "sunset" },
+	{ kind = "ship", id = "swallow" },
+	{ kind = "zone", id = "abyss" },
+	{ kind = "ship", id = "turtle" }, -- 고래호의 앞 배
+	{ kind = "ship", id = "whale" },
+}
+Progression.GOAL_ORDER = table.freeze(goalOrder)
+Progression.SAVE_FROM = 0.6
+
 ---------------------------------------------------------------- 수입
 
 Progression.DISCOVERY_BONUS_MULTIPLIER = 5 -- 새 광석을 처음 캐면 기본가 × 5

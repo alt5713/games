@@ -980,6 +980,19 @@ function Actions.nextMilestones(profile: Profile): { Milestones.NextBadge }
 	return Milestones.nextBadges(profile :: any, profile.milestones.done)
 end
 
+---------------------------------------------------------------- 설정(Quality Phase 5)
+
+Actions.LANGUAGES = table.freeze({ ko = true, en = true })
+
+-- 메뉴의 언어 버튼으로 고른 언어를 저장한다(다음 접속에도 그 언어로). 반환: 바뀌었는지
+function Actions.setLanguage(profile: Profile, choice: string): boolean
+	if not Actions.LANGUAGES[choice] or profile.settings.language == choice then
+		return false
+	end
+	profile.settings.language = choice
+	return true
+end
+
 -- 개발자 상품 지급(ReceiptProcessor 의 핸들러가 프로필 "사본"에 대해 부른다)
 function Actions.grantProduct(profile: Profile, productKey: string, now: number): boolean
 	local product = Monetization.productByKey[productKey]

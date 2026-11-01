@@ -22,8 +22,10 @@ local Hud = require(Controllers.Hud)
 local Laser = require(Controllers.Laser)
 local Menus = require(Controllers.Menus)
 local Toast = require(Controllers.Toast)
+local Today = require(Controllers.Today)
 local Tutorial = require(Controllers.Tutorial)
 
+local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 local Text = require(ReplicatedStorage.Shared.Game.Locale.Text)
 
 local player = Players.LocalPlayer
@@ -46,6 +48,7 @@ Menus.mount(screen)
 Toast.mount(screen)
 Tutorial.mount(screen)
 Effects.mount(screen)
+Today.mount(screen)
 
 -- 화면 크기에 맞춰 UI 크기(UIScale)와 메뉴 배치를 바꾼다
 local camera = workspace.CurrentCamera
@@ -69,7 +72,15 @@ for _, name in Menus.NAMES do
 end
 Hud.onMenu("invite", Menus.invite)
 
+-- 저장한 언어(Quality Phase 5): 첫 동기화 때 한 번 적용(메뉴의 언어 버튼이 SetLanguage 로 저장)
+local languageApplied = false
 Net.on("StateSync", function(state)
+	if not languageApplied and type(state.language) == "string" then
+		languageApplied = true
+		if state.language ~= "" and state.language ~= Strings.language() then
+			Locale.set(state.language)
+		end
+	end
 	Store.set(state)
 end)
 Net.on("Notify", function(key: string, args: { [string]: any }?)
@@ -96,6 +107,7 @@ Hud.start()
 Menus.start()
 Tutorial.start()
 Effects.start()
+Today.start()
 
 player.CameraMinZoomDistance = 16
 Net.send("RequestSync")

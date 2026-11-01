@@ -32,7 +32,9 @@ local Tutorial = require(Config.Tutorial)
 local Upgrades = require(Config.Upgrades)
 
 local Actions = require(script.Parent.Actions)
+local NextGoal = require(script.Parent.NextGoal)
 local ProfileTemplate = require(script.Parent.Data.ProfileTemplate)
+local Retention = require(script.Parent.Retention)
 
 local Snapshot = {}
 
@@ -266,6 +268,11 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 		newPlayer = profile.sessions.count <= 1,
 		raidProtection = if profile.tutorial.done then math.ceil(profile.raid.protectionLeft) else -1,
 		friendBonus = ctx.friendInServer == true,
+		-- Quality Phase 5: 다음 목표(항상 보임)·HUD 오늘 패널·복귀 안내·저장한 언어
+		nextGoal = NextGoal.compute(profile, now),
+		dailyPanel = Retention.dailyPanel(profile, now),
+		welcome = Retention.welcome(profile, now),
+		language = profile.settings.language,
 	}
 end
 

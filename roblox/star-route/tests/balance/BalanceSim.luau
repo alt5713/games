@@ -58,13 +58,10 @@ BalanceSim.NODE_HOP = 35
 BalanceSim.SCOOP_SECONDS = 1.5
 BalanceSim.SELL_PAUSE = 4
 BalanceSim.UPGRADE_ORDER = { "capacity", "power", "radius" }
--- 다음 큰 목표(순서대로). kind = ship | zone
-BalanceSim.GOALS = {
-	{ kind = "ship", id = "mole" },
-	{ kind = "zone", id = "sunset" },
-	{ kind = "ship", id = "swallow" },
-}
-BalanceSim.SAVE_FROM = 0.6
+-- 다음 큰 목표(순서대로)와 "거의 다 모았으면 참기" 기준: HUD 다음 목표(Game/NextGoal)와 같은 값(Config/Progression)
+-- 30분 안에는 두더지호 → 노을 성계 → 제비호까지만 닿는다(그 뒤 목표는 30분 밖)
+BalanceSim.GOALS = Progression.GOAL_ORDER
+BalanceSim.SAVE_FROM = Progression.SAVE_FROM
 
 local function lcg(seed: number)
 	local state = seed % 2147483647

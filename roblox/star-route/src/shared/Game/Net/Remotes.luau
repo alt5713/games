@@ -46,6 +46,9 @@ Remotes.ToServer = table.freeze({
 	SetTrail = "SetTrail",
 	PromptPurchase = "PromptPurchase",
 	RequestSync = "RequestSync",
+	-- Quality Phase 5: 복귀 안내 창 닫기, 언어 저장
+	AckWelcome = "AckWelcome",
+	SetLanguage = "SetLanguage",
 })
 
 Remotes.ToClient = table.freeze({
@@ -139,6 +142,8 @@ Remotes.Rules = table.freeze({
 	SetTrail = { args = { Validate.oneOf(Monetization.trails) }, capacity = 3, refill = 1 },
 	PromptPurchase = { args = { Validate.oneOf(purchasable) }, capacity = 3, refill = 0.5 },
 	RequestSync = { args = {}, capacity = 3, refill = 0.5 },
+	AckWelcome = { args = {}, capacity = 2, refill = 0.2 },
+	SetLanguage = { args = { Validate.oneOf({ ko = true, en = true }) }, capacity = 3, refill = 0.5 },
 } :: { [string]: Rule })
 
 return table.freeze(Remotes)

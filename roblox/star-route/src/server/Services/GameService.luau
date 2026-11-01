@@ -22,6 +22,7 @@ local ShipService = require(script.Parent.ShipService)
 local Game = ReplicatedStorage.Shared.Game
 local Actions = require(Game.Actions)
 local Contracts = require(Game.Config.Contracts)
+local Retention = require(Game.Retention)
 local Ships = require(Game.Config.Ships)
 local Systems = require(Game.Config.Systems)
 local Text = require(Game.Locale.Text)
@@ -65,6 +66,7 @@ local function completeWarp(player: Player, force: boolean)
 		NetService.notify(player, "msg.warped", { zoneId = arrived })
 		MetricsService.custom(player, "warp_arrive", profile.stats.warps, { arrived })
 		NetService.effect(player, "warp", nil, {})
+		Progress.after(player, profile) -- 워프 배지
 		Bus.dirty:fire(player)
 	elseif wasTarget ~= nil and state.target == nil then
 		-- 워프 상태는 끝났는데 도착 처리가 실패: 배가 묶인 채 남지 않게 지금 성계로 풀어 준다
@@ -369,6 +371,21 @@ function GameService.start()
 			else
 				fail(player, "not_vip")
 			end
+		end)
+	)
+
+	---------------------------------------------------------------- 리텐션·설정(Quality Phase 5)
+	NetService.on(
+		"AckWelcome",
+		withProfile(function(_player, profile, ctx)
+			Retention.ackWelcome(profile, ctx.now)
+		end)
+	)
+
+	NetService.on(
+		"SetLanguage",
+		withProfile(function(_player, profile, _ctx, choice: string)
+			Actions.setLanguage(profile, choice)
 		end)
 	)
 

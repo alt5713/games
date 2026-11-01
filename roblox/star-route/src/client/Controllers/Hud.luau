@@ -113,10 +113,41 @@ function Hud.mount(screen: ScreenGui)
 	Effects.registerPunch("cargo", refs.cargoFill.Parent)
 	Effects.registerPunch("fuel", refs.fuelFill.Parent)
 
-	local objective = Layout.scaled(
-		pill(screen, "Objective", UDim2.fromScale(0.5, 0.015), UDim2.new(0.44, 0, 0, 48), Vector2.new(0.5, 0))
-	)
-	refs.objective = Make.label("", { Size = UDim2.fromScale(1, 1), TextWrapped = true, Parent = objective })
+	-- 목표 줄(누르면 다음 목표의 창이 열림) + 진행 막대(Quality Phase 5: 튜토리얼 뒤에도 다음 목표가 항상 보임)
+	local objective = Layout.scaled(Make.new("TextButton", {
+		Name = "Objective",
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = Theme.BG,
+		BackgroundTransparency = 0.2,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.015),
+		Size = UDim2.new(0.44, 0, 0, 60),
+		Parent = screen,
+	}, { Make.corner(14), Make.padding(6) }))
+	objective.Activated:Connect(function()
+		local menu = refs.goalMenu
+		if menu and menuHandlers[menu] then
+			Effects.press(objective, true)
+			menuHandlers[menu]()
+		end
+	end)
+	refs.objective = Make.label("", { Size = UDim2.new(1, 0, 1, -8), TextWrapped = true, Parent = objective })
+	local goalBar = Make.new("Frame", {
+		Name = "GoalBar",
+		BackgroundColor3 = Color3.fromRGB(20, 20, 40),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 6),
+		Visible = false,
+		Parent = objective,
+	}, { Make.corner(3) })
+	refs.goalBar = goalBar
+	refs.goalFill = Make.new("Frame", {
+		BackgroundColor3 = Theme.ACCENT,
+		Size = UDim2.fromScale(0, 1),
+		Parent = goalBar,
+	}, { Make.corner(3) })
 	Effects.registerPunch("objective", objective)
 
 	local raid = Layout.scaled(
@@ -235,7 +266,8 @@ function Hud.mount(screen: ScreenGui)
 	)
 end
 
-local function objectiveText(state: any): string
+-- 목표 줄 글자 + (다음 목표일 때) 진행 막대 정보
+local function objectiveText(state: any): (string, any?)
 	local tut = state.tutorial
 	if not tut.done and tut.textKey then
 		-- "1/3 단계 · 첫 채굴 — 목표" (묶음 보상은 메뉴·알림에서 안내)
@@ -244,26 +276,33 @@ local function objectiveText(state: any): string
 			stages = tut.stages,
 			name = Strings.get(tut.stageNameKey or "tut.stage1"),
 		})
-		return stage .. " — " .. Text.format(tut.textKey, { progress = tut.progress, count = tut.count })
+		return stage .. " — " .. Text.format(tut.textKey, { progress = tut.progress, count = tut.count }),
+			nil
 	end
 	if state.raidProtection and state.raidProtection > 0 and state.safety == "yellow" then
-		return Text.format("ui.protected", { minutes = math.max(1, math.ceil(state.raidProtection / 60)) })
+		return Text.format("ui.protected", { minutes = math.max(1, math.ceil(state.raidProtection / 60)) }),
+			nil
 	end
+	-- 급한 일(화물칸 가득·연료 부족)이 다음 목표보다 먼저
 	if state.cargo.used >= state.cargo.capacity then
-		return Strings.get("msg.cargo_full")
+		return Strings.get("msg.cargo_full"), nil
 	end
 	if state.fuel < state.jumpFuel and state.dockedAt then
-		return Strings.get("ui.refuel")
+		return Strings.get("ui.refuel"), nil
+	end
+	local goal = state.nextGoal
+	if goal then
+		local text = Text.format(goal.textKey, goal.args)
+		if goal.ready and (goal.kind == "ship" or goal.kind == "zone" or goal.kind == "upgrade") then
+			text ..= " · " .. Strings.get("goal.ready")
+		end
+		return text, goal
 	end
 	for _, entry in state.contracts.active do
-		return Text.contract(entry) .. (" (%d/%d)"):format(math.min(entry.have, entry.amount), entry.amount)
+		return Text.contract(entry) .. (" (%d/%d)"):format(math.min(entry.have, entry.amount), entry.amount),
+			nil
 	end
-	for _, quest in state.quests do
-		if not quest.claimed and quest.progress < quest.target then
-			return Text.quest(quest) .. (" (%d/%d)"):format(quest.progress, quest.target)
-		end
-	end
-	return Text.format("ui.featured_site", { siteId = state.featuredSite })
+	return Text.format("ui.featured_site", { siteId = state.featuredSite }), nil
 end
 
 function Hud.render(state: any)
@@ -292,7 +331,18 @@ function Hud.render(state: any)
 	refs.fuelFill.BackgroundColor3 = if state.fuel < state.jumpFuel then Theme.BAD else Theme.FUEL
 	refs.fuelText.Text = ("%s %d / %d"):format(Strings.get("ui.fuel"), state.fuel, state.fuelCapacity)
 	refs.volume.Text = Strings.get("ui.trade_volume") .. " " .. Text.number(state.tradeVolume)
-	refs.objective.Text = objectiveText(state)
+	local text, goal = objectiveText(state)
+	refs.objective.Text = text
+	refs.goalBar.Visible = goal ~= nil and goal.target > 0
+	refs.goalMenu = if goal then goal.menu else nil
+	if goal then
+		refs.goalFill.Size = UDim2.fromScale(goal.ratio, 1)
+		refs.goalFill.BackgroundColor3 = if goal.ready then Theme.GOOD else Theme.ACCENT
+		if goal.ready and refs.lastGoalReady ~= goal.textKey .. tostring(goal.id) then
+			Effects.punch("objective") -- 다음 목표를 지금 할 수 있게 된 순간
+		end
+		refs.lastGoalReady = if goal.ready then goal.textKey .. tostring(goal.id) else nil
+	end
 
 	refs.zoneName.Text = Text.zoneName(state.zone)
 	refs.zoneSafety.Text = Strings.get("safety." .. state.safety)
