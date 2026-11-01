@@ -70,7 +70,7 @@ function Build.box(
 		Size = Vector3.new(maxX - minX, maxY - minY, maxZ - minZ),
 		CFrame = CFrame.new((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2),
 		Color = color,
-		Material = material or Enum.Material.Slate,
+		Material = material or Enum.Material.SmoothPlastic,
 		Parent = parent,
 	})
 end

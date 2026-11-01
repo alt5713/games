@@ -15,7 +15,9 @@ local DataService = require(script.Parent.DataService)
 local NetService = require(script.Parent.NetService)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Decor = require(ReplicatedStorage.Shared.Game.Decor)
 local Layout = require(ReplicatedStorage.Shared.Game.Layout)
+local WorldStyle = require(ReplicatedStorage.Shared.Game.Config.WorldStyle)
 local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 
 local WorldService = {}
@@ -80,7 +82,7 @@ local function floor(
 		box.minZ,
 		box.maxZ,
 		FLOOR,
-		Enum.Material.Cobblestone
+		Enum.Material.SmoothPlastic
 	)
 end
 
@@ -106,7 +108,7 @@ local function buildCourtyard()
 	spawn.Size = Vector3.new(8, 1, 8)
 	spawn.CFrame = CFrame.new(Layout.respawn.x, Layout.respawn.y + 0.5, Layout.respawn.z)
 	spawn.Color = Color3.fromRGB(230, 200, 140)
-	spawn.Material = Enum.Material.Slate
+	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.TopSurface = Enum.SurfaceType.Smooth
 	spawn.Parent = root
 end
@@ -124,7 +126,7 @@ local function buildLantern(l: Layout.LanternSpot)
 		Size = Vector3.new(1.5, 7, 7),
 		CFrame = CFrame.new(l.x, l.y + 0.75, l.z) * CFrame.Angles(0, 0, math.pi / 2),
 		Color = STONE,
-		Material = Enum.Material.Slate,
+		Material = Enum.Material.SmoothPlastic,
 		Parent = model,
 	})
 	Build.part({
@@ -132,7 +134,7 @@ local function buildLantern(l: Layout.LanternSpot)
 		Size = Vector3.new(1, 7, 1),
 		CFrame = CFrame.new(l.x, l.y + 5, l.z),
 		Color = Color3.fromRGB(90, 70, 50),
-		Material = Enum.Material.Wood,
+		Material = Enum.Material.SmoothPlastic,
 		Parent = model,
 	})
 	local cage = Build.part({
@@ -140,7 +142,7 @@ local function buildLantern(l: Layout.LanternSpot)
 		Size = Vector3.new(2.6, 3, 2.6),
 		CFrame = CFrame.new(l.x, l.y + 9.5, l.z),
 		Color = BRASS,
-		Material = Enum.Material.Metal,
+		Material = Enum.Material.SmoothPlastic,
 		Transparency = 0.6,
 		CanCollide = false,
 		Parent = model,
@@ -155,7 +157,7 @@ local function buildLantern(l: Layout.LanternSpot)
 		CanCollide = false,
 		Parent = model,
 	})
-	Build.light(lanternFlame, CALM_LIGHT, 28, 2)
+	Build.light(lanternFlame, CALM_LIGHT, WorldStyle.LANTERN.range, WorldStyle.LANTERN.brightness)
 	lanternFlames[l.id] = lanternFlame
 	model.PrimaryPart = cage
 	model:SetAttribute("LC_LanternId", l.id)
@@ -174,7 +176,7 @@ local function buildRankingBoard()
 		Size = Vector3.new(12, 9, 0.6),
 		CFrame = CFrame.new(b.x, b.y + 6, b.z) * CFrame.Angles(0, math.rad(-30), 0),
 		Color = Color3.fromRGB(70, 56, 44),
-		Material = Enum.Material.Wood,
+		Material = Enum.Material.SmoothPlastic,
 		Parent = root,
 	})
 	local gui = Instance.new("SurfaceGui")
@@ -202,7 +204,7 @@ local function buildDuelRing()
 		Size = Vector3.new(0.3, ring.radius * 2, ring.radius * 2),
 		CFrame = CFrame.new(ring.x, ring.y + 0.15, ring.z) * CFrame.Angles(0, 0, math.pi / 2),
 		Color = Color3.fromRGB(120, 150, 210),
-		Material = Enum.Material.Slate,
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		Parent = root,
 	})
@@ -217,7 +219,7 @@ local function buildDuelRing()
 				ring.z + math.cos(angle) * ring.radius
 			),
 			Color = Color3.fromRGB(230, 220, 190),
-			Material = Enum.Material.Wood,
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			Parent = root,
 		})
@@ -248,7 +250,7 @@ local function buildCloister()
 				Size = Vector3.new(2, 12, 2),
 				CFrame = CFrame.new(x, 6, z),
 				Color = STONE,
-				Material = Enum.Material.Slate,
+				Material = Enum.Material.SmoothPlastic,
 				Parent = root,
 			})
 			Build.part({
@@ -271,7 +273,7 @@ local function buildCloister()
 		Size = Vector3.new(0.4, 22, 22),
 		CFrame = CFrame.new(-84, 0.2, 0) * CFrame.Angles(0, 0, math.pi / 2),
 		Color = Color3.fromRGB(130, 150, 120),
-		Material = Enum.Material.Grass,
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		Parent = root,
 	})
@@ -290,7 +292,7 @@ local function buildCorridor()
 			Size = Vector3.new(2.4, 4 + i, 2.4),
 			CFrame = CFrame.new(side * 6.5, (4 + i) / 2, z),
 			Color = STONE,
-			Material = Enum.Material.Slate,
+			Material = Enum.Material.SmoothPlastic,
 			Parent = root,
 		})
 	end
@@ -312,7 +314,7 @@ local function buildCorridor()
 		Size = Vector3.new(g.width, g.height, 1),
 		CFrame = CFrame.new(g.x, g.y + g.height / 2, g.z),
 		Color = Color3.fromRGB(90, 80, 70),
-		Material = Enum.Material.DiamondPlate,
+		Material = Enum.Material.SmoothPlastic,
 		Parent = root,
 	})
 	prompts.shortcut = Build.prompt(shortcutPart, "prompt.shortcut", "object.shortcut", 8)
@@ -333,7 +335,7 @@ local function buildStairs()
 			z0,
 			z0 + run,
 			FLOOR,
-			Enum.Material.Cobblestone
+			Enum.Material.SmoothPlastic
 		)
 	end
 	local top = Layout.UPPER_Y
@@ -377,7 +379,7 @@ local function buildStairs()
 		Size = Vector3.new(d.width, d.height, 1),
 		CFrame = CFrame.new(d.x, d.y + d.height / 2, d.z - 0.5),
 		Color = BRASS,
-		Material = Enum.Material.Metal,
+		Material = Enum.Material.SmoothPlastic,
 		Parent = root,
 	})
 	-- 문 가운데 큰 톱니 장식
@@ -387,7 +389,7 @@ local function buildStairs()
 		Size = Vector3.new(0.4, 7, 7),
 		CFrame = doorPart.CFrame * CFrame.new(0, 1, -0.6) * CFrame.Angles(0, math.pi / 2, 0),
 		Color = Color3.fromRGB(150, 110, 60),
-		Material = Enum.Material.Metal,
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		Parent = doorPart,
 	})
@@ -438,7 +440,7 @@ local function buildAntechamberAndArena()
 		Size = Vector3.new(2, ar.radius * 2 + 2, ar.radius * 2 + 2),
 		CFrame = CFrame.new(ar.x, top - 1, ar.z) * CFrame.Angles(0, 0, math.pi / 2),
 		Color = Color3.fromRGB(150, 130, 110),
-		Material = Enum.Material.Slate,
+		Material = Enum.Material.SmoothPlastic,
 		Parent = root,
 	})
 	Build.box(
@@ -464,7 +466,7 @@ local function buildAntechamberAndArena()
 				ar.z + math.cos(angle) * (ar.radius - 5)
 			) * CFrame.Angles(0, angle, 0),
 			Color = BRASS,
-			Material = Enum.Material.Metal,
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			Parent = root,
 		})
@@ -481,7 +483,7 @@ local function buildAntechamberAndArena()
 				Size = Vector3.new(7, 28, 2),
 				CFrame = CFrame.new(x, top + 14, z) * CFrame.Angles(0, angle, 0),
 				Color = STONE_DARK,
-				Material = Enum.Material.Slate,
+				Material = Enum.Material.SmoothPlastic,
 				Parent = root,
 			})
 		end
@@ -519,13 +521,75 @@ local function buildAntechamberAndArena()
 	prompts.exit = Build.prompt(exit, "prompt.exit", "object.exit", 8)
 end
 
+local function rgb(c: { number }): Color3
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+-- 조명·안개·대기(품질 Phase 9: Shared/Game/Config/WorldStyle). 효과 인스턴스는 한 번만 만든다.
 local function setLighting()
-	Lighting.ClockTime = 18.6
-	Lighting.Brightness = 1.6
-	Lighting.Ambient = Color3.fromRGB(95, 92, 120)
-	Lighting.OutdoorAmbient = Color3.fromRGB(120, 110, 140)
-	Lighting.FogEnd = 600
-	Lighting.FogColor = Color3.fromRGB(70, 66, 96)
+	local L = WorldStyle.LIGHTING
+	Lighting.ClockTime = L.clockTime
+	Lighting.Brightness = L.brightness
+	Lighting.Ambient = rgb(L.ambient)
+	Lighting.OutdoorAmbient = rgb(L.outdoorAmbient)
+	Lighting.FogEnd = L.fogEnd
+	Lighting.FogColor = rgb(L.fogColor)
+	pcall(function()
+		for _, name in { "LC_Atmosphere", "LC_Bloom", "LC_Color" } do
+			local old = Lighting:FindFirstChild(name)
+			if old then
+				old:Destroy()
+			end
+		end
+		local atmosphere = Instance.new("Atmosphere")
+		atmosphere.Name = "LC_Atmosphere"
+		atmosphere.Density = L.density
+		atmosphere.Offset = L.offset
+		atmosphere.Haze = L.haze
+		atmosphere.Glare = L.glare
+		atmosphere.Color = rgb(L.atmosphereColor)
+		atmosphere.Decay = rgb(L.decay)
+		atmosphere.Parent = Lighting
+		local bloom = Instance.new("BloomEffect")
+		bloom.Name = "LC_Bloom"
+		bloom.Intensity = L.bloomIntensity
+		bloom.Size = L.bloomSize
+		bloom.Threshold = L.bloomThreshold
+		bloom.Parent = Lighting
+		local color = Instance.new("ColorCorrectionEffect")
+		color.Name = "LC_Color"
+		color.Saturation = L.saturation
+		color.TintColor = rgb(L.tint)
+		color.Parent = Lighting
+	end)
+end
+
+-- 장식(품질 Phase 9: Shared/Game/Decor). 원시 도형 + SmoothPlastic/Neon 만, 충돌·판정 없음.
+local function buildDecor()
+	local folder = Build.folder("Decor", root)
+	for _, piece in Decor.list() do
+		local isWedge = piece.kind == "wedge"
+		local cf = CFrame.new(piece.x, piece.y, piece.z)
+			* CFrame.Angles(0, piece.yaw or 0, 0)
+			* CFrame.Angles(0, 0, piece.roll or 0)
+		Build.part({
+			ClassName = if isWedge then "WedgePart" else "Part",
+			Name = piece.name,
+			Shape = if piece.kind == "cylinder"
+				then Enum.PartType.Cylinder
+				elseif piece.kind == "ball" then Enum.PartType.Ball
+				else nil,
+			Size = Vector3.new(piece.sx, piece.sy, piece.sz),
+			CFrame = cf,
+			Color = rgb(WorldStyle.COLORS[piece.color]),
+			Material = if piece.material == "Neon" then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = piece.material ~= "Neon",
+			Parent = folder,
+		})
+	end
 end
 
 function WorldService.init()
@@ -543,6 +607,7 @@ function WorldService.init()
 	buildCloister()
 	buildCorridor()
 	buildStairs()
+	buildDecor()
 	buildAntechamberAndArena()
 	Players.CharacterAutoLoads = false
 end

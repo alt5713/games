@@ -67,7 +67,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(2.4, 3.4, 1.4),
 			CFrame.new(0, 0.2, 0),
 			Color3.fromRGB(214, 180, 100),
-			Enum.Material.Fabric
+			Enum.Material.SmoothPlastic
 		)
 		attach(
 			model,
@@ -75,7 +75,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(1.8, 1.8, 1.8),
 			CFrame.new(0, 2.6, 0),
 			Color3.fromRGB(230, 200, 130),
-			Enum.Material.Fabric,
+			Enum.Material.SmoothPlastic,
 			Enum.PartType.Ball
 		)
 		attach(
@@ -92,7 +92,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(0.4, 0.4, 4.4),
 			CFrame.new(1.5, 0.8, -1.4),
 			Color3.fromRGB(120, 90, 60),
-			Enum.Material.Wood
+			Enum.Material.SmoothPlastic
 		)
 	elseif kind == "rust_pikeman" then
 		root(model, 6)
@@ -102,7 +102,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(2.6, 4, 1.6),
 			CFrame.new(0, 0.5, 0),
 			Color3.fromRGB(150, 100, 80),
-			Enum.Material.CorrodedMetal
+			Enum.Material.SmoothPlastic
 		)
 		attach(
 			model,
@@ -110,7 +110,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(1.8, 1.6, 1.8),
 			CFrame.new(0, 3.3, 0),
 			Color3.fromRGB(130, 90, 70),
-			Enum.Material.CorrodedMetal
+			Enum.Material.SmoothPlastic
 		)
 		attach(
 			model,
@@ -126,7 +126,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(0.35, 0.35, 10),
 			CFrame.new(1.6, 1, -3.5),
 			Color3.fromRGB(110, 80, 60),
-			Enum.Material.Wood
+			Enum.Material.SmoothPlastic
 		)
 		attach(
 			model,
@@ -134,19 +134,26 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(0.6, 0.6, 1.4),
 			CFrame.new(1.6, 1, -8.8),
 			Color3.fromRGB(170, 170, 180),
-			Enum.Material.Metal
+			Enum.Material.SmoothPlastic
 		)
 	elseif kind == "weathervane_knight" then
 		root(model, 8)
 		local steel = Color3.fromRGB(110, 130, 160)
-		attach(model, "Body", Vector3.new(3.4, 5, 2.2), CFrame.new(0, 0.6, 0), steel, Enum.Material.Metal)
+		attach(
+			model,
+			"Body",
+			Vector3.new(3.4, 5, 2.2),
+			CFrame.new(0, 0.6, 0),
+			steel,
+			Enum.Material.SmoothPlastic
+		)
 		attach(
 			model,
 			"Head",
 			Vector3.new(2.2, 2.2, 2.2),
 			CFrame.new(0, 4.3, 0),
 			steel,
-			Enum.Material.Metal,
+			Enum.Material.SmoothPlastic,
 			Enum.PartType.Ball
 		)
 		attach(
@@ -164,7 +171,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(0.25, 2, 0.25),
 			CFrame.new(0, 6.3, 0),
 			Color3.fromRGB(200, 170, 90),
-			Enum.Material.Metal
+			Enum.Material.SmoothPlastic
 		)
 		attach(
 			model,
@@ -172,7 +179,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(0.3, 0.3, 3.2),
 			CFrame.new(0, 7.2, 0),
 			Color3.fromRGB(220, 190, 100),
-			Enum.Material.Metal
+			Enum.Material.SmoothPlastic
 		)
 		attach(
 			model,
@@ -180,7 +187,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(0.15, 1, 1),
 			CFrame.new(0, 7.2, 1.6),
 			Color3.fromRGB(220, 190, 100),
-			Enum.Material.Metal
+			Enum.Material.SmoothPlastic
 		)
 		attach(
 			model,
@@ -188,7 +195,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(0.45, 0.45, 9),
 			CFrame.new(2.1, 1.2, -3),
 			Color3.fromRGB(150, 120, 80),
-			Enum.Material.Wood
+			Enum.Material.SmoothPlastic
 		)
 		attach(
 			model,
@@ -196,7 +203,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(2.6, 3.4, 0.15),
 			CFrame.new(0, 1.2, 1.3),
 			Color3.fromRGB(150, 110, 200),
-			Enum.Material.Fabric
+			Enum.Material.SmoothPlastic
 		)
 	else
 		root(model, 2)
@@ -206,7 +213,7 @@ function Models.mob(kind: string, name: string): Model
 			Vector3.new(1, 1, 2.2),
 			CFrame.new(0, 0, 0),
 			Color3.fromRGB(90, 60, 50),
-			Enum.Material.Fabric
+			Enum.Material.SmoothPlastic
 		)
 		attach(
 			model,
@@ -247,10 +254,11 @@ function Models.boss(name: string): Model
 		Vector3.new(2, 7, 7),
 		CFrame.new(0, -5, 0) * CFrame.Angles(0, 0, math.pi / 2),
 		darkBrass,
-		Enum.Material.Metal,
+		Enum.Material.SmoothPlastic,
 		Enum.PartType.Cylinder
 	)
-	local body = attach(model, "Body", Vector3.new(6, 7, 4), CFrame.new(0, 0, 0), brass, Enum.Material.Metal)
+	local body =
+		attach(model, "Body", Vector3.new(6, 7, 4), CFrame.new(0, 0, 0), brass, Enum.Material.SmoothPlastic)
 	body.CanCollide = true
 	attach(
 		model,
@@ -258,7 +266,7 @@ function Models.boss(name: string): Model
 		Vector3.new(3.6, 3.6, 3.6),
 		CFrame.new(0, 5.4, 0),
 		brass,
-		Enum.Material.Metal,
+		Enum.Material.SmoothPlastic,
 		Enum.PartType.Ball
 	)
 	attach(
@@ -276,28 +284,49 @@ function Models.boss(name: string): Model
 		Vector3.new(0.6, 8, 8),
 		CFrame.new(0, 1.5, 2.6) * CFrame.Angles(0, math.pi / 2, 0),
 		darkBrass,
-		Enum.Material.Metal,
+		Enum.Material.SmoothPlastic,
 		Enum.PartType.Cylinder
 	)
-	attach(model, "Key", Vector3.new(0.6, 0.6, 3.2), CFrame.new(0, 1.5, 4.4), brass, Enum.Material.Metal)
-	attach(model, "ArmL", Vector3.new(0.8, 6, 0.8), CFrame.new(-4, -1, 0), darkBrass, Enum.Material.Metal)
+	attach(
+		model,
+		"Key",
+		Vector3.new(0.6, 0.6, 3.2),
+		CFrame.new(0, 1.5, 4.4),
+		brass,
+		Enum.Material.SmoothPlastic
+	)
+	attach(
+		model,
+		"ArmL",
+		Vector3.new(0.8, 6, 0.8),
+		CFrame.new(-4, -1, 0),
+		darkBrass,
+		Enum.Material.SmoothPlastic
+	)
 	attach(
 		model,
 		"WeightL",
 		Vector3.new(2.4, 2.4, 2.4),
 		CFrame.new(-4, -4.4, 0),
 		brass,
-		Enum.Material.Metal,
+		Enum.Material.SmoothPlastic,
 		Enum.PartType.Ball
 	)
-	attach(model, "ArmR", Vector3.new(0.8, 6, 0.8), CFrame.new(4, -1, 0), darkBrass, Enum.Material.Metal)
+	attach(
+		model,
+		"ArmR",
+		Vector3.new(0.8, 6, 0.8),
+		CFrame.new(4, -1, 0),
+		darkBrass,
+		Enum.Material.SmoothPlastic
+	)
 	attach(
 		model,
 		"WeightR",
 		Vector3.new(2.4, 2.4, 2.4),
 		CFrame.new(4, -4.4, 0),
 		brass,
-		Enum.Material.Metal,
+		Enum.Material.SmoothPlastic,
 		Enum.PartType.Ball
 	)
 	local core = attach(

@@ -68,7 +68,7 @@ function AvatarService.apply(player: Player, character: Model?)
 			CanTouch = false,
 			Size = Vector3.new(0.35, 0.35, 4.4),
 			Color = colorOf("weapon", profile.cosmetics.weapon),
-			Material = Enum.Material.Metal,
+			Material = Enum.Material.SmoothPlastic,
 			Parent = gear,
 		})
 		blade.CFrame = hand.CFrame
@@ -109,7 +109,7 @@ function AvatarService.apply(player: Player, character: Model?)
 			CanTouch = false,
 			Size = Vector3.new(2, 3.2, 0.15),
 			Color = colorOf("cloak", profile.cosmetics.cloak),
-			Material = Enum.Material.Fabric,
+			Material = Enum.Material.SmoothPlastic,
 			Parent = gear,
 		})
 		cloak.CFrame = torso.CFrame

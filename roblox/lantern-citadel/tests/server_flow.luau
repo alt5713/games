@@ -416,6 +416,25 @@ check("world: castle segment, three lanterns, cloister, door, shortcut, duel rin
 	assert(citadel.Boss:FindFirstChild("ClockworkWarden"), "boss model")
 end)
 
+check("world decor and lighting: primitive parts only, no collisions, atmosphere set (phase 9)", function()
+	local Decor = virtualRequire(Shared.Game.Decor)
+	local decor = realWorkspace.Citadel:FindFirstChild("Decor")
+	assert(decor, "decor folder")
+	local parts = decor:GetChildren()
+	assert(#parts == #Decor.list(), "every decor piece built")
+	for _, part in parts do
+		assert(part.ClassName == "Part" or part.ClassName == "WedgePart", "primitive: " .. part.ClassName)
+		assert(not part.CanCollide and not part.CanQuery and not part.CanTouch, "decor never blocks or hits")
+		local material = tostring(part.Material)
+		assert(material:find("SmoothPlastic") or material:find("Neon"), "material " .. material)
+	end
+	for _, d in realWorkspace.Citadel:GetDescendants() do
+		if d:IsA("BasePart") then
+			assert(tostring(d.TopSurface):find("Smooth"), "smooth surfaces only: " .. d:GetFullName())
+		end
+	end
+end)
+
 check("lantern rest refills and opens the menu", function()
 	place(A, 0, -10, 0, -14)
 	fighter(A).flasks = 1
