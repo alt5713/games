@@ -138,6 +138,7 @@ function GameService.start()
 			if reason == "ok" then
 				NetService.notify(player, "msg.refueled", { units = units, credits = cost })
 				MetricsService.economy(player, false, cost, "Gameplay", "fuel")
+				NetService.effect(player, "refuel", ShipService.position(player), {})
 			elseif reason == "rescue" then
 				NetService.notify(player, "msg.rescue_fuel")
 			else
@@ -173,6 +174,7 @@ function GameService.start()
 				NetService.notify(player, "msg.ship_bought", { shipId = shipId })
 				MetricsService.economy(player, false, Ships.byId[shipId].price, "Shop", "ship_" .. shipId)
 				ShipService.spawn(player)
+				NetService.effect(player, "ship", ShipService.position(player), {})
 			else
 				fail(player, reason)
 			end
@@ -311,7 +313,7 @@ function GameService.start()
 			if reward then
 				NetService.notify(player, "msg.quest_claimed", { credits = reward })
 				MetricsService.economy(player, true, reward, "TimedReward", "daily_quest")
-				NetService.effect(player, "sell", nil, {})
+				NetService.effect(player, "daily", nil, {})
 			else
 				fail(player, "generic")
 			end

@@ -18,6 +18,9 @@ return table.freeze({
 	BLUE = Color3.fromRGB(90, 160, 255),
 	PAY = Color3.fromRGB(190, 110, 255),
 	DISABLED = Color3.fromRGB(100, 104, 130),
+	-- 버튼 상태(Game/Ui/ButtonState): 모자람 = 주황, 쿨다운 = 회청. 글자도 함께 바뀌어 색만으로 구분하지 않는다
+	SHORT = Color3.fromRGB(235, 150, 60),
+	COOL = Color3.fromRGB(110, 140, 170),
 	CARGO = Color3.fromRGB(255, 190, 110),
 	FUEL = Color3.fromRGB(120, 230, 255),
 	LASER = Color3.fromRGB(255, 120, 90),

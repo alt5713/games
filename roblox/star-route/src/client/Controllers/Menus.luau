@@ -5,12 +5,15 @@
 	버튼 가능 여부·가격·워프 비용은 서버가 보낸 상태(Store.state)만 보고 그린다(규칙 중복 없음).
 	결제 버튼은 다른 색(Theme.PAY)이고, 두 번 눌러야 Roblox 결제 창을 연다. 가격은 "예시 가격" 표시.
 	자동 항로 패스가 있으면 성계 지도·계약 창에 "가기" 버튼이 생긴다(같은 성계 안 목적지).
+	버튼 상태(Quality Phase 2): 구매·받기·워프·급유·계약 버튼은 Game/Ui/ButtonState(순수, Feel.spec)가
+	가능/모자람/쿨다운/최고/잠김을 정하고, 여기서는 색 + 글자로 그린다. 막힌 버튼도 눌러 보면 낮은 소리가 난다.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SocialService = game:GetService("SocialService")
 
+local Effects = require(script.Parent.Effects)
 local Flight = require(script.Parent.Flight)
 local Layout = require(script.Parent.Parent.UI.Layout)
 local Locale = require(script.Parent.Parent.UI.Locale)
@@ -23,6 +26,7 @@ local Toast = require(script.Parent.Toast)
 local Game = ReplicatedStorage.Shared.Game
 local Config = Game.Config
 local Items = require(Config.Items)
+local Juice = require(Config.Juice)
 local Monetization = require(Config.Monetization)
 local Ships = require(Config.Ships)
 local Sites = require(Config.Sites)
@@ -31,6 +35,7 @@ local Systems = require(Config.Systems)
 local Upgrades = require(Config.Upgrades)
 local Strings = require(Game.Locale.Strings)
 local Text = require(Game.Locale.Text)
+local ButtonState = require(Game.Ui.ButtonState)
 
 local Menus = {}
 
@@ -43,6 +48,8 @@ local confirmKey: string? = nil
 local confirmAt = 0
 local lastTouch = 0 -- 창을 누르거나 스크롤한 시각(그동안은 다시 그리지 않음: 탭·드래그가 끊기지 않게)
 local pendingRedraw = false
+local pressedAt: { [string]: number } = {} -- 버튼 키 → 마지막으로 누른 시각(쿨다운 표시)
+local redraw: (force: boolean?) -> ()
 
 -- 줄 높이는 버튼(Layout.BUTTON)이 들어가도록 최소 ROW_MIN
 local ROW_MIN = 72
@@ -76,7 +83,9 @@ end
 -- 오른쪽 버튼. slot 1 = 맨 오른쪽, 2 = 그 왼쪽(버튼 두 개짜리 줄)
 local function rowButton(parent: Instance, text: string, color: Color3, onClick: (() -> ())?, slot: number?)
 	local s = slot or 1
-	local button = Make.button(text, if onClick then color else Theme.DISABLED, function()
+	local button: TextButton
+	button = Make.button(text, if onClick then color else Theme.DISABLED, function()
+		Effects.press(button, onClick ~= nil)
 		if onClick then
 			onClick()
 		end
@@ -93,6 +102,46 @@ local function rowButton(parent: Instance, text: string, color: Color3, onClick:
 	return button
 end
 
+-- 상태 판정(ButtonState) 결과로 버튼을 만든다: 색 + 글자, 누르면 소리·펀치, 가능한 버튼은 잠깐 쿨다운
+local function stateButton(
+	parent: Instance,
+	key: string,
+	state: ButtonState.View,
+	onPress: () -> (),
+	slot: number?
+): TextButton
+	local text = Strings.format(state.textKey, state.args)
+	local color = (Theme :: any)[state.color] or Theme.DISABLED
+	local button: TextButton
+	button = Make.button(text, color, function()
+		Effects.press(button, state.enabled)
+		if not state.enabled then
+			return
+		end
+		pressedAt[key] = os.clock()
+		onPress()
+		redraw(true)
+		task.delay(Juice.BUTTON_COOLDOWN + 0.05, function()
+			redraw(true)
+		end)
+	end, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1 - ((slot or 1) - 1) * 0.21, 0, 0.5, 0),
+		Size = UDim2.new(if slot then 0.2 else 0.36, 0, 0, Layout.BUTTON),
+		Parent = parent,
+	})
+	-- 막힌 버튼도 눌리게 둔다(왜 안 되는지 소리·글자로 알려 주기). AutoButtonColor 는 가능할 때만
+	button.AutoButtonColor = state.enabled
+	if state.color == "ACCENT" or state.color == "SHORT" then
+		button.TextColor3 = Color3.fromRGB(60, 40, 0)
+	end
+	return button
+end
+
+local function cooldownFor(key: string): number
+	return ButtonState.cooldownLeft(pressedAt[key], os.clock(), Juice.BUTTON_COOLDOWN)
+end
+
 local function header(text: string)
 	Make.label(text, { Size = UDim2.new(1, -8, 0, 30), TextColor3 = Theme.ACCENT, Parent = body })
 end
@@ -104,10 +153,6 @@ local function note(text: string)
 		TextWrapped = true,
 		Parent = body,
 	})
-end
-
-local function errText(status: string): string
-	return Strings.get("err." .. status)
 end
 
 local function trendArrow(trend: number): string
@@ -150,15 +195,20 @@ renderers.market = function(state)
 		-- 연료
 		local fuel = row(56)
 		rowText(fuel, ("%s %d / %d"):format(Strings.get("ui.fuel"), state.fuel, state.fuelCapacity))
-		rowButton(
+		local station = Stations.byId[stationId]
+		stateButton(
 			fuel,
-			Strings.get("ui.refuel"),
-			Theme.BLUE,
-			if state.fuel < state.fuelCapacity
-				then function()
-					Net.send("Refuel")
-				end
-				else nil
+			"refuel",
+			ButtonState.refuel(
+				state.fuel,
+				state.fuelCapacity,
+				state.credits,
+				if station then station.fuelPrice else 1,
+				cooldownFor("refuel")
+			),
+			function()
+				Net.send("Refuel")
+			end
 		)
 		-- 내 화물 팔기
 		header(Strings.get("ui.my_cargo"))
@@ -265,17 +315,11 @@ local function contractRow(entry: any, active: boolean, state: any)
 		rowButton(r, Strings.get("ui.abandon"), Theme.BAD, function()
 			Net.send("AbandonContract", entry.id)
 		end, 2)
-	elseif entry.status == "ok" then
-		rowButton(r, Strings.get("ui.accept"), Theme.GOOD, function()
+	else
+		local key = "contract_" .. entry.id
+		stateButton(r, key, ButtonState.contract(entry.status, cooldownFor(key)), function()
 			Net.send("AcceptContract", entry.id)
 		end)
-	else
-		rowButton(
-			r,
-			Text.format(Text.contractReasonKey(entry.status), { max = state.contracts.max }),
-			Theme.DISABLED,
-			nil
-		)
 	end
 end
 
@@ -304,16 +348,14 @@ renderers.upgrades = function(state)
 			elseif info.id == "capacity" then state.cargo.capacity
 			else state.stats.radius
 		rowText(r, ("%s  %d/%d"):format(Text.axisName(axis.id), info.level, info.cap), tostring(effect))
-		if info.status == "ok" then
-			local label = if info.free then Strings.get("ui.free") else Text.number(info.cost)
-			rowButton(r, label, Theme.GOOD, function()
-				Net.send("BuyUpgrade", info.id)
-			end)
-		elseif info.status == "no_credits" then
-			rowButton(r, Text.number(info.cost), Theme.DISABLED, nil)
-		else
-			rowButton(r, errText(info.status), Theme.DISABLED, nil)
-		end
+		local key = "upgrade_" .. info.id
+		local view = ButtonState.purchase(info.status, info.cost, state.credits, {
+			free = info.free,
+			cooldownLeft = cooldownFor(key),
+		})
+		stateButton(r, key, view, function()
+			Net.send("BuyUpgrade", info.id)
+		end)
 	end
 end
 
@@ -338,14 +380,14 @@ renderers.shipyard = function(state)
 			rowButton(r, Strings.get("ui.equip"), Theme.BLUE, function()
 				Net.send("EquipShip", info.id)
 			end)
-		elseif info.status == "ok" then
-			rowButton(r, Text.number(info.price), Theme.GOOD, function()
+		else
+			local key = "ship_" .. info.id
+			local view = ButtonState.purchase(info.status, info.price, state.credits, {
+				cooldownLeft = cooldownFor(key),
+			})
+			stateButton(r, key, view, function()
 				Net.send("BuyShip", info.id)
 			end)
-		elseif info.status == "no_credits" then
-			rowButton(r, Text.number(info.price), Theme.DISABLED, nil)
-		else
-			rowButton(r, errText(info.status), Theme.DISABLED, nil)
 		end
 	end
 end
@@ -360,36 +402,28 @@ renderers.starmap = function(state)
 			then Strings.format("ui.warp_cost", { fuel = info.fuel, seconds = info.seconds }) .. " · " .. safety
 			else safety
 		rowText(r, Text.zoneName(info.id), sub)
-		if info.current then
-			rowButton(r, Strings.get("ui.here"), Theme.DISABLED, nil)
-		elseif info.unlocked then
-			local canWarp = info.fuel ~= nil and state.fuel >= info.fuel
-			rowButton(
-				r,
-				if canWarp then Strings.get("ui.warp") else errText("no_fuel"),
-				Theme.PAY:Lerp(Theme.BLUE, 0.6),
-				if canWarp
-					then function()
-						Net.send("Warp", info.id)
-						Menus.close()
-					end
-					else nil
-			)
-		elseif info.status == "ok" then
-			rowButton(r, Strings.get("ui.unlock") .. " " .. Text.number(info.cost), Theme.GOOD, function()
+		if info.current or info.unlocked then
+			local key = "warp_" .. info.id
+			local view = ButtonState.warp(info.current, info.fuel, state.fuel, nil, cooldownFor(key))
+			local button = stateButton(r, key, view, function()
+				Net.send("Warp", info.id)
+				Menus.close()
+			end)
+			if view.kind == "ready" then
+				button.BackgroundColor3 = Theme.PAY:Lerp(Theme.BLUE, 0.6)
+			end
+		else
+			local key = "zone_" .. info.id
+			local view = ButtonState.purchase(info.status, info.cost, state.credits, {
+				cooldownLeft = cooldownFor(key),
+				requiresTier = info.requiresShipTier,
+			})
+			local button = stateButton(r, key, view, function()
 				Net.send("UnlockZone", info.id)
 			end)
-		elseif info.status == "requires_ship" then
-			rowButton(
-				r,
-				Strings.format("ui.requires_tier", { tier = info.requiresShipTier }),
-				Theme.DISABLED,
-				nil
-			)
-		elseif info.status == "no_credits" then
-			rowButton(r, Text.number(info.cost), Theme.DISABLED, nil)
-		else
-			rowButton(r, errText(info.status), Theme.DISABLED, nil)
+			if view.kind == "ready" then
+				button.Text = Strings.get("ui.unlock") .. " " .. button.Text
+			end
 		end
 	end
 	-- 지금 성계 안 목적지(자동 항로)
@@ -445,13 +479,14 @@ renderers.daily = function(state)
 			{ streak = state.daily.nextStreak, credits = Text.number(state.daily.reward.credits) }
 		)
 	)
-	if state.daily.canClaim then
-		rowButton(login, Strings.get("ui.claim"), Theme.GOOD, function()
+	stateButton(
+		login,
+		"daily",
+		ButtonState.claim(state.daily.canClaim, not state.daily.canClaim, nil, nil, cooldownFor("daily")),
+		function()
 			Net.send("ClaimDaily")
-		end)
-	else
-		rowButton(login, Strings.get("ui.claimed"), Theme.DISABLED, nil)
-	end
+		end
+	)
 	if state.daily.tomorrow then
 		-- 재방문 예고: 내일 받을 보상
 		note(Text.format("ui.tomorrow", { credits = state.daily.tomorrow.credits }))
@@ -465,15 +500,21 @@ renderers.daily = function(state)
 			Text.quest(quest),
 			("%d / %d · +%s"):format(quest.progress, quest.target, Text.number(quest.reward))
 		)
-		if quest.claimed then
-			rowButton(r, Strings.get("ui.claimed"), Theme.DISABLED, nil)
-		elseif quest.progress >= quest.target then
-			rowButton(r, Strings.get("ui.claim"), Theme.GOOD, function()
+		local key = "quest_" .. quest.index
+		stateButton(
+			r,
+			key,
+			ButtonState.claim(
+				quest.progress >= quest.target,
+				quest.claimed,
+				quest.progress,
+				quest.target,
+				cooldownFor(key)
+			),
+			function()
 				Net.send("ClaimQuest", quest.index)
-			end)
-		else
-			rowButton(r, "…", Theme.DISABLED, nil)
-		end
+			end
+		)
 	end
 
 	header(Strings.get("ui.playtime"))
@@ -486,18 +527,20 @@ renderers.daily = function(state)
 		}),
 		"+" .. Text.number(state.playtime.reward)
 	)
-	if state.playtime.canClaim then
-		rowButton(play, Strings.get("ui.claim"), Theme.GOOD, function()
+	stateButton(
+		play,
+		"playtime",
+		ButtonState.claim(
+			state.playtime.canClaim,
+			state.playtime.claimed,
+			math.min(state.playtime.goal, state.playtime.seconds) // 60,
+			state.playtime.goal // 60,
+			cooldownFor("playtime")
+		),
+		function()
 			Net.send("ClaimPlaytime")
-		end)
-	else
-		rowButton(
-			play,
-			if state.playtime.claimed then Strings.get("ui.claimed") else "…",
-			Theme.DISABLED,
-			nil
-		)
-	end
+		end
+	)
 
 	header(Strings.get("ui.leaderboard"))
 	for _, entry in Store.leaderboard do
@@ -622,12 +665,12 @@ local TITLES: { [string]: string } = {
 Menus.NAMES =
 	table.freeze({ "market", "contracts", "upgrades", "shipyard", "starmap", "daily", "book", "shop" })
 
-local function redraw()
+function redraw(force: boolean?)
 	local state = Store.state
 	if current == nil or state == nil then
 		return
 	end
-	if os.clock() - lastTouch < 1.5 then
+	if not force and os.clock() - lastTouch < 1.5 then
 		if not pendingRedraw then
 			pendingRedraw = true
 			task.delay(1.6, function()

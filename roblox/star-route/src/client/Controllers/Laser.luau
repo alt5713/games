@@ -6,6 +6,8 @@
 	  - 게이지: 서버가 보낸 압력 속도·초록 칸(Store.state.laser)으로 그린다. 판정은 서버가 한다
 	    (서버도 같은 계산식으로 "누른 시간"을 재므로 클라이언트 게이지는 보여 주기용일 뿐이다).
 	  - 빔: 모든 배의 LaserTarget 속성을 보고 그린다(다른 플레이어의 레이저도 보임).
+	  - 손맛(Quality Phase 2): 버튼 색 + 글자(Ui/ButtonState.laser), 게이지 구간 글자(Feedback.gaugeZone),
+	    누르는 동안 압력만큼 높아지는 충전음(Effects.laserTick), 판정 팝업·소리(Feedback.verdict).
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -13,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Effects = require(script.Parent.Effects)
 local Flight = require(script.Parent.Flight)
 local Layout = require(script.Parent.Parent.UI.Layout)
 local Locale = require(script.Parent.Parent.UI.Locale)
@@ -26,6 +29,8 @@ local Nodes = require(Game.Config.Nodes)
 local Strings = require(Game.Locale.Strings)
 local Systems = require(Game.Config.Systems)
 local Tuning = require(Game.Config.Tuning)
+local ButtonState = require(Game.Ui.ButtonState)
+local Feedback = require(Game.Ui.Feedback)
 
 local Laser = {}
 
@@ -132,8 +137,10 @@ function Laser.mount(screen: ScreenGui)
 		AutoButtonColor = false,
 		Parent = screen,
 	}, { Make.corner(70), Make.stroke(Color3.new(1, 1, 1), 3), Make.padding(28) }))
+	-- 언어를 바꾸면 바로 바뀌고(Locale.bind), 0.1초마다 상태 글자(ButtonState.laser)로 다시 쓴다
 	Locale.bind(button, "ui.laser")
 	refs.button = button
+	Effects.registerPunch("laser", button)
 	-- 버튼을 누른 그 입력(손가락)이 떨어질 때만 끈다(조이스틱 손가락과 구분)
 	local holdInput: InputObject? = nil
 	button.InputBegan:Connect(function(input: InputObject)
@@ -218,11 +225,16 @@ end
 
 function Laser.showResult(verdict: string, _pressure: number)
 	resultUntil = os.clock() + 1.2
-	resultText = if verdict == "ok"
-		then Strings.get("msg.crack")
-		elseif verdict == "too_weak" then Strings.get("msg.too_weak")
-		elseif verdict == "too_strong" then Strings.get("msg.too_strong")
-		else Strings.get("msg.too_hard")
+	local view = Feedback.verdict(verdict)
+	resultText = Strings.get(view.textKey)
+	if view.event ~= "" then
+		Effects.play(view.event)
+	end
+	Effects.popup({
+		text = if verdict == "ok" then Strings.get("ui.crack_short") else resultText,
+		color = view.color,
+		big = view.big,
+	}, refs.gauge)
 end
 
 local function updateGauge()
@@ -239,12 +251,15 @@ local function updateGauge()
 	if holding and info and state then
 		local pressure = (now - holdStarted) * state.laserRate
 		refs.needle.Position = UDim2.new(math.clamp(pressure, 0, 1), 0, 0, -3)
-		local inWindow = pressure >= info.lo and pressure <= info.hi
-		refs.needle.BackgroundColor3 = if inWindow
-			then Theme.GAUGE_GREEN
-			elseif pressure > info.hi then Theme.BAD
-			else Theme.TEXT
-		refs.gaugeText.Text = if inWindow then Strings.get("ui.gauge_hint") else ""
+		-- 구간마다 색 + 글자(초록 칸 전 "조금 더…" / 초록 칸 "떼요!" / 넘침 "넘쳤어요!")
+		local zone = Feedback.GAUGE[Feedback.gaugeZone(pressure, info.lo, info.hi)]
+		refs.needle.BackgroundColor3 = (Theme :: any)[zone.color] or Theme.TEXT
+		refs.gaugeText.Text = Strings.get(zone.textKey)
+		if Effects.hasLaserLoop() then
+			Effects.setLaserLoop(true)
+		else
+			Effects.laserTick(pressure)
+		end
 	elseif showResult then
 		refs.gaugeText.Text = resultText
 	end
@@ -340,10 +355,20 @@ local function updateTarget()
 	else
 		refs.targetLabel.Text = if Flight.isSeated() then Strings.get("ui.no_target") else ""
 	end
-	refs.button.BackgroundColor3 = if holding
-		then Theme.ACCENT
-		elseif newTarget then Theme.LASER
-		else Theme.DISABLED
+	if not holding then
+		Effects.setLaserLoop(false)
+	end
+	-- 버튼: 색 + 글자로 지금 상태(누르는 중 / 바위 찾기 / 너무 단단 / 화물칸 가득 / 레이저)
+	local canBreak = true
+	local nodeAttr = newTarget and newTarget:GetAttribute("NodeId")
+	if state and type(nodeAttr) == "string" then
+		local info = state.laser[nodeAttr]
+		canBreak = info ~= nil and info.ok
+	end
+	local cargoFull = state ~= nil and state.cargo.used >= state.cargo.capacity
+	local view = ButtonState.laser(Flight.isSeated(), holding, newTarget ~= nil, canBreak, cargoFull)
+	refs.button.BackgroundColor3 = (Theme :: any)[view.color] or Theme.DISABLED
+	refs.button.Text = Strings.format(view.textKey, view.args)
 	refs.button.Visible = Flight.isSeated()
 end
 

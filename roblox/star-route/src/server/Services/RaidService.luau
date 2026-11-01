@@ -336,7 +336,7 @@ local function damage(player: Player, key: string, dt: number): boolean
 			model:Destroy()
 		end)
 		pirates[key] = nil
-		NetService.effect(player, "pop", pirate.core.Position, {})
+		NetService.effect(player, "raid_hit", pirate.core.Position, {})
 		broadcast()
 		return false
 	end

@@ -6,12 +6,15 @@
 	  왼쪽: 메뉴 버튼(교역소·계약 게시판은 정박 중일 때 강조)    우하단: 레이저(Laser 컨트롤러)
 	  하단 중앙: 탑승 버튼(내렸을 때), 워프 충전 표시, 자동 항로 멈춤 버튼
 	결제 버튼은 HUD 에 두지 않는다(상점 창에서만).
-	터치: 누르는 버튼은 모두 Layout.BUTTON(56) 이상이라 작은 화면에서 0.8배로 줄어도 44pt 아래로 내려가지 않는다(UI/Layout).
+	터치: 누르는 버튼은 모두 Layout.BUTTON(56) 이상이라 작은 화면에서 0.86배로 줄어도 48px 아래로 내려가지 않는다(UI/Layout).
 	고정 글자는 Locale.bind 로 묶어 언어를 바꾸면 바로 바뀐다.
+	손맛(Quality Phase 2): 크레딧이 늘면 "+N" 팝업 + 펀치, 화물·연료·목표 줄은 Effects 펀치 대상으로 등록,
+	배에 타는 순간 "출항" 소리. 팝업 글자·크기는 Ui/Feedback(순수)이 정한다.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Effects = require(script.Parent.Effects)
 local Flight = require(script.Parent.Flight)
 local Layout = require(script.Parent.Parent.UI.Layout)
 local Locale = require(script.Parent.Parent.UI.Locale)
@@ -23,11 +26,14 @@ local Theme = require(script.Parent.Parent.UI.Theme)
 local Game = ReplicatedStorage.Shared.Game
 local Strings = require(Game.Locale.Strings)
 local Text = require(Game.Locale.Text)
+local Feedback = require(Game.Ui.Feedback)
 
 local Hud = {}
 
 local refs: { [string]: any } = {}
 local menuHandlers: { [string]: () -> () } = {}
+local lastCredits: number? = nil
+local wasSeated = false
 
 local MENUS: { { any } } = {
 	{ "market", "ui.market", Theme.ACCENT },
@@ -98,11 +104,15 @@ function Hud.mount(screen: ScreenGui)
 	refs.cargoFill, refs.cargoText = meter(status, "Cargo", Theme.CARGO)
 	refs.fuelFill, refs.fuelText = meter(status, "Fuel", Theme.FUEL)
 	refs.volume = Make.label("", { TextColor3 = Theme.SUB, Size = UDim2.new(1, 0, 0, 22), Parent = status })
+	Effects.registerPunch("credits", refs.credits)
+	Effects.registerPunch("cargo", refs.cargoFill.Parent)
+	Effects.registerPunch("fuel", refs.fuelFill.Parent)
 
 	local objective = Layout.scaled(
 		pill(screen, "Objective", UDim2.new(0.5, 0, 0, 12), UDim2.new(0.44, 0, 0, 48), Vector2.new(0.5, 0))
 	)
 	refs.objective = Make.label("", { Size = UDim2.fromScale(1, 1), TextWrapped = true, Parent = objective })
+	Effects.registerPunch("objective", objective)
 
 	local raid = Layout.scaled(
 		pill(screen, "Raid", UDim2.new(0.5, 0, 0, 66), UDim2.new(0.44, 0, 0, 44), Vector2.new(0.5, 0))
@@ -253,6 +263,15 @@ end
 
 function Hud.render(state: any)
 	refs.credits.Text = Strings.get("ui.credits") .. " " .. Text.number(state.credits)
+	-- 크레딧 변화 팝업(+N 은 크게, 쓴 돈은 작게). 첫 동기화(lastCredits = nil)는 팝업 없음
+	local popup = Feedback.creditPopup(lastCredits, state.credits)
+	lastCredits = state.credits
+	if popup then
+		Effects.popup(popup, refs.credits)
+		if string.sub(popup.text, 1, 1) == "+" then
+			Effects.punch("credits")
+		end
+	end
 	local cargoRatio = if state.cargo.capacity > 0
 		then math.clamp(state.cargo.used / state.cargo.capacity, 0, 1)
 		else 1
@@ -344,6 +363,10 @@ end
 -- 0.25초마다: 탑승 버튼·워프 표시·해적 막대
 function Hud.tick()
 	local seated = Flight.isSeated()
+	if seated and not wasSeated then
+		Effects.play("launch")
+	end
+	wasSeated = seated
 	local state = Store.state
 	local ship = Flight.myShip()
 	local inLaunch = state ~= nil and not state.tutorial.done and state.tutorial.stepId == "launch"

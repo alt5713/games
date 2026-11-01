@@ -45,6 +45,7 @@ Laser.mount(screen)
 Menus.mount(screen)
 Toast.mount(screen)
 Tutorial.mount(screen)
+Effects.mount(screen)
 
 -- 화면 크기에 맞춰 UI 크기(UIScale)와 메뉴 배치를 바꾼다
 local camera = workspace.CurrentCamera
