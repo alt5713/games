@@ -578,9 +578,21 @@ renderers.book = function(state)
 	end
 end
 
-local function purchaseButton(r: Frame, key: string, price: number, owned: boolean, ready: boolean)
+local function purchaseButton(
+	r: Frame,
+	key: string,
+	price: number,
+	owned: boolean,
+	ready: boolean,
+	enabled: boolean
+)
 	if owned then
 		rowButton(r, Strings.get("shop.owned"), Theme.DISABLED, nil)
+		return
+	end
+	if not enabled then
+		-- 애매한 상품(결정 대기, Config/Monetization enabled = false): 예시 가격과 함께 "결정 대기"만
+		rowButton(r, Strings.format("shop.pending_price", { price = price }), Theme.DISABLED, nil)
 		return
 	end
 	if not ready then
@@ -604,14 +616,21 @@ end
 
 renderers.shop = function(state)
 	note(Strings.get("ui.example_note"))
-	for _, pass in Monetization.passes do
+	for _, pass in Monetization.allPasses do
 		local r = row(70)
 		rowText(
 			r,
 			Strings.get(pass.nameKey),
 			Strings.get("shop.kind." .. pass.kind) .. " · " .. Strings.get(pass.descKey)
 		)
-		purchaseButton(r, pass.key, pass.examplePriceRobux, state.passes[pass.key] == true, pass.id > 0)
+		purchaseButton(
+			r,
+			pass.key,
+			pass.examplePriceRobux,
+			state.passes[pass.key] == true,
+			pass.id > 0,
+			pass.enabled
+		)
 	end
 	for _, product in Monetization.products do
 		local r = row(70)
@@ -620,7 +639,19 @@ renderers.shop = function(state)
 			Strings.get(product.nameKey),
 			Strings.get("shop.kind." .. product.kind) .. " · " .. Strings.get(product.descKey)
 		)
-		purchaseButton(r, product.key, product.examplePriceRobux, false, product.id > 0)
+		purchaseButton(r, product.key, product.examplePriceRobux, false, product.id > 0, product.enabled)
+	end
+	-- Roblox Premium 회원 혜택(외형·편의만). 가입 권유 버튼은 결정 전까지 없음(D5)
+	if Monetization.premium.ENABLED then
+		header(Strings.get("shop.premium_title"))
+		local premiumRow = row(70)
+		rowText(premiumRow, Strings.get("shop.premium_perks"), Strings.get("shop.premium_note"))
+		rowButton(
+			premiumRow,
+			Strings.get(if state.premium then "shop.premium_active" else "shop.premium_member_only"),
+			Theme.DISABLED,
+			nil
+		)
 	end
 	header(Strings.get("ui.trail"))
 	if not state.vip then
@@ -633,10 +664,16 @@ renderers.shop = function(state)
 	for _, trailId in Monetization.VIP_TRAILS do
 		table.insert(trailIds, trailId)
 	end
+	if Monetization.premium.ENABLED then
+		for _, trailId in Monetization.PREMIUM_TRAILS do
+			table.insert(trailIds, trailId)
+		end
+	end
 	for _, trailId in trailIds do
 		local c = Monetization.trails[trailId]
 		local r = row(48)
 		local how = if table.find(Monetization.UNLOCK_TRAILS, trailId)
+				or table.find(Monetization.PREMIUM_TRAILS, trailId)
 			then Strings.get("trail." .. trailId .. ".how")
 			else nil
 		rowText(r, Strings.get("trail." .. trailId), how)

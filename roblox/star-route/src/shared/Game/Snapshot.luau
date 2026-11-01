@@ -182,7 +182,7 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 	local found, total = Discovery.progress(ores, ores)
 	local step = StepFlow.current(profile.tutorial, Tutorial.steps)
 	local passes = {}
-	for _, pass in Monetization.passes do
+	for _, pass in Monetization.allPasses do
 		passes[pass.key] = ctx.passes[pass.key] == true
 	end
 	local demandStation, demandItem = Actions.dailyDemand(today)
@@ -273,6 +273,9 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Actions.Context):
 		dailyPanel = Retention.dailyPanel(profile, now),
 		welcome = Retention.welcome(profile, now),
 		language = profile.settings.language,
+		-- Quality Phase 6: Premium 회원 여부(외형·편의 혜택 표시), 편의 패스 자동 받기
+		premium = ctx.premium == true,
+		autoClaim = Actions.hasAutoClaim(ctx),
 	}
 end
 

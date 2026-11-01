@@ -32,13 +32,27 @@ local GameService = {}
 local PLAYTIME_TICK = 5
 local WARP_TICK = 0.2
 
+-- 편의 패스 "보상 자동 받기"(Quality Phase 6): 다 채운 의뢰·비행 상자를 저절로 받고 알린다
+local function autoClaim(player: Player, profile: any, ctx: Actions.Context): boolean
+	local claimed = Actions.autoClaim(profile, ctx)
+	if claimed == nil then
+		return false
+	end
+	NetService.notify(player, "msg.auto_claimed", { credits = claimed.credits })
+	NetService.effect(player, "daily", nil, {})
+	MetricsService.economy(player, true, claimed.credits, "TimedReward", "auto_claim")
+	return true
+end
+
 local function withProfile(fn: (Player, any, Actions.Context, ...any) -> ()): (Player, ...any) -> ()
 	return function(player: Player, ...: any)
 		local profile = DataService.get(player)
 		if profile == nil then
 			return
 		end
-		fn(player, profile, PlayerContext.build(player), ...)
+		local ctx = PlayerContext.build(player)
+		fn(player, profile, ctx, ...)
+		autoClaim(player, profile, ctx)
 		Progress.after(player, profile)
 		Bus.dirty:fire(player)
 	end
@@ -389,6 +403,30 @@ function GameService.start()
 		end)
 	)
 
+	-- VIP 패스·Premium 이 끝난 뒤에는 그 전용 불꽃 대신 기본 불꽃으로 그린다(저장된 선택은 그대로 둠)
+	ShipService.setTrailCheck(function(player: Player, profile: any): string
+		local trailId = profile.cosmetics.trail
+		return if Actions.canUseTrail(profile, trailId, PlayerContext.build(player))
+			then trailId
+			else "default"
+	end)
+
+	-- Premium 회원은 접속하면 출석 보상을 저절로(양은 같음, Quality Phase 6)
+	Bus.profileLoaded:connect(function(player: Player)
+		local profile = DataService.get(player)
+		if profile == nil then
+			return
+		end
+		local ctx = PlayerContext.build(player)
+		local reward, streak = Actions.premiumDaily(profile, ctx)
+		if reward then
+			NetService.notify(player, "msg.premium_daily", { streak = streak, credits = reward.credits })
+			MetricsService.economy(player, true, reward.credits, "TimedReward", "daily_login_premium")
+			Progress.after(player, profile)
+			Bus.dirty:fire(player)
+		end
+	end)
+
 	-- 퇴장 직전: 워프 중이면 바로 도착 처리(연료를 쓰고 도착 못 하는 일이 없게)
 	Bus.playerLeaving:connect(function(player: Player)
 		completeWarp(player, true)
@@ -424,6 +462,9 @@ function GameService.start()
 						Bus.dirty:fire(player)
 					end
 					Actions.refreshDaily(profile, ctx)
+					if autoClaim(player, profile, ctx) then
+						Bus.dirty:fire(player)
+					end
 					if math.floor(before / 60) ~= math.floor(profile.playtime.seconds / 60) then
 						Bus.dirty:fire(player)
 					end

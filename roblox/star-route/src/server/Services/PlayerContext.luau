@@ -22,6 +22,7 @@ function PlayerContext.build(player: Player): Actions.Context
 		friendInServer = FriendService.hasFriendInServer(player),
 		dockedAt = ShipService.dockedAt(player),
 		market = MarketService.market(),
+		premium = MonetizationService.isPremium(player),
 	}
 end
 

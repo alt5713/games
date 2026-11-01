@@ -398,6 +398,19 @@ local ko: { [string]: string } = {
 	["welcome.demand"] = "오늘의 수요: {station} {item} +40%",
 	["welcome.ok"] = "알겠어요!",
 	["welcome.open_daily"] = "오늘 창 열기",
+	-- 수익화 설계(Quality Phase 6, 가격은 예시 데이터)
+	["pass.comfort"] = "편의 패스: 보상 자동 받기",
+	["pass.comfort.desc"] = "다 채운 의뢰와 10분 상자를 저절로 받아요. 받는 양은 같아요.",
+	["shop.pending_price"] = "결정 대기 (예시 R$ {price})",
+	["shop.premium_title"] = "Roblox Premium 회원 혜택",
+	["shop.premium_perks"] = "전용 엔진 불꽃 '별무리빛' + 출석 자동 받기",
+	["shop.premium_note"] = "꾸미기·편의만, 능력치·판매가는 모두 같아요",
+	["shop.premium_active"] = "혜택 받는 중",
+	["shop.premium_member_only"] = "Premium 회원 전용",
+	["trail.premium"] = "별무리빛",
+	["trail.premium.how"] = "Roblox Premium 회원이면 쓸 수 있어요(꾸미기만)",
+	["msg.auto_claimed"] = "보상 자동 받기: +{credits} 크레딧",
+	["msg.premium_daily"] = "Premium 출석 자동 받기: {streak}일째 +{credits} 크레딧",
 }
 
 local en: { [string]: string } = {
@@ -790,6 +803,19 @@ local en: { [string]: string } = {
 	["welcome.demand"] = "Today's demand: {item} at {station} +40%",
 	["welcome.ok"] = "Got it!",
 	["welcome.open_daily"] = "Open Today",
+	-- 수익화 설계(Quality Phase 6, 가격은 예시 데이터)
+	["pass.comfort"] = "Comfort Pass: auto-claim rewards",
+	["pass.comfort.desc"] = "Finished requests and the 10-minute box are claimed for you. Same amounts.",
+	["shop.pending_price"] = "Decision pending (example R$ {price})",
+	["shop.premium_title"] = "Roblox Premium member perks",
+	["shop.premium_perks"] = "Exclusive 'Starfield' engine trail + auto check-in",
+	["shop.premium_note"] = "Looks and comfort only; stats and prices stay the same",
+	["shop.premium_active"] = "Perks active",
+	["shop.premium_member_only"] = "Premium members only",
+	["trail.premium"] = "Starfield",
+	["trail.premium.how"] = "Available to Roblox Premium members (looks only)",
+	["msg.auto_claimed"] = "Auto-claim: +{credits} credits",
+	["msg.premium_daily"] = "Premium auto check-in: day {streak} +{credits} credits",
 }
 
 local tables: { [string]: { [string]: string } } = { ko = ko, en = en }

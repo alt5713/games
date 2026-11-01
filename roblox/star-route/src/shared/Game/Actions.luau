@@ -61,6 +61,7 @@ export type Context = {
 	friendInServer: boolean?,
 	dockedAt: string?, -- 정박한 정거장 id(서버 판정)
 	market: DynamicMarket.Market?, -- 서버의 시세 상태
+	premium: boolean?, -- Roblox Premium 회원(서버 판정, 외형·편의 혜택만)
 }
 
 export type CollectResult = {
@@ -892,7 +893,7 @@ end
 
 ---------------------------------------------------------------- 꾸미기·결제
 
--- 꼬리 빛: 기본·해금한 빛(튜토리얼·초대)은 누구나, VIP 빛은 VIP 패스가 있을 때
+-- 꼬리 빛: 기본·해금한 빛(튜토리얼·초대)은 누구나, VIP 빛은 VIP 패스, Premium 빛은 Premium 회원일 때
 function Actions.canUseTrail(profile: Profile, trailId: string, ctx: Context): boolean
 	if Monetization.trails[trailId] == nil then
 		return false
@@ -900,7 +901,60 @@ function Actions.canUseTrail(profile: Profile, trailId: string, ctx: Context): b
 	if trailId == "default" or profile.cosmetics.unlocked[trailId] == true then
 		return true
 	end
+	if table.find(Monetization.PREMIUM_TRAILS, trailId) then
+		return ctx.premium == true and Monetization.premium.ENABLED
+	end
 	return table.find(Monetization.VIP_TRAILS, trailId) ~= nil and Actions.modifiers(profile, ctx).vip
+end
+
+---------------------------------------------------------------- 편의 패스·Premium(Quality Phase 6)
+
+function Actions.hasAutoClaim(ctx: Context): boolean
+	for passKey, owned in ctx.passes do
+		local pass = Monetization.allPassByKey[passKey]
+		if owned and pass and (pass.effect :: any).autoClaim then
+			return true
+		end
+	end
+	return false
+end
+
+export type AutoClaim = { quests: number, playtime: boolean, credits: number }
+
+--[[
+	편의 패스 "보상 자동 받기": 다 채운 오늘의 의뢰와 10분 비행 상자를 저절로 받는다(받는 양은 손으로 받을 때와 같음).
+	패스가 없으면 아무것도 안 한다. 반환: 받은 것 요약(없으면 nil)
+]]
+function Actions.autoClaim(profile: Profile, ctx: Context): AutoClaim?
+	if not Actions.hasAutoClaim(ctx) or not profile.tutorial.done then
+		return nil
+	end
+	local result: AutoClaim = { quests = 0, playtime = false, credits = 0 }
+	for index = 1, Daily.QUESTS_PER_DAY do
+		local reward = Actions.claimQuest(profile, index, ctx)
+		if reward then
+			result.quests += 1
+			result.credits += reward
+		end
+	end
+	local box = Actions.claimPlaytime(profile, ctx)
+	if box then
+		result.playtime = true
+		result.credits += box
+	end
+	return if result.quests > 0 or result.playtime then result else nil
+end
+
+-- Premium 회원: 접속하면 오늘 출석 보상을 저절로 받는다(양은 같음). 반환: 받은 보상(이미 받았으면 nil)
+function Actions.premiumDaily(profile: Profile, ctx: Context): (DailyReward.Reward?, number)
+	if
+		ctx.premium ~= true
+		or not Monetization.premium.ENABLED
+		or not Monetization.premium.AUTO_CLAIM_DAILY
+	then
+		return nil, 0
+	end
+	return Actions.claimDaily(profile, ctx)
 end
 
 function Actions.setTrail(profile: Profile, trailId: string, ctx: Context): boolean

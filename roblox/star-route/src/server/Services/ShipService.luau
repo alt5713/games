@@ -51,6 +51,8 @@ type Record = {
 local records: { [Player]: Record } = {}
 local warps: { [Player]: WarpRoute.State } = {}
 local statsProvider: ((Player) -> any)? = nil
+-- 지금 쓸 수 있는 엔진 불꽃(VIP·Premium 이 끝났으면 기본으로). GameService 가 넣는다(순환 require 방지)
+local trailCheck: ((Player, any) -> string)? = nil
 
 local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -142,6 +144,20 @@ local function buildModel(player: Player, shipId: string, trailId: string, vip: 
 					* CFrame.Angles(0, math.rad(90), 0),
 			})
 			table.insert(parts, pod)
+		end
+	end
+	-- VIP 도색(Quality Phase 6, 외형만): 선체 양옆 가장자리에 금색 띠 2줄
+	if vip then
+		for _, side in { -1, 1 } do
+			local stripe = makePart(model, "VipStripe", {
+				Size = Vector3.new(0.12, s * 0.08, s * 0.9),
+				Color = rgb(Monetization.VIP_PAINT),
+				Material = Enum.Material.Neon,
+				CanQuery = false,
+				CanTouch = false,
+				CFrame = hull.CFrame * CFrame.new(side * (s * 0.35 + 0.06), s * 0.06, 0),
+			})
+			table.insert(parts, stripe)
 		end
 	end
 	-- 조각 수거 범위 표시(아래쪽 원판, 아주 옅게)
@@ -289,6 +305,10 @@ function ShipService.refresh(player: Player)
 	if field then
 		field.Size = Vector3.new(0.2, stats.radius * 2, stats.radius * 2)
 	end
+end
+
+function ShipService.setTrailCheck(fn: (Player, any) -> string)
+	trailCheck = fn
 end
 
 function ShipService.setStatsProvider(fn: (Player) -> any)
@@ -447,7 +467,10 @@ function ShipService.spawn(player: Player, startCFrame: CFrame?)
 		old.model:Destroy()
 		records[player] = nil
 	end
-	local record = buildModel(player, profile.ships.equipped, profile.cosmetics.trail, vip)
+	local trailId = if trailCheck
+		then (trailCheck :: (Player, any) -> string)(player, profile)
+		else profile.cosmetics.trail
+	local record = buildModel(player, profile.ships.equipped, trailId, vip)
 	records[player] = record
 	record.model.Parent = workspace:FindFirstChild("Ships")
 	placeAt(record, oldCFrame or startCFrame or WorldService.spawnCFrame(profile.zones.current))
