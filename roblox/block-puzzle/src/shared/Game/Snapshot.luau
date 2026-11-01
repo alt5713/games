@@ -43,6 +43,11 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 			unlimited = ctx.passes.hint_unlimited == true,
 		},
 		skipTokens = profile.skipTokens,
+		skip = {
+			free = Progress.freeSkipsLeft(profile, ctx.now),
+			freeMax = Tuning.FREE_SKIPS_PER_DAY,
+			minSeconds = Tuning.FREE_SKIP_MIN_SECONDS,
+		},
 		daily = {
 			levelId = daily.id,
 			done = Progress.dailyDone(profile, ctx.now),

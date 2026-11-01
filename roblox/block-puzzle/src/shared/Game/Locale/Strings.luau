@@ -30,7 +30,7 @@ local ko: { [string]: string } = {
 	["err.too_many"] = "작업대에 놓을 수 있는 조각 수를 넘었어요.",
 	["err.no_hint"] = "오늘 무료 힌트를 다 썼어요. 내일 다시 3개가 생겨요.",
 	["err.hint_disabled"] = "대결·주간 도전에서는 힌트를 쓸 수 없어요.",
-	["err.no_skip"] = "스킵 토큰이 없어요.",
+	["err.no_skip"] = "오늘 무료 건너뛰기도, 스킵 토큰도 없어요.",
 	["err.skip_passed"] = "이미 통과한 레벨이에요.",
 	["err.skip_disabled"] = "이 모드에서는 건너뛸 수 없어요.",
 	["err.like_already"] = "오늘 이미 좋아요를 눌렀어요.",
@@ -196,6 +196,10 @@ local ko: { [string]: string } = {
 	["onb.next_level"] = "다음 레벨로 가요!",
 	["onb.well_done"] = "정말 잘했어요!",
 
+	["err.skip_wait"] = "무료 건너뛰기는 {sec}초 더 해 본 뒤에 쓸 수 있어요.",
+	["msg.stuck_hint"] = "막혔나요? 반짝이는 [힌트]를 눌러 봐요!",
+	["msg.stuck_skip"] = "너무 어려우면 오늘의 무료 [건너뛰기]를 써도 돼요.",
+
 	["kick.load_failed"] = "데이터를 불러오지 못했어요. 잠시 후 다시 들어와 주세요. ({reason})",
 	["kick.other_server"] = "다른 서버에서 접속해서 이 서버의 연결을 끝냈어요.",
 	["kick.abuse"] = "비정상적인 요청이 너무 많아요.",
@@ -214,7 +218,7 @@ local en: { [string]: string } = {
 	["err.too_many"] = "Too many pieces on the work table.",
 	["err.no_hint"] = "No free hints left today. You get 3 more tomorrow.",
 	["err.hint_disabled"] = "Hints are off in versus and weekly challenges.",
-	["err.no_skip"] = "You have no skip tokens.",
+	["err.no_skip"] = "No free skip or skip tokens left today.",
 	["err.skip_passed"] = "You already passed this level.",
 	["err.skip_disabled"] = "You can't skip in this mode.",
 	["err.like_already"] = "You already liked this today.",
@@ -379,6 +383,10 @@ local en: { [string]: string } = {
 	["onb.rotate_key"] = "Press R to rotate, then place it",
 	["onb.next_level"] = "On to the next level!",
 	["onb.well_done"] = "Great job!",
+
+	["err.skip_wait"] = "You can use the free skip after {sec} more seconds.",
+	["msg.stuck_hint"] = "Stuck? Tap the glowing [Hint]!",
+	["msg.stuck_skip"] = "Too hard? You can use today's free [Skip].",
 
 	["kick.load_failed"] = "We couldn't load your data. Please rejoin in a moment. ({reason})",
 	["kick.other_server"] = "You joined from another server, so this one disconnected.",

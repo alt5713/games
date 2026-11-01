@@ -57,17 +57,6 @@ local part: LevelData.Part = {
 			stars = { pieces = 5, moves = 7, time = 80 },
 		},
 		{
-			id = "r15_peak_house",
-			name = "뾰족 지붕 집",
-			layers = {
-				{ "##", "##", "##" },
-				{ "##", "##", "##" },
-				{ "<>", "<>", "<>" },
-			},
-			pieces = { bar3 = 4, roof2 = 3 },
-			stars = { pieces = 7, moves = 10, time = 100 },
-		},
-		{
 			id = "r16_big_tree",
 			name = "큰 나무",
 			layers = {
@@ -81,6 +70,17 @@ local part: LevelData.Part = {
 			stars = { pieces = 6, moves = 9, time = 100 },
 		},
 		{
+			id = "r15_peak_house",
+			name = "뾰족 지붕 집",
+			layers = {
+				{ "##", "##", "##" },
+				{ "##", "##", "##" },
+				{ "<>", "<>", "<>" },
+			},
+			pieces = { bar3 = 4, roof2 = 3 },
+			stars = { pieces = 7, moves = 10, time = 100 },
+		},
+		{
 			id = "r17_starship",
 			name = "별빛 우주선",
 			layers = {
@@ -89,6 +89,17 @@ local part: LevelData.Part = {
 			},
 			pieces = { tee4 = 2, bar3 = 1, bar2 = 1, cube = 3, wedge1 = 1 },
 			stars = { pieces = 7, moves = 10, time = 110 },
+		},
+		{
+			id = "r19_tower",
+			name = "망루",
+			layers = {
+				{ "###", "#.#", "###" },
+				{ "###", "#.#", "###" },
+				{ "#.#", "...", "#.#" },
+			},
+			pieces = { bar3 = 4, bar2 = 4 },
+			stars = { pieces = 8, moves = 11, time = 120 },
 		},
 		{
 			id = "r18_bunny",
@@ -101,17 +112,6 @@ local part: LevelData.Part = {
 			},
 			pieces = { square4 = 2, bar2 = 2 },
 			stars = { pieces = 4, moves = 6, time = 70 },
-		},
-		{
-			id = "r19_tower",
-			name = "망루",
-			layers = {
-				{ "###", "#.#", "###" },
-				{ "###", "#.#", "###" },
-				{ "#.#", "...", "#.#" },
-			},
-			pieces = { bar3 = 4, bar2 = 4 },
-			stars = { pieces = 8, moves = 11, time = 120 },
 		},
 		{
 			id = "r20_car",

@@ -21,10 +21,13 @@ local Shape = require(script.Parent.Parent.Puzzle.Shape)
 
 local Difficulty = {}
 
-Difficulty.TUTORIAL_MAX = 30
-Difficulty.FIRST_TEN_MINUTES = 600
-Difficulty.MAX_JUMP = 20
-Difficulty.STAGE_JUMP = 24
+-- 곡선 기준값은 Game/Config/Balance.DIFFICULTY 에 모았다.
+local Balance = require(script.Parent.Parent.Game.Config.Balance)
+Difficulty.TUTORIAL_MAX = Balance.DIFFICULTY.TUTORIAL_MAX
+Difficulty.FIRST_TEN_MINUTES = Balance.DIFFICULTY.FIRST_TEN_MINUTES
+Difficulty.MAX_JUMP = Balance.DIFFICULTY.MAX_JUMP
+Difficulty.STAGE_JUMP = Balance.DIFFICULTY.STAGE_JUMP
+Difficulty.EARLY_MAX_JUMP = Balance.DIFFICULTY.EARLY_MAX_JUMP
 
 Difficulty.ROTATION_STAGES = table.freeze({ rotation = true, master = true })
 

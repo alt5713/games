@@ -244,9 +244,13 @@ return function()
 		end)
 
 		it("tutorial and rotation levels give exactly the needed cells except where noted", function()
-			for n = 1, 15 do
+			-- 함정 조각이 미리 조금 섞인 회전 레벨(큰 나무·별빛 우주선)만 예외. Phase 4 에서 순서를 바꿔도 id 로 고정한다.
+			local noted = { r16_big_tree = true, r17_starship = true }
+			for n = 1, Levels.STAGES.rotation.last do
 				local level = Levels.list[n]
-				expect(inventoryCells(level)).to.equal(Levels.target(level).count)
+				if not noted[level.id] then
+					expect(inventoryCells(level)).to.equal(Levels.target(level).count)
+				end
 			end
 		end)
 	end)

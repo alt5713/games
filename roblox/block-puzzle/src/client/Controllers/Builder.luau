@@ -23,6 +23,7 @@ local Theme = require(script.Parent.Parent.UI.Theme)
 local Targets = require(script.Parent.Parent.UI.Targets)
 local CameraRig = require(script.Parent.CameraRig)
 local Fx = require(script.Parent.Fx)
+local Toast = require(script.Parent.Toast)
 
 local Shared = ReplicatedStorage.Shared
 local Levels = require(Shared.Levels)
@@ -34,6 +35,7 @@ local ButtonState = require(Shared.Game.ButtonState)
 local Feel = require(Shared.Game.Config.Feel)
 local Layout = require(Shared.Game.Layout)
 local Milestones = require(Shared.Puzzle.Milestones)
+local Pacing = require(Shared.Game.Pacing)
 local Sandbox = require(Shared.Game.Sandbox)
 local Skins = require(Shared.Game.Config.Skins)
 local Strings = require(Shared.Game.Locale.Strings)
@@ -80,6 +82,8 @@ local hintCooldownUntil = 0
 local skipCooldownUntil = 0
 local lastInfoAt = 0
 local layersDone: { [number]: boolean } = {}
+local lastProgressAt = 0
+local nudged: { [string]: boolean } = {}
 local hintUntil = 0
 local sandboxSlot = 1
 local sandboxTitle = 1
@@ -292,11 +296,21 @@ local function refreshInfo()
 			waitLeft = if skip then math.max(0, skip.minSeconds - t) else 0,
 		}
 	end
-	Make.applyState(
-		skipButton,
-		ButtonState.skip(skipInfo, board.skipAllowed == true and not board.finished, skipCooldownUntil - now),
-		Theme.ROW
-	)
+	local skipView =
+		ButtonState.skip(skipInfo, board.skipAllowed == true and not board.finished, skipCooldownUntil - now)
+	Make.applyState(skipButton, skipView, Theme.ROW)
+	-- 막힘 안내(Game/Pacing): 진전 없이 오래 있으면 힌트 → (힌트가 없으면) 건너뛰기를 깜빡인다
+	local nudge = if board.finished
+			or board.locked
+			or board.mode == "sandbox"
+		then "none"
+		else Pacing.nudge(now - lastProgressAt, hintView.state == "ready", skipView.state == "ready")
+	Fx.pulse(hintButton, nudge == "hint")
+	Fx.pulse(skipButton, nudge == "skip")
+	if nudge ~= "none" and not nudged[nudge] then
+		nudged[nudge] = true
+		Toast.show(Strings.get(if nudge == "hint" then "msg.stuck_hint" else "msg.stuck_skip"), Theme.ACCENT)
+	end
 end
 
 local function renderVersus()
@@ -397,6 +411,7 @@ function Builder.showHint(hint: { [string]: any })
 		return
 	end
 	hintUntil = os.clock() + 8
+	lastProgressAt = os.clock() -- 힌트를 받으면 다시 생각할 시간을 준다
 	if hint.kind == "place" and hint.placement then
 		local p = hint.placement
 		selected = p.piece
@@ -821,9 +836,15 @@ function Builder.feedback(previous: { [string]: any }?, payload: { [string]: any
 	local after = if target then Milestones.completedLayers(target, payload.placements) else {}
 	if not sameBoard or previous == nil then
 		layersDone = after
+		lastProgressAt = os.clock()
+		nudged = {}
 		return
 	end
 	local prev = previous :: { [string]: any }
+	if (payload.filled or 0) > (prev.filled or 0) then
+		lastProgressAt = os.clock()
+		nudged = {}
+	end
 	local placed = #payload.placements - #prev.placements
 	if placed > 0 then
 		local last = payload.placements[#payload.placements]

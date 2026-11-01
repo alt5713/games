@@ -88,18 +88,58 @@ function Progress.recordClear(
 	return { firstClear = firstClear, improved = r.stars > before, gained = r.stars - before, stars = r.stars }
 end
 
--- 스킵 토큰: 열려 있고 아직 못 깬 레벨을 별 0개로 통과 처리한다.
-function Progress.useSkip(profile: Profile, level: Level): (boolean, string?)
+-- 오늘 남은 무료 건너뛰기(UTC 자정 충전)
+function Progress.freeSkipsLeft(profile: Profile, now: number): number
+	local today = Day.index(now)
+	if profile.skips.day ~= today then
+		profile.skips.day = today
+		profile.skips.freeUsed = 0
+	end
+	return math.max(0, Tuning.FREE_SKIPS_PER_DAY - profile.skips.freeUsed)
+end
+
+-- 건너뛰기에 무엇을 쓸지. 무료 스킵은 그 판을 FREE_SKIP_MIN_SECONDS 이상 해 봤을 때만(바로 넘기기 방지).
+-- 반환: 가능 여부, 출처("free" | "token") 또는 실패 이유("wait" | "no_token"), 무료 스킵까지 남은 초
+function Progress.skipSource(profile: Profile, now: number, elapsed: number): (boolean, string, number)
+	local free = Progress.freeSkipsLeft(profile, now)
+	local waitLeft = math.max(0, Tuning.FREE_SKIP_MIN_SECONDS - elapsed)
+	if free > 0 and waitLeft <= 0 then
+		return true, "free", 0
+	end
+	if profile.skipTokens > 0 then
+		return true, "token", 0
+	end
+	if free > 0 then
+		return false, "wait", waitLeft
+	end
+	return false, "no_token", 0
+end
+
+-- 열려 있고 아직 못 깬 레벨을 별 0개로 통과 처리한다.
+-- now·elapsed 를 주면 무료 스킵(하루 1개)을 먼저 쓰고, 없으면 스킵 토큰만 쓴다.
+function Progress.useSkip(profile: Profile, level: Level, now: number?, elapsed: number?): (boolean, string?)
 	if not Progress.isUnlocked(profile, level.number) then
 		return false, "locked"
 	end
 	if Progress.isPassed(profile, level) then
 		return false, "already_passed"
 	end
-	if profile.skipTokens <= 0 then
-		return false, "no_token"
+	if now ~= nil then
+		local ok, source = Progress.skipSource(profile, now, elapsed or 0)
+		if not ok then
+			return false, source
+		end
+		if source == "free" then
+			profile.skips.freeUsed += 1
+		else
+			profile.skipTokens -= 1
+		end
+	else
+		if profile.skipTokens <= 0 then
+			return false, "no_token"
+		end
+		profile.skipTokens -= 1
 	end
-	profile.skipTokens -= 1
 	profile.levels[level.id] =
 		{ stars = 0, bestTime = 0, bestMoves = 0, bestPieces = 0, clears = 0, skipped = true }
 	return true, nil

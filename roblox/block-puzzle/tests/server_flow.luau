@@ -762,5 +762,34 @@ check("analytics failures never break the game", function()
 	analyticsStub.LogCustomEvent = saved
 end)
 
+check("free daily skip: waits on the board first, then works once a day without tokens", function()
+	local A = makePlayer(109, "Iseul")
+	table.insert(players, A)
+	playerAdded.fire(A)
+	task.wait()
+	local profile = DataService.get(A)
+	for n = 1, 3 do
+		profile.levels[Levels.list[n].id] =
+			{ stars = 1, bestTime = 1, bestMoves = 1, bestPieces = 1, clears = 1, skipped = false }
+	end
+	profile.skipTokens = 0
+	Net.call(A, "StartLevel", "t04_bench")
+	Net.call(A, "UseSkip")
+	local note = Net.last(A, "Notify")
+	assert(note == "err.skip_wait", "must try a while first: " .. tostring(note))
+	assert(not profile.levels.t04_bench or not profile.levels.t04_bench.skipped, "not skipped yet")
+	local session = PuzzleService.session(A)
+	session.startedAt -= Tuning.FREE_SKIP_MIN_SECONDS + 1 -- 서버 시계로 2분 넘게 해 본 것처럼
+	Net.call(A, "UseSkip")
+	assert(profile.levels.t04_bench.skipped == true and profile.skipTokens == 0, "free skip used")
+	Net.call(A, "StartLevel", "t05_tiny_house")
+	Net.clock += 10 -- 건너뛰기 레이트 리밋(초당 0.2)이 다시 차도록
+	PuzzleService.session(A).startedAt -= Tuning.FREE_SKIP_MIN_SECONDS + 1
+	Net.call(A, "UseSkip")
+	local last = Net.last(A, "Notify")
+	assert(last == "err.no_skip", "only one free skip a day: " .. tostring(last))
+	Net.call(A, "LeaveBoard")
+end)
+
 print(("FLOW OK: %d checks"):format(checks))
 process.exit(0)

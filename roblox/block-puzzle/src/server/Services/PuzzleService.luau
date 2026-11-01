@@ -544,9 +544,15 @@ function PuzzleService.start()
 			NetService.notify(player, "err.skip_disabled")
 			return
 		end
-		local ok, reason = Progress.useSkip(profile, session.level :: Levels.Level)
+		local ok, reason =
+			Progress.useSkip(profile, session.level :: Levels.Level, os.time(), elapsed(session))
 		if not ok then
-			NetService.notify(player, if reason == "no_token" then "err.no_skip" else "err.skip_passed")
+			if reason == "wait" then
+				local _, _, waitLeft = Progress.skipSource(profile, os.time(), elapsed(session))
+				NetService.notify(player, "err.skip_wait", { sec = math.ceil(waitLeft) })
+			else
+				NetService.notify(player, if reason == "no_token" then "err.no_skip" else "err.skip_passed")
+			end
 			return
 		end
 		NetService.notify(player, "msg.skip_used")

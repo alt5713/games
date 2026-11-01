@@ -50,6 +50,7 @@ export type Profile = {
 	levels: { [string]: LevelRecord },
 	hints: { day: number, freeUsed: number, tokens: number, used: number },
 	skipTokens: number,
+	skips: { day: number, freeUsed: number }, -- 무료 건너뛰기(하루 Balance.INCOME.FREE_SKIPS_PER_DAY 개)
 	daily: { lastDay: number, streak: number, best: number, clears: number },
 	weekly: { week: number, bestTime: number },
 	versus: { played: number, wins: number },
@@ -87,6 +88,7 @@ function ProfileTemplate.new(): Profile
 		levels = {},
 		hints = { day = -1, freeUsed = 0, tokens = 0, used = 0 },
 		skipTokens = 0,
+		skips = { day = -1, freeUsed = 0 },
 		daily = { lastDay = -1, streak = 0, best = 0, clears = 0 },
 		weekly = { week = -1, bestTime = 0 },
 		versus = { played = 0, wins = 0 },
