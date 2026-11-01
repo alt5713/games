@@ -19,6 +19,7 @@ local Shared = ReplicatedStorage.Shared
 local FeelConfig = require(Shared.Game.Config.Feel)
 local FeelLogic = require(Shared.Game.Feel)
 local Strings = require(Shared.Game.Locale.Strings)
+local Throttle = require(Shared.Engine.Util.Throttle)
 
 local ActionBar = {}
 
@@ -124,14 +125,11 @@ function ActionBar.repaint()
 end
 
 function ActionBar.start()
-	local accumulator = 0
+	local throttle = Throttle.new(10)
 	RunService.Heartbeat:Connect(function(dt: number)
-		accumulator += dt
-		if accumulator < 0.1 then
-			return
+		if Throttle.tick(throttle, dt) then
+			ActionBar.repaint()
 		end
-		accumulator = 0
-		ActionBar.repaint()
 	end)
 end
 

@@ -20,6 +20,7 @@ local Theme = require(script.Parent.Parent.UI.Theme)
 local Shared = ReplicatedStorage.Shared
 local Onboarding = require(Shared.Game.Onboarding)
 local Strings = require(Shared.Game.Locale.Strings)
+local Throttle = require(Shared.Engine.Util.Throttle)
 
 local Guide = {}
 
@@ -248,14 +249,11 @@ function Guide.current(): Onboarding.Guide?
 end
 
 function Guide.start()
-	local accumulator = 0
+	local throttle = Throttle.new(5)
 	RunService.Heartbeat:Connect(function(dt: number)
-		accumulator += dt
-		if accumulator < 0.2 then
-			return
+		if Throttle.tick(throttle, dt) then
+			Guide.refresh()
 		end
-		accumulator = 0
-		Guide.refresh()
 	end)
 	Store.subscribe("state", function()
 		Guide.refresh()

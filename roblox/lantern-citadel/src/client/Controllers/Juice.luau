@@ -24,6 +24,7 @@ local Shared = ReplicatedStorage.Shared
 local BossDefs = require(Shared.Enemies.BossDefs)
 local FeelConfig = require(Shared.Game.Config.Feel)
 local FeelLogic = require(Shared.Game.Feel)
+local Throttle = require(Shared.Engine.Util.Throttle)
 
 local Juice = {}
 
@@ -294,13 +295,11 @@ function Juice.watchTelegraphs()
 			active[child] = os.clock()
 		end
 	end)
-	local accumulator = 0
+	local throttle = Throttle.new(20) -- 20Hz 면 깜빡임으로 충분하다(비용 절약)
 	RunService.RenderStepped:Connect(function(dt: number)
-		accumulator += dt
-		if accumulator < 1 / 20 then -- 20Hz 면 깜빡임으로 충분하다(비용 절약)
+		if not Throttle.tick(throttle, dt) or next(active) == nil then
 			return
 		end
-		accumulator = 0
 		local now = os.clock()
 		local low, high = FeelConfig.TELEGRAPH_TRANSPARENCY[1], FeelConfig.TELEGRAPH_TRANSPARENCY[2]
 		for model, startedAt in active do
@@ -326,6 +325,7 @@ function Juice.watchTelegraphs()
 end
 
 function Juice.start()
+	-- 카메라 흔들림은 매 프레임이어야 자연스럽다(흔들릴 때만 일함) — 프레임 루프 허용 목록
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
 		if now < shakeUntil then

@@ -74,7 +74,7 @@ function Telegraph.build(shape: Geometry.Shape, base: CFrame, color: Color3, par
 	elseif shape.kind == "ring" then
 		local outer, inner = shape.radius or 1, shape.inner or 0
 		local mid = (outer + inner) / 2
-		local count = 24
+		local count = 16 -- 품질 Phase 8: 24 → 16 조각(인스턴스 줄임, 조각이 길어져 고리는 그대로 이어짐)
 		for i = 0, count - 1 do
 			local angle = i / count * math.pi * 2
 			local seg = 2 * math.pi * mid / count + 0.3

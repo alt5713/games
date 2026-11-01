@@ -19,6 +19,7 @@ local Theme = require(script.Parent.Parent.UI.Theme)
 local Shared = ReplicatedStorage.Shared
 local Layout = require(Shared.Game.Layout)
 local Strings = require(Shared.Game.Locale.Strings)
+local Throttle = require(Shared.Engine.Util.Throttle)
 
 local DuelPanel = {}
 
@@ -30,7 +31,6 @@ local card: Frame
 local cardLabel: TextLabel
 local pendingFrom: number? = nil
 local cardToken = 0
-local lastRefresh = 0
 local lastKey = ""
 
 local function positionOf(p: Player): Vector3?
@@ -169,13 +169,11 @@ function DuelPanel.onDuel(data: { [string]: any })
 end
 
 function DuelPanel.start()
-	RunService.Heartbeat:Connect(function()
-		local now = os.clock()
-		if now - lastRefresh < 0.3 then
-			return
+	local throttle = Throttle.new(1 / 0.3)
+	RunService.Heartbeat:Connect(function(dt: number)
+		if Throttle.tick(throttle, dt) then
+			refresh()
 		end
-		lastRefresh = now
-		refresh()
 	end)
 	Store.subscribe("state", function()
 		lastKey = ""

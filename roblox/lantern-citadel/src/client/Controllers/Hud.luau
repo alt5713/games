@@ -19,6 +19,7 @@ local Store = require(script.Parent.Parent.Store)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
+local Throttle = require(ReplicatedStorage.Shared.Engine.Util.Throttle)
 
 local Hud = {}
 
@@ -194,8 +195,21 @@ local function bossModel(): Model?
 	return if model and model:IsA("Model") then model else nil
 end
 
--- 가까이서 싸우는 중간 보스(풍향계 기사)
+-- 가까이서 싸우는 중간 보스(풍향계 기사). 적 폴더를 도는 일이라 0.25초마다만 다시 찾는다(품질 Phase 8).
+local miniCache: Model? = nil
+local miniCheckedAt = -math.huge
+local findMiniBoss: () -> Model?
+
 local function engagedMiniBoss(): Model?
+	local now = os.clock()
+	if now - miniCheckedAt >= 0.25 or (miniCache and miniCache.Parent == nil) then
+		miniCheckedAt = now
+		miniCache = findMiniBoss()
+	end
+	return miniCache
+end
+
+findMiniBoss = function(): Model?
 	local root = workspace:FindFirstChild("Citadel")
 	local folder = root and root:FindFirstChild("Enemies")
 	local char = player.Character
@@ -328,7 +342,13 @@ function Hud.targets(): { [string]: GuiObject }
 end
 
 function Hud.start()
-	RunService.Heartbeat:Connect(refresh)
+	-- 막대는 30Hz 면 충분하다(품질 Phase 8: 매 프레임 적 폴더를 돌지 않음)
+	local throttle = Throttle.new(30)
+	RunService.Heartbeat:Connect(function(dt: number)
+		if Throttle.tick(throttle, dt) then
+			refresh()
+		end
+	end)
 	Store.subscribe("state", Hud.setState)
 end
 

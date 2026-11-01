@@ -102,4 +102,126 @@ return function()
 			expect(MoveCheck.step(state, 500, 0, 500.5, 1 / 30, 48, 6)).to.equal("ok")
 		end)
 	end)
+	describe("quality phase 8: every remote guarded, frame loops throttled, duels stay fair", function()
+		local Throttle = require(Shared.Engine.Util.Throttle)
+		local fs = LUNE_FS
+
+		local function readAll(dir, out)
+			out = out or {}
+			for _, entry in fs.readDir(dir) do
+				local path = dir .. "/" .. entry
+				if fs.isDir(path) then
+					readAll(path, out)
+				elseif entry:match("%.luau$") then
+					out[path] = fs.readFile(path)
+				end
+			end
+			return out
+		end
+
+		it("each ToServer remote has exactly one server handler and a bounded rate limit", function()
+			local handlers = {}
+			for _, source in readAll("src/server") do
+				for name in source:gmatch('NetService%.on%("(%w+)"') do
+					handlers[name] = (handlers[name] or 0) + 1
+				end
+			end
+			for name in Remotes.ToServer do
+				expect(handlers[name]).to.equal(1)
+				local rule = Remotes.Rules[name]
+				expect(rule.capacity >= 1 and rule.capacity <= 10).to.equal(true)
+				expect(rule.refill > 0 and rule.refill <= 8).to.equal(true)
+			end
+			for name in handlers do
+				expect(Remotes.ToServer[name]).to.be.ok() -- 목록에 없는 원격 핸들러 없음
+			end
+		end)
+
+		it("new remotes take no amounts: a quest claim is an index, a wish has no arguments", function()
+			local clock = { t = 0 }
+			local guard, violations = guardWith(clock)
+			local claims, wishes = 0, 0
+			local claim = RemoteGuard.wrap(guard, "ClaimQuest", Remotes.Rules.ClaimQuest, function()
+				claims += 1
+			end)
+			local wish = RemoteGuard.wrap(guard, "EmberWish", Remotes.Rules.EmberWish, function()
+				wishes += 1
+			end)
+			local player = { UserId = 9 }
+			expect(claim(player, 2)).to.equal(true)
+			expect(claim(player, 2, { embers = 9999 })).to.equal(false)
+			expect(claim(player, 0)).to.equal(false)
+			expect(wish(player)).to.equal(true)
+			expect(wish(player, "legendary")).to.equal(false)
+			for _ = 1, 20 do
+				wish(player)
+			end
+			expect(wishes >= 1 and wishes <= Remotes.Rules.EmberWish.capacity).to.equal(true) -- 연타는 토큰 버킷이 막음
+			expect(claims).to.equal(1)
+			expect(#violations > 3).to.equal(true)
+		end)
+
+		it("throttle: runs hz times a second, does not pile up after a long frame", function()
+			local t = Throttle.new(10)
+			local runs = 0
+			for _ = 1, 60 do
+				if Throttle.tick(t, 1 / 60) then
+					runs += 1
+				end
+			end
+			expect(runs >= 9 and runs <= 10).to.equal(true)
+			local hits = 0
+			if Throttle.tick(t, 5) then
+				hits += 1
+			end
+			for _ = 1, 3 do
+				if Throttle.tick(t, 0.001) then
+					hits += 1
+				end
+			end
+			expect(hits <= 2).to.equal(true)
+		end)
+
+		it("client frame loops are throttled (except the few that must run every frame)", function()
+			-- 매 프레임이어야 하는 것: 구르기 속도(Input), 카메라 흔들림(Juice)
+			local allowed =
+				{ ["src/client/Controllers/Input.luau"] = 1, ["src/client/Controllers/Juice.luau"] = 1 }
+			for path, source in readAll("src/client") do
+				local loops = 0
+				for _ in source:gmatch("Heartbeat:Connect") do
+					loops += 1
+				end
+				for _ in source:gmatch("RenderStepped:Connect") do
+					loops += 1
+				end
+				local throttled = 0
+				for _ in source:gmatch("Throttle%.tick") do
+					throttled += 1
+				end
+				if loops - throttled > (allowed[path] or 0) then
+					error(path .. ": unthrottled frame loop")
+				end
+			end
+		end)
+
+		it(
+			"feel/guide/daily code on the client never sends gameplay numbers; duels ignore the lantern cheer",
+			function()
+				for _, name in { "Juice", "ActionBar", "Guide" } do
+					local source = fs.readFile("src/client/Controllers/" .. name .. ".luau")
+					expect(source:find("Net.send", 1, true)).to.equal(nil)
+				end
+				local daily = fs.readFile("src/client/Controllers/DailyPanel.luau")
+				for remote in daily:gmatch('Net%.send%("(%w+)"') do
+					expect(remote).to.equal("ClaimQuest")
+				end
+				local duel = fs.readFile("src/server/Services/DuelService.luau")
+				expect(duel:find("Cheer", 1, true)).to.equal(nil)
+				expect(duel:find("PVP_DUEL_LEVEL", 1, true) ~= nil).to.equal(true)
+				-- 서버 권위 히트 판정: 전투 원격은 행동 이름(문자열 하나)만 받는다
+				expect(#Remotes.Rules.Action.args).to.equal(1)
+				expect(#Remotes.Rules.Guard.args).to.equal(1)
+			end
+		)
+	end)
 end
