@@ -28,6 +28,9 @@ local NetService = require(script.Parent.NetService)
 local Shared = ReplicatedStorage.Shared
 local Retention = require(Shared.Game.Retention)
 local Tuning = require(Shared.Game.Config.Tuning)
+local Balance = require(Shared.Game.Config.Balance)
+local DailyQuests = require(Shared.Game.DailyQuests)
+local LoginRewards = require(Shared.Game.LoginRewards)
 
 local RetentionService = {}
 
@@ -177,6 +180,49 @@ local function tick(player: Player)
 	end
 end
 
+-- 일일 퀘스트 진행(서버가 본 행동만). 막 끝난 퀘스트가 있으면 알려 준다.
+local function quest(player: Player, event: DailyQuests.Event, amount: number?)
+	local profile = DataService.get(player)
+	if profile == nil then
+		return
+	end
+	local finished = DailyQuests.record(profile, os.time(), event, amount)
+	if #finished > 0 then
+		NetService.notify(player, "quest.done")
+	end
+	Bus.dirty:fire(player)
+end
+
+function RetentionService.claimLogin(player: Player)
+	local profile = DataService.get(player)
+	if profile == nil then
+		return
+	end
+	local ok, _reward, slot = LoginRewards.claim(profile, os.time())
+	if not ok then
+		NetService.notify(player, "err.claim_already")
+		return
+	end
+	Analytics.custom(analytics, player, "LoginRewardClaimed", slot)
+	NetService.notify(player, "msg.login_reward", { n = slot })
+	Bus.dirty:fire(player)
+end
+
+function RetentionService.claimQuest(player: Player, index: number)
+	local profile = DataService.get(player)
+	if profile == nil then
+		return
+	end
+	local ok, reason, hints = DailyQuests.claim(profile, os.time(), index)
+	if not ok then
+		NetService.notify(player, if reason == "claimed" then "err.claim_already" else "err.claim_not_done")
+		return
+	end
+	Analytics.custom(analytics, player, "DailyQuestClaimed", index)
+	NetService.notify(player, "msg.quest_reward", { n = hints })
+	Bus.dirty:fire(player)
+end
+
 local function onLoaded(player: Player)
 	local profile = DataService.get(player)
 	if profile == nil then
@@ -189,6 +235,11 @@ local function onLoaded(player: Player)
 	Analytics.custom(analytics, player, if info.isNew then "NewUserSession" else "SessionStart", 1)
 	if info.returning then
 		Analytics.custom(analytics, player, "ReturnedAfterDays", info.daysAway)
+	end
+	DailyQuests.refresh(profile, os.time())
+	local welcome = Retention.welcomeBack(info, Balance.RETENTION.RETURN_NOTICE_DAYS)
+	if welcome then
+		NetService.fire(player, "Welcome", welcome)
 	end
 	referral(player, info.isNew)
 	claimCredits(player)
@@ -215,12 +266,25 @@ local function onGameEvent(player: Player, name: string, data: { [string]: any }
 			dailyStep(player, "opened")
 		end
 	elseif name == "placed" then
+		quest(player, "place")
+		if data.rotated == true then
+			quest(player, "rotate")
+		end
 		onboard(player, "first_place")
 		tutorial(player, "place", data.rotated == true)
 		if mode == "daily" then
 			dailyStep(player, "first_place")
 		end
 	elseif name == "cleared" then
+		if mode == "campaign" or mode == "daily" then
+			quest(player, "clear")
+			if (data.stars or 0) >= 3 then
+				quest(player, "three_star")
+			end
+			if mode == "daily" then
+				quest(player, "daily")
+			end
+		end
 		onboard(player, "first_clear")
 		tutorial(player, "clear")
 		if mode == "campaign" then
@@ -253,6 +317,10 @@ function RetentionService.start()
 	Bus.profileLoaded:connect(onLoaded)
 	Bus.playerLeaving:connect(onLeaving)
 	Bus.gameEvent:connect(onGameEvent)
+	NetService.on("ClaimLogin", RetentionService.claimLogin)
+	NetService.on("ClaimQuest", function(player: Player, index: number)
+		RetentionService.claimQuest(player, index)
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(Tuning.PLAYTIME_TICK)

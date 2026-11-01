@@ -395,6 +395,9 @@ function Progress.skinAvailable(
 	if skin.unlock == "invite" and not profile.invite.rewarded then
 		return false, "need_invite"
 	end
+	if skin.unlock == "login" and not profile.unlocks[skin.key] then
+		return false, "need_login"
+	end
 	return true, nil
 end
 

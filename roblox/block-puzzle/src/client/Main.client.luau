@@ -50,7 +50,7 @@ end
 
 build()
 
-for _, name in { "levels", "challenges", "versus", "showcase", "skins", "shop" } do
+for _, name in { "levels", "rewards", "challenges", "versus", "showcase", "skins", "shop" } do
 	Hud.onMenu(name, function()
 		Menus.open(name)
 	end)
@@ -100,6 +100,9 @@ Net.on("VersusState", function(state)
 end)
 Net.on("VersusInvited", function(data)
 	Menus.showInvite(data)
+end)
+Net.on("Welcome", function(data)
+	Menus.showWelcome(data)
 end)
 Net.on("Showcase", function(list)
 	Store.set("showcase", list or {})

@@ -61,6 +61,9 @@ export type Profile = {
 	resume: Resume,
 	stats: Stats,
 	invite: Invite,
+	quests: { day: number, keys: { string }, progress: { number }, claimed: { boolean } }, -- 일일 퀘스트 3개
+	login: { lastDay: number, days: number }, -- 출석 달력(받은 날 수)
+	unlocks: { [string]: boolean }, -- 무료로 연 외형(출석 7일째 스킨 등)
 	receipts: { string },
 }
 
@@ -109,6 +112,9 @@ function ProfileTemplate.new(): Profile
 			onboarding = 0,
 		},
 		invite = { rewarded = false, referrals = 0, referredBy = 0, friends = {} },
+		quests = { day = -1, keys = {}, progress = {}, claimed = {} },
+		login = { lastDay = -1, days = 0 },
+		unlocks = {},
 		receipts = {},
 	}
 end

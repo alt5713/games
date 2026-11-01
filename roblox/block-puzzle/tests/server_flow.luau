@@ -791,5 +791,44 @@ check("free daily skip: waits on the board first, then works once a day without 
 	Net.call(A, "LeaveBoard")
 end)
 
+check("rewards: check-in and quest claims go through the server, welcome back after days away", function()
+	local J = makePlayer(110, "Jun")
+	table.insert(players, J)
+	playerAdded.fire(J)
+	task.wait()
+	local profile = DataService.get(J)
+	local tokens = profile.hints.tokens
+	Net.call(J, "ClaimLogin")
+	assert(profile.login.days == 1 and profile.hints.tokens > tokens, "check-in reward")
+	Net.clock += 10
+	Net.call(J, "ClaimLogin")
+	assert(profile.login.days == 1 and Net.last(J, "Notify") == "err.claim_already", "once a day")
+	Net.clock += 10
+	Net.call(J, "ClaimQuest", 1)
+	assert(Net.last(J, "Notify") == "err.claim_not_done", "quest not done yet")
+	local DailyQuests = virtualRequire(Shared.Game.DailyQuests)
+	local first = DailyQuests.byKey[profile.quests.keys[1]]
+	Net.call(J, "StartLevel", "t01_first_piece")
+	profile.quests.progress[1] = first.target - 1
+	Net.call(J, "Place", "bar2", 1, 0, 0, 0) -- 놓기(+ 회전 없음) → 첫 퀘스트(놓기 계열) 완료
+	task.wait()
+	if first.event == "place" then
+		assert(profile.quests.progress[1] == first.target, "quest progressed by a real placement")
+		local before = profile.hints.tokens
+		Net.clock += 10
+		Net.call(J, "ClaimQuest", 1)
+		assert(profile.hints.tokens == before + 1 and profile.quests.claimed[1], "quest reward")
+	end
+	assert(Net.call(J, "ClaimQuest", 7) == false, "out of range index rejected by the guard")
+	Net.call(J, "LeaveBoard")
+	-- 다시 들어오기: 마지막 접속을 5일 전으로 돌린다
+	profile.stats.lastDay -= 5
+	playerRemoving.fire(J)
+	task.wait()
+	playerAdded.fire(J)
+	task.wait()
+	assert(Net.last(J, "Welcome") ~= nil, "welcome back panel")
+end)
+
 print(("FLOW OK: %d checks"):format(checks))
 process.exit(0)

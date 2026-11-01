@@ -139,6 +139,16 @@ function Retention.addPlayTime(profile: Profile, now: number, seconds: number): 
 	return { reachedTenMinutesToday = reached, todaySeconds = stats.todaySeconds }
 end
 
+-- 오래 안 오다 돌아온 유저에게 보여 줄 "다시 왔어요" 안내(없으면 nil)
+export type Welcome = { daysAway: number }
+
+function Retention.welcomeBack(info: SessionStart, returnDays: number): Welcome?
+	if info.isNew or info.daysAway < returnDays then
+		return nil
+	end
+	return { daysAway = info.daysAway }
+end
+
 -- ── 온보딩 퍼널 ──────────────────────────────────────────
 
 -- 아직 기록하지 않은 단계면 기록하고 { step, name } 을 돌려준다. 이미 기록했거나 모르는 키면 nil.

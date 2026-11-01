@@ -309,7 +309,8 @@ local function renderSkins()
 	for i, skin in Skins.list do
 		local r = row(56, i)
 		local inviteLocked = skin.unlock == "invite" and not (state.invite and state.invite.rewarded)
-		local locked = (skin.pass ~= nil and not state.passes[skin.pass]) or inviteLocked
+		local loginLocked = skin.unlock == "login" and not (state.unlocks and state.unlocks[skin.key])
+		local locked = (skin.pass ~= nil and not state.passes[skin.pass]) or inviteLocked or loginLocked
 		Make.new("Frame", {
 			Size = UDim2.fromOffset(38, 38),
 			BackgroundColor3 = Color3.fromRGB(skin.palette[3][1], skin.palette[3][2], skin.palette[3][3]),
@@ -317,6 +318,7 @@ local function renderSkins()
 		}, { Make.corner(8) })
 		local lockNote = if inviteLocked
 			then "  " .. Strings.get("ui.skin_invite_note")
+			elseif loginLocked then "  " .. Strings.get("ui.skin_login_note")
 			elseif locked then "  " .. Strings.get("ui.skin_pack_note")
 			else ""
 		Make.label(Strings.named("skin", skin.key, skin.name) .. lockNote, {
@@ -336,6 +338,124 @@ local function renderSkins()
 			end,
 			{ Size = UDim2.new(0.3, 0, 1, 0), Position = UDim2.new(0.7, 0, 0, 0), Parent = r }
 		)
+	end
+end
+
+-- ── 오늘의 보상: 출석 달력 + 일일 퀘스트 3개 ─────────────────
+
+local claimCooldownUntil = 0
+
+local function rewardText(reward: { [string]: any }): string
+	local parts = {}
+	if reward.hints then
+		table.insert(parts, Strings.format("ui.reward_hints", { n = reward.hints }))
+	end
+	if reward.skips then
+		table.insert(parts, Strings.format("ui.reward_skips", { n = reward.skips }))
+	end
+	if reward.unlock then
+		table.insert(parts, Strings.get("ui.reward_skin"))
+	end
+	return table.concat(parts, "\n")
+end
+
+local function renderRewards()
+	local state = Store.state
+	if state == nil or state.login == nil then
+		return
+	end
+	local login = state.login
+	Make.label(Strings.format("ui.login_title", { days = login.days }), {
+		TextColor3 = Theme.ACCENT,
+		LayoutOrder = 1,
+		Parent = body,
+	})
+	local calendar = Make.new("Frame", {
+		Size = UDim2.new(1, -8, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+		Parent = body,
+	})
+	Make.new("UIGridLayout", {
+		CellSize = UDim2.new(1 / 7, -6, 0, 72),
+		CellPadding = UDim2.fromOffset(6, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = calendar,
+	})
+	for i, reward in login.rewards do
+		local isNext = i == login.slot
+		local got = i < login.slot or (isNext and not login.available)
+		local cell = Make.label(Strings.format("ui.login_day", { n = i }) .. "\n" .. rewardText(reward), {
+			BackgroundTransparency = 0,
+			BackgroundColor3 = if isNext and login.available
+				then Theme.GOOD
+				elseif got then Theme.DISABLED
+				else Theme.ROW,
+			TextWrapped = true,
+			LayoutOrder = i,
+			Parent = calendar,
+		})
+		Make.corner(10).Parent = cell
+		if got then
+			cell.Text = "✔ " .. cell.Text
+		end
+		if isNext and login.available then
+			Fx.pulse(cell, true)
+		end
+	end
+	local claimRow = row(60, 3)
+	local loginView = ButtonState.claim(login.available, not login.available, claimCooldownUntil - os.clock())
+	local loginButton = Make.button("", Theme.GOOD, function()
+		if not ButtonState.enabled(loginView) then
+			Fx.sound("error")
+			return
+		end
+		claimCooldownUntil = os.clock() + Feel.COOLDOWN.claim
+		Fx.sound("reward")
+		Net.send("ClaimLogin")
+	end, { Size = UDim2.fromScale(1, 1), Parent = claimRow })
+	Make.applyState(loginButton, loginView, Theme.GOOD)
+
+	Make.label(Strings.get("ui.quests_title"), { TextColor3 = Theme.ACCENT, LayoutOrder = 4, Parent = body })
+	for i, q in state.quests or {} do
+		local r = row(72, 4 + i)
+		local text = Strings.format(q.textKey, { target = q.target })
+		Make.label(("%s  (%d/%d)"):format(text, q.progress, q.target), {
+			Size = UDim2.new(0.66, 0, 0.55, 0),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = r,
+		})
+		-- 진행 막대
+		local bar = Make.new("Frame", {
+			Size = UDim2.new(0.62, 0, 0, 10),
+			Position = UDim2.new(0, 0, 0.62, 0),
+			BackgroundColor3 = Theme.BG,
+			Parent = r,
+		}, { Make.corner(5) })
+		Make.new("Frame", {
+			Size = UDim2.fromScale(math.clamp(q.progress / math.max(1, q.target), 0, 1), 1),
+			BackgroundColor3 = if q.done then Theme.GOOD else Theme.BLUE,
+			Parent = bar,
+		}, { Make.corner(5) })
+		Make.label(Strings.format("ui.quest_reward", { n = q.rewardHints }), {
+			Size = UDim2.new(0.66, 0, 0.3, 0),
+			Position = UDim2.new(0, 0, 0.72, 0),
+			TextColor3 = Theme.SUB,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = r,
+		})
+		local view = ButtonState.claim(q.done, q.claimed, claimCooldownUntil - os.clock())
+		local button = Make.button("", Theme.GOOD, function()
+			if not ButtonState.enabled(view) then
+				Fx.sound("error")
+				return
+			end
+			claimCooldownUntil = os.clock() + Feel.COOLDOWN.claim
+			Fx.sound("reward")
+			Net.send("ClaimQuest", i)
+		end, { Size = UDim2.new(0.32, 0, 1, 0), Position = UDim2.new(0.68, 0, 0, 0), Parent = r })
+		Make.applyState(button, view, Theme.GOOD)
 	end
 end
 
@@ -410,6 +530,7 @@ local renderers: { [string]: () -> () } = {
 	showcase = renderShowcase,
 	skins = renderSkins,
 	shop = renderShop,
+	rewards = renderRewards,
 }
 
 local titles: { [string]: string } = {
@@ -419,6 +540,7 @@ local titles: { [string]: string } = {
 	showcase = "ui.showcase",
 	skins = "ui.skins",
 	shop = "ui.shop",
+	rewards = "ui.rewards",
 }
 
 function Menus.open(name: string)
@@ -458,6 +580,48 @@ function Menus.inviteFriends()
 			SocialService:PromptGameInvite(player)
 		end)
 	end
+end
+
+-- ── 복귀 안내 창 ────────────────────────────────────────
+
+function Menus.showWelcome(data: { [string]: any })
+	Make.clear(resultFrame)
+	Make.label(Strings.get("ui.welcome_title"), {
+		Size = UDim2.new(1, 0, 0, 44),
+		TextColor3 = Theme.ACCENT,
+		LayoutOrder = 1,
+		Parent = resultFrame,
+	})
+	Make.label(Strings.format("ui.welcome_body", { days = data.daysAway }), {
+		Size = UDim2.new(1, 0, 0, 56),
+		TextWrapped = true,
+		LayoutOrder = 2,
+		Parent = resultFrame,
+	})
+	local state = Store.state
+	local goal = state and state.nextGoal
+	if goal then
+		local args = table.clone(goal.args or {})
+		if goal.levelId and args.name then
+			args.name = Strings.named("level", goal.levelId, args.name)
+		end
+		Make.label(Strings.format("ui.next_goal", { goal = Strings.format(goal.textKey, args) }), {
+			Size = UDim2.new(1, 0, 0, 40),
+			TextColor3 = Theme.GOOD,
+			LayoutOrder = 3,
+			Parent = resultFrame,
+		})
+	end
+	Make.button(Strings.get("ui.rewards"), Theme.ACCENT, function()
+		resultFrame.Visible = false
+		Menus.open("rewards")
+	end, { Size = UDim2.new(1, 0, 0, 52), LayoutOrder = 4, Parent = resultFrame })
+	Make.button(Strings.get("ui.welcome_go"), Theme.GOOD, function()
+		resultFrame.Visible = false
+	end, { Size = UDim2.new(1, 0, 0, 52), LayoutOrder = 5, Parent = resultFrame })
+	lastResultHasNext = false
+	resultFrame.Visible = true
+	Fx.sound("reward")
 end
 
 -- ── 대결 초대 팝업 ──────────────────────────────────────

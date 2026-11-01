@@ -391,12 +391,14 @@ check("Client UI mounts and renders every screen", function()
 		return checked
 	end
 	local touched = 0
-	for _, name in { "levels", "challenges", "versus", "showcase", "skins", "shop" } do
+	for _, name in { "levels", "rewards", "challenges", "versus", "showcase", "skins", "shop" } do
 		Menus.open(name)
 		touched += checkUiRules(screen, "menu " .. name)
 	end
 	assert(touched > 40, "ui rule check saw buttons: " .. touched)
 	Menus.showInvite({ fromUserId = 2, fromName = "Friend", levelId = Levels.list[3].id })
+	Menus.showWelcome({ daysAway = 9 })
+	assert(screen:FindFirstChild("NextGoal").Visible, "next goal always visible")
 	Menus.showResult({
 		mode = "campaign",
 		levelId = Levels.list[1].id,
@@ -510,7 +512,7 @@ check("Client UI mounts and renders every screen", function()
 		english:FindFirstChild("Tutorial").Text == Strings.getIn("en", "tut.step1"),
 		"english tutorial text"
 	)
-	for _, name in { "levels", "challenges", "versus", "showcase", "skins", "shop" } do
+	for _, name in { "levels", "rewards", "challenges", "versus", "showcase", "skins", "shop" } do
 		Menus.open(name)
 	end
 	Strings.setLanguage("ko")

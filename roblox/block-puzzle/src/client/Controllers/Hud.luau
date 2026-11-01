@@ -18,6 +18,8 @@ local Hud = {}
 
 local statsLabel: TextLabel
 local tutorialLabel: TextLabel
+local goalLabel: TextLabel
+local menuButtons: { [string]: TextButton } = {}
 local menu: ScrollingFrame
 local handlers: { [string]: () -> () } = {}
 
@@ -37,6 +39,25 @@ function Hud.render(state: { [string]: any })
 		hintText,
 		Strings.format("ui.streak", { streak = state.daily.streak })
 	)
+	-- 다음 목표: 로비·판 어디서나 늘 보인다(Game/NextGoal)
+	local goal = state.nextGoal
+	if goal then
+		local args = table.clone(goal.args or {})
+		if goal.levelId and args.name then
+			args.name = Strings.named("level", goal.levelId, args.name)
+		end
+		goalLabel.Text = Strings.format("ui.next_goal", { goal = Strings.format(goal.textKey, args) })
+		goalLabel.Visible = true
+	else
+		goalLabel.Visible = false
+	end
+	-- 받을 보상이 있으면 "오늘의 보상" 버튼에 숫자 표시
+	local rewards = menuButtons.rewards
+	if rewards then
+		local count = state.claimable or 0
+		rewards.Text = Strings.get("ui.rewards") .. (if count > 0 then (" (%d)"):format(count) else "")
+		rewards.BackgroundColor3 = if count > 0 then Theme.GOOD else Theme.ACCENT
+	end
 	-- 튜토리얼 3단계 안내(끝나면 숨김). 서버가 실제 행동으로 단계를 판정한다.
 	local tutorial = state.tutorial
 	local text = tutorial and not tutorial.done and tutorial.text
@@ -78,6 +99,23 @@ function Hud.mount(screen: ScreenGui)
 	Make.corner(12).Parent = tutorialLabel
 	Make.padding(6).Parent = tutorialLabel
 
+	goalLabel = Make.label("", {
+		Name = "NextGoal",
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.new(0.34, 0, 0, 40),
+		Position = UDim2.new(1, -12, 0, 8),
+		BackgroundTransparency = 0.2,
+		BackgroundColor3 = Theme.PANEL,
+		TextColor3 = Theme.ACCENT,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Visible = false,
+		ZIndex = 4,
+		Parent = screen,
+	})
+	Make.corner(10).Parent = goalLabel
+	Make.padding(6).Parent = goalLabel
+	Make.sizeLimit(goalLabel, Vector2.new(220, 40), Vector2.new(420, 40))
+
 	-- 작은 휴대폰 가로 화면(높이 360px 안팎)에서도 넘치지 않게 화면 높이에 맞춰 스크롤한다. 버튼 높이 50px(터치 48px 이상).
 	menu = Make.new("ScrollingFrame", {
 		Name = "Menu",
@@ -93,6 +131,7 @@ function Hud.mount(screen: ScreenGui)
 	}, { Make.list(8), Make.new("UISizeConstraint", { MaxSize = Vector2.new(200, 540) }) })
 	local entries: { { any } } = {
 		{ "levels", "ui.play", Theme.GOOD },
+		{ "rewards", "ui.rewards", Theme.ACCENT },
 		{ "challenges", "ui.daily", Theme.ACCENT },
 		{ "versus", "ui.versus", Theme.BLUE },
 		{ "sandbox", "ui.sandbox", Theme.BLUE },
@@ -115,6 +154,7 @@ function Hud.mount(screen: ScreenGui)
 			end
 		end, { Size = UDim2.new(1, -8, 0, 50), LayoutOrder = index, Parent = menu })
 		Targets.set("menu." .. name, button)
+		menuButtons[name] = button
 	end
 	Hud.onMenu("sandbox", function()
 		Net.send("OpenSandbox")

@@ -41,6 +41,8 @@ Remotes.ToServer = table.freeze({
 	VersusRespond = "VersusRespond",
 	SetSkin = "SetSkin",
 	PromptPurchase = "PromptPurchase",
+	ClaimLogin = "ClaimLogin",
+	ClaimQuest = "ClaimQuest",
 })
 
 Remotes.ToClient = table.freeze({
@@ -53,6 +55,7 @@ Remotes.ToClient = table.freeze({
 	VersusInvited = "VersusInvited",
 	Showcase = "Showcase",
 	Leaderboard = "Leaderboard",
+	Welcome = "Welcome",
 })
 
 export type Rule = {
@@ -108,6 +111,8 @@ Remotes.Rules = table.freeze({
 	VersusRespond = { args = { userId, Validate.boolean() }, capacity = 4, refill = 0.5 },
 	SetSkin = { args = { Validate.oneOf(Skins.byKey) }, capacity = 4, refill = 1 },
 	PromptPurchase = { args = { Validate.oneOf(purchasable) }, capacity = 3, refill = 0.5 },
+	ClaimLogin = { args = {}, capacity = 2, refill = 0.5 },
+	ClaimQuest = { args = { Validate.number(1, 3, true) }, capacity = 4, refill = 1 },
 } :: { [string]: Rule })
 
 return table.freeze(Remotes)

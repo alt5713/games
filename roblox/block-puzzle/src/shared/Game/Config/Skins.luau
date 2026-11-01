@@ -15,7 +15,7 @@ export type Skin = {
 	transparency: number,
 	palette: { RGB },
 	pass: string?,
-	unlock: string?, -- "invite": 친구 초대 보너스로 열림(외형만, 돈으로 살 수 없음)
+	unlock: string?, -- "invite": 친구 초대 보너스, "login": 출석 달력 7일째(외형만, 돈으로 살 수 없음)
 }
 
 local basicPalette: { RGB } = {
@@ -100,6 +100,15 @@ local skins: { Skin } = {
 		pass = "skin_pack",
 	},
 }
+
+table.insert(skins, {
+	key = "sunset",
+	name = "노을빛",
+	material = "SmoothPlastic",
+	transparency = 0,
+	palette = lerpPalette(basicPalette, { 255, 150, 90 }, 0.35),
+	unlock = "login",
+})
 
 local byKey: { [string]: Skin } = {}
 for _, skin in skins do

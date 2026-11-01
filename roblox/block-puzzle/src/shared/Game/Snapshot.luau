@@ -9,6 +9,9 @@ local Retention = require(script.Parent.Retention)
 local ProfileTemplate = require(script.Parent.Data.ProfileTemplate)
 local Sandbox = require(script.Parent.Sandbox)
 local Tuning = require(script.Parent.Config.Tuning)
+local DailyQuests = require(script.Parent.DailyQuests)
+local LoginRewards = require(script.Parent.LoginRewards)
+local NextGoal = require(script.Parent.NextGoal)
 
 export type Context = { now: number, passes: { [string]: boolean } }
 
@@ -72,6 +75,12 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 		},
 		tutorialDone = profile.tutorial.done,
 		invite = { rewarded = profile.invite.rewarded, referrals = profile.invite.referrals },
+		unlocks = table.clone(profile.unlocks),
+		quests = DailyQuests.view(profile, ctx.now),
+		login = LoginRewards.view(profile, ctx.now),
+		claimable = DailyQuests.claimable(profile, ctx.now)
+			+ (if LoginRewards.available(profile, ctx.now) then 1 else 0),
+		nextGoal = NextGoal.compute(profile, ctx.now),
 	}
 end
 

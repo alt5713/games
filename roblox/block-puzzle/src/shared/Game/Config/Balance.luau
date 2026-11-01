@@ -51,4 +51,28 @@ Balance.PACING = table.freeze({
 	MIN_LEVELS_IN_30_MIN = 14,
 })
 
+-- ── 리텐션 보상(전부 게임 안 재화·외형, 결제 없음) ─────────────
+Balance.QUESTS = table.freeze({
+	PER_DAY = 3,
+	REWARD_HINTS = 1, -- 퀘스트 하나 완료 보상(힌트 토큰)
+})
+
+-- 출석 달력 7칸. "연속"이 아니라 **받은 날 수**로 칸이 넘어간다(하루 빠져도 잃는 것 없음 — 아이에게 벌 주지 않기).
+export type CalendarReward = { hints: number?, skips: number?, unlock: string? }
+
+local calendar: { CalendarReward } = {
+	{ hints = 1 },
+	{ hints = 1 },
+	{ skips = 1 },
+	{ hints = 2 },
+	{ hints = 1 },
+	{ skips = 1 },
+	{ hints = 2, unlock = "sunset" }, -- 7일째: 노을빛 스킨(외형)
+}
+Balance.LOGIN_CALENDAR = table.freeze(calendar)
+
+Balance.RETENTION = table.freeze({
+	RETURN_NOTICE_DAYS = 3, -- 이만큼 안 왔다 오면 "다시 왔어요" 안내 창
+})
+
 return table.freeze(Balance)
