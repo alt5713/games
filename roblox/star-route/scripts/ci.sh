@@ -63,6 +63,9 @@ lune run "$ENGINE_DIR/tests/check_compile.luau"
 echo "== 문자열 키·이펙트 이름 검사 (코드가 쓰는 키 = ko/en 표, 서버 이펙트 = Juice)"
 lune run tests/check_strings.luau
 
+echo "== 원격 등록 검사 (서버 연결 원격 = Remotes.ToServer = 레이트 리밋·검증 규칙, 일대일)"
+lune run tests/check_remotes.luau
+
 mkdir -p build
 
 echo "== Lune + TestEZ (C 게임 테스트)"

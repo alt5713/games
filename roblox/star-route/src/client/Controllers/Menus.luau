@@ -36,6 +36,7 @@ local Upgrades = require(Config.Upgrades)
 local Strings = require(Game.Locale.Strings)
 local Text = require(Game.Locale.Text)
 local ButtonState = require(Game.Ui.ButtonState)
+local StateDigest = require(Game.Ui.StateDigest)
 
 local Menus = {}
 
@@ -51,6 +52,7 @@ local pendingRedraw = false
 local pressedAt: { [string]: number } = {} -- 버튼 키 → 마지막으로 누른 시각(쿨다운 표시)
 local buttonsByKey: { [string]: GuiObject } = {} -- 지금 창에 그려진 버튼(온보딩 화살표용: row_power 등)
 local redraw: (force: boolean?) -> ()
+local lastDigest: string? = nil -- 마지막으로 그린 내용 요약(같으면 다시 그리지 않음, Ui/StateDigest)
 
 -- 줄 높이는 버튼(Layout.BUTTON)이 들어가도록 최소 ROW_MIN
 local ROW_MIN = 72
@@ -163,6 +165,7 @@ end
 
 function Menus.close()
 	current = nil
+	lastDigest = nil
 	window.Visible = false
 end
 
@@ -723,6 +726,19 @@ function redraw(force: boolean?)
 		end
 		return
 	end
+	-- 창 내용이 바뀌지 않았으면(HUD 전용 값만 바뀜) 다시 그리지 않는다(Quality Phase 8: 인스턴스 생성 줄이기)
+	local cooling = false
+	for _, at in pressedAt do
+		if os.clock() - at < Juice.BUTTON_COOLDOWN + 0.1 then
+			cooling = true
+		end
+	end
+	local extra: { any } = { current, Strings.language(), Store.leaderboard, cooling }
+	local digest = StateDigest.of(state, extra)
+	if not force and digest == lastDigest then
+		return
+	end
+	lastDigest = digest
 	local keepScroll = body.CanvasPosition
 	table.clear(buttonsByKey)
 	Make.clear(body)

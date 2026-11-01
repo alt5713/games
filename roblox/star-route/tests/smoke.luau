@@ -59,6 +59,7 @@ end
 for _, method in { "Play", "Stop" } do
 	roblox.implementMethod("Sound", method, function() end)
 end
+roblox.implementMethod("ParticleEmitter", "Emit", function() end)
 
 -- Model:PivotTo 대체(Lune 에 없음): 주 부품만 옮긴다(스모크 전용)
 roblox.implementMethod("Model", "PivotTo", function(model, cf)
@@ -522,6 +523,33 @@ check("onboarding coach shows a short hint for every tutorial step", function()
 	profile.tutorial.done = true
 	Store.state = Snapshot.build(profile, ctx)
 	Tutorial._update()
+end)
+
+-- Quality Phase 8: 모든 이벤트 연출을 여러 번 틀어도 파티클·팝업 부품이 풀 크기 이상 늘지 않는다
+check("effects play every event with pooled particles and popups", function()
+	local Client = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client
+	local Effects = virtualRequire(Client.Controllers.Effects)
+	local Juice = virtualRequire(Shared.Game.Config.Juice)
+	local at = roblox.Vector3.new(0, 100, 0)
+	for _ = 1, 5 do
+		for name in Juice.events do
+			Effects.play(name, at, { itemId = "iron_ore" })
+		end
+		Effects.laserTick(0.5)
+		Effects.popup({ text = "+10", color = "ACCENT", big = false }, nil)
+	end
+	local fx = realWorkspace:FindFirstChild("ClientFx")
+	assert(fx, "ClientFx folder missing")
+	local bursts, popups = 0, 0
+	for _, child in fx:GetChildren() do
+		if child.Name == "Burst" then
+			bursts += 1
+		elseif child.Name == "Popup" then
+			popups += 1
+		end
+	end
+	assert(bursts <= Juice.PARTICLE_POOL, "particle parts grew past the pool: " .. bursts)
+	assert(popups <= Juice.POPUP_MAX, "popup parts grew past the pool: " .. popups)
 end)
 
 -- 회귀: "순간이동 → 가만히" 를 반복하면 의심 판정이 0 으로 돌아가 이동 검사를 피하던 약점
