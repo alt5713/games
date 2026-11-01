@@ -124,7 +124,7 @@ local function findButton(name: string): GuiObject?
 	if screen == nil then
 		return nil
 	end
-	for _, holder in { "TouchControls", "ActionBar" } do
+	for _, holder in { "TouchControls", "ActionBar", "DailyDock" } do
 		local container = screen:FindFirstChild(holder)
 		local button = container and container:FindFirstChild(name)
 		if button and button:IsA("GuiObject") then

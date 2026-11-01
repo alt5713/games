@@ -1,12 +1,14 @@
 --!strict
 --[[
 	프로필 버전 이전 + 로드 시 무결성 보정(빠진 필드는 기본값, 이상한 숫자는 0, 모르는 꾸미기는 기본값).
-	steps[v] : v → v+1. 0 → 1(버전 필드가 없던 데이터), 1 → 2(등불 여러 개·마지막 등불·플레이 시간·PvP), 2 → 3(중간 보스 기록), 3 → 4(튜토리얼·출석·분석 퍼널·친구 보너스).
+	steps[v] : v → v+1. 0 → 1(버전 필드가 없던 데이터), 1 → 2(등불 여러 개·마지막 등불·플레이 시간·PvP), 2 → 3(중간 보스 기록), 3 → 4(튜토리얼·출석·분석 퍼널·친구 보너스),
+	           4 → 5(일일 퀘스트, 품질 Phase 5).
 	저장된 버전이 코드보다 새로우면 error → SessionStore 가 로드를 거부하고 잠금을 푼다(롤백 서버 보호).
 	오래된 불씨 그림자는 여기서 맡긴 불씨로 돌린다(Embers.expire).
 ]]
 
 local Cosmetics = require(script.Parent.Parent.Config.Cosmetics)
+local DailyQuests = require(script.Parent.Parent.DailyQuests)
 local Embers = require(script.Parent.Parent.Embers)
 local Funnel = require(script.Parent.Parent.Funnel)
 local Layout = require(script.Parent.Parent.Layout)
@@ -69,6 +71,10 @@ local steps: { [number]: (any) -> () } = {
 		end
 		data.funnel = funnel
 		data.friendBonus = false
+	end,
+	[4] = function(data)
+		-- 일일 퀘스트는 v5 에서 생겼다. 다음 접속 날짜에 처음 뽑힌다(ensureDay).
+		data.quests = DailyQuests.new()
 	end,
 	[2] = function(data)
 		-- 중간 보스(풍향계 기사)는 v3 에서 생겼다. 예전 슬롯은 아직 안 깬 것으로 시작한다.
@@ -228,6 +234,7 @@ function ProfileMigrations.prepare(data: any, now: number?): ProfileTemplate.Pro
 		data.funnel[field] = clean
 	end
 	data.friendBonus = data.friendBonus == true
+	data.quests = DailyQuests.clean(data.quests)
 	data.pvp.enabled = data.pvp.enabled == true
 	data.pvp.wins = count(data.pvp.wins)
 	data.pvp.losses = count(data.pvp.losses)

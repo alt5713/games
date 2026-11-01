@@ -13,6 +13,7 @@ local Validate = require(Shared.Engine.Security.Validate)
 
 local Game = script.Parent.Parent
 local Cosmetics = require(Game.Config.Cosmetics)
+local DailyQuests = require(Game.DailyQuests)
 local Monetization = require(Game.Config.Monetization)
 
 local Remotes = {}
@@ -36,6 +37,7 @@ Remotes.ToServer = table.freeze({
 	SetPvp = "SetPvp",
 	DuelRequest = "DuelRequest",
 	DuelRespond = "DuelRespond",
+	ClaimQuest = "ClaimQuest", -- 품질 Phase 5: 일일 퀘스트 보상 받기(번호만, 진행은 서버가 셈)
 })
 
 Remotes.ToClient = table.freeze({
@@ -94,6 +96,7 @@ Remotes.Rules = table.freeze({
 	SetPvp = { args = { Validate.boolean() }, capacity = 3, refill = 0.2 },
 	DuelRequest = { args = { userId }, capacity = 3, refill = 0.2 },
 	DuelRespond = { args = { userId, Validate.boolean() }, capacity = 3, refill = 0.5 },
+	ClaimQuest = { args = { Validate.number(1, DailyQuests.COUNT, true) }, capacity = 3, refill = 0.5 },
 } :: { [string]: Rule })
 
 return table.freeze(Remotes)

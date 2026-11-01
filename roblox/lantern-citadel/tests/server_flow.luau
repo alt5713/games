@@ -1224,6 +1224,58 @@ check(
 	end
 )
 
+check(
+	"daily quests: server-counted progress, claim once via a validated remote; welcome back after days away (phase 5)",
+	function()
+		local Bus = virtualRequire(Server.Bus)
+		local F = joinGame(107, "Fa")
+		Data.get(F).tutorial = { step = 4, done = true, lights = 0, rolls = 0 }
+		S.RetentionService.ensureQuests(F)
+		local quests = Data.get(F).quests
+		assert(#quests.list == 3, "three quests today")
+		quests.list = {
+			{ key = "kill_5", progress = 0, claimed = false },
+			{ key = "parry_5", progress = 0, claimed = false },
+			{ key = "boss_try", progress = 0, claimed = false },
+		}
+		Net.call(F, "ClaimQuest", 1)
+		assert(Net.last(F, "Notify") == "err.quest_not_done", "not done yet")
+		for _ = 1, 5 do
+			Bus.mobKilled:fire(F, "straw_soldier")
+		end
+		task.wait()
+		assert(quests.list[1].progress == 5, "kills counted by the server")
+		local before = slot(F).embers
+		Net.call(F, "ClaimQuest", 1)
+		assert(slot(F).embers - before == 40, "quest reward")
+		stepFor(1)
+		Net.call(F, "ClaimQuest", 1)
+		assert(Net.last(F, "Notify") == "err.quest_claimed", "only once")
+		local violations = #Net.violations
+		Net.call(F, "ClaimQuest", 7)
+		Net.call(F, "ClaimQuest", "1")
+		assert(#Net.violations == violations + 2, "bad indexes are rejected by the remote guard")
+		local snap = S.StateService.snapshot(F)
+		assert(#snap.quests == 3 and snap.quests[1].claimed, "snapshot shows the board")
+		assert(snap.welcome == nil, "no welcome for someone who played today")
+		-- 4일 뒤 다시 오면 복귀 안내 + 선물(한 번)
+		leaveGame(F)
+		W += 86400 * 4
+		F = joinGame(107, "Fa")
+		task.wait()
+		local first = nil
+		for _, args in Net.since(0, F, "StateSync") do
+			if args[1].welcome then
+				first = args[1]
+			end
+		end
+		assert(first and first.welcome.daysAway == 4 and first.welcome.gift == 50, "welcome back window")
+		assert(S.StateService.snapshot(F).welcome == nil, "shown once")
+		assert(Data.get(F).quests.day > quests.day, "a new day brings new quests")
+		leaveGame(F)
+	end
+)
+
 check("friend bonus: friends in the same server both get a cosmetic once, nothing else", function()
 	befriend(106, 107)
 	local F = joinGame(106, "Fia")

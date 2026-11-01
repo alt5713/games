@@ -31,10 +31,14 @@ local function signal()
 	}
 end
 
+-- 버튼 이벤트는 인스턴스마다 같은 신호를 돌려준다(검사에서 눌러 볼 수 있게)
+local buttonSignals = {}
 for _, className in { "TextButton", "ImageButton" } do
 	for _, eventName in { "Activated", "MouseButton1Click", "InputBegan", "InputEnded" } do
-		roblox.implementProperty(className, eventName, function()
-			return signal()
+		roblox.implementProperty(className, eventName, function(self)
+			buttonSignals[self] = buttonSignals[self] or {}
+			buttonSignals[self][eventName] = buttonSignals[self][eventName] or signal()
+			return buttonSignals[self][eventName]
 		end)
 	end
 end
@@ -391,6 +395,72 @@ check(
 		local guide = find(playerGui, "Guide")
 		assert(guide and guide.Visible, "guide shown for a fresh profile")
 		assert(guide.Sentence.Text ~= "", "guide sentence")
+	end
+)
+
+check(
+	"daily panel: 7 stamps + 3 quests with claim states, welcome-back window, next goal always shown (phase 5)",
+	function()
+		local DailyPanel = virtualRequire(
+			virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.DailyPanel
+		)
+		local DailyQuests = virtualRequire(Shared.Game.DailyQuests)
+		local Snapshot = virtualRequire(Shared.Game.Snapshot)
+		local ProfileTemplate = virtualRequire(Shared.Game.Data.ProfileTemplate)
+		local profile = ProfileTemplate.new()
+		profile.tutorial = { step = 4, done = true, lights = 0, rolls = 0 }
+		for _, key in { "cloister_lantern", "ante_lantern" } do
+			profile.slots[1].litLanterns[key] = true
+		end
+		profile.slots[1].midbossCleared = true
+		profile.slots[1].bossCleared = true
+		profile.daily = { lastDay = 20000, stamps = 3 }
+		DailyQuests.ensureDay(profile.quests, 20833)
+		profile.quests.list[1].progress = DailyQuests.byKey[profile.quests.list[1].key].target
+		profile.quests.list[2].progress = DailyQuests.byKey[profile.quests.list[2].key].target
+		profile.quests.list[2].claimed = true
+		local snap = Snapshot.build(profile, {
+			passes = {},
+			party = {},
+			inFight = false,
+			now = 1800000000,
+			welcome = { daysAway = 4, gift = 50, level = 1, goal = nil },
+		})
+		serverSends("StateSync", snap)
+		local welcome = find(playerGui, "Welcome")
+		assert(welcome and welcome.Visible, "welcome-back window")
+		local dock = find(playerGui, "DailyDock")
+		assert(dock and dock.daily.Text:find("●"), "today button shows a dot when a reward is ready")
+		DailyPanel.toggle()
+		assert(DailyPanel.isOpen(), "panel opens")
+		local panel = find(playerGui, "DailyPanel")
+		assert(find(panel, "Stamp7"), "seven stamps")
+		local q1, q2, q3 = find(panel, "Quest1"), find(panel, "Quest2"), find(panel, "Quest3")
+		assert(q1 and q2 and q3, "three quests")
+		assert(q1.Claim:GetAttribute("LC_Status") == "ready", "quest 1 ready to claim")
+		assert(q2.Claim:GetAttribute("LC_Status") == "claimed", "quest 2 claimed")
+		assert(q3.Claim:GetAttribute("LC_Status") == "progress", "quest 3 in progress")
+		local before = #sent
+		q1.Claim.Activated.fire()
+		assert(
+			#sent == before + 1 and sent[#sent].name == "ClaimQuest" and sent[#sent].args[1] == 1,
+			"claim sends the index"
+		)
+		q3.Claim.Activated.fire()
+		assert(#sent == before + 1, "an unfinished quest sends nothing")
+		local tutorial = find(playerGui, "TutorialPanel")
+		assert(
+			tutorial.Visible and tutorial:FindFirstChildOfClass("TextLabel").Text ~= "",
+			"next goal still shown"
+		)
+		DailyPanel.toggle()
+		welcome.Visible = false
+		local UiAudit = require("./lib/UiAudit")
+		local Readability = virtualRequire(Shared.UI.Readability)
+		DailyPanel.toggle()
+		local problems = UiAudit.run(playerGui.CitadelHud, Readability)
+		DailyPanel.toggle()
+		assert(#problems == 0, table.concat(problems, "\n"))
 	end
 )
 

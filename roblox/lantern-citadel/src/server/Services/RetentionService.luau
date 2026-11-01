@@ -20,11 +20,15 @@ local NetService = require(script.Parent.NetService)
 local Shared = ReplicatedStorage.Shared
 local Account = require(Shared.Game.Account)
 local Day = require(Shared.Engine.Util.Day)
+local DailyQuests = require(Shared.Game.DailyQuests)
 local Embers = require(Shared.Game.Embers)
 local Retention = require(Shared.Game.Retention)
 local Tuning = require(Shared.Game.Config.Tuning)
 
 local RetentionService = {}
+
+-- 복귀 안내(품질 Phase 5): 이번 접속에 보여 줄 창(StateService 가 한 번 꺼내 감)
+local welcome: { [Player]: { [string]: any } } = {}
 
 -- userId → (상대 userId → 친구 여부)
 local friendCache: { [number]: { [number]: boolean } } = {}
@@ -52,6 +56,81 @@ local function grantCosmetic(profile: any, id: string): boolean
 	end
 	profile.cosmetics.owned[id] = true
 	return true
+end
+
+-- 오래 쉬다 온 사람: 안내 창 + 작은 선물(불씨). 출석 도장보다 먼저 본다(도장이 lastDay 를 오늘로 바꾸므로).
+function RetentionService.checkReturning(player: Player)
+	local profile = DataService.get(player)
+	if profile == nil then
+		return
+	end
+	local today = Day.index(Clock.wall())
+	if not Retention.isReturning(profile.daily, today) then
+		return
+	end
+	local slot = Account.activeSlot(profile)
+	local gained = Embers.gain(slot, Retention.WELCOME_GIFT)
+	welcome[player] = {
+		daysAway = Retention.daysAway(profile.daily, today),
+		gift = gained,
+		level = slot.level,
+		goal = Retention.nextGoal(slot),
+	}
+	Bus.embersGained:fire(player, gained, "WelcomeBack", Embers.total(slot))
+	Bus.dirty:fire(player)
+end
+
+-- 이번 접속의 복귀 안내를 한 번만 꺼낸다
+function RetentionService.takeWelcome(player: Player): { [string]: any }?
+	local data = welcome[player]
+	welcome[player] = nil
+	return data
+end
+
+-- 오늘의 퀘스트(날이 바뀌면 새로). 튜토리얼 전에는 만들지 않는다.
+function RetentionService.ensureQuests(player: Player): boolean
+	local profile = DataService.get(player)
+	if profile == nil or not profile.tutorial.done then
+		return false
+	end
+	return DailyQuests.ensureDay(profile.quests, Day.index(Clock.wall()))
+end
+
+local function questEvent(player: Player, event: string, amount: number?)
+	local profile = DataService.get(player)
+	if profile == nil or not profile.tutorial.done then
+		return
+	end
+	RetentionService.ensureQuests(player)
+	local finished = DailyQuests.event(profile.quests, event, amount)
+	if #finished > 0 then
+		NetService.notify(player, "msg.quest_done")
+		Bus.dirty:fire(player)
+	elseif event == "kill" or event == "roll" or event == "parry" then
+		Bus.dirty:fire(player) -- 진행 숫자
+	end
+end
+
+local function onClaimQuest(player: Player, index: number)
+	local profile = DataService.get(player)
+	if profile == nil or not profile.tutorial.done then
+		return
+	end
+	RetentionService.ensureQuests(player)
+	local embers, reason, bonus = DailyQuests.claim(profile.quests, index)
+	if embers == nil then
+		NetService.notify(player, "err.quest_" .. tostring(reason))
+		return
+	end
+	local slot = Account.activeSlot(profile)
+	local gained = Embers.gain(slot, embers + bonus)
+	NetService.notify(
+		player,
+		if bonus > 0 then "msg.quest_bonus" else "msg.quest_claimed",
+		{ amount = gained }
+	)
+	Bus.embersGained:fire(player, gained, "DailyQuest", Embers.total(slot))
+	Bus.dirty:fire(player)
 end
 
 function RetentionService.claimDaily(player: Player)
@@ -90,6 +169,7 @@ local function tutorialEvent(player: Player, event: string)
 		return
 	end
 	if done then
+		RetentionService.ensureQuests(player) -- 튜토리얼을 마치면 오늘의 퀘스트가 열린다
 		local slot = Account.activeSlot(profile)
 		local gained = Embers.gain(slot, Tuning.TUTORIAL_REWARD)
 		NetService.notify(player, "msg.tutorial_done", { amount = gained })
@@ -124,22 +204,42 @@ end
 
 function RetentionService.start()
 	Bus.profileLoaded:connect(function(player: Player)
+		RetentionService.checkReturning(player)
 		RetentionService.claimDaily(player)
+		RetentionService.ensureQuests(player)
 		RetentionService.checkFriends(player)
 	end)
 	Bus.rested:connect(function(player: Player)
 		tutorialEvent(player, "rest")
+		questEvent(player, "rest")
 	end)
 	Bus.actionDone:connect(function(player: Player, action: string)
 		if action == "light" or action == "roll" then
 			tutorialEvent(player, action)
 		end
+		if action == "roll" or action == "parry" then
+			questEvent(player, action)
+		end
 	end)
 	Bus.mobKilled:connect(function(player: Player)
 		tutorialEvent(player, "kill")
+		questEvent(player, "kill")
 	end)
+	Bus.midbossCleared:connect(function(player: Player)
+		questEvent(player, "midboss")
+	end)
+	Bus.bossFight:connect(function(player: Player, status: string)
+		if status == "start" then
+			questEvent(player, "boss")
+		end
+	end)
+	Bus.levelUp:connect(function(player: Player)
+		questEvent(player, "level")
+	end)
+	NetService.on("ClaimQuest", onClaimQuest)
 	Players.PlayerRemoving:Connect(function(player)
 		friendCache[player.UserId] = nil
+		welcome[player] = nil
 	end)
 end
 

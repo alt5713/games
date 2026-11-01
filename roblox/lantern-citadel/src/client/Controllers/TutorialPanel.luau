@@ -44,8 +44,10 @@ function TutorialPanel.textFor(state: { [string]: any }?): string?
 	if tutorial and not tutorial.done and tutorial.key then
 		return Strings.format(tutorial.key, tutorial)
 	end
-	if state.goal then
-		return Strings.get(state.goal)
+	-- 추천 목표를 다 해도 다음 목표(일일 할 일·오늘의 태엽 기록)가 늘 보인다(품질 Phase 5)
+	local goal = state.goal or state.nextUp
+	if goal then
+		return Strings.get(goal)
 	end
 	return nil
 end

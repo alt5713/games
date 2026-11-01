@@ -65,7 +65,14 @@ Onboarding.GOAL_TARGETS = {
 		textKey = "guide.boss",
 		point = { x = Layout.fogGate.x, y = Layout.fogGate.y, z = Layout.fogGate.z },
 	},
-} :: { [string]: { textKey: string, point: Point } }
+	-- 품질 Phase 5: 추천 목표를 다 하면 다음 목표가 늘 하나 있다
+	["goal.quest_claim"] = { textKey = "guide.quest_claim", highlight = "daily" },
+	["goal.quests"] = { textKey = "guide.quests", highlight = "daily" },
+	["goal.time_attack"] = {
+		textKey = "guide.time_attack",
+		point = { x = Layout.fogGate.x, y = Layout.fogGate.y, z = Layout.fogGate.z },
+	},
+} :: { [string]: { textKey: string, point: Point?, highlight: string? } }
 
 local function dist(a: Point, b: Point): number
 	local dx, dz = a.x - b.x, a.z - b.z
@@ -138,11 +145,11 @@ function Onboarding.next(view: { [string]: any }?, ctx: Context): Guide?
 			target = { x = shadow.x, y = tonumber(shadow.y) or 0, z = shadow.z },
 		}
 	end
-	local goal = view.goal
+	local goal = if type(view.goal) == "string" then view.goal else view.nextUp
 	if type(goal) == "string" then
 		local entry = Onboarding.GOAL_TARGETS[goal]
 		if entry then
-			return { id = goal, textKey = entry.textKey, target = entry.point }
+			return { id = goal, textKey = entry.textKey, target = entry.point, highlight = entry.highlight }
 		end
 	end
 	return nil

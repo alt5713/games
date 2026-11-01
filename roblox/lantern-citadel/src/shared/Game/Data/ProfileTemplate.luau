@@ -7,6 +7,7 @@
 	  v2 폴리싱    : 슬롯.litLanterns·lastLantern(등불 여러 개 + 재접속 시 마지막 등불), playSeconds, pvp
 	  v3 콘텐츠    : 슬롯.midbossCleared·midbossKills(등나무 회랑 중간 보스)
 	  v4 리텐션    : tutorial(3단계), daily(등불 출석), funnel(분석 퍼널 기록), friendBonus
+	  v5 품질      : quests(일일 퀘스트 3개: 날짜·진행·받음, 세 개 다 받은 보너스)
 ]]
 
 export type Shadow = {
@@ -62,11 +63,15 @@ export type Profile = {
 	daily: { lastDay: number, stamps: number },
 	funnel: { reached: { [string]: boolean }, logged: { [string]: boolean } },
 	friendBonus: boolean, -- 친구와 함께 놀아 우정 외형을 받았는지
+	quests: Quests, -- (v5) 일일 퀘스트 3개
 }
+
+export type Quest = { key: string, progress: number, claimed: boolean }
+export type Quests = { day: number, list: { Quest }, bonusClaimed: boolean }
 
 local ProfileTemplate = {}
 
-ProfileTemplate.VERSION = 4
+ProfileTemplate.VERSION = 5
 
 function ProfileTemplate.newSlot(): Slot
 	return {
@@ -110,6 +115,7 @@ function ProfileTemplate.new(): Profile
 		daily = { lastDay = -1, stamps = 0 },
 		funnel = { reached = {}, logged = {} },
 		friendBonus = false,
+		quests = { day = -1, list = {}, bonusClaimed = false },
 	}
 end
 

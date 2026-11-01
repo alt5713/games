@@ -50,6 +50,10 @@ Retention.DAILY_TABLE = {
 
 Retention.FRIEND_COSMETIC = "cloak:friendship_cloak"
 
+-- 복귀 안내(품질 Phase 5): 이만큼 이상 쉬다 오면 "다시 와 줘서 고마워요" 창 + 작은 선물(예시 데이터)
+Retention.RETURN_DAYS = 3
+Retention.WELCOME_GIFT = 50
+
 -- 튜토리얼이 끝난 뒤 보여 줄 다음 추천 목표(슬롯 진행으로 고른다)
 Retention.GOALS = {
 	{ key = "goal.cloister", lantern = "cloister_lantern" },
@@ -126,6 +130,55 @@ function Retention.nextGoal(slot: any): string?
 		end
 	end
 	return nil
+end
+
+-- 마지막 접속(출석 도장은 접속하면 자동이라 lastDay = 마지막 접속 날)부터 며칠 지났나. 처음이면 0.
+function Retention.daysAway(d: Daily, day: number): number
+	if d.lastDay < 0 then
+		return 0
+	end
+	return math.max(0, day - d.lastDay)
+end
+
+function Retention.isReturning(d: Daily, day: number): boolean
+	return Retention.daysAway(d, day) >= Retention.RETURN_DAYS
+end
+
+--[[
+	다음 목표는 늘 하나 보인다(품질 Phase 5). 추천 목표 4개를 다 하면 일일 퀘스트 → 오늘의 태엽 기록 순.
+	questsReady: 받기만 하면 되는 퀘스트 수, questsOpen: 아직 하는 중인 퀘스트 수
+]]
+function Retention.nextUp(slot: any, questsReady: number, questsOpen: number): string
+	local goal = Retention.nextGoal(slot)
+	if goal then
+		return goal
+	elseif questsReady > 0 then
+		return "goal.quest_claim"
+	elseif questsOpen > 0 then
+		return "goal.quests"
+	end
+	return "goal.time_attack"
+end
+
+--[[
+	출석 도장판 7칸 그리기용(품질 Phase 5 일일 보상 패널). filled: 이번 판에서 찍힌 칸, today: 오늘 찍은 칸.
+	7칸을 다 찍으면 다음 날부터 새 판(1칸부터). 오늘 7번째를 찍었으면 오늘은 꽉 찬 판을 보여 준다.
+]]
+function Retention.stampCells(
+	stamps: number,
+	claimedToday: boolean
+): { { index: number, filled: boolean, today: boolean } }
+	local total = #Retention.DAILY_TABLE
+	local n = math.max(0, math.floor(stamps))
+	local filled = n % total
+	if filled == 0 and n > 0 and claimedToday then
+		filled = total
+	end
+	local cells = {}
+	for i = 1, total do
+		table.insert(cells, { index = i, filled = i <= filled, today = claimedToday and i == filled })
+	end
+	return cells
 end
 
 function Retention.canClaimDaily(d: Daily, day: number): boolean

@@ -12,6 +12,7 @@ local DataService = require(script.Parent.DataService)
 local MonetizationService = require(script.Parent.MonetizationService)
 local NetService = require(script.Parent.NetService)
 local PartyService = require(script.Parent.PartyService)
+local RetentionService = require(script.Parent.RetentionService)
 
 local Snapshot = require(ReplicatedStorage.Shared.Game.Snapshot)
 
@@ -24,6 +25,7 @@ function StateService.snapshot(player: Player): { [string]: any }?
 	if profile == nil then
 		return nil
 	end
+	RetentionService.ensureQuests(player) -- 접속 중 UTC 자정이 지나면 새 퀘스트
 	local members = PartyService.members(player)
 	local party = {}
 	if #members > 1 then
@@ -37,6 +39,7 @@ function StateService.snapshot(player: Player): { [string]: any }?
 		inFight = BossService.inFight(player),
 		now = Clock.wall(),
 		playSeconds = DataService.playSeconds(player),
+		welcome = RetentionService.takeWelcome(player),
 	})
 end
 

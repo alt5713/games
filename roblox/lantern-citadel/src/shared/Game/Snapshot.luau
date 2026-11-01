@@ -6,6 +6,7 @@
 
 local Account = require(script.Parent.Account)
 local Cosmetics = require(script.Parent.Config.Cosmetics)
+local DailyQuests = require(script.Parent.DailyQuests)
 local Duel = require(script.Parent.Duel)
 local Retention = require(script.Parent.Retention)
 local Embers = require(script.Parent.Embers)
@@ -21,6 +22,7 @@ export type Context = {
 	inFight: boolean,
 	now: number, -- os.time
 	playSeconds: number?, -- 이번 접속까지 더한 누적 플레이 시간
+	welcome: { [string]: any }?, -- (품질 Phase 5) 복귀 안내 창: { daysAway, gift } — 이번 접속에 한 번
 }
 
 local Snapshot = {}
@@ -85,6 +87,11 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 	end
 	local day = TimeAttack.dayIndex(ctx.now)
 	local canEnable, pvpReason = Duel.canEnable(ctx.playSeconds or profile.playSeconds, slot.bossCleared)
+	local questsReady, questsOpen = DailyQuests.summary(profile.quests)
+	local dailyRewards = {}
+	for i, reward in Retention.DAILY_TABLE do
+		table.insert(dailyRewards, { index = i, embers = reward.embers, cosmetic = reward.cosmetic })
+	end
 	local lit = {}
 	for id in slot.litLanterns do
 		table.insert(lit, id)
@@ -122,6 +129,12 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 			total = #Retention.DAILY_TABLE,
 		},
 		friendBonus = profile.friendBonus,
+		-- 품질 Phase 5: 일일 보상 패널(도장 7칸 + 퀘스트 3개), 복귀 안내, 늘 보이는 다음 목표
+		dailyRewards = dailyRewards,
+		quests = if profile.tutorial.done then DailyQuests.view(profile.quests) else {},
+		questsReady = if profile.tutorial.done then questsReady else 0,
+		nextUp = if profile.tutorial.done then Retention.nextUp(slot, questsReady, questsOpen) else nil,
+		welcome = ctx.welcome,
 		litLanterns = lit,
 		pvp = {
 			enabled = profile.pvp.enabled,
