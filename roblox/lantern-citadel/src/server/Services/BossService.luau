@@ -33,6 +33,7 @@ local Telegraph = require(script.Parent.Parent.Render.Telegraph)
 local WorldService = require(script.Parent.WorldService)
 
 local Shared = ReplicatedStorage.Shared
+local FeelConfig = require(Shared.Game.Config.Feel)
 local Account = require(Shared.Game.Account)
 local BossBrain = require(Shared.Enemies.BossBrain)
 local BossDefs = require(Shared.Enemies.BossDefs)
@@ -311,7 +312,7 @@ local function finishFight(won: boolean, now: number)
 			WorldService.folder("Effects"),
 			Vector3.new(brain.x, Layout.arena.y + 6, brain.z),
 			Color3.fromRGB(255, 220, 140),
-			24
+			FeelConfig.PARTICLES.boss_burst
 		)
 		wonAt = now
 	else

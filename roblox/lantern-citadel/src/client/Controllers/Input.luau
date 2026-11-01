@@ -146,6 +146,11 @@ function Input.clearBusy()
 	lastMove = nil
 end
 
+-- 버튼 상태 표시(쿨다운)용: 이 시각(os.clock)까지 구르기·쳐내기·물약 후딜레이
+function Input.busyUntil(): number
+	return busyUntil
+end
+
 function Input.onLockToggle(fn: () -> ())
 	onLockToggle = fn
 end

@@ -129,6 +129,9 @@ function Telegraph.draw(
 	parent: Instance
 ): Model
 	local model = Telegraph.build(shape, base, Telegraph.COLORS[colorName] or Telegraph.COLORS.yellow, parent)
+	-- 클라이언트가 자기 화면에서만 깜빡이게(Juice.watchTelegraphs): 판정까지 남은 시간과 색
+	model:SetAttribute("LC_Duration", duration)
+	model:SetAttribute("LC_Color", colorName)
 	task.delay(duration + 0.15, function()
 		if model.Parent then
 			model:Destroy()

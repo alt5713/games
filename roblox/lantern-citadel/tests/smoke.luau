@@ -146,6 +146,9 @@ virtualGame, virtualRequire = VirtualGame.create(process.cwd, "default.project.j
 	UDim2 = roblox.UDim2,
 	Enum = roblox.Enum,
 	TweenInfo = roblox.TweenInfo,
+	ColorSequence = roblox.ColorSequence,
+	NumberSequence = roblox.NumberSequence,
+	NumberRange = roblox.NumberRange,
 	task = task,
 	typeof = typeof,
 	warn = function(...)
@@ -333,6 +336,38 @@ check("touch controls: big attack button and a roll button laid out without over
 	assert(light.Size.X.Offset > roll.Size.X.Offset, "attack is the biggest button")
 	assert(light.Text == "공격" and roll.Text == "구르기", "Korean labels")
 end)
+
+check(
+	"button states: color + text change for no stamina / no potion, popups stack (quality phase 2)",
+	function()
+		local ActionBar = virtualRequire(
+			virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.ActionBar
+		)
+		local touch = find(playerGui, "TouchControls")
+		attributes.LC_Stamina = 0
+		attributes.LC_Flasks = 0
+		ActionBar.repaint()
+		assert(touch.roll.Text == "기력 없음", "roll shows no stamina: " .. tostring(touch.roll.Text))
+		assert(touch.roll:GetAttribute("LC_Status") == "empty", "roll status")
+		assert(touch.flask.Text == "물약 없음", "flask shows no potion")
+		assert(touch.lock.Text == "고정", "lock is never blocked")
+		local readyColor = touch.lock.BackgroundColor3
+		assert(touch.roll.BackgroundColor3 ~= readyColor, "empty buttons change color too")
+		attributes.LC_Stamina = 10
+		ActionBar.repaint()
+		assert(
+			touch.heavy.Text == "기력 부족" and touch.heavy:GetAttribute("LC_Status") == "low",
+			"heavy is low"
+		)
+		attributes.LC_Stamina = 60
+		attributes.LC_Flasks = 3
+		ActionBar.repaint()
+		assert(touch.roll.Text == "구르기" and touch.flask.Text == "물약", "labels come back")
+		local popups = find(playerGui, "Popups")
+		assert(popups and #popups:GetChildren() > 1, "number popups were drawn and stacked")
+		assert(find(playerGui, "Flash"), "screen flash layer")
+	end
+)
 
 check("language switch redraws the screen in English and back", function()
 	local Store = virtualRequire(virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client.Store)

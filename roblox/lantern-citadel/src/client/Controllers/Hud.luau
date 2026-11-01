@@ -37,12 +37,10 @@ local banner: TextLabel
 local bannerHint: TextLabel
 local deathFrame: Frame
 local deathSub: TextLabel
-local fxLabel: TextLabel
 local infoLabel: TextLabel
 local partyLabel: TextLabel
 local controlsLabel: TextLabel
 local bannerToken = 0
-local fxToken = 0
 
 local function bar(parent: Instance, color: Color3, size: UDim2, position: UDim2): Bar
 	local frame = Make.new("Frame", {
@@ -155,15 +153,6 @@ function Hud.mount(screen: ScreenGui)
 		Visible = false,
 		Parent = screen,
 	})
-	fxLabel = Make.label("", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.62),
-		Size = UDim2.new(0.4, 0, 0, 40),
-		TextStrokeTransparency = 0.2,
-		Visible = false,
-		Parent = screen,
-	})
-
 	deathFrame = Make.new("Frame", {
 		Name = "Asleep",
 		Size = UDim2.fromScale(1, 1),
@@ -225,6 +214,11 @@ local function refresh()
 	local maxSt = (player:GetAttribute("LC_MaxStamina") :: number?) or 1
 	setBar(hpBar, hp, maxHp, ("%d / %d"):format(hp, maxHp))
 	setBar(staminaBar, st, maxSt, "")
+	-- 기력이 거의 없으면 막대가 노랑으로 깜빡인다(버튼의 "기력 부족"과 같은 색, 품질 Phase 2)
+	local low = maxSt > 0 and st / maxSt < 0.25
+	staminaBar.fill.BackgroundColor3 = if low and math.floor(os.clock() * 4) % 2 == 0
+		then Theme.YELLOW
+		else Theme.STAMINA
 	flaskLabel.Text = ("%s %d / %d"):format(
 		Strings.get("ui.flasks"),
 		(player:GetAttribute("LC_Flasks") :: number?) or 0,
@@ -303,20 +297,6 @@ function Hud.clearBanner()
 	bannerHint.Visible = false
 end
 
-function Hud.fx(text: string, color: Color3?)
-	fxToken += 1
-	local token = fxToken
-	fxLabel.Text = text
-	fxLabel.TextColor3 = color or Theme.TEXT
-	fxLabel.TextTransparency = 0
-	fxLabel.Visible = true
-	task.delay(0.7, function()
-		if token == fxToken then
-			fxLabel.Visible = false
-		end
-	end)
-end
-
 function Hud.asleep(dropped: number, seconds: number)
 	deathSub.Text = Strings.format("fx.died_sub", { dropped = dropped })
 	deathFrame.Visible = true
@@ -329,26 +309,15 @@ function Hud.asleep(dropped: number, seconds: number)
 	end)
 end
 
--- 화면 흔들림(2페이즈 전환)
-function Hud.shake(seconds: number)
-	local camera = workspace.CurrentCamera
-	if camera == nil then
-		return
-	end
-	local untilAt = os.clock() + seconds
-	local connection: RBXScriptConnection? = nil
-	connection = RunService.RenderStepped:Connect(function()
-		if os.clock() > untilAt then
-			if connection then
-				connection:Disconnect()
-			end
-			return
-		end
-		local cam = workspace.CurrentCamera
-		if cam then
-			cam.CFrame *= CFrame.new((math.random() - 0.5) * 0.4, (math.random() - 0.5) * 0.4, 0)
-		end
-	end)
+-- 손맛 연출(Juice.punch)이 튀게 할 HUD 부분
+function Hud.targets(): { [string]: GuiObject }
+	return {
+		hp = hpBar.frame,
+		stamina = staminaBar.frame,
+		embers = emberLabel,
+		level = emberLabel,
+		flask = flaskLabel,
+	}
 end
 
 function Hud.start()

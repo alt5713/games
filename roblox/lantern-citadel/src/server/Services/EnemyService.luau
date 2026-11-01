@@ -245,7 +245,7 @@ local function handleEvents(entry: Entry, events: { MobBrain.Event }, now: numbe
 			Models.setGlow(entry.model, IDLE_GLOW)
 		elseif event.kind == "dead" then
 			local at = (entry.model.PrimaryPart :: BasePart).CFrame.Position
-			Fx.burst(WorldService.folder("Effects"), at, Color3.fromRGB(255, 180, 80), 12)
+			Fx.burst(WorldService.folder("Effects"), at, Color3.fromRGB(255, 180, 80))
 			setVisible(entry, false)
 			reward(entry, now)
 		elseif event.kind == "stagger" then

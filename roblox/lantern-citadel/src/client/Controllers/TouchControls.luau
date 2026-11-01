@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local ActionBar = require(script.Parent.ActionBar)
 local Input = require(script.Parent.Input)
 local Make = require(script.Parent.Parent.UI.Make)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -95,6 +96,8 @@ function TouchControls.mount(screen: ScreenGui, force: boolean?)
 			end
 		end)
 		buttons[name] = button
+		-- 가능/부족/쿨다운 상태를 색 + 글자로(ActionBar 가 10Hz 로 다시 칠함)
+		ActionBar.register(button, name, Strings.get("input." .. name))
 	end
 	local size = viewportSize()
 	place(size.X, size.Y)

@@ -14,8 +14,10 @@ local Theme = require(script.Parent.UI.Theme)
 
 local Animator = require(Controllers.Animator)
 local DuelPanel = require(Controllers.DuelPanel)
+local ActionBar = require(Controllers.ActionBar)
 local Hud = require(Controllers.Hud)
 local Input = require(Controllers.Input)
+local Juice = require(Controllers.Juice)
 local LanternMenu = require(Controllers.LanternMenu)
 local LockOn = require(Controllers.LockOn)
 local Localizer = require(Controllers.Localizer)
@@ -24,6 +26,7 @@ local Toast = require(Controllers.Toast)
 local TouchControls = require(Controllers.TouchControls)
 local TutorialPanel = require(Controllers.TutorialPanel)
 
+local FeelLogic = require(ReplicatedStorage.Shared.Game.Feel)
 local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 
 local player = Players.LocalPlayer
@@ -43,25 +46,17 @@ local function mountAll()
 	for _, child in screen:GetChildren() do
 		child:Destroy()
 	end
+	ActionBar.clear()
 	Hud.mount(screen)
 	LanternMenu.mount(screen)
 	DuelPanel.mount(screen)
 	TutorialPanel.mount(screen)
 	TouchControls.mount(screen)
+	ActionBar.mount(screen)
 	Toast.mount(screen)
+	Juice.mount(screen)
 end
 mountAll()
-
-local FX_COLORS: { [string]: Color3 } = {
-	dodge = Color3.fromRGB(230, 230, 255),
-	parry = Theme.BLUE,
-	guard = Theme.SUB,
-	guardBreak = Theme.BAD,
-	crit = Theme.ACCENT,
-	immune = Theme.SUB,
-	no_stamina = Theme.STAMINA,
-	no_flask = Theme.SUB,
-}
 
 Net.on("StateSync", function(state)
 	Store.set("state", state)
@@ -78,33 +73,35 @@ end)
 Net.on("Notify", function(key: string, args: { [string]: any }?)
 	local color = if key:sub(1, 4) == "err." then Theme.BAD else nil
 	Toast.show(Strings.format(key, args), color)
+	-- 등불 점화·휴식·강해지기 등은 소리와 불씨 조각으로 한 번 더 알려 준다(Phase 2)
+	local sound, particles = FeelLogic.notifyCue(key)
+	Juice.sound(sound)
+	if particles then
+		Juice.particles(particles)
+	end
+	if key == "msg.level_up" then
+		Juice.punch(Hud.targets().level, "level_up")
+	end
 end)
 
 Net.on("CombatFx", function(kind: string, data: { [string]: any })
 	if kind == "died" then
 		LanternMenu.hide()
 		Hud.asleep(data.dropped or 0, data.respawnIn or 3)
-	elseif kind == "dealt" then
-		Hud.fx(tostring(data.amount or 0), if data.broke then Theme.ACCENT else Theme.TEXT)
-	elseif kind == "crit" then
-		Hud.fx(Strings.get("fx.crit") .. " " .. tostring(data.amount or 0), Theme.ACCENT)
-	elseif kind == "embers" or kind == "recovered" then
-		Hud.fx(Strings.format("fx.embers", data), Theme.ACCENT)
-	elseif kind == "healed" then
-		Hud.fx("+" .. tostring(data.amount or 0), Theme.STAMINA)
-	elseif kind == "hit" or kind == "dead" then
-		Hud.fx("-" .. tostring(data.damage or 0), Theme.HP)
-	elseif kind == "guard" then
-		Hud.fx(Strings.get("fx.guard") .. " -" .. tostring(data.damage or 0), FX_COLORS.guard)
-	else
-		if kind == "parry" then
-			Input.clearBusy()
-		end
-		local key = "fx." .. kind
-		if Strings.has(key) then
-			Hud.fx(Strings.get(key), FX_COLORS[kind])
-		end
+		Juice.sound("asleep")
+		return
 	end
+	if kind == "parry" then
+		Input.clearBusy()
+	end
+	-- 숫자 팝업·사운드·HUD 펀치·파티클은 Shared/Game/Feel 이 정한다(tests/feel.spec)
+	local plan = FeelLogic.combatFx(kind, data)
+	local text = plan.number or ""
+	if plan.textKey and Strings.has(plan.textKey) then
+		local words = Strings.format(plan.textKey, plan.args)
+		text = if plan.number then words .. " " .. plan.number else words
+	end
+	Juice.playFx(plan, text, Hud.targets())
 end)
 
 -- 지금 내가 참가 중인 보스전. 다른(지난) 보스전의 늦은 신호는 버린다.
@@ -129,10 +126,20 @@ Net.on("BossCue", function(cue: { [string]: any })
 	elseif cue.fightId ~= nil and cue.fightId ~= currentFightId then
 		return
 	end
+	-- 예고음·흔들림·번쩍임(Phase 2): 노랑 = 칼 뽑는 소리, 빨강 = 낮은 북 두 번, "지금!" = 높은 핑
+	local plan = FeelLogic.bossCue(kind, cue)
+	if plan.sound then
+		Juice.sound(plan.sound)
+	end
+	if plan.punch then
+		Juice.punch(nil, plan.punch)
+	end
+	if plan.flash then
+		Juice.flash(if kind == "victory" then Theme.ACCENT else Theme.RED)
+	end
 	if kind == "imminent" then
 		-- 판정 직전 "지금!" — 빨강은 구르기, 노랑은 막기·쳐내기
-		local color = if cue.color == "red" then Theme.RED else Theme.YELLOW
-		Hud.fx(Strings.get(if cue.color == "red" then "cue.now_roll" else "cue.now_block"), color)
+		Juice.popup(Strings.get(plan.textKey or "cue.now_block"), plan.popup)
 		return
 	end
 	if kind == "telegraph" then
@@ -154,7 +161,6 @@ Net.on("BossCue", function(cue: { [string]: any })
 		Hud.banner(Strings.get("boss.name"), nil, Theme.BOSS, cue.duration or 2)
 	elseif kind == "transition" then
 		Hud.banner(Strings.get("cue.transition"), Strings.get("hint.yellow"), Theme.RED, cue.duration or 3)
-		Hud.shake(cue.duration or 3)
 	elseif kind == "victory" then
 		local sub = if cue.time then Strings.format("msg.run_time", { time = cue.time }) else nil
 		Hud.banner(Strings.get("cue.victory"), sub, Theme.ACCENT, 4)
@@ -187,6 +193,8 @@ ShadowMarker.start()
 DuelPanel.start()
 TutorialPanel.start()
 TouchControls.start()
+ActionBar.start()
+Juice.start()
 Localizer.start()
 
 Store.subscribe("locale", function(locale: string)

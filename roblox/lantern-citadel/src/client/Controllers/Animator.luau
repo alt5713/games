@@ -8,6 +8,8 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local Juice = require(script.Parent.Juice)
+
 local Animator = {}
 
 local REST = CFrame.new(0, -0.6, -2.2)
@@ -61,6 +63,16 @@ local function play(character: Model)
 		return
 	end
 	local swing = SWINGS[action]
+	-- 휘두르는 소리·구르기 바람 소리(그 캐릭터 자리에서 3D 로, 품질 Phase 2)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local at = if root then root.Position else nil
+	if swing then
+		Juice.sound(if action == "heavy" then "swing_heavy" else "swing_light", at)
+	elseif action == "roll" then
+		Juice.sound("roll", at)
+	elseif action == "flask" then
+		Juice.sound("flask", at)
+	end
 	if swing then
 		local gear = character:FindFirstChild("LC_Gear")
 		local blade = gear and gear:FindFirstChild("Blade")

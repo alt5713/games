@@ -22,4 +22,5 @@ return table.freeze({
 	RED = Color3.fromRGB(255, 70, 60),
 	PAY = Color3.fromRGB(180, 100, 250),
 	DISABLED = Color3.fromRGB(110, 106, 130),
+	WARN = Color3.fromRGB(120, 96, 40), -- 버튼 "기력 부족"(노랑 테두리와 함께)
 })
