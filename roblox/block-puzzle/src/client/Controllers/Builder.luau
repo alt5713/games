@@ -75,8 +75,8 @@ local hintUntil = 0
 local sandboxSlot = 1
 local sandboxTitle = 1
 local titleKeys: { string } = {}
-for key in Sandbox.TITLES do
-	table.insert(titleKeys, key)
+for key in Sandbox.TITLES :: { [string]: string } do
+	table.insert(titleKeys, key :: string)
 end
 table.sort(titleKeys)
 

@@ -4,7 +4,9 @@
 	R: 위에서 보며 90도 돌리기, T: 앞으로 90도 눕히기/세우기.
 ]]
 
-return {
+local LevelData = require(script.Parent.LevelData)
+
+local part: LevelData.Part = {
 	stage = "rotation",
 	levels = {
 		{
@@ -123,3 +125,5 @@ return {
 		},
 	},
 }
+
+return part

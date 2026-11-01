@@ -6,7 +6,9 @@
 	43번은 원래 34번이던 계단 피라미드(id x34_pyramid 유지), 마지막 44번은 화산섬이다.
 ]]
 
-return {
+local LevelData = require(script.Parent.LevelData)
+
+local part: LevelData.Part = {
 	stage = "master",
 	levels = {
 		{
@@ -167,3 +169,5 @@ return {
 		},
 	},
 }
+
+return part

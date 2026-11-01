@@ -80,7 +80,10 @@ function RemoteGuard.wrap(
 			RemoteGuard.report(self, player, remote, "invalid")
 			return false
 		end
-		local handled, err = pcall(handler, player, table.unpack(args, 1, #rule.args))
+		local clean = args :: { any }
+		local handled, err = pcall(function()
+			handler(player, table.unpack(clean, 1, #rule.args))
+		end)
 		if not handled then
 			RemoteGuard.report(self, player, remote, "error")
 			warn(("[RemoteGuard] %s handler error: %s"):format(remote, tostring(err)))

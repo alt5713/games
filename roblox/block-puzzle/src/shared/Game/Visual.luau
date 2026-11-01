@@ -110,7 +110,7 @@ function Visual.buildPiece(
 	local model = Instance.new("Model")
 	model.Name = pieceKey
 	local skin = Visual.skin(skinKey)
-	local options = props or {}
+	local options: { [string]: any } = props or {}
 	for _, cell in cells do
 		local part = Visual.makeCell(origin, cell, {
 			color = options.color or Visual.pieceColor(pieceKey, skinKey),

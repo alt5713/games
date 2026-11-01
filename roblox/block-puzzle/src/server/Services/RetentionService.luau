@@ -89,7 +89,7 @@ end
 
 local function queueCredit(inviterId: number, friendId: number)
 	pcall(function()
-		inviteStore:UpdateAsync("inviter_" .. inviterId, function(old)
+		inviteStore:UpdateAsync("inviter_" .. inviterId, function(old: any): any
 			local list = if type(old) == "table" then old else {}
 			if not table.find(list, friendId) and #list < Retention.MAX_FRIENDS_TRACKED then
 				table.insert(list, friendId)
@@ -102,7 +102,7 @@ end
 local function claimCredits(player: Player)
 	local claimed: { number } = {}
 	local ok = pcall(function()
-		inviteStore:UpdateAsync("inviter_" .. player.UserId, function(old)
+		inviteStore:UpdateAsync("inviter_" .. player.UserId, function(old: any): any
 			if type(old) ~= "table" or #old == 0 then
 				return nil
 			end

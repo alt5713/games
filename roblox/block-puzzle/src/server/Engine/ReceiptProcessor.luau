@@ -111,14 +111,15 @@ function ReceiptProcessor.process(self: ReceiptProcessor, receipt: ReceiptInfo):
 		end
 
 		local key = options.productKeyForId(receipt.ProductId)
-		local handler = key and options.handlers[key]
+		local handler: Handler? = if key then options.handlers[key] else nil
 		if handler == nil then
 			self.log(("unknown product %s (purchase %s)"):format(tostring(receipt.ProductId), purchaseId))
 			return "NotProcessedYet"
 		end
 
 		local working = deepCopy(profile)
-		local handled, granted, afterCommit = pcall(handler, working, receipt)
+		local grant = handler :: Handler
+		local handled, granted, afterCommit = pcall(grant, working, receipt)
 		if not handled or granted ~= true then
 			self.log(("grant failed for %s: %s"):format(purchaseId, tostring(granted)))
 			return "NotProcessedYet"
@@ -127,7 +128,10 @@ function ReceiptProcessor.process(self: ReceiptProcessor, receipt: ReceiptInfo):
 		recordReceipt(working, purchaseId, self.maxReceipts)
 		commit(profile, working)
 		if afterCommit then
-			local callbackOk, callbackErr = pcall(afterCommit)
+			local callback = afterCommit :: () -> ()
+			local callbackOk, callbackErr = pcall(function()
+				callback()
+			end)
 			if not callbackOk then
 				self.log("afterCommit error: " .. tostring(callbackErr))
 			end
@@ -140,7 +144,7 @@ function ReceiptProcessor.process(self: ReceiptProcessor, receipt: ReceiptInfo):
 		self.log("receipt processing error: " .. tostring(decision))
 		return "NotProcessedYet"
 	end
-	return decision
+	return decision :: Decision
 end
 
 return ReceiptProcessor

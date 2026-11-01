@@ -75,7 +75,7 @@ local function goal(): CFrame?
 end
 
 function CameraRig.start()
-	RunService.RenderStepped:Connect(function(dt)
+	RunService.RenderStepped:Connect(function(dt: number)
 		local target = goal()
 		if target == nil then
 			return
@@ -85,7 +85,7 @@ function CameraRig.start()
 		current = if current then current:Lerp(target, math.clamp(dt * 10, 0, 1)) else target
 		camera.CFrame = current :: CFrame
 	end)
-	UserInputService.InputChanged:Connect(function(input, processed)
+	UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
 		if processed or focus == nil then
 			return
 		end

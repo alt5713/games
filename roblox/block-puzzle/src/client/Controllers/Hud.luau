@@ -89,7 +89,7 @@ function Hud.mount(screen: ScreenGui)
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Parent = screen,
 	}, { Make.list(8), Make.new("UISizeConstraint", { MaxSize = Vector2.new(200, 540) }) })
-	local entries = {
+	local entries: { { any } } = {
 		{ "levels", "ui.play", Theme.GOOD },
 		{ "challenges", "ui.daily", Theme.ACCENT },
 		{ "versus", "ui.versus", Theme.BLUE },

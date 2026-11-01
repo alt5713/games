@@ -62,10 +62,11 @@ function Retention.tutorialEvent(profile: Profile, event: TutorialEvent, rotated
 		return { advanced = false, step = tutorial.step, done = true, rewardHints = 0 }
 	end
 	local nextStep = Retention.TUTORIAL[tutorial.step + 1]
+	local e: string = event
 	local matches = nextStep ~= nil
 		and (
-			(nextStep.key == "place" and event == "place")
-			or (nextStep.key == "clear" and event == "clear")
+			(nextStep.key == "place" and e == "place")
+			or (nextStep.key == "clear" and e == "clear")
 			or (nextStep.key == "rotate" and event == "place" and rotated == true)
 		)
 	if not matches then

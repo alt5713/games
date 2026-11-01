@@ -199,7 +199,7 @@ local function begin(
 	level: Levels.Level?,
 	board: Board.Board,
 	size: { x: number, z: number }
-)
+): Session?
 	local plot = WorldService.plotFor(player)
 	if plot == nil then
 		NetService.notify(player, "err.busy")

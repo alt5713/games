@@ -6,7 +6,9 @@
 	3별 조각 수는 솔버가 찾은 최소 조각 수와 같다(tests/levels.spec.luau 에서 검사).
 ]]
 
-return {
+local LevelData = require(script.Parent.LevelData)
+
+local part: LevelData.Part = {
 	stage = "trap",
 	levels = {
 		{
@@ -170,3 +172,5 @@ return {
 		},
 	},
 }
+
+return part

@@ -248,7 +248,7 @@ end
 -- ── 쇼케이스 ────────────────────────────────────────────
 
 local function renderShowcase()
-	local list = Store.showcase or {}
+	local list: { any } = Store.showcase or {}
 	local mine = row(50, 0)
 	Make.button(Strings.get("ui.go_showcase"), Theme.BLUE, function()
 		local character = player.Character

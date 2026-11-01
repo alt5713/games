@@ -32,6 +32,9 @@ fi
 echo "== Selene (lint)"
 selene "${LINT_PATHS[@]}"
 
+echo "== luau-lsp (strict type check, src)"
+./scripts/typecheck.sh
+
 echo "== Luau compile check"
 lune run tests/check_compile.luau
 

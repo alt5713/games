@@ -91,7 +91,8 @@ function Solver.solve(target: Shape.Target, inventory: { [string]: number }, opt
 	}
 
 	-- 고정 배치(힌트: 이미 맞게 놓인 조각)
-	for _, placement in opts.fixed or {} do
+	local fixed: { Placement } = opts.fixed or {}
+	for _, placement in fixed do
 		for _, c in Solver.placementCells(placement) do
 			local idx = cellIndex[Shape.key(c.x, c.y, c.z)]
 			if idx == nil or covered[idx] or not Shape.sameKind(c, cellList[idx]) then

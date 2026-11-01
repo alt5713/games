@@ -131,7 +131,7 @@ function WorldService.init()
 		prompt.RequiresLineOfSight = false
 		prompt.Enabled = false
 		prompt.Parent = pedestal
-		table.insert(plots, {
+		local plot: Plot = {
 			index = index,
 			center = center,
 			standCFrame = CFrame.lookAt(
@@ -142,7 +142,8 @@ function WorldService.init()
 			sign = sign,
 			prompt = prompt,
 			owner = nil,
-		})
+		}
+		table.insert(plots, plot)
 	end
 
 	world.Parent = workspace

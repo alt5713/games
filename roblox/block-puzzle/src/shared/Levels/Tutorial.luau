@@ -4,7 +4,9 @@
 	실루엣·이름은 StarRoad 자체 디자인. 별점 기준 pieces 는 솔버 최소 조각 수와 같아야 한다.
 ]]
 
-return {
+local LevelData = require(script.Parent.LevelData)
+
+local part: LevelData.Part = {
 	stage = "tutorial",
 	levels = {
 		{
@@ -94,3 +96,5 @@ return {
 		},
 	},
 }
+
+return part

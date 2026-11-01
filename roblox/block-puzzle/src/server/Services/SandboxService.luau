@@ -151,7 +151,7 @@ local function report(reporter: Player, targetUserId: number)
 	if target == nil then
 		return
 	end
-	local set = reports[targetUserId] or {}
+	local set: { [number]: boolean } = reports[targetUserId] or {}
 	reports[targetUserId] = set
 	set[reporter.UserId] = true
 	local count = 0

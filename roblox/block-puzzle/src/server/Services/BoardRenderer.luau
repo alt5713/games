@@ -122,8 +122,11 @@ function BoardRenderer.update(handle: Handle, board: Board.Board, skin: string)
 	end
 	-- 새 조각 그리기 + 맞음/틀림 표시
 	for id, placed in board.placements do
-		local pieceModel = handle.pieces[id]
-		if pieceModel == nil then
+		local existing: Model? = handle.pieces[id]
+		local pieceModel: Model
+		if existing then
+			pieceModel = existing
+		else
 			pieceModel = Visual.buildPiece(handle.origin, placed.piece, placed.cells, skin)
 			pieceModel.Name = "p_" .. id
 			pieceModel:SetAttribute("PlacementId", id)

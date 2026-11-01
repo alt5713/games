@@ -19,7 +19,11 @@ local listeners: { [string]: { (any) -> () } } = {}
 
 function Store.set(key: string, value: any)
 	(Store :: any)[key] = value
-	for _, fn in table.clone(listeners[key] or {}) do
+	local list = listeners[key]
+	if list == nil then
+		return
+	end
+	for _, fn in table.clone(list) do
 		task.spawn(fn, value)
 	end
 end
