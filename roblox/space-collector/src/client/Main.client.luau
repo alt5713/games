@@ -23,6 +23,7 @@ local Suction = require(Controllers.Suction)
 local Toast = require(Controllers.Toast)
 local Tutorial = require(Controllers.Tutorial)
 
+local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 local Text = require(ReplicatedStorage.Shared.Game.Locale.Text)
 
 local player = Players.LocalPlayer
@@ -50,6 +51,7 @@ local function watchViewport()
 	end
 end
 
+Effects.mount(screen)
 Hud.mount(screen)
 Menus.mount(screen)
 Toast.mount(screen)
@@ -68,7 +70,15 @@ for _, name in { "upgrades", "shipyard", "starmap", "daily", "book", "shop" } do
 end
 Hud.onMenu("invite", Menus.invite)
 
+-- 저장된 언어(아이가 고른 것)가 있으면 첫 상태를 받을 때 그 언어로 바꾼다(없으면 기기 로캘)
+local languageApplied = false
 Net.on("StateSync", function(state)
+	if not languageApplied and type(state.language) == "string" then
+		languageApplied = true
+		if state.language ~= "" and state.language ~= Strings.language() then
+			Locale.set(state.language)
+		end
+	end
 	Store.set(state)
 end)
 Net.on("Notify", function(key: string, args: { [string]: any }?)

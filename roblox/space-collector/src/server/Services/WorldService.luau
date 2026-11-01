@@ -3,7 +3,9 @@
 	자리표시 월드 생성. Studio 에서 따로 맵을 만들지 않아도 rojo build 결과만으로 플레이할 수 있게
 	행성 3개(지면·장식·경계 표시), 정거장 패드(판매소), 워프 게이트, 순위 보드를 코드로 만든다.
 	아트 교체 시 workspace.World 아래를 직접 꾸민 모델로 바꾸고 이름(Pad, Gate)만 유지하면 된다.
-	모양은 매끈한 구·원기둥·정육면체만 쓴다(돌기 있는 블록 모양 금지).
+	모양은 매끈한 구·원기둥·정육면체·쐐기만, 재질은 Neon·SmoothPlastic 만 쓴다(돌기 있는 블록 모양 금지).
+	(Quality Phase 9) 장식 배치는 Game/WorldLayout(순수, World.spec)이 정하고 여기서는 원시 도형으로 만들기만 한다.
+	조명: 밤하늘 + 밝은 주변광 + 은은한 Bloom/Atmosphere(아이들이 어둡지 않게).
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -11,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage.Shared.Game
 local Strings = require(Game.Locale.Strings)
+local WorldLayout = require(Game.WorldLayout)
 local Tuning = require(Game.Config.Tuning)
 local Zones = require(Game.Config.Zones)
 
@@ -24,10 +27,11 @@ local itemFolders: { [string]: Folder } = {}
 local origins: { [string]: Vector3 } = {}
 local board: BasePart? = nil
 
+-- 지면 재질: 모두 SmoothPlastic(행성 느낌은 색으로). 장식의 빛은 Neon
 local MATERIALS: { [string]: Enum.Material } = {
-	meadow = Enum.Material.Grass,
-	frost = Enum.Material.Glacier,
-	ember = Enum.Material.Basalt,
+	meadow = Enum.Material.SmoothPlastic,
+	frost = Enum.Material.SmoothPlastic,
+	ember = Enum.Material.SmoothPlastic,
 }
 
 local function rgb(c: { number }): Color3
@@ -44,6 +48,106 @@ local function part(props: { [string]: any }): Part
 		(p :: any)[key] = value
 	end
 	return p
+end
+
+-- 장식용: 부딪히지 않고, 레이·터치 판정에서 빠지고, 그림자도 안 만든다(성능)
+local function deco(props: { [string]: any }, className: string?): BasePart
+	local p: BasePart = if className == "WedgePart" then Instance.new("WedgePart") else Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	return p
+end
+
+-- WorldLayout 의 장식 한 개 → 원시 도형
+local function buildPiece(folder: Instance, origin: Vector3, piece: WorldLayout.Piece)
+	local base = origin + Vector3.new(piece.x, 0, piece.z)
+	local color = rgb(piece.color)
+	local turn = CFrame.Angles(0, piece.rotation, 0)
+	if piece.kind == "crystal" then
+		-- 쐐기 두 개를 등지게 세워 뾰족한 수정 기둥
+		local h = piece.size * 2
+		for side = 0, 1 do
+			deco({
+				Name = "Crystal",
+				Size = Vector3.new(piece.size * 0.6, h, piece.size * 0.5),
+				CFrame = CFrame.new(base + Vector3.new(0, h / 2, 0))
+					* turn
+					* CFrame.Angles(0, math.pi * side, 0)
+					* CFrame.new(0, 0, piece.size * 0.25),
+				Color = color,
+				Material = Enum.Material.Neon,
+				Transparency = 0.15,
+			}, "WedgePart").Parent =
+				folder
+		end
+	elseif piece.kind == "lamp" then
+		local h = 9
+		deco({
+			Name = "LampPost",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(h, piece.size, piece.size),
+			CFrame = CFrame.new(base + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(70, 74, 110),
+		}).Parent =
+			folder
+		local head = deco({
+			Name = "LampHead",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * piece.size * 2.2,
+			Position = base + Vector3.new(0, h + piece.size, 0),
+			Color = color,
+			Material = Enum.Material.Neon,
+		})
+		if piece.light then
+			local light = Instance.new("PointLight")
+			light.Color = color
+			light.Range = 18
+			light.Brightness = 1.2
+			light.Shadows = false
+			light.Parent = head
+		end
+		head.Parent = folder
+	elseif piece.kind == "ring" then
+		-- 떠 있는 얇은 고리(원기둥 원판 가장자리만 보이게 반투명)
+		deco({
+			Name = "FloatRing",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.6, piece.size, piece.size),
+			CFrame = CFrame.new(base + Vector3.new(0, 18 + piece.size * 0.5, 0)) * turn,
+			Color = color,
+			Material = Enum.Material.Neon,
+			Transparency = 0.55,
+		}).Parent =
+			folder
+	elseif piece.kind == "rock" then
+		deco({
+			Name = "Rock",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(piece.size * 1.4, piece.size, piece.size * 1.2),
+			CFrame = CFrame.new(base + Vector3.new(0, -piece.size * 0.25, 0)) * turn,
+			Color = color,
+		}).Parent =
+			folder
+	elseif piece.kind == "path" then
+		deco({
+			Name = "PathLight",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.3, piece.size, piece.size),
+			CFrame = CFrame.new(base + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = color,
+			Material = Enum.Material.Neon,
+		}).Parent =
+			folder
+	end
 end
 
 local function label(parent: Instance, text: string, offset: Vector3, size: UDim2?)
@@ -171,15 +275,23 @@ local function buildZone(zoneId: string)
 		Size = Vector3.new(1, 14, 14),
 		CFrame = CFrame.new(gateCenter) * CFrame.Angles(0, math.rad(90), 0),
 		Color = Color3.fromRGB(150, 110, 255),
-		Material = Enum.Material.ForceField,
+		Material = Enum.Material.Neon,
 		CanCollide = false,
-		Transparency = 0.2,
+		Transparency = 0.6,
 	})
 	core.Parent = gate
 	gate.PrimaryPart = core
 	gate:SetAttribute("ZoneId", zoneId)
 	gate.Parent = folder
 	label(core, Strings.bilingual("ui.starmap"), Vector3.new(0, 12, 0), UDim2.fromOffset(220, 40))
+
+	-- 장식(수정 기둥·가로등·떠 있는 고리·바위·통로 불빛)
+	local decor = Instance.new("Folder")
+	decor.Name = "Decor"
+	decor.Parent = folder
+	for _, piece in WorldLayout.build(zoneId) do
+		buildPiece(decor, origin, piece)
+	end
 
 	local items = Instance.new("Folder")
 	items.Name = zoneId
@@ -236,6 +348,7 @@ function WorldService.init()
 	spawn.Neutral = true
 	spawn.Size = Vector3.new(8, 1, 8)
 	spawn.Transparency = 1
+	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.CanCollide = true
 	spawn.Duration = 0
 	spawn.Position = origins[Zones.START] + Vector3.new(0, 1, -40)
@@ -250,6 +363,23 @@ function WorldService.init()
 		local sky = Instance.new("Sky")
 		sky.StarCount = 5000
 		sky.Parent = Lighting
+	end
+	-- 은은한 빛 번짐(Neon 장식이 반짝이게) + 옅은 대기(멀리 있는 행성 장식이 부드럽게)
+	if Lighting:FindFirstChildOfClass("BloomEffect") == nil then
+		local bloom = Instance.new("BloomEffect")
+		bloom.Intensity = 0.6
+		bloom.Size = 24
+		bloom.Threshold = 0.9
+		bloom.Parent = Lighting
+	end
+	if Lighting:FindFirstChildOfClass("Atmosphere") == nil then
+		local atmosphere = Instance.new("Atmosphere")
+		atmosphere.Density = 0.25
+		atmosphere.Color = Color3.fromRGB(150, 160, 220)
+		atmosphere.Decay = Color3.fromRGB(90, 80, 140)
+		atmosphere.Glare = 0
+		atmosphere.Haze = 0.5
+		atmosphere.Parent = Lighting
 	end
 end
 

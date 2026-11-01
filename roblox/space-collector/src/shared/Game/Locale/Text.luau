@@ -64,6 +64,10 @@ function Text.format(key: string, args: { [string]: any }?): string
 	if type(resolved.axisId) == "string" then
 		resolved.axis = Text.axisName(resolved.axisId)
 	end
+	-- 청소 배지·다음 목표: goal = "goal.collect" 같은 키 → 목표 글("300개 빨아들이기")
+	if type(resolved.goal) == "string" and Strings.has(resolved.goal) then
+		resolved.goalText = Strings.format(resolved.goal, resolved)
+	end
 	return Strings.format(key, resolved)
 end
 

@@ -61,6 +61,68 @@ return function()
 		end)
 	end)
 
+	-- Quality Phase 4: 첫 30분 — 할 일 공백 90초 이하, 급격한 난이도 벽 없음(Config/Progression.TARGETS)
+	describe("Balance: first 30 minutes (no idle gaps, no walls)", function()
+		local T = Sim.TARGETS
+		local long = Sim.runMany(SEEDS, { duration = T.SESSION_MINUTES * 60, efficiency = 0.7 })
+		local longSlow = Sim.runMany(SEEDS, { duration = T.SESSION_MINUTES * 60, efficiency = 0.45 })
+
+		local function perRun(reports, fn)
+			local values = {}
+			for _, r in reports do
+				table.insert(values, fn(r))
+			end
+			return Sim.median(values)
+		end
+		local function maxWait(r)
+			local longest = 0
+			for _, w in (Sim.purchaseWaits(r)) do
+				longest = math.max(longest, w)
+			end
+			return longest
+		end
+
+		it("never goes more than 90 seconds without something to do", function()
+			for _, reports in { long, longSlow } do
+				local gap = perRun(reports, function(r)
+					return (Sim.longestActivityGap(r))
+				end)
+				expect(gap <= T.MAX_IDLE_GAP).to.equal(true)
+			end
+		end)
+
+		it("never makes a kid wait too long for the next purchase", function()
+			expect(perRun(long, maxWait) <= T.MAX_PURCHASE_WAIT).to.equal(true)
+			expect(perRun(longSlow, maxWait) <= T.MAX_PURCHASE_WAIT_SLOW).to.equal(true)
+		end)
+
+		it("has no sudden difficulty wall", function()
+			for _, reports in { long, longSlow } do
+				local jump = perRun(reports, function(r)
+					return Sim.worstWaitJump((Sim.purchaseWaits(r)), T.WAIT_JUMP_FLOOR)
+				end)
+				expect(jump <= T.MAX_WAIT_JUMP).to.equal(true)
+			end
+		end)
+
+		it("reaches the second planet within the session and keeps earning badges", function()
+			local frost, reached = Sim.milestone(long, "zone_frost")
+			expect(reached).to.equal(SEEDS)
+			expect(frost <= 20 * 60).to.equal(true)
+			local _, slowReached = Sim.milestone(longSlow, "zone_frost")
+			expect(slowReached).to.equal(SEEDS)
+			for _, r in long do
+				expect(r.badges >= 30).to.equal(true)
+			end
+		end)
+
+		it("keeps the first 15 minutes exactly as balanced before (badges are badge-only there)", function()
+			local bunny = median(long, "ship_bunny")
+			local before = median(typical, "ship_bunny")
+			expect(bunny).to.equal(before)
+		end)
+	end)
+
 	describe("Balance tables", function()
 		it("upgrade costs rise every level and the first one fits the first sale", function()
 			for _, axis in Upgrades.list do

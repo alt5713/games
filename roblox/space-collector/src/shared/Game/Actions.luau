@@ -31,6 +31,7 @@ local Config = script.Parent.Config
 local Daily = require(Config.Daily)
 local Items = require(Config.Items)
 local Monetization = require(Config.Monetization)
+local Progression = require(Config.Progression)
 local Ships = require(Config.Ships)
 local Tutorial = require(Config.Tutorial)
 local Upgrades = require(Config.Upgrades)
@@ -45,6 +46,7 @@ export type Context = {
 	passes: { [string]: boolean },
 	friendInServer: boolean?,
 	atSellPad: string?, -- 판매 가능 거리 안에 있는 정거장 패드의 구역 id
+	premium: boolean?, -- Roblox Premium 회원(외형·편의만, 능력치 없음)
 }
 
 export type CollectResult = {
@@ -57,7 +59,7 @@ export type CollectResult = {
 
 local Actions = {}
 
-Actions.DISCOVERY_BONUS_MULTIPLIER = 5 -- 처음 발견하면 기본가 × 5 보너스(예시 데이터)
+Actions.DISCOVERY_BONUS_MULTIPLIER = Progression.DISCOVERY_BONUS_MULTIPLIER -- 처음 발견하면 기본가 × 5 보너스
 
 local fixedPrices = PriceModel.fixed(Items.byId)
 
@@ -234,6 +236,7 @@ function Actions.sell(profile: Profile, ctx: Context, auto: boolean?): (SellReas
 		multiplier = Actions.sellMultiplier(ctx, marketZone),
 	})
 	profile.stats.sold += sale.itemCount
+	profile.stats.sales += 1
 	recordQuest(profile, ctx, "sell", 1)
 	recordQuest(profile, ctx, "earn", sale.earned)
 	tutorialEvent(profile, "sell")
@@ -353,10 +356,13 @@ end
 
 ---------------------------------------------------------------- 꾸미기·결제
 
--- 이 꼬리 빛을 쓸 수 있는지: 기본 / 플레이로 연 것 / VIP 패스 전용
+-- 이 꼬리 빛을 쓸 수 있는지: 기본 / 플레이로 연 것 / VIP 패스 전용 / Premium 회원 전용
 function Actions.canUseTrail(profile: Profile, trailId: string, ctx: Context): boolean
 	if Monetization.trails[trailId] == nil then
 		return false
+	end
+	if table.find(Monetization.PREMIUM_TRAILS, trailId) then
+		return Monetization.premium.ENABLED and ctx.premium == true
 	end
 	if trailId == "default" or profile.cosmetics.unlocked[trailId] == true then
 		return true
@@ -422,6 +428,7 @@ end
 -- 접속 시작 기록. 반환: 이번이 첫 세션(신규 유저)인지, 오늘이 새로 노는 날인지
 function Actions.beginSession(profile: Profile, now: number): (boolean, boolean)
 	local sessions = profile.sessions
+	sessions.previousAt = sessions.lastAt -- 복귀 안내 창: 이번 접속 바로 전 접속 시각
 	sessions.count += 1
 	if sessions.firstAt == 0 then
 		sessions.firstAt = now
@@ -440,6 +447,137 @@ function Actions.endSession(profile: Profile, seconds: number)
 	local whole = math.max(0, math.floor(seconds))
 	profile.sessions.totalSeconds += whole
 	profile.sessions.longestSeconds = math.max(profile.sessions.longestSeconds, whole)
+end
+
+---------------------------------------------------------------- 청소 배지(작은 목표, Config/Progression.MILESTONES)
+
+-- 배지 종류별 지금 진행 값(이미 있는 기록에서 계산)
+function Actions.milestoneProgress(profile: Profile, kind: string): number
+	if kind == "collect" then
+		return profile.stats.collected
+	elseif kind == "sales" then
+		return profile.stats.sales
+	elseif kind == "earn" then
+		return profile.totalEarned
+	elseif kind == "discover" then
+		local count = 0
+		for _ in profile.discovery do
+			count += 1
+		end
+		return count
+	elseif kind == "upgrades" then
+		local total = 0
+		for _, level in profile.upgrades do
+			total += level
+		end
+		return total
+	end
+	return 0
+end
+
+export type MilestoneGrant = { id: string, kind: string, target: number, credits: number }
+
+--[[
+	달성했지만 아직 안 받은 배지를 모두 준다(각각 한 번만). 서버가 진행이 바뀔 때마다 부른다(Progress.after).
+	배지 보상은 판매처럼 "번 돈"으로 센다(누적 획득·순위표에 들어감) — 플레이로 번 것이므로.
+	한 번에 너무 많이 몰리지 않게 종류마다 가장 낮은 것 하나씩만 준다(다음 호출에서 이어서).
+]]
+function Actions.claimMilestones(profile: Profile): { MilestoneGrant }
+	local granted: { MilestoneGrant } = {}
+	local seenKind: { [string]: boolean } = {}
+	for _, m in Progression.MILESTONES do
+		if not profile.milestones.done[m.id] and not seenKind[m.kind] then
+			if Actions.milestoneProgress(profile, m.kind) >= m.target then
+				seenKind[m.kind] = true
+				profile.milestones.done[m.id] = true
+				local credits = if m.reward > 0 then Wallet.earn(profile, m.reward) else 0
+				table.insert(
+					granted,
+					{ id = m.id, kind = m.kind :: string, target = m.target, credits = credits }
+				)
+			end
+		end
+	end
+	return granted
+end
+
+-- 종류마다 다음 배지(아직 못 받은 것 중 가장 낮은 목표). 화면 "다음 목표"에 쓴다
+function Actions.nextMilestones(profile: Profile): {
+	{
+		id: string,
+		kind: string,
+		target: number,
+		progress: number,
+		reward: number,
+	}
+}
+	local result = {}
+	local seenKind: { [string]: boolean } = {}
+	for _, m in Progression.MILESTONES do
+		if not profile.milestones.done[m.id] and not seenKind[m.kind] then
+			seenKind[m.kind] = true
+			table.insert(result, {
+				id = m.id,
+				kind = m.kind :: string,
+				target = m.target,
+				progress = Actions.milestoneProgress(profile, m.kind),
+				reward = m.reward,
+			})
+		end
+	end
+	return result
+end
+
+---------------------------------------------------------------- 편의 패스·Premium 편의(Quality Phase 6)
+
+function Actions.hasPass(ctx: Context, key: string): boolean
+	return ctx.passes[key] == true
+end
+
+export type AutoClaim = { quests: { { index: number, credits: number } }, playtime: number? }
+
+--[[
+	편의 패스(comfort): 다 채운 오늘의 의뢰·10분 비행 상자를 저절로 받는다.
+	받는 양은 손으로 받을 때(claimQuest·claimPlaytime)와 똑같다 → 돈이 더 생기지 않는다(Shop.spec).
+	패스가 없으면 아무것도 하지 않는다. 반환: 이번에 받은 것(없으면 nil)
+]]
+function Actions.autoClaim(profile: Profile, ctx: Context): AutoClaim?
+	local effect = Monetization.extraPassEffects.comfort
+	if not (effect and effect.autoClaim and Actions.hasPass(ctx, "comfort")) then
+		return nil
+	end
+	local result: AutoClaim = { quests = {}, playtime = nil }
+	for index = 1, #profile.quests.ids do
+		local credits = Actions.claimQuest(profile, index, ctx)
+		if credits then
+			table.insert(result.quests, { index = index, credits = credits })
+		end
+	end
+	result.playtime = Actions.claimPlaytime(profile, ctx)
+	if #result.quests == 0 and result.playtime == nil then
+		return nil
+	end
+	return result
+end
+
+-- Premium 편의: 접속하면 오늘 출석 보상을 저절로 받는다(양은 같음). 반환: 받은 보상(없으면 nil), 연속 일수
+function Actions.premiumAutoDaily(profile: Profile, ctx: Context): (DailyReward.Reward?, number)
+	if not (Monetization.premium.ENABLED and Monetization.premium.AUTO_CLAIM_DAILY and ctx.premium) then
+		return nil, profile.daily.streak
+	end
+	return Actions.claimDaily(profile, ctx)
+end
+
+-- 언어 설정 저장("auto" = 기기 로캘). 반환: 바뀌었는지
+Actions.LANGUAGE_CHOICES = table.freeze({ auto = "", ko = "ko", en = "en" })
+
+function Actions.setLanguage(profile: Profile, choice: string): boolean
+	local value = Actions.LANGUAGE_CHOICES[choice]
+	if value == nil or profile.settings.language == value then
+		return false
+	end
+	profile.settings.language = value
+	return true
 end
 
 -- 개발자 상품 지급(ReceiptProcessor 의 핸들러가 프로필 사본에 대해 부른다)

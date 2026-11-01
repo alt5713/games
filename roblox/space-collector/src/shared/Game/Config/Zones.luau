@@ -6,6 +6,7 @@
 ]]
 
 local Types = require(script.Parent.Parent.Parent.Engine.Types)
+local Progression = require(script.Parent.Progression)
 
 export type ZoneVisual = {
 	origin: { number },
@@ -19,7 +20,7 @@ local list: { Types.ZoneDef } = {
 		id = "meadow",
 		nameKey = "zone.meadow",
 		order = 1,
-		unlockCost = 0,
+		unlockCost = Progression.ZONE_UNLOCK.meadow,
 		requiresShipTier = 1,
 		valueMultiplier = 1,
 		pvp = false,
@@ -29,7 +30,7 @@ local list: { Types.ZoneDef } = {
 		id = "frost",
 		nameKey = "zone.frost",
 		order = 2,
-		unlockCost = 2500,
+		unlockCost = Progression.ZONE_UNLOCK.frost,
 		requiresShipTier = 2,
 		requiresZone = "meadow",
 		valueMultiplier = 1,
@@ -40,7 +41,7 @@ local list: { Types.ZoneDef } = {
 		id = "ember",
 		nameKey = "zone.ember",
 		order = 3,
-		unlockCost = 20000,
+		unlockCost = Progression.ZONE_UNLOCK.ember,
 		requiresShipTier = 3,
 		requiresZone = "frost",
 		valueMultiplier = 1,

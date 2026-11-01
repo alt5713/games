@@ -11,8 +11,13 @@
 	  - 판매 직후 패드에서 업그레이드를 산다: 튜토리얼 무료 힘 → 가장 싼 것부터. 모든 축이 배 상한이면 다음 배를 모은다
 	  - 튜토리얼 3단계 묶음 보상(30·60·100)은 진행이 바뀐 직후 받는다
 	  - 첫 접속: 출석 1일차 보상을 받고, 끝난 오늘의 의뢰는 패드에서 받는다. 10분 비행 보상은 10:00 에 받는다
-	  - 거대 잔해 이벤트: 혼자서는 못 깨므로 참가 보상만(bossParticipation=true 일 때 5:00)
+	  - 거대 잔해 이벤트: 혼자서는 못 깨므로 참가 보상만(bossParticipation=true 일 때 5:00, 그 뒤 8분마다)
 	  - 오늘의 별똥별 보너스가 없는 날(보수적), 친구 보너스 없음, 게임 패스·부스트 없음
+	  - (Quality Phase 4) 청소 배지는 서버 Progress.after 와 같은 시점(수집·판매·구매 직후)에 받는다
+	  - (Quality Phase 4) 배 등급이 되고 다음 행성 항로가 가장 싼 업그레이드의 7배 이하가 되면 항로부터 모아서 열고,
+	    열면 바로 워프한다
+	  - (Quality Phase 4) "할 일" = 구매·의뢰·묶음 보상·출석·비행 상자·거대 잔해·첫 발견·배지·항로·워프.
+	    report.activities 에 시각을 남기고 longestActivityGap 이 가장 긴 공백을 잰다
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,10 +35,12 @@ local Zones = require(Game.Config.Zones)
 local Tuning = require(Game.Config.Tuning)
 local Boss = require(Game.Config.Boss)
 local Daily = require(Game.Config.Daily)
+local Progression = require(Game.Config.Progression)
 
 local BalanceSim = {}
 
 BalanceSim.ZONE = "meadow"
+BalanceSim.ZONE_PREFERENCE = 7 -- 다음 행성 항로가 가장 싼 업그레이드의 7배 이하가 되면 항로부터 모은다
 
 -- 풀빛 행성이 "오늘의 별똥별"이 아닌 날(보너스 없는 보수적 기준)
 local function plainDay(): number
@@ -75,6 +82,7 @@ export type Options = {
 	sellPause: number?,
 	launchDelay: number?,
 	bossParticipation: boolean?,
+	travel: boolean?, -- 다음 행성을 열고 워프하는지(기본 true)
 }
 
 function BalanceSim.run(options: Options?)
@@ -87,17 +95,22 @@ function BalanceSim.run(options: Options?)
 	local launchDelay = opts.launchDelay or 6
 	local now0 = plainDay()
 
-	local zone = Zones.byId[BalanceSim.ZONE]
-	local radius = Zones.visuals[BalanceSim.ZONE].radius
+	local zoneId = BalanceSim.ZONE
+	local zone = Zones.byId[zoneId]
+	local radius = Zones.visuals[zoneId].radius
 
 	-- 물체 생성 가중치(CollectService 와 같은 규칙)
 	local pool, totalWeight = {}, 0
-	for _, def in Items.list do
-		if def.spawnWeight > 0 and table.find(def.zones, BalanceSim.ZONE) then
-			table.insert(pool, def)
-			totalWeight += def.spawnWeight
+	local function loadPool()
+		pool, totalWeight = {}, 0
+		for _, def in Items.list do
+			if def.spawnWeight > 0 and table.find(def.zones, zoneId) then
+				table.insert(pool, def)
+				totalWeight += def.spawnWeight
+			end
 		end
 	end
+	loadPool()
 	local function pick()
 		local roll = rand() * totalWeight
 		for _, def in pool do
@@ -135,10 +148,14 @@ function BalanceSim.run(options: Options?)
 	local nextSpawn = Tuning.SPAWN_TICK
 	local nextPlaytime = 5
 	local nextSample = 60
+	local nextBoss = Boss.FIRST_DELAY_SECONDS + Boss.DURATION_SECONDS
 
 	local report = {
 		milestones = {},
 		purchases = {},
+		activities = {},
+		badges = 0,
+		badgeReward = 0,
 		samples = {},
 		trips = 0,
 		collected = 0,
@@ -155,13 +172,16 @@ function BalanceSim.run(options: Options?)
 			report.milestones[name] = t
 		end
 	end
+	local function activity(what: string)
+		table.insert(report.activities, { t = t, what = what })
+	end
 
 	local function ctx(atPad: boolean)
 		return {
 			now = now0 + math.floor(t),
 			passes = {},
 			friendInServer = false,
-			atSellPad = if atPad then BalanceSim.ZONE else nil,
+			atSellPad = if atPad then zoneId else nil,
 		}
 	end
 
@@ -170,12 +190,43 @@ function BalanceSim.run(options: Options?)
 		smallest = math.min(smallest, def.weight)
 	end
 
+	-- 워프: 행성을 바꾸고 그 행성 물체로 다시 채운다(패드 가운데에서 출발)
+	local travelTo
+	travelTo = function(id: string)
+		if Actions.travel(profile, id, ctx(false)) ~= "ok" then
+			return
+		end
+		activity("travel")
+		mark("travel_" .. id)
+		zoneId = id
+		zone = Zones.byId[id]
+		radius = Zones.visuals[id].radius
+		loadPool()
+		table.clear(items)
+		for _ = 1, zone.maxItems do
+			spawnOne()
+		end
+		x, z = 0, -22
+		suction = Suction.newState()
+	end
+
+	-- 청소 배지(서버 Progress.after 와 같은 시점)
+	local function claimBadges()
+		for _, grant in Actions.claimMilestones(profile) do
+			report.badges += 1
+			report.badgeReward += grant.credits
+			activity("badge")
+			mark("badge_" .. grant.id)
+		end
+	end
+
 	local function shopAtPad()
 		-- 튜토리얼 무료 업그레이드부터
 		if Actions.isUpgradeFree(profile, "power") then
 			local reason, cost, level = Actions.buyUpgrade(profile, "power")
 			if reason == "ok" then
 				table.insert(report.purchases, { t = t, what = "power " .. level, cost = cost })
+				activity("upgrade")
 				mark("firstUpgrade")
 			end
 		end
@@ -191,6 +242,34 @@ function BalanceSim.run(options: Options?)
 					end
 				end
 			end
+			-- 다음 행성 항로(배 등급 조건을 채웠을 때)
+			local nextZone = nil
+			if opts.travel ~= false then
+				for _, def in Zones.list do
+					if not profile.zones.unlocked[def.id] and nextZone == nil then
+						if Actions.ship(profile).tier >= def.requiresShipTier then
+							nextZone = def
+						end
+					end
+				end
+			end
+			-- 새 행성은 아이들이 가고 싶어 한다: 가장 싼 업그레이드의 ZONE_PREFERENCE 배 이하로 비싸지면 그것부터 모은다
+			if nextZone and (best == nil or nextZone.unlockCost <= bestCost * BalanceSim.ZONE_PREFERENCE) then
+				if profile.credits < nextZone.unlockCost then
+					break
+				end
+				if Actions.unlockZone(profile, nextZone.id) ~= "ok" then
+					break
+				end
+				table.insert(
+					report.purchases,
+					{ t = t, what = "zone " .. nextZone.id, cost = nextZone.unlockCost }
+				)
+				activity("zone")
+				mark("zone_" .. nextZone.id)
+				travelTo(nextZone.id)
+				continue
+			end
 			if best then
 				if profile.credits < bestCost then
 					break
@@ -200,6 +279,7 @@ function BalanceSim.run(options: Options?)
 					break
 				end
 				table.insert(report.purchases, { t = t, what = best.id .. " " .. level, cost = cost })
+				activity("upgrade")
 				mark("firstUpgrade")
 			else
 				-- 모든 축이 배 상한: 다음 배를 모은다
@@ -222,6 +302,7 @@ function BalanceSim.run(options: Options?)
 					report.purchases,
 					{ t = t, what = "ship " .. nextShip.id, cost = nextShip.price }
 				)
+				activity("ship")
 				mark("ship_" .. nextShip.id)
 			end
 		end
@@ -231,8 +312,10 @@ function BalanceSim.run(options: Options?)
 	local function claimStages()
 		for _, grant in Actions.claimStageRewards(profile) do
 			report.stageRewards += grant.credits
+			activity("stage")
 			mark("stage" .. grant.stage)
 		end
+		claimBadges()
 	end
 
 	local function claimQuests()
@@ -240,6 +323,7 @@ function BalanceSim.run(options: Options?)
 			local reward = Actions.claimQuest(profile, index, ctx(true))
 			if reward then
 				report.questRewards += reward
+				activity("quest")
 			end
 		end
 	end
@@ -260,6 +344,7 @@ function BalanceSim.run(options: Options?)
 			local box = Actions.claimPlaytime(profile, ctx(false))
 			if box then
 				report.playtimeReward = box
+				activity("playtime")
 				mark("playtimeBox")
 			end
 		end
@@ -275,11 +360,12 @@ function BalanceSim.run(options: Options?)
 			})
 			nextSample += 60
 		end
-		if opts.bossParticipation ~= false and report.bossReward == 0 then
-			if t >= Boss.FIRST_DELAY_SECONDS + Boss.DURATION_SECONDS then
-				report.bossReward = Actions.grantBossReward(profile, Boss.PARTICIPATION_REWARD, false)
-				mark("boss")
-			end
+		if opts.bossParticipation ~= false and t >= nextBoss then
+			-- 이벤트가 끝나는 순간 참가 보상(혼자서는 못 깨므로). 그 뒤 INTERVAL 마다 다시
+			report.bossReward += Actions.grantBossReward(profile, Boss.PARTICIPATION_REWARD, false)
+			activity("boss")
+			mark("boss")
+			nextBoss += Boss.INTERVAL_SECONDS
 		end
 
 		if mode == "launch" then
@@ -288,6 +374,7 @@ function BalanceSim.run(options: Options?)
 				claimStages()
 				local reward = Actions.claimDaily(profile, ctx(false))
 				report.dailyReward = if reward then reward.credits else 0
+				activity("daily")
 				mark("launch")
 				mode = "collect"
 			end
@@ -331,6 +418,9 @@ function BalanceSim.run(options: Options?)
 					if outcome then
 						report.collected += 1
 						report.discoveryBonus += outcome.discoveryBonus
+						if outcome.newDiscovery then
+							activity("discovery")
+						end
 						mark("firstCollect")
 						if Items.byId[done.itemId].tier >= 2 then
 							mark("firstTier2")
@@ -351,6 +441,7 @@ function BalanceSim.run(options: Options?)
 		elseif t >= pauseUntil and mode == "return" then
 			local d = math.sqrt(x * x + z * z)
 			local reach = Tuning.SELL_RANGE - 4
+			claimBadges()
 			if d > reach then
 				local step = math.min(d - reach, Actions.stats(profile, ctx(false)).speed * efficiency * dt)
 				x -= x / d * step
@@ -426,5 +517,61 @@ function BalanceSim.longestPurchaseGap(report): number
 	end
 	return math.max(longest, report.duration - last)
 end
+
+-- "할 일" 사이 가장 긴 공백(초). from~to 범위(기본: 출발 ~ 끝)
+function BalanceSim.longestActivityGap(report, from: number?, to: number?): (number, number)
+	local start = from or report.milestones.launch or 0
+	local finish = math.min(to or report.duration, report.duration)
+	local last = start
+	local longest, at = 0, start
+	for _, a in report.activities do
+		if a.t >= start and a.t <= finish then
+			if a.t - last > longest then
+				longest, at = a.t - last, last
+			end
+			last = a.t
+		end
+	end
+	if finish - last > longest then
+		longest, at = finish - last, last
+	end
+	return longest, at
+end
+
+-- 구매 사이 기다림 목록(첫 업그레이드부터). "벽" 검사용. 두 번째 값: 각 기다림 끝에 산 것(마지막은 "end")
+function BalanceSim.purchaseWaits(report, to: number?): ({ number }, { string })
+	local waits, labels = {}, {}
+	local last = report.milestones.firstUpgrade
+	if last == nil then
+		return waits, labels
+	end
+	local finish = to or report.duration
+	for _, p in report.purchases do
+		if p.t > last and p.t <= finish then
+			table.insert(waits, p.t - last)
+			table.insert(labels, p.what)
+			last = p.t
+		end
+	end
+	table.insert(waits, finish - last)
+	table.insert(labels, "end")
+	return waits, labels
+end
+
+-- "벽" 지표: 어떤 기다림이 그때까지 겪은 가장 긴 기다림보다 몇 배 긴지의 최댓값
+-- (짧은 기다림은 floor 로 올려서 셈: 1초 뒤 30초 기다림을 30배 벽으로 보지 않게)
+function BalanceSim.worstWaitJump(waits: { number }, floor: number): number
+	local worst = 1
+	local longest = floor
+	for i, wait in waits do
+		if i > 1 then
+			worst = math.max(worst, wait / longest)
+		end
+		longest = math.max(longest, wait)
+	end
+	return worst
+end
+
+BalanceSim.TARGETS = Progression.TARGETS
 
 return BalanceSim

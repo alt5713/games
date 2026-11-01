@@ -10,6 +10,7 @@
 ]]
 
 local StepFlow = require(script.Parent.Parent.Parent.Engine.Tutorial.StepFlow)
+local Progression = require(script.Parent.Progression)
 
 local steps: { StepFlow.StepDef } = {
 	{ id = "launch", event = "launch", count = 1, textKey = "tut.launch", clientEvent = true, stage = 1 },
@@ -31,9 +32,9 @@ local steps: { StepFlow.StepDef } = {
 export type StageReward = { credits: number, trail: string? }
 
 local stageRewards: { StageReward } = {
-	{ credits = 20 },
-	{ credits = 40 },
-	{ credits = 60, trail = "explorer" },
+	{ credits = Progression.TUTORIAL_STAGE_REWARDS[1] },
+	{ credits = Progression.TUTORIAL_STAGE_REWARDS[2] },
+	{ credits = Progression.TUTORIAL_STAGE_REWARDS[3], trail = "explorer" },
 }
 
 local stepIds: { string } = {}

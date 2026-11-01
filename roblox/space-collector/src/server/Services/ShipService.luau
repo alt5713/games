@@ -98,7 +98,7 @@ local function buildModel(player: Player, shipId: string, trailId: string, vip: 
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(s * 0.4, s * 0.4, s * 0.4),
 		Color = Color3.fromRGB(170, 230, 255),
-		Material = Enum.Material.Glass,
+		Material = Enum.Material.SmoothPlastic,
 		Transparency = 0.35,
 		CFrame = hull.CFrame * CFrame.new(0, s * 0.2, -s * 0.15),
 	})
@@ -130,9 +130,19 @@ local function buildModel(player: Player, shipId: string, trailId: string, vip: 
 	for _, p in { nose, canopy, wingL, wingR, field } do
 		weld(hull, p)
 	end
+	-- VIP 도색(외형만, Quality Phase 6): 날개를 금빛 Neon 으로
+	if vip then
+		for _, wing in { wingL, wingR } do
+			wing.Color = rgb(Monetization.VIP_PAINT)
+			wing.Material = Enum.Material.Neon
+		end
+	end
 
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = "Seat"
+	seat.Material = Enum.Material.SmoothPlastic
+	seat.TopSurface = Enum.SurfaceType.Smooth
+	seat.BottomSurface = Enum.SurfaceType.Smooth
 	seat.Size = Vector3.new(2, 0.6, 2)
 	seat.Transparency = 1
 	seat.CanCollide = false

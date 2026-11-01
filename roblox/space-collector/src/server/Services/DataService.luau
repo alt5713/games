@@ -35,6 +35,7 @@ DataService.STORE_NAME = (Tuning :: any).PROFILE_STORE or "StardustProfiles_v1"
 DataService.usingMemoryStore = false
 
 local store: SessionStore.SessionStore
+local jitterRng = Random.new()
 local registry: SessionRegistry.Registry
 
 local function keyFor(player: Player): string
@@ -85,6 +86,10 @@ function DataService.init()
 		-- 5번(약 30초) 기다려도 이전 서버가 잠금을 안 풀면 6번째에 넘겨받는다
 		forceLoadAfter = 5,
 		budget = if DataService.usingMemoryStore then nil else requestBudget,
+		-- 재시도가 여러 서버에서 같은 순간에 몰리지 않게(Quality Phase 7)
+		jitter = function()
+			return jitterRng:NextNumber()
+		end,
 	})
 	registry = SessionRegistry.new({
 		store = store,

@@ -956,6 +956,16 @@ function Actions.recordInvite(profile: Profile, otherUserId: number): boolean
 	return true
 end
 
+--[[
+	진행 배지(공유 서비스 Progress.after 가 부른다). 공통 엔진 Quality 판에서 Progress 가 이 함수를 부르게 되었다.
+	반환: 이번에 준 배지 목록 { id, kind, target, credits }. (C 의 배지 내용은 Quality Phase 5 에서 채운다)
+]]
+export type MilestoneGrant = { id: string, kind: string, target: number, credits: number }
+
+function Actions.claimMilestones(_profile: Profile): { MilestoneGrant }
+	return {}
+end
+
 -- 개발자 상품 지급(ReceiptProcessor 의 핸들러가 프로필 "사본"에 대해 부른다)
 function Actions.grantProduct(profile: Profile, productKey: string, now: number): boolean
 	local product = Monetization.productByKey[productKey]

@@ -229,7 +229,8 @@ local function suctionTick(player: Player, dt: number)
 	if bossHook then
 		(bossHook :: any)(player, position, stats, dt)
 	end
-	if advanced then
+	if advanced or changed then
+		-- 튜토리얼 묶음 보상 + 청소 배지(수집 수·발견 종류)
 		Progress.after(player, profile)
 	end
 	if changed then

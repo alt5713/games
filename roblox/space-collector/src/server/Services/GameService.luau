@@ -18,6 +18,7 @@ local ShipService = require(script.Parent.ShipService)
 
 local Game = ReplicatedStorage.Shared.Game
 local Actions = require(Game.Actions)
+local Retention = require(Game.Retention)
 local Ships = require(Game.Config.Ships)
 local Zones = require(Game.Config.Zones)
 
@@ -228,6 +229,37 @@ function GameService.start()
 		end)
 	)
 
+	-- Quality Phase 5: 복귀 안내 창 닫기 · 언어 저장
+	NetService.on(
+		"AckWelcome",
+		withProfile(function(_player, profile, ctx)
+			Retention.ackWelcome(profile, ctx.now)
+		end)
+	)
+
+	NetService.on(
+		"SetLanguage",
+		withProfile(function(_player, profile, _ctx, choice: string)
+			Actions.setLanguage(profile, choice)
+		end)
+	)
+
+	-- Quality Phase 6: Premium 회원은 접속하면 출석 보상을 저절로(양은 같음)
+	Bus.profileLoaded:connect(function(player: Player)
+		local profile = DataService.get(player)
+		if profile == nil then
+			return
+		end
+		local ctx = PlayerContext.build(player)
+		local reward, streak = Actions.premiumAutoDaily(profile, ctx)
+		if reward then
+			NetService.notify(player, "msg.premium_daily", { streak = streak, credits = reward.credits })
+			MetricsService.economy(player, true, reward.credits, "TimedReward", "daily_login_premium")
+			MetricsService.custom(player, "daily_claim", streak)
+			Bus.dirty:fire(player)
+		end
+	end)
+
 	-- 플레이 시간 누적(오늘의 비행 10분) + 날짜가 바뀌면 의뢰 갱신
 	task.spawn(function()
 		while true do
@@ -239,6 +271,25 @@ function GameService.start()
 					local before = profile.playtime.seconds
 					Actions.tickPlaytime(profile, ctx, PLAYTIME_TICK)
 					Actions.refreshDaily(profile, ctx)
+					-- 편의 패스: 다 채운 의뢰·비행 상자를 저절로 받기(양은 손으로 받을 때와 같음)
+					local auto = Actions.autoClaim(profile, ctx)
+					if auto then
+						for _, q in auto.quests do
+							NetService.notify(player, "msg.auto_claimed", { credits = q.credits })
+							MetricsService.economy(player, true, q.credits, "TimedReward", "daily_quest_auto")
+						end
+						if auto.playtime then
+							NetService.notify(player, "msg.auto_claimed", { credits = auto.playtime })
+							MetricsService.economy(
+								player,
+								true,
+								auto.playtime,
+								"TimedReward",
+								"playtime_box_auto"
+							)
+						end
+						Bus.dirty:fire(player)
+					end
 					-- 1분마다, 그리고 목표 달성 순간에 화면 갱신
 					if math.floor(before / 60) ~= math.floor(profile.playtime.seconds / 60) then
 						Bus.dirty:fire(player)

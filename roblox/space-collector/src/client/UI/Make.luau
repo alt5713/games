@@ -5,6 +5,10 @@
 
 local Theme = require(script.Parent.Theme)
 
+-- 글자 최소·최대 크기(px). TextScaled 글자가 작은 화면에서 읽을 수 없을 만큼 줄지 않게 한다
+-- (별가루 청소단 UiRules.TEXT_MIN 과 같은 값. 이 파일은 별광맥 항로와 같이 쓰므로 여기 상수로 둔다)
+local TEXT_MIN = 14
+
 local Make = {}
 
 function Make.new(className: string, props: { [string]: any }, children: { any }?): any
@@ -63,7 +67,7 @@ function Make.label(text: string, props: { [string]: any }?): TextLabel
 		base[k] = v
 	end
 	local label = Make.new("TextLabel", base)
-	Make.new("UITextSizeConstraint", { MaxTextSize = 28, Parent = label })
+	Make.new("UITextSizeConstraint", { MinTextSize = TEXT_MIN, MaxTextSize = 28, Parent = label })
 	return label
 end
 
@@ -82,10 +86,12 @@ function Make.button(text: string, color: Color3, onClick: () -> (), props: { [s
 		base[k] = v
 	end
 	local button = Make.new("TextButton", base, { Make.corner(12), Make.stroke(), Make.padding(4) })
-	Make.new("UITextSizeConstraint", { MaxTextSize = 26, Parent = button })
+	Make.new("UITextSizeConstraint", { MinTextSize = TEXT_MIN, MaxTextSize = 26, Parent = button })
 	button.Activated:Connect(onClick)
 	return button
 end
+
+Make.TEXT_MIN = TEXT_MIN
 
 function Make.clear(container: Instance)
 	for _, child in container:GetChildren() do

@@ -10,6 +10,7 @@
 
 local DailyQuests = require(script.Parent.Parent.Parent.Engine.Rewards.DailyQuests)
 local DailyReward = require(script.Parent.Parent.Parent.Engine.Rewards.DailyReward)
+local Progression = require(script.Parent.Progression)
 
 local loginRewards: { DailyReward.Reward } = {
 	{ credits = 100 },
@@ -43,7 +44,7 @@ return table.freeze({
 	questById = table.freeze(questById),
 	QUESTS_PER_DAY = 3,
 	PLAYTIME_GOAL_SECONDS = 10 * 60,
-	PLAYTIME_REWARD = 500,
-	FEATURED_ZONE_BONUS = 1.25,
-	FRIEND_BONUS = 1.1,
+	PLAYTIME_REWARD = Progression.PLAYTIME_REWARD,
+	FEATURED_ZONE_BONUS = Progression.FEATURED_ZONE_BONUS,
+	FRIEND_BONUS = Progression.FRIEND_BONUS,
 })

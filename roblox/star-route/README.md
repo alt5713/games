@@ -4,6 +4,7 @@
 > 두 번째 우주 게임(컨셉 C). 작은 채굴선으로 소행성을 **압력 게이지 레이저**로 깨고, 흩어진 광석을 실어 **정거장마다 시세가 다른 교역소**에 팔고, 연료를 써서 **성계 사이를 워프**하며 **운송 계약**을 해결하고, 노랑 성계에서는 **NPC 해적 드론**을 함께 쫓아냅니다.
 > **공통 우주 엔진(`roblox/space-collector/`)을 복사하지 않고 Rojo 경로로 그대로 재사용**합니다.
 > 가격·수치·시간은 모두 **예시 데이터**입니다. 플레이어끼리 싸우거나 빼앗는 기능(PvP)은 없습니다(설계만 [docs/consent-zone-pvp.md](docs/consent-zone-pvp.md)).
+> **품질 개선판(브랜치 `feat/roblox-star-route-quality`)**: 계획·전후 숫자는 [QUALITY_PLAN.md](QUALITY_PLAN.md), Phase 별 기록은 15절.
 > 이 문서는 브랜치 `feat/roblox-star-route`의 `c7e6b11`(MVP) 이후 **폴리싱 7단계** 결과입니다. 결정이 필요한 것은 13절, 작업 중 세운 가정은 맨 끝 `## Open questions`에 있습니다.
 
 ---
@@ -565,6 +566,13 @@ Creator Rewards 일일 참여는 "활성 지출자가 그날 처음 연 게임�
 - luau-lsp 정의 파일: JohnnyMorganz/luau-lsp 1.70.0 `scripts/globalTypes.d.luau`(CI 가 `build/`에 내려받음, 커밋 안 함)
 
 ---
+
+## 15. 품질 개선판 기록 (feat/roblox-star-route-quality)
+
+### 15-1. Phase 1 — 감사·엔진 머지
+
+- `feat/roblox-space-collector-quality`(`5a4d3b1`)를 `git merge --no-ff` 로 가져옴. 텍스트 충돌 0, 의미 충돌 2건은 **엔진 쪽 기준**으로 C 를 맞춤(공유 `Progress` → `Actions.claimMilestones`, 공유 `Layout` → `Game/Ui/UiRules`). 자세한 내용은 [QUALITY_PLAN.md](QUALITY_PLAN.md) 4절.
+- 두 게임 테스트: C **181** 통과 · A(엔진 포함) **373** 통과 · C 스모크 13.
 
 ## Open questions
 

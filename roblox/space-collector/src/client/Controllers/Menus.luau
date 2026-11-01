@@ -14,6 +14,7 @@ local Layout = require(script.Parent.Parent.UI.Layout)
 local Locale = require(script.Parent.Parent.UI.Locale)
 local Make = require(script.Parent.Parent.UI.Make)
 local Net = require(script.Parent.Parent.Net)
+local Effects = require(script.Parent.Effects)
 local Store = require(script.Parent.Parent.Store)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Toast = require(script.Parent.Toast)
@@ -22,8 +23,11 @@ local Game = ReplicatedStorage.Shared.Game
 local Config = Game.Config
 local Items = require(Config.Items)
 local Monetization = require(Config.Monetization)
+local Juice = require(Config.Juice)
 local Ships = require(Config.Ships)
 local Upgrades = require(Config.Upgrades)
+local ButtonState = require(Game.Ui.ButtonState)
+local StateDigest = require(Game.Ui.StateDigest)
 local Strings = require(Game.Locale.Strings)
 local Text = require(Game.Locale.Text)
 
@@ -36,6 +40,10 @@ local body: ScrollingFrame
 local current: string? = nil
 local confirmKey: string? = nil
 local confirmAt = 0
+local pressedAt: { [string]: number } = {} -- 버튼 키 → 마지막으로 누른 시각(쿨다운 표시)
+local buttonsByKey: { [string]: TextButton } = {} -- 지금 창에 그려진 상태 버튼(온보딩 화살표용)
+local redraw: (force: boolean?) -> ()
+local lastDigest: string? = nil -- 마지막으로 그린 내용 요약(같으면 다시 그리지 않음, Ui/StateDigest)
 
 -- 줄 높이는 버튼(56) + 위아래 여백(8 × 2) 이상
 local ROW_MIN = Layout.BUTTON + 16
@@ -80,12 +88,35 @@ local function rowButton(parent: Instance, text: string, color: Color3, onClick:
 	return button
 end
 
-local function header(text: string)
-	Make.label(text, { Size = UDim2.new(1, -8, 0, 30), TextColor3 = Theme.ACCENT, Parent = body })
+-- 상태 판정(ButtonState) 결과로 버튼을 만든다: 색 + 글자, 누르면 소리·펀치, 가능한 버튼은 잠깐 쿨다운
+local function stateButton(parent: Instance, key: string, state: ButtonState.View, onPress: () -> ())
+	local text = Strings.format(state.textKey, state.args)
+	local button: TextButton
+	button = rowButton(parent, text, (Theme :: any)[state.color] or Theme.DISABLED, function()
+		Effects.press(button, state.enabled)
+		if not state.enabled then
+			return
+		end
+		pressedAt[key] = os.clock()
+		onPress()
+		redraw(true)
+		task.delay(Juice.BUTTON_COOLDOWN + 0.05, function()
+			redraw(true)
+		end)
+	end)
+	buttonsByKey[key] = button
+	-- 막힌 버튼도 눌리게 둔다(왜 안 되는지 소리·글자로 알려 주기). AutoButtonColor 는 가능할 때만
+	button.AutoButtonColor = state.enabled
+	button.BackgroundColor3 = (Theme :: any)[state.color] or Theme.DISABLED
+	return button
 end
 
-local function errText(status: string): string
-	return Strings.get("err." .. status)
+local function cooldownFor(key: string): number
+	return ButtonState.cooldownLeft(pressedAt[key], os.clock(), Juice.BUTTON_COOLDOWN)
+end
+
+local function header(text: string)
+	Make.label(text, { Size = UDim2.new(1, -8, 0, 30), TextColor3 = Theme.ACCENT, Parent = body })
 end
 
 ---------------------------------------------------------------- 창별 그리기
@@ -101,16 +132,14 @@ renderers.upgrades = function(state)
 			elseif info.id == "capacity" then state.cargo.capacity
 			else state.stats.power
 		rowText(r, ("%s  %d/%d"):format(Text.axisName(axis.id), info.level, info.cap), tostring(effect))
-		if info.status == "ok" then
-			local label = if info.free then Strings.get("ui.free") else Text.number(info.cost)
-			rowButton(r, label, Theme.GOOD, function()
-				Net.send("BuyUpgrade", info.id)
-			end)
-		elseif info.status == "no_credits" then
-			rowButton(r, Text.number(info.cost), Theme.DISABLED, nil)
-		else
-			rowButton(r, errText(info.status), Theme.DISABLED, nil)
-		end
+		local key = "upgrade_" .. info.id
+		local view = ButtonState.purchase(info.status, info.cost, state.credits, {
+			free = info.free,
+			cooldownLeft = cooldownFor(key),
+		})
+		stateButton(r, key, view, function()
+			Net.send("BuyUpgrade", info.id)
+		end)
 	end
 end
 
@@ -125,20 +154,20 @@ renderers.shipyard = function(state)
 			power = def.basePower,
 		})
 		rowText(r, ("%s  ★%d"):format(Text.shipName(def.id), def.tier), sub)
+		local key = "ship_" .. info.id
 		if info.equipped then
 			rowButton(r, Strings.get("ui.equipped"), Theme.DISABLED, nil)
 		elseif info.owned then
 			rowButton(r, Strings.get("ui.equip"), Theme.BLUE, function()
 				Net.send("EquipShip", info.id)
 			end)
-		elseif info.status == "ok" then
-			rowButton(r, Text.number(info.price), Theme.GOOD, function()
+		else
+			local view = ButtonState.purchase(info.status, info.price, state.credits, {
+				cooldownLeft = cooldownFor(key),
+			})
+			stateButton(r, key, view, function()
 				Net.send("BuyShip", info.id)
 			end)
-		elseif info.status == "no_credits" then
-			rowButton(r, Text.number(info.price), Theme.DISABLED, nil)
-		else
-			rowButton(r, errText(info.status), Theme.DISABLED, nil)
 		end
 	end
 end
@@ -157,21 +186,18 @@ renderers.starmap = function(state)
 				Net.send("Warp", info.id)
 				Menus.close()
 			end)
-		elseif info.status == "ok" then
-			rowButton(r, Strings.get("ui.unlock") .. " " .. Text.number(info.cost), Theme.GOOD, function()
+		else
+			local key = "zone_" .. info.id
+			local view = ButtonState.purchase(info.status, info.cost, state.credits, {
+				cooldownLeft = cooldownFor(key),
+				requiresTier = info.requiresShipTier,
+			})
+			local button = stateButton(r, key, view, function()
 				Net.send("UnlockZone", info.id)
 			end)
-		elseif info.status == "requires_ship" then
-			rowButton(
-				r,
-				Strings.format("ui.requires_tier", { tier = info.requiresShipTier }),
-				Theme.DISABLED,
-				nil
-			)
-		elseif info.status == "no_credits" then
-			rowButton(r, Text.number(info.cost), Theme.DISABLED, nil)
-		else
-			rowButton(r, errText(info.status), Theme.DISABLED, nil)
+			if view.kind == "ready" then
+				button.Text = Strings.get("ui.unlock") .. " " .. button.Text
+			end
 		end
 	end
 end
@@ -186,12 +212,15 @@ renderers.daily = function(state)
 			{ streak = state.daily.nextStreak, credits = Text.number(state.daily.reward.credits) }
 		)
 	)
-	if state.daily.canClaim then
-		rowButton(login, Strings.get("ui.claim"), Theme.GOOD, function()
+	stateButton(
+		login,
+		"daily",
+		ButtonState.claim(state.daily.canClaim, not state.daily.canClaim, nil, nil, cooldownFor("daily")),
+		function()
 			Net.send("ClaimDaily")
-		end)
-	else
-		rowButton(login, Strings.get("ui.claimed"), Theme.DISABLED, nil)
+		end
+	)
+	if not state.daily.canClaim then
 		-- 받은 뒤에는 내일 보상을 미리 보여 준다(다음 날 다시 오게)
 		if state.daily.tomorrow then
 			Make.label(
@@ -209,15 +238,17 @@ renderers.daily = function(state)
 			Text.quest(quest),
 			("%d / %d · +%s"):format(quest.progress, quest.target, Text.number(quest.reward))
 		)
-		if quest.claimed then
-			rowButton(r, Strings.get("ui.claimed"), Theme.DISABLED, nil)
-		elseif quest.progress >= quest.target then
-			rowButton(r, Strings.get("ui.claim"), Theme.GOOD, function()
-				Net.send("ClaimQuest", quest.index)
-			end)
-		else
-			rowButton(r, "…", Theme.DISABLED, nil)
-		end
+		local key = "quest_" .. quest.index
+		local view = ButtonState.claim(
+			quest.progress >= quest.target,
+			quest.claimed,
+			quest.progress,
+			quest.target,
+			cooldownFor(key)
+		)
+		stateButton(r, key, view, function()
+			Net.send("ClaimQuest", quest.index)
+		end)
 	end
 
 	header(Strings.get("ui.playtime"))
@@ -230,18 +261,20 @@ renderers.daily = function(state)
 		}),
 		"+" .. Text.number(state.playtime.reward)
 	)
-	if state.playtime.canClaim then
-		rowButton(play, Strings.get("ui.claim"), Theme.GOOD, function()
+	stateButton(
+		play,
+		"playtime",
+		ButtonState.claim(
+			state.playtime.canClaim,
+			state.playtime.claimed,
+			math.min(state.playtime.goal, state.playtime.seconds) // 60,
+			state.playtime.goal // 60,
+			cooldownFor("playtime")
+		),
+		function()
 			Net.send("ClaimPlaytime")
-		end)
-	else
-		rowButton(
-			play,
-			if state.playtime.claimed then Strings.get("ui.claimed") else "…",
-			Theme.DISABLED,
-			nil
-		)
-	end
+		end
+	)
 
 	header(Strings.get("ui.leaderboard"))
 	for _, entry in Store.leaderboard do
@@ -271,9 +304,21 @@ renderers.book = function(state)
 	end
 end
 
-local function purchaseButton(r: Frame, key: string, price: number, owned: boolean, ready: boolean)
+local function purchaseButton(
+	r: Frame,
+	key: string,
+	price: number,
+	owned: boolean,
+	ready: boolean,
+	enabled: boolean?
+)
 	if owned then
 		rowButton(r, Strings.get("shop.owned"), Theme.DISABLED, nil)
+		return
+	end
+	if enabled == false then
+		-- 애매한 상품: 결정 전까지 팔지 않음(README 결정 목록)
+		rowButton(r, Strings.get("shop.disabled"), Theme.DISABLED, nil)
 		return
 	end
 	if not ready then
@@ -303,15 +348,22 @@ renderers.shop = function(state)
 		Parent = body,
 	})
 
-	for _, pass in Monetization.passes do
+	for _, pass in Monetization.allPasses do
 		local r = row(70)
 		rowText(r, Strings.get(pass.nameKey), Strings.get(pass.descKey))
-		purchaseButton(r, pass.key, pass.examplePriceRobux, state.passes[pass.key] == true, pass.id > 0)
+		purchaseButton(
+			r,
+			pass.key,
+			pass.examplePriceRobux,
+			state.passes[pass.key] == true,
+			pass.id > 0,
+			pass.enabled
+		)
 	end
 	for _, product in Monetization.products do
 		local r = row(70)
 		rowText(r, Strings.get(product.nameKey), Strings.get(product.descKey))
-		purchaseButton(r, product.key, product.examplePriceRobux, false, product.id > 0)
+		purchaseButton(r, product.key, product.examplePriceRobux, false, product.id > 0, product.enabled)
 	end
 	header(Strings.get("ui.trail"))
 	local order = { "default" }
@@ -321,6 +373,11 @@ renderers.shop = function(state)
 	for _, id in Monetization.VIP_TRAILS do
 		table.insert(order, id)
 	end
+	if Monetization.premium.ENABLED then
+		for _, id in Monetization.PREMIUM_TRAILS do
+			table.insert(order, id)
+		end
+	end
 	for _, trailId in order do
 		local c = Monetization.trails[trailId]
 		local r = row(48)
@@ -328,6 +385,9 @@ renderers.shop = function(state)
 		local hint = if usable
 			then nil
 			elseif table.find(Monetization.VIP_TRAILS, trailId) then Strings.get("ui.trail_locked.vip")
+			elseif table.find(Monetization.PREMIUM_TRAILS, trailId) then Strings.get(
+				"ui.trail_locked.premium"
+			)
 			else Strings.get("ui.trail_locked." .. trailId)
 		rowText(r, Strings.get("trail." .. trailId), hint)
 		if state.trail == trailId then
@@ -354,6 +414,47 @@ renderers.shop = function(state)
 	})
 end
 
+-- Quality Phase 5: 복귀 안내 창(하루 이상 지나 다시 왔을 때 한 번). 내용은 서버 Retention.welcome
+renderers.welcome = function(state)
+	local w = state.welcome
+	if w == nil then
+		Make.label(Strings.get("welcome.title"), { Size = UDim2.new(1, -8, 0, 40), Parent = body })
+		return
+	end
+	local function line(text: string, color: Color3?)
+		Make.label(text, {
+			Size = UDim2.new(1, -8, 0, 34),
+			TextColor3 = color or Theme.TEXT,
+			TextWrapped = true,
+			Parent = body,
+		})
+	end
+	line(Strings.format("welcome.days", { days = w.days }), Theme.ACCENT)
+	line(
+		if w.streakKept
+			then Strings.format("welcome.streak_kept", { streak = w.nextStreak })
+			else Strings.get("welcome.streak_new")
+	)
+	local login = row()
+	rowText(login, Strings.format("welcome.login", { credits = Text.number(w.loginCredits) }))
+	stateButton(
+		login,
+		"daily",
+		ButtonState.claim(w.canClaim, not w.canClaim, nil, nil, cooldownFor("daily")),
+		function()
+			Net.send("ClaimDaily")
+		end
+	)
+	line(Strings.format("welcome.quests", { count = w.questCount }), Theme.SUB)
+	line(Text.format("welcome.featured", { zoneId = w.featuredZone }), Theme.SUB)
+	local ok = row()
+	rowButton(ok, Strings.get("welcome.ok"), Theme.GOOD, function()
+		Net.send("AckWelcome")
+		Menus.close()
+	end).Size =
+		UDim2.new(1, 0, 0, Layout.BUTTON)
+end
+
 local TITLES: { [string]: string } = {
 	upgrades = "ui.upgrades",
 	shipyard = "ui.shipyard",
@@ -361,14 +462,24 @@ local TITLES: { [string]: string } = {
 	daily = "ui.daily",
 	book = "ui.book",
 	shop = "ui.shop",
+	welcome = "welcome.title",
 }
 
-local function redraw()
+redraw = function(force: boolean?)
 	local state = Store.state
 	if current == nil or state == nil then
 		return
 	end
+	-- 성능: 창 내용에 영향 없는 값만 바뀌었으면(흡입 중 탱크 숫자 등) 줄을 새로 만들지 않는다
+	local extra: { [string]: any } =
+		{ menu = current, language = Strings.language(), board = Store.leaderboard }
+	local digest = StateDigest.of(state, extra)
+	if not force and digest == lastDigest then
+		return
+	end
+	lastDigest = digest
 	local keepScroll = body.CanvasPosition
+	table.clear(buttonsByKey)
 	Make.clear(body)
 	Make.list(6).Parent = body
 	renderers[current :: string](state)
@@ -384,7 +495,7 @@ function Menus.open(name: string)
 	title.Text = Strings.get(TITLES[name])
 	window.Visible = true
 	body.CanvasPosition = Vector2.zero
-	redraw()
+	redraw(true)
 	if name == "starmap" then
 		local state = Store.state
 		if state and not state.tutorial.done and state.tutorial.stepId == "starmap" then
@@ -400,6 +511,16 @@ end
 
 function Menus.isOpen(name: string): boolean
 	return current == name
+end
+
+function Menus.currentName(): string?
+	return current
+end
+
+-- 지금 열린 창의 상태 버튼(예: "upgrade_power")
+function Menus.buttonFor(key: string): TextButton?
+	local button = buttonsByKey[key]
+	return if button and button.Parent then button else nil
 end
 
 function Menus.invite()
@@ -444,7 +565,11 @@ function Menus.mount(screen: ScreenGui)
 	)
 	-- 언어 바꾸기: 버튼 글자는 "바꿀 언어" 이름(한국어 화면에서는 English)
 	Locale.bind(
-		Make.button(Strings.get("ui.language"), Theme.ROW, Locale.toggle, {
+		Make.button(Strings.get("ui.language"), Theme.ROW, function()
+			-- 바꾼 언어는 서버에 저장해 다음 접속에도 그대로(SetLanguage, 레이트 리밋·허용 목록 검사)
+			Locale.toggle()
+			Net.send("SetLanguage", Strings.language())
+		end, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -104, 0, 0),
 			Size = UDim2.fromOffset(116, Layout.BUTTON),
@@ -455,7 +580,7 @@ function Menus.mount(screen: ScreenGui)
 	Locale.onChanged(function()
 		if current then
 			title.Text = Strings.get(TITLES[current :: string])
-			redraw()
+			redraw(true)
 		end
 	end)
 	body = Make.new("ScrollingFrame", {

@@ -15,6 +15,8 @@
 	- 저장할 데이터는 UpdateAsync 의 변환 함수가 실제로 실행되는 순간에 복사한다.
 	        저장 요청이 겹쳐 순서가 바뀌어도 오래된 사본이 새 데이터를 덮어쓰지 않는다.
 	- budget(선택): 남은 DataStore 요청 예산을 돌려주는 함수. 0 이면 잠깐 기다렸다가 보낸다.
+	- jitter(선택, 별가루 청소단 Quality Phase 7): 0~1 난수 함수. 재시도 대기에 retryDelay × 난수를 더해
+	        서버 종료·장애 뒤 여러 서버가 같은 순간에 몰려 재시도하지 않게 한다. 없으면 예전과 똑같다.
 
 	Roblox API 는 생성자에 주입하므로 tests/mocks 로 헤드리스 테스트한다.
 ]]
@@ -37,6 +39,7 @@ export type Options = {
 	forceLoadAfter: number?,
 	budget: (() -> number)?,
 	budgetWaits: number?,
+	jitter: (() -> number)?,
 }
 
 export type Session = {
@@ -63,6 +66,7 @@ export type SessionStore = {
 	forceLoadAfter: number?,
 	budget: (() -> number)?,
 	budgetWaits: number,
+	jitter: (() -> number)?,
 }
 
 local SessionStore = {}
@@ -99,7 +103,21 @@ function SessionStore.new(options: Options): SessionStore
 		forceLoadAfter = options.forceLoadAfter,
 		budget = options.budget,
 		budgetWaits = options.budgetWaits or 5,
+		jitter = options.jitter,
 	}
+end
+
+-- 재시도 대기 + 선택 지터(0 ~ retryDelay 초)
+local function backoff(self: SessionStore, base: number)
+	local extra = 0
+	local jitter = self.jitter
+	if jitter then
+		local ok, value = pcall(jitter)
+		if ok and type(value) == "number" and value == value then
+			extra = math.clamp(value, 0, 1) * self.retryDelay
+		end
+	end
+	self.wait(base + extra)
 end
 
 -- 요청 예산이 바닥났으면 조금씩 기다린다(최대 budgetWaits 초). 그래도 없으면 그냥 보낸다(Roblox 가 대기열에 넣음).
@@ -192,7 +210,7 @@ function SessionStore.load(
 
 		lastReason = if outcome == "locked" then "locked" else "error"
 		if attempt < self.loadAttempts then
-			self.wait(self.retryDelay * attempt)
+			backoff(self, self.retryDelay * attempt)
 		end
 	end
 	return nil, lastReason
@@ -242,7 +260,7 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 			return true
 		end
 		if attempt < attempts then
-			self.wait(attempt)
+			backoff(self, attempt)
 		end
 	end
 	return false

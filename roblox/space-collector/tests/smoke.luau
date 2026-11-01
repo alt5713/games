@@ -234,11 +234,32 @@ check("Client UI mounts and renders a snapshot", function()
 	local ctx = { now = 1800000000, passes = { vip = true }, atSellPad = "meadow" }
 	Actions.collect(profile, "stardust", ctx)
 	local state = Snapshot.build(profile, ctx)
+	-- Quality Phase 5: 복귀 안내 창·다음 목표도 그려 보도록 예시 값을 채운다
+	state.welcome = {
+		days = 3,
+		streakKept = false,
+		nextStreak = 1,
+		loginCredits = 100,
+		canClaim = true,
+		questCount = 3,
+		featuredZone = "meadow",
+	}
+	state.nextGoal = {
+		kind = "upgrade",
+		id = "radius",
+		textKey = "goal.next_upgrade",
+		args = { axisId = "radius", cost = 50 },
+		current = 10,
+		target = 50,
+		ratio = 0.2,
+		ready = false,
+		menu = "upgrades",
+	}
 	Store.state = state
 	Store.leaderboard = { { rank = 1, name = "Tester", value = 1234 } }
 	Hud.render(state)
 	Hud.renderBoss({ phase = "active", zoneId = "meadow", hp = 50, maxHp = 100, endsAt = os.time() + 60 })
-	for _, name in { "upgrades", "shipyard", "starmap", "daily", "book", "shop" } do
+	for _, name in { "upgrades", "shipyard", "starmap", "daily", "book", "shop", "welcome" } do
 		Menus.open(name)
 	end
 end)
@@ -288,6 +309,104 @@ check("touch targets are large enough and the language toggle works", function()
 	Store.state = Store.state
 	Locale.toggle()
 	assert(Strings.language() == "ko", "toggle did not switch back")
+end)
+
+-- Quality Phase 3: 실제 픽셀 크기(부모 사슬의 Scale·Offset·크기 제한·여백·UIScale)로 다시 계산해
+-- 대표 화면 4개 모두에서 버튼 48px 이상, 글자 최소 14px, 화면 맨 위 묶음은 Scale 위치인지 본다
+check("every button is 48px+ and text 14px+ on phone, tablet and desktop", function()
+	local Client = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client
+	local Layout = virtualRequire(Client.UI.Layout)
+	local Menus = virtualRequire(Client.Controllers.Menus)
+	local UiRules = virtualRequire(Shared.Game.Ui.UiRules)
+	local function udim(u)
+		return { sx = u.X.Scale, ox = u.X.Offset, sy = u.Y.Scale, oy = u.Y.Offset }
+	end
+	local function nodeFor(gui)
+		local node = { size = udim(gui.Size) }
+		for _, child in gui:GetChildren() do
+			if child:IsA("UISizeConstraint") then
+				node.minSize = { x = child.MinSize.X, y = child.MinSize.Y }
+				node.maxSize = { x = child.MaxSize.X, y = child.MaxSize.Y }
+			elseif child:IsA("UIScale") then
+				node.scale = (node.scale or 1) * child.Scale
+			elseif child:IsA("UIPadding") then
+				node.padding = {
+					x = child.PaddingLeft.Offset + child.PaddingRight.Offset,
+					y = child.PaddingTop.Offset + child.PaddingBottom.Offset,
+				}
+			end
+		end
+		local parent = gui.Parent
+		local grid = parent and parent:FindFirstChildOfClass("UIGridLayout")
+		if grid then
+			node.cell = udim(grid.CellSize)
+		end
+		return node
+	end
+	local function chainOf(gui)
+		local chain = {}
+		local node = gui
+		while node and not node:IsA("ScreenGui") and not node:IsA("BillboardGui") do
+			if node:IsA("GuiObject") then
+				table.insert(chain, 1, nodeFor(node))
+			end
+			node = node.Parent
+		end
+		return chain, node
+	end
+	local problems = {}
+	local buttons = 0
+	for _, viewport in UiRules.TEST_VIEWPORTS do
+		Layout.update(roblox.Vector2.new(viewport.x, viewport.y))
+		task.wait() -- Layout.onChanged(메뉴 격자 전환)이 돌게
+		for _, name in { "upgrades", "shipyard", "starmap", "daily", "book", "shop", "welcome" } do
+			Menus.close()
+			Menus.open(name)
+			for _, gui in playerGui:GetDescendants() do
+				if gui:IsA("TextButton") or gui:IsA("ImageButton") then
+					local chain, root = chainOf(gui)
+					if root and root:IsA("ScreenGui") then
+						buttons += 1
+						local px = UiRules.resolve(chain, viewport)
+						if not UiRules.touchOk(px) then
+							table.insert(
+								problems,
+								("%s %s %.0fx%.0f"):format(viewport.name, gui:GetFullName(), px.x, px.y)
+							)
+						end
+					end
+				end
+				if (gui:IsA("TextLabel") or gui:IsA("TextButton")) and gui.TextScaled then
+					local _, root = chainOf(gui)
+					if root and root:IsA("ScreenGui") then
+						local constraint = gui:FindFirstChildOfClass("UITextSizeConstraint")
+						local minText = if constraint then constraint.MinTextSize else nil
+						if not UiRules.textOk(minText, true) then
+							table.insert(problems, "text too small: " .. gui:GetFullName())
+						end
+					end
+				end
+			end
+		end
+	end
+	Menus.close()
+	assert(buttons > 200, "too few buttons scanned: " .. buttons)
+	assert(#problems == 0, table.concat(problems, "\n"))
+	-- 화면 맨 위 묶음(HUD·창·튜토리얼)은 Scale 위치
+	local offsets = {}
+	for _, screen in playerGui:GetChildren() do
+		if screen:IsA("ScreenGui") then
+			for _, top in screen:GetChildren() do
+				if top:IsA("GuiObject") and top.Name ~= "CoachArrow" then
+					local pos = top.Position
+					if not UiRules.isScalePosition(pos.X.Offset, pos.Y.Offset) then
+						table.insert(offsets, top:GetFullName())
+					end
+				end
+			end
+		end
+	end
+	assert(#offsets == 0, "offset-positioned top-level UI: " .. table.concat(offsets, ", "))
 end)
 
 -- 회귀: "순간이동 → 가만히" 를 반복하면 의심 판정이 0 으로 돌아가 이동 검사를 피하던 약점
@@ -418,6 +537,98 @@ check("client Net sends to the server and listens to it", function()
 	Net.on("StateSync", function() end)
 	assert(remoteLog.connected.StateSync, "StateSync listener not connected")
 	assert(not pcall(Net.send, "NoSuchRemote"), "unknown remote must be rejected")
+end)
+
+-- Quality Phase 2: 손맛 연출이 모든 이벤트에서 실제 Roblox 속성 이름으로 동작하고, 풀 크기를 넘지 않는다
+check("effects play every event with pooled particles and popups", function()
+	local Client = virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client
+	local played = 0
+	roblox.implementMethod("Sound", "Play", function()
+		played += 1
+	end)
+	roblox.implementMethod("ParticleEmitter", "Emit", function() end)
+	local Effects = virtualRequire(Client.Controllers.Effects)
+	local Juice = virtualRequire(Shared.Game.Config.Juice)
+	local screen = roblox.Instance.new("ScreenGui")
+	screen.Parent = playerGui
+	Effects.mount(screen)
+	local label = roblox.Instance.new("TextLabel")
+	label.Parent = screen
+	Effects.registerPunch("credits", label)
+	for _ = 1, 3 do
+		for name in Juice.events do
+			Effects.play(name, roblox.Vector3.new(0, 5, 0), { itemId = "stardust" })
+		end
+	end
+	Effects.popup({ text = "+12", color = "ACCENT", big = true }, label)
+	Effects.worldPopup(roblox.Vector3.new(0, 5, 0), { text = "-3", color = "PAY", big = false })
+	Effects.press(label, false)
+	task.wait(0.4)
+	local fx = realWorkspace:FindFirstChild("ClientFx")
+	assert(fx, "ClientFx folder")
+	local bursts, popups = 0, 0
+	for _, child in fx:GetChildren() do
+		if child.Name == "Burst" then
+			bursts += 1
+		elseif child.Name == "Popup" then
+			popups += 1
+		end
+	end
+	assert(bursts <= Juice.PARTICLE_POOL and bursts > 0, "particle pool size " .. bursts)
+	assert(popups <= Juice.POPUP_MAX and popups > 0, "world popup pool size " .. popups)
+	local punch = label:FindFirstChildOfClass("UIScale")
+	assert(punch and math.abs(punch.Scale - 1) < 1e-6, "punch must settle back to 1")
+	assert(played > 0, "no sound played")
+end)
+
+-- Quality Phase 9: 월드·배·거대 잔해·수집물은 원시 도형(Part·WedgePart)과 Neon·SmoothPlastic 재질만,
+-- 돌기(스터드) 표면·메시·텍스처 없음
+check("world, ships, boss and items use only primitive shapes with Neon / SmoothPlastic", function()
+	local allowedMaterial =
+		{ [roblox.Enum.Material.Neon] = true, [roblox.Enum.Material.SmoothPlastic] = true }
+	local allowedClass = { Part = true, WedgePart = true, SpawnLocation = true, VehicleSeat = true }
+	local problems = {}
+	local parts = 0
+	for _, root in { realWorkspace } do
+		for _, inst in root:GetDescendants() do
+			if inst:IsA("BasePart") and inst.Name ~= "Burst" and inst.Name ~= "Popup" then
+				parts += 1
+				if not allowedClass[inst.ClassName] then
+					table.insert(problems, "class " .. inst.ClassName .. " " .. inst:GetFullName())
+				end
+				if not allowedMaterial[inst.Material] then
+					table.insert(
+						problems,
+						"material " .. tostring(inst.Material) .. " " .. inst:GetFullName()
+					)
+				end
+				if inst.ClassName ~= "SpawnLocation" then
+					for _, face in { "TopSurface", "BottomSurface" } do
+						if inst[face] ~= roblox.Enum.SurfaceType.Smooth then
+							table.insert(problems, face .. " " .. inst:GetFullName())
+						end
+					end
+				end
+			elseif inst:IsA("Decal") or inst:IsA("Texture") or inst:IsA("SpecialMesh") then
+				table.insert(problems, "asset " .. inst.ClassName .. " " .. inst:GetFullName())
+			end
+		end
+	end
+	-- 거대 잔해는 부모 없이 만들어 검사
+	local BossService = virtualRequire(Server.Services.BossService)
+	local boss = BossService._buildModel(roblox.Vector3.new(0, 10, 0))
+	for _, inst in boss:GetDescendants() do
+		if inst:IsA("BasePart") and not allowedMaterial[inst.Material] then
+			table.insert(problems, "boss material " .. tostring(inst.Material))
+		end
+	end
+	assert(parts > 200, "too few parts scanned: " .. parts)
+	assert(#problems == 0, table.concat(problems, "\n"))
+	-- 장식은 행성마다 만들어졌다
+	for _, zoneId in { "meadow", "frost", "ember" } do
+		local decor = realWorkspace.World[zoneId]:FindFirstChild("Decor")
+		assert(decor and #decor:GetChildren() > 20, "decor for " .. zoneId)
+	end
 end)
 
 print(("SMOKE OK: %d checks"):format(checks))
