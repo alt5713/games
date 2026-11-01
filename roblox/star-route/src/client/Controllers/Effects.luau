@@ -76,6 +76,7 @@ local function anchorPart(name: string): BasePart
 	anchor.CanQuery = false
 	anchor.CanTouch = false
 	anchor.Transparency = 1
+	anchor.Material = Enum.Material.SmoothPlastic
 	anchor.Size = Vector3.one
 	anchor.Parent = folder()
 	return anchor

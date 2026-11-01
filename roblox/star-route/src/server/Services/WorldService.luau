@@ -4,7 +4,9 @@
 	성계 3개(정거장 갑판·정박 고리·워프 게이트 장식), 채굴 장소 8곳(행성 구·소행성 띠 장식),
 	순위 보드를 코드로 만든다. 아트 교체 시 workspace.World 아래를 직접 꾸민 모델로 바꾸고
 	이름(Deck, Dock, Gate)과 속성(StationId, SiteId)만 유지하면 된다.
-	모양은 매끈한 구·원기둥·정육면체만 쓴다(돌기 있는 블록 모양 금지).
+	모양은 매끈한 구·원기둥·정육면체·쐐기만, 재질은 Neon·SmoothPlastic 만 쓴다(돌기 있는 블록 모양 금지).
+	Quality Phase 9: 정거장 둘레 불빛·안테나·태양판·안내등, 노랑 성계 안전 구역 부표, 행성 띠·위성, 성운은
+	Game/WorldLayout(순수, World.spec)이 배치를 계산하고 여기서 그대로 만든다.
 	비행은 성계마다 정해진 높이의 수평면(planeY)에서만 한다(모바일 멀미·조작 부담 줄이기).
 ]]
 
@@ -17,6 +19,7 @@ local Stations = require(Game.Config.Stations)
 local Strings = require(Game.Locale.Strings)
 local Systems = require(Game.Config.Systems)
 local Tuning = require(Game.Config.Tuning)
+local WorldLayout = require(Game.WorldLayout)
 
 local WorldService = {}
 
@@ -109,7 +112,6 @@ local function buildStation(systemId: string, folder: Folder)
 		Size = Vector3.new(2, WorldService.DECK_RADIUS * 2, WorldService.DECK_RADIUS * 2),
 		CFrame = CFrame.new(origin - Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Color3.fromRGB(70, 80, 120),
-		Material = Enum.Material.Metal,
 		CanCollide = true,
 		CanQuery = true,
 	})
@@ -191,8 +193,8 @@ local function buildStation(systemId: string, folder: Folder)
 		Size = Vector3.new(1, 20, 20),
 		CFrame = CFrame.new(gateCenter) * CFrame.Angles(0, math.rad(90), 0),
 		Color = Color3.fromRGB(150, 110, 255),
-		Material = Enum.Material.ForceField,
-		Transparency = 0.2,
+		Material = Enum.Material.Neon,
+		Transparency = 0.6,
 	})
 	core.Parent = gate
 	gate.PrimaryPart = core
@@ -235,34 +237,10 @@ local function buildSite(siteId: string, folder: Folder)
 			Size = Vector3.new(radius * 2, radius * 2, radius * 2),
 			Position = center - Vector3.new(0, radius + 40, 0),
 			Color = rgb(site.planetColor or { 150, 150, 160 }),
-			Material = Enum.Material.Sand,
 		})
 		planet.Parent = model
-	else
-		-- 소행성 띠·얼음 고리: 비행면 아래쪽에 작은 돌 장식 고리
-		local color = if site.kind == "ring"
-			then Color3.fromRGB(200, 230, 250)
-			else Color3.fromRGB(110, 105, 100)
-		local rng = Random.new(#siteId * 97)
-		local decor = Instance.new("Model")
-		decor.Name = "Belt"
-		for i = 1, 36 do
-			local angle = (i / 36) * math.pi * 2 + rng:NextNumber(-0.05, 0.05)
-			local r = site.radius + rng:NextNumber(-12, 12)
-			local s = rng:NextNumber(2, 5)
-			local rock = part({
-				Name = "Pebble",
-				Shape = if i % 3 == 0 then Enum.PartType.Block else Enum.PartType.Ball,
-				Size = Vector3.new(s, s * 0.8, s),
-				Position = center
-					+ Vector3.new(math.cos(angle) * r, -14 + rng:NextNumber(-3, 3), math.sin(angle) * r),
-				Color = color,
-				Material = if site.kind == "ring" then Enum.Material.Ice else Enum.Material.Slate,
-			})
-			rock.Parent = decor
-		end
-		decor.Parent = model
 	end
+	-- 소행성 띠·얼음 고리의 작은 바위 장식은 WorldLayout 이 성계 장식과 함께 만든다
 	model.PrimaryPart = marker
 	model.Parent = folder
 
@@ -284,6 +262,36 @@ local function buildSystem(systemId: string)
 	for _, siteId in info.sites do
 		buildSite(siteId, folder)
 	end
+	-- 장식(WorldLayout): 원시 도형 + Neon/SmoothPlastic 만
+	local decor = Instance.new("Model")
+	decor.Name = "Decor"
+	for _, spec in WorldLayout.forSystem(systemId) do
+		local p = part({
+			Name = spec.name,
+			Shape = (Enum.PartType :: any)[spec.shape],
+			Size = Vector3.new(spec.size[1], spec.size[2], spec.size[3]),
+			CFrame = CFrame.new(
+				origins[systemId] + Vector3.new(spec.offset[1], spec.offset[2], spec.offset[3])
+			) * CFrame.Angles(
+				math.rad(spec.rotation[1]),
+				math.rad(spec.rotation[2]),
+				math.rad(spec.rotation[3])
+			),
+			Color = rgb(spec.color),
+			Material = (Enum.Material :: any)[spec.material],
+			Transparency = spec.transparency,
+			CastShadow = false,
+		})
+		if spec.light then
+			local glow = Instance.new("PointLight")
+			glow.Range = spec.light
+			glow.Brightness = 1.5
+			glow.Color = p.Color
+			glow.Parent = p
+		end
+		p.Parent = decor
+	end
+	decor.Parent = folder
 	-- 멀리 보이는 성계의 별(배경)
 	local star = part({
 		Name = "Star",
@@ -363,6 +371,14 @@ function WorldService.init()
 		local sky = Instance.new("Sky")
 		sky.StarCount = 5000
 		sky.Parent = Lighting
+	end
+	-- Neon 장식이 은은하게 빛나게(약하게: 아이 눈부심·모바일 비용 고려)
+	if Lighting:FindFirstChildOfClass("BloomEffect") == nil then
+		local bloom = Instance.new("BloomEffect")
+		bloom.Intensity = 0.4
+		bloom.Size = 18
+		bloom.Threshold = 1.4
+		bloom.Parent = Lighting
 	end
 end
 

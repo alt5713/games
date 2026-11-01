@@ -107,7 +107,8 @@ local function spawnNodePart(siteId: string, slot: NodeField.Slot)
 	p.Shape = Enum.PartType.Ball
 	p.Size = Vector3.new(size, size * 0.85, size)
 	p.Color = Color3.fromRGB(node.color[1], node.color[2], node.color[3])
-	p.Material = if node.rarity == "common" then Enum.Material.Slate else Enum.Material.Basalt
+	-- 재질은 SmoothPlastic(매끈한 바위). 희귀도는 색과 빛(아래)으로 구분한다(Quality Phase 9: Neon/SmoothPlastic 만)
+	p.Material = Enum.Material.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Anchored = true

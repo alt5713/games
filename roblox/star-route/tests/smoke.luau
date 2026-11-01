@@ -552,6 +552,39 @@ check("effects play every event with pooled particles and popups", function()
 	assert(popups <= Juice.POPUP_MAX, "popup parts grew past the pool: " .. popups)
 end)
 
+-- Quality Phase 9: 월드·배·바위·조각·해적 드론은 원시 도형(Part: 구·원기둥·정육면체·쐐기) + Neon/SmoothPlastic 만
+check(
+	"world, ships, rocks, fragments and drones use only primitive shapes with Neon / SmoothPlastic",
+	function()
+		local allowedMaterial = { Neon = true, SmoothPlastic = true }
+		local allowedShape = { Ball = true, Cylinder = true, Block = true, Wedge = true }
+		local problems = {}
+		local parts = 0
+		for _, inst in realWorkspace:GetDescendants() do
+			if inst:IsA("BasePart") and not inst:IsA("Terrain") then
+				local className = inst.ClassName
+				if className == "Part" then
+					parts += 1
+					if not allowedMaterial[inst.Material.Name] then
+						table.insert(problems, inst:GetFullName() .. " material " .. inst.Material.Name)
+					end
+					if not allowedShape[inst.Shape.Name] then
+						table.insert(problems, inst:GetFullName() .. " shape " .. inst.Shape.Name)
+					end
+				elseif
+					className ~= "SpawnLocation"
+					and className ~= "VehicleSeat"
+					and className ~= "Seat"
+				then
+					table.insert(problems, inst:GetFullName() .. " is a " .. className)
+				end
+			end
+		end
+		assert(parts > 300, "too few parts scanned: " .. parts)
+		assert(#problems == 0, table.concat(problems, "\n"))
+	end
+)
+
 -- 회귀: "순간이동 → 가만히" 를 반복하면 의심 판정이 0 으로 돌아가 이동 검사를 피하던 약점
 check("movement guard catches teleport-then-rest", function()
 	local ShipService = virtualRequire(Server.Services.ShipService)

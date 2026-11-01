@@ -107,7 +107,7 @@ local function buildModel(player: Player, shipId: string, trailId: string, vip: 
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.one * s * 0.4,
 		Color = Color3.fromRGB(170, 230, 255),
-		Material = Enum.Material.Glass,
+		Material = Enum.Material.SmoothPlastic,
 		Transparency = 0.35,
 		CFrame = hull.CFrame * CFrame.new(0, s * 0.2, -s * 0.15),
 	})
@@ -129,7 +129,6 @@ local function buildModel(player: Player, shipId: string, trailId: string, vip: 
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(s * 0.5, s * barrelSize, s * barrelSize),
 		Color = Color3.fromRGB(90, 90, 100),
-		Material = Enum.Material.Metal,
 		CFrame = hull.CFrame * CFrame.new(0, -s * 0.12, -s * 0.7) * CFrame.Angles(0, math.rad(90), 0),
 	})
 	local parts = { nose, canopy, wingL, wingR, barrel }

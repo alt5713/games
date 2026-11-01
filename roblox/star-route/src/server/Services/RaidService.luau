@@ -83,7 +83,7 @@ local function buildPirate(key: string, position: Vector3): (Model, BasePart)
 	core.Shape = Enum.PartType.Ball
 	core.Size = Vector3.new(6, 6, 6)
 	core.Color = Color3.fromRGB(60, 50, 70)
-	core.Material = Enum.Material.Metal
+	core.Material = Enum.Material.SmoothPlastic
 	core.Anchored = true
 	core.CanCollide = false
 	core.Position = position
