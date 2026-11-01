@@ -150,6 +150,11 @@ local function scanKeys(dir: string)
 					or prefix == "ui"
 					or prefix == "tut"
 					or prefix == "kick"
+					or prefix == "btn"
+					or prefix == "fx"
+					or prefix == "onb"
+					or prefix == "quest"
+					or prefix == "goal"
 				-- "ui.stage_" .. x 처럼 이어 붙이는 접두사는 건너뛴다
 				if isMessage and not key:match("[_%.]$") and not known[key] then
 					missingKeys += 1
@@ -161,5 +166,65 @@ local function scanKeys(dir: string)
 end
 scanKeys("src")
 failures += missingKeys
+
+-- 원격 등록 검사(보안): 클라→서버 원격은 모두 서버에서 정확히 한 번 NetService.on 으로 등록돼야 하고
+-- (= RemoteGuard 레이트 리밋 + 인자 검증을 거침), OnServerEvent 를 직접 연결하는 곳은 NetService 뿐이어야 한다.
+-- RemoteFunction(서버가 클라이언트 응답을 기다림)은 쓰지 않는다.
+local remotesSource = fs.readFile("src/shared/Game/Net/Remotes.luau")
+local toServerBlock = remotesSource:match("Remotes%.ToServer = table%.freeze%((%b{})%)")
+local handled: { [string]: number } = {}
+local remoteProblems = 0
+local function scanServer(dir: string)
+	for _, entry in fs.readDir(dir) do
+		local path = dir .. "/" .. entry
+		if fs.isDir(path) then
+			scanServer(path)
+		elseif entry:match("%.luau$") then
+			local source = fs.readFile(path)
+			for name in source:gmatch('NetService%.on%(%s*"([%w_]+)"') do
+				handled[name] = (handled[name] or 0) + 1
+			end
+			if source:find("OnServerEvent:Connect", 1, true) and not path:match("NetService%.luau$") then
+				remoteProblems += 1
+				print(
+					"REMOTE " .. path .. ": connects OnServerEvent directly (must go through NetService.on)"
+				)
+			end
+		end
+	end
+end
+scanServer("src/server")
+local remoteCount = 0
+for name in (toServerBlock or ""):gmatch("([%w_]+)%s*=") do
+	remoteCount += 1
+	if handled[name] ~= 1 then
+		remoteProblems += 1
+		print(
+			("REMOTE %s is registered %d time(s) on the server (expected 1)"):format(name, handled[name] or 0)
+		)
+	end
+end
+for _, dir in { "src/server", "src/client", "src/shared" } do
+	local function scanRF(d: string)
+		for _, entry in fs.readDir(d) do
+			local path = d .. "/" .. entry
+			if fs.isDir(path) then
+				scanRF(path)
+			elseif
+				entry:match("%.luau$") and fs.readFile(path):find('Instance.new("RemoteFunction")', 1, true)
+			then
+				remoteProblems += 1
+				print("REMOTE " .. path .. ": RemoteFunction is not allowed")
+			end
+		end
+	end
+	scanRF(dir)
+end
+if remoteCount == 0 then
+	remoteProblems += 1
+	print("REMOTE could not read Remotes.ToServer")
+end
+print(("remotes: %d client->server, all guarded once: %s"):format(remoteCount, tostring(remoteProblems == 0)))
+failures += remoteProblems
 print(("compiled %d files, %d failure(s)"):format(count, failures))
 process.exit(if failures > 0 then 1 else 0)

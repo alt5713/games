@@ -36,6 +36,7 @@ local Feel = require(Shared.Game.Config.Feel)
 local Layout = require(Shared.Game.Layout)
 local Milestones = require(Shared.Puzzle.Milestones)
 local Pacing = require(Shared.Game.Pacing)
+local HoverCache = require(Shared.Game.HoverCache)
 local Sandbox = require(Shared.Game.Sandbox)
 local Skins = require(Shared.Game.Config.Skins)
 local Strings = require(Shared.Game.Locale.Strings)
@@ -83,6 +84,10 @@ local skipCooldownUntil = 0
 local lastInfoAt = 0
 local layersDone: { [number]: boolean } = {}
 local lastProgressAt = 0
+local boardVersion = 0
+local lastHoverKey: HoverCache.Key? = nil
+local rayParams: RaycastParams? = nil
+local rayParamsFor: Model? = nil
 local nudged: { [string]: boolean } = {}
 local hintUntil = 0
 local sandboxSlot = 1
@@ -366,6 +371,7 @@ function Builder.setBoard(payload: { [string]: any }?)
 		return
 	end
 	root.Visible = true
+	boardVersion += 1 -- 판이 바뀌면 고스트를 다시 계산
 	timerBase = os.clock() - payload.elapsed
 	boardModel = workspace:WaitForChild("Boards"):WaitForChild("Board_" .. player.UserId, 5) :: Model?
 	rebuildOccupied()
@@ -463,10 +469,14 @@ local function computeHover()
 	if ray == nil then
 		return
 	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { boardModel :: Model }
-	local result = workspace:Raycast(ray.Origin, ray.Direction * 600, params)
+	-- RaycastParams 는 판 모델이 바뀔 때만 새로 만든다(매 프레임 생성하지 않음)
+	if rayParams == nil or rayParamsFor ~= boardModel then
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { boardModel :: Model }
+		rayParams, rayParamsFor = params, boardModel
+	end
+	local result = workspace:Raycast(ray.Origin, ray.Direction * 600, rayParams :: RaycastParams)
 	if result == nil then
 		return
 	end
@@ -1015,8 +1025,34 @@ function Builder.start()
 		if board == nil then
 			return
 		end
-		computeHover()
-		updateGhost()
+		-- 포인터·카메라·선택·회전·층·판이 그대로면 레이캐스트를 건너뛴다(Game/HoverCache)
+		local camera = workspace.CurrentCamera
+		local location = if pointerIsViewport or pointer == nil
+			then UserInputService:GetMouseLocation()
+			else pointer :: Vector2
+		local key = HoverCache.key(
+			location.X,
+			location.Y,
+			if camera
+				then {
+					camera.CFrame.Position.X,
+					camera.CFrame.Position.Y,
+					camera.CFrame.Position.Z,
+					camera.CFrame.LookVector.X,
+					camera.CFrame.LookVector.Y,
+					camera.CFrame.LookVector.Z,
+				}
+				else nil,
+			selected,
+			rot,
+			layer,
+			boardVersion
+		)
+		if not HoverCache.same(lastHoverKey, key) then
+			lastHoverKey = key
+			computeHover()
+			updateGhost()
+		end
 		local now = os.clock()
 		if now - lastInfoAt >= Feel.INFO_REFRESH then
 			lastInfoAt = now

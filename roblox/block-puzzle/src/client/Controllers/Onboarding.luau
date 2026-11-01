@@ -118,7 +118,10 @@ end
 function Onboarding.start()
 	task.spawn(function()
 		while true do
-			task.wait(0.1)
+			-- 튜토리얼이 끝나면 거의 쉬고(1초), 진행 중에만 자주 갱신한다
+			local state = Store.state
+			local done = state ~= nil and state.tutorial ~= nil and state.tutorial.done
+			task.wait(if done then 1 else 0.1)
 			Onboarding.update(os.clock())
 		end
 	end)
