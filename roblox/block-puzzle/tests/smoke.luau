@@ -235,6 +235,26 @@ check("WorldService builds floor, plots and showcase pedestals", function()
 	assert(world:FindFirstChild("Plot1") and world:FindFirstChild("Pedestal1"), "plot")
 	assert(realWorkspace:FindFirstChild("Boards"), "boards folder")
 	assert(#WorldService.plots() >= 8, "plots")
+	-- 월드 규칙: 모든 파트는 매끈한 면(SmoothPlastic/Neon), 위·아래 Smooth, 무늬·데칼 없음(돌기 있는 완구 블록 모양 금지)
+	local decor = world:FindFirstChild("Decor")
+	assert(decor and #decor:GetChildren() > 40, "decor built")
+	local shapes = {}
+	for _, d in world:GetDescendants() do
+		if d:IsA("BasePart") then
+			local material = d.Material.Name
+			assert(material == "SmoothPlastic" or material == "Neon", d.Name .. " material " .. material)
+			assert(d.TopSurface.Name == "Smooth" and d.BottomSurface.Name == "Smooth", d.Name .. " surfaces")
+			if d:IsA("Part") then
+				shapes[d.Shape.Name] = true
+			elseif d:IsA("WedgePart") then
+				shapes.Wedge = true
+			end
+		elseif d:IsA("Texture") or d:IsA("Decal") then
+			error("no textures or decals on world parts: " .. d:GetFullName())
+		end
+	end
+	assert(shapes.Ball and shapes.Cylinder and shapes.Block and shapes.Wedge, "primitive shapes used")
+	assert(real:GetService("Lighting"):FindFirstChild("WorkshopAtmosphere"), "atmosphere")
 end)
 
 check("wedge cells face the silhouette direction", function()

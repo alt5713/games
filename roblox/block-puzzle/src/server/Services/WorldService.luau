@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Tuning = require(ReplicatedStorage.Shared.Game.Config.Tuning)
+local WorldDecor = require(ReplicatedStorage.Shared.Game.WorldDecor)
 local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 
 local WorldService = {}
@@ -64,13 +65,65 @@ local function label(parent: Instance, text: string, size: UDim2, offset: Vector
 	return gui
 end
 
+-- 장식(Game/WorldDecor): 원시 도형·매끈한 면만. 장식은 충돌·레이캐스트·그림자를 꺼서 가볍게 한다.
+local function buildDecor(parent: Instance): Folder
+	local decorFolder = Instance.new("Folder")
+	decorFolder.Name = "Decor"
+	for _, d in WorldDecor.build() do
+		local p: BasePart
+		if d.shape == "Wedge" then
+			p = Instance.new("WedgePart")
+		else
+			local block = Instance.new("Part")
+			block.Shape = (Enum.PartType :: any)[d.shape]
+			p = block
+		end
+		p.Name = d.name
+		p.Anchored = true
+		p.CanCollide = d.collide == true
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = d.material ~= "Neon" and d.collide == true
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Material = (Enum.Material :: any)[d.material]
+		p.Color = Color3.fromRGB(d.color[1], d.color[2], d.color[3])
+		p.Size = Vector3.new(d.size[1], d.size[2], d.size[3])
+		p.CFrame = CFrame.new(d.pos[1], d.pos[2], d.pos[3])
+			* CFrame.Angles(0, math.rad(d.yaw or 0), math.rad(d.roll or 0))
+		p.Parent = decorFolder
+	end
+	decorFolder.Parent = parent
+	return decorFolder
+end
+
+-- 밝고 부드러운 오후 조명 + 옅은 대기(멀리 있는 것은 살짝 흐리게 → 아이 눈에 편하게)
+local function setupLighting()
+	Lighting.ClockTime = 14.5
+	Lighting.Brightness = 2.2
+	Lighting.OutdoorAmbient = Color3.fromRGB(160, 160, 182)
+	Lighting.Ambient = Color3.fromRGB(70, 70, 90)
+	Lighting.EnvironmentDiffuseScale = 0.5
+	if Lighting:FindFirstChild("WorkshopAtmosphere") == nil then
+		local ok = pcall(function()
+			local atmosphere = Instance.new("Atmosphere")
+			atmosphere.Name = "WorkshopAtmosphere"
+			atmosphere.Density = 0.25
+			atmosphere.Haze = 1
+			atmosphere.Color = Color3.fromRGB(220, 230, 255)
+			atmosphere.Parent = Lighting
+		end)
+		if not ok then
+			warn("[WorldService] Atmosphere unavailable")
+		end
+	end
+end
+
 function WorldService.init()
 	world = Instance.new("Folder")
 	world.Name = "Workshop"
 
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 170)
+	setupLighting()
 
 	local spacing = Tuning.PLOT_SPACING
 	local width = spacing * (Tuning.PLOT_COUNT + 1)
@@ -90,6 +143,7 @@ function WorldService.init()
 	spawn.Color = Color3.fromRGB(255, 214, 120)
 	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.TopSurface = Enum.SurfaceType.Smooth
+	spawn.BottomSurface = Enum.SurfaceType.Smooth
 	spawn.Duration = 0
 	spawn.Neutral = true
 	spawn.Parent = world
@@ -144,6 +198,13 @@ function WorldService.init()
 			owner = nil,
 		}
 		table.insert(plots, plot)
+	end
+
+	local decor = buildDecor(world)
+	-- 아치 문 위 회사 표기(StarRoad)
+	local gateTop = decor:FindFirstChild("Gate_Top")
+	if gateTop then
+		label(gateTop, Strings.STUDIO, UDim2.fromOffset(260, 50), Vector3.new(0, 3, 0))
 	end
 
 	world.Parent = workspace
