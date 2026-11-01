@@ -15,7 +15,7 @@ export type Skin = {
 	transparency: number,
 	palette: { RGB },
 	pass: string?,
-	unlock: string?, -- "invite": 친구 초대 보너스, "login": 출석 달력 7일째(외형만, 돈으로 살 수 없음)
+	unlock: string?, -- "invite": 친구 초대 보너스, "login": 출석 달력 7일째, "premium": Roblox Premium 회원(외형만, 우리가 파는 상품 아님)
 }
 
 local basicPalette: { RGB } = {
@@ -101,6 +101,22 @@ local skins: { Skin } = {
 	},
 }
 
+table.insert(skins, {
+	key = "gold",
+	name = "황금",
+	material = "SmoothPlastic",
+	transparency = 0,
+	palette = lerpPalette(basicPalette, { 240, 190, 70 }, 0.6),
+	pass = "vip_style",
+})
+table.insert(skins, {
+	key = "aurora",
+	name = "오로라",
+	material = "Neon",
+	transparency = 0.1,
+	palette = lerpPalette(basicPalette, { 120, 220, 255 }, 0.5),
+	unlock = "premium", -- Roblox Premium 회원 전용 외형(Monetization.PREMIUM, 파는 상품이 아님)
+})
 table.insert(skins, {
 	key = "sunset",
 	name = "노을빛",

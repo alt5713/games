@@ -398,6 +398,9 @@ function Progress.skinAvailable(
 	if skin.unlock == "login" and not profile.unlocks[skin.key] then
 		return false, "need_login"
 	end
+	if skin.unlock == "premium" and not passes.premium then
+		return false, "need_premium"
+	end
 	return true, nil
 end
 

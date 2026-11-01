@@ -65,6 +65,7 @@ function StateService.start()
 				if reason == "need_invite"
 					then "err.need_invite"
 					elseif reason == "need_login" then "err.need_login"
+					elseif reason == "need_premium" then "err.need_premium"
 					else "err.need_pass"
 			)
 			return

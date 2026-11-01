@@ -103,7 +103,10 @@ local function render(player: Player)
 	end
 	displays[player] = model
 	local text = plot.sign:FindFirstChild("Text") :: TextLabel
-	text.Text = ("%s · %s · ♥ %d"):format(
+	-- VIP 외형 패스: 이름표에 왕관(외형만)
+	local crown = if MonetizationService.passesFor(player).vip_style then "👑 " else ""
+	text.Text = ("%s%s · %s · ♥ %d"):format(
+		crown,
 		player.DisplayName,
 		Sandbox.TITLES[build.name] or build.name,
 		profile.likes.received
@@ -181,9 +184,19 @@ function SandboxService.start()
 			NetService.notify(player, "err.no_board")
 			return
 		end
-		local ok = Sandbox.save(profile, slot, title, session.board, os.time())
+		local ok, reason = Sandbox.save(
+			profile,
+			slot,
+			title,
+			session.board,
+			os.time(),
+			MonetizationService.passesFor(player)
+		)
 		if not ok then
-			NetService.notify(player, "err.empty_build")
+			NetService.notify(
+				player,
+				if reason == "locked_slot" then "err.locked_slot" else "err.empty_build"
+			)
 			return
 		end
 		NetService.notify(player, "msg.saved")

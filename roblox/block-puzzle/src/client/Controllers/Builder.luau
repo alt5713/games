@@ -783,7 +783,9 @@ function Builder.mount(screen: ScreenGui)
 		titleButton.Text = Strings.named("title", titleKey, Sandbox.TITLES[titleKey])
 	end
 	slotButton = Make.button("", Theme.ROW, function()
-		sandboxSlot = sandboxSlot % #Sandbox.SLOTS + 1
+		local state = Store.state
+		local slots = Sandbox.slotsFor(if state and state.passes then state.passes else {})
+		sandboxSlot = sandboxSlot % slots + 1
 		refreshSandboxLabels()
 	end, { LayoutOrder = 1, Parent = sandboxPanel })
 	titleButton = Make.button("", Theme.ROW, function()

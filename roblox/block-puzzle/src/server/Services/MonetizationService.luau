@@ -52,10 +52,24 @@ local function debugPasses(): { [string]: boolean }
 	return result
 end
 
+-- Roblox Premium 회원인지(Monetization.PREMIUM 훅: 전용 외형·저장 칸 +1). 실패하면 아님으로 본다.
+function MonetizationService.isPremium(player: Player): boolean
+	if not Monetization.PREMIUM.enabled then
+		return false
+	end
+	local ok, premium = pcall(function()
+		return (player :: any).MembershipType == Enum.MembershipType.Premium
+	end)
+	return ok and premium == true
+end
+
 function MonetizationService.passesFor(player: Player): { [string]: boolean }
 	local result = table.clone(owned[player] or {})
 	for key in debugPasses() do
 		result[key] = true
+	end
+	if MonetizationService.isPremium(player) then
+		result[Monetization.PREMIUM.key] = true
 	end
 	return result
 end
@@ -171,7 +185,19 @@ function MonetizationService.start()
 		GamePassCache.clear(passCache, player.UserId)
 	end)
 
+	-- Premium 가입·해지가 게임 안에서 바뀌면 외형·저장 칸을 바로 다시 계산한다.
+	pcall(function()
+		(Players :: any).PlayerMembershipChanged:Connect(function(player: Player)
+			Bus.passesChanged:fire(player)
+			Bus.dirty:fire(player)
+		end)
+	end)
+
 	NetService.on("PromptPurchase", function(player: Player, key: string)
+		if not Monetization.purchasable[key] then
+			NetService.notify(player, "shop.not_ready") -- 비활성 상품(원격 검증에서 이미 거부되지만 한 번 더)
+			return
+		end
 		local pass = Monetization.passByKey[key]
 		if pass then
 			if pass.id <= 0 then

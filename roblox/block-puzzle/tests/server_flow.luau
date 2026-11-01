@@ -830,5 +830,24 @@ check("rewards: check-in and quest claims go through the server, welcome back af
 	assert(Net.last(J, "Welcome") ~= nil, "welcome back panel")
 end)
 
+check("Premium members get the aurora skin and one more save slot (cosmetic/comfort only)", function()
+	local K = makePlayer(111, "Kai")
+	K.MembershipType = roblox.Enum.MembershipType.Premium
+	table.insert(players, K)
+	playerAdded.fire(K)
+	task.wait()
+	local MonetizationService = virtualRequire(Server.Services.MonetizationService)
+	assert(MonetizationService.passesFor(K).premium == true, "premium detected")
+	local J = players[#players - 1] -- 앞 검사에서 다시 들어온 일반 회원(Jun)
+	assert(J.UserId == 110 and MonetizationService.passesFor(J).premium == nil, "others are not")
+	Net.call(K, "SetSkin", "aurora")
+	assert(DataService.get(K).skin == "aurora", "premium skin")
+	Net.clock += 10
+	Net.call(J, "SetSkin", "aurora")
+	assert(Net.last(J, "Notify") == "err.need_premium", "non-members can't use it")
+	Net.call(K, "PromptPurchase", "hint_pack_10")
+	assert(Net.last(K, "Notify") ~= "msg.purchase_thanks", "disabled product never prompts")
+end)
+
 print(("FLOW OK: %d checks"):format(checks))
 process.exit(0)

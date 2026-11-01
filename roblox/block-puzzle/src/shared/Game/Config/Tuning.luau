@@ -21,7 +21,8 @@ return table.freeze({
 	SANDBOX_MAX_PIECES = 60,
 	SANDBOX_BIG_SIZE = table.freeze({ x = 14, y = 12, z = 14 }),
 	SANDBOX_BIG_MAX_PIECES = 200,
-	SANDBOX_SLOTS = 3,
+	SANDBOX_SLOTS = 3, -- 기본 저장 칸
+	SANDBOX_MAX_SLOTS = 7, -- 기본 3 + 편의 패스 3 + Premium 1
 	BUILD_NAME_MAX = 20,
 
 	LIKES_PER_DAY = 20,

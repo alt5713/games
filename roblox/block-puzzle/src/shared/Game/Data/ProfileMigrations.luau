@@ -125,7 +125,7 @@ function ProfileMigrations.prepare(data: any): ProfileTemplate.Profile
 	local slots = 0
 	for slot, build in data.sandbox.builds do
 		slots += 1
-		if type(build) ~= "table" or type(build.items) ~= "table" or slots > Tuning.SANDBOX_SLOTS then
+		if type(build) ~= "table" or type(build.items) ~= "table" or slots > Tuning.SANDBOX_MAX_SLOTS then
 			data.sandbox.builds[slot] = nil
 		end
 	end

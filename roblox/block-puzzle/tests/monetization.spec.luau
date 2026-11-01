@@ -49,6 +49,7 @@ return function()
 				kind = true,
 				examplePriceRobux = true,
 				priceStatus = true,
+				enabled = true, -- 판매 여부 표시(효과 아님)
 			}
 			for _, product in Monetization.products do
 				local effects = 0
@@ -113,6 +114,79 @@ return function()
 				end
 			end
 			expect(Skins.byKey.friend.pass).to.equal(nil)
+		end)
+	end)
+
+	describe("quality phase 6: flags, VIP, Premium hooks", function()
+		local Remotes = require(Shared.Game.Net.Remotes)
+		local Sandbox = require(Shared.Game.Sandbox)
+		local Tuning = require(Shared.Game.Config.Tuning)
+
+		it("every id is still 0 (no real products yet) and every price is example data", function()
+			for _, item in allItems() do
+				expect(item.id).to.equal(0)
+				expect(item.priceStatus).to.equal("example")
+				expect(type(item.enabled)).to.equal("boolean")
+			end
+			expect(Strings.getIn("ko", "shop.example_price"):find("예시") ~= nil).to.equal(true)
+			expect(Strings.getIn("ko", "ui.price_note"):find("예시") ~= nil).to.equal(true)
+		end)
+
+		it("disabled (undecided) items can't be prompted, enabled ones can", function()
+			local validate = Remotes.Rules.PromptPurchase.args[1]
+			local disabled = 0
+			for _, item in allItems() do
+				expect(validate(item.key)).to.equal(item.enabled)
+				expect(Monetization.purchasable[item.key] == true).to.equal(item.enabled)
+				if not item.enabled then
+					disabled += 1
+				end
+			end
+			expect(disabled >= 1).to.equal(true)
+			expect(Monetization.productByKey.hint_pack_10.enabled).to.equal(false)
+			-- Premium 은 우리가 파는 상품이 아니다
+			expect(validate(Monetization.PREMIUM.key)).to.equal(false)
+		end)
+
+		it("comfort pass and VIP style are convenience / cosmetic only", function()
+			expect(Monetization.passByKey.comfort_pack.kind).to.equal("convenience")
+			expect(Monetization.passByKey.vip_style.kind).to.equal("cosmetic")
+			expect(Skins.byKey.gold.pass).to.equal("vip_style")
+			-- 패스는 효과 필드가 없다(별·조각·힌트를 주지 않음)
+			for _, pass in Monetization.passes do
+				expect((pass :: any).hintTokens).to.equal(nil)
+				expect((pass :: any).skipTokens).to.equal(nil)
+			end
+		end)
+
+		it("Premium hook: members get the aurora skin and +1 save slot, nothing else", function()
+			local profile = ProfileTemplate.new()
+			local ok, reason = Progress.setSkin(profile, Monetization.PREMIUM.skin, {})
+			expect(ok).to.equal(false)
+			expect(reason).to.equal("need_premium")
+			expect(Progress.setSkin(profile, Monetization.PREMIUM.skin, { premium = true })).to.equal(true)
+			expect(Skins.byKey.aurora.pass).to.equal(nil)
+			expect(Sandbox.slotsFor({})).to.equal(Tuning.SANDBOX_SLOTS)
+			expect(Sandbox.slotsFor({ premium = true })).to.equal(
+				Tuning.SANDBOX_SLOTS + Monetization.PREMIUM.extraSaveSlots
+			)
+			expect(Sandbox.slotsFor({ comfort_pack = true })).to.equal(
+				Tuning.SANDBOX_SLOTS + Sandbox.COMFORT_EXTRA_SLOTS
+			)
+			expect(Sandbox.slotsFor({ comfort_pack = true, premium = true })).to.equal(#Sandbox.SLOTS)
+			expect(Monetization.PREMIUM.upsellButton).to.equal(false)
+		end)
+
+		it("extra save slots are locked without the pass", function()
+			local Board = require(Shared.Puzzle.Board)
+			local profile = ProfileTemplate.new()
+			local board = Sandbox.newBoard({}, { cube = true })
+			Board.place(board, "cube", 1, 0, 0, 0)
+			local ok, reason = Sandbox.save(profile, "slot4", "house", board, 1, {})
+			expect(ok).to.equal(false)
+			expect(reason).to.equal("locked_slot")
+			expect(Sandbox.save(profile, "slot4", "house", board, 1, { comfort_pack = true })).to.equal(true)
+			expect(Sandbox.save(profile, "slot3", "house", board, 1, {})).to.equal(true)
 		end)
 	end)
 

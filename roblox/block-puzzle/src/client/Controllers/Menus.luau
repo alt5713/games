@@ -310,16 +310,24 @@ local function renderSkins()
 		local r = row(56, i)
 		local inviteLocked = skin.unlock == "invite" and not (state.invite and state.invite.rewarded)
 		local loginLocked = skin.unlock == "login" and not (state.unlocks and state.unlocks[skin.key])
-		local locked = (skin.pass ~= nil and not state.passes[skin.pass]) or inviteLocked or loginLocked
+		local premiumLocked = skin.unlock == "premium" and not state.passes.premium
+		local locked = (skin.pass ~= nil and not state.passes[skin.pass])
+			or inviteLocked
+			or loginLocked
+			or premiumLocked
 		Make.new("Frame", {
 			Size = UDim2.fromOffset(38, 38),
 			BackgroundColor3 = Color3.fromRGB(skin.palette[3][1], skin.palette[3][2], skin.palette[3][3]),
 			Parent = r,
 		}, { Make.corner(8) })
+		local passNote = if premiumLocked
+			then "ui.skin_premium_note"
+			elseif skin.pass == "vip_style" then "ui.skin_vip_note"
+			else "ui.skin_pack_note"
 		local lockNote = if inviteLocked
 			then "  " .. Strings.get("ui.skin_invite_note")
 			elseif loginLocked then "  " .. Strings.get("ui.skin_login_note")
-			elseif locked then "  " .. Strings.get("ui.skin_pack_note")
+			elseif locked then "  " .. Strings.get(passNote)
 			else ""
 		Make.label(Strings.named("skin", skin.key, skin.name) .. lockNote, {
 			Size = UDim2.new(0.5, 0, 1, 0),
@@ -510,11 +518,35 @@ local function renderShop()
 		end, { Size = UDim2.new(0.32, 0, 1, 0), Position = UDim2.new(0.68, 0, 0, 0), Parent = r })
 		Make.applyState(buy, buyView, Theme.PAY)
 	end
+	-- 비활성(enabled = false) 상품은 상점에 보이지 않는다(결정 전까지 팔지 않음)
 	for _, pass in Monetization.passes do
-		item(pass :: any, state.passes[pass.key] == true)
+		if pass.enabled then
+			item(pass :: any, state.passes[pass.key] == true)
+		end
 	end
 	for _, product in Monetization.products do
-		item(product :: any, false)
+		if product.enabled then
+			item(product :: any, false)
+		end
+	end
+	-- Roblox Premium 회원 혜택 안내(외형·편의만). 가입 버튼은 PREMIUM.upsellButton 이 켜졌을 때만.
+	if Monetization.PREMIUM.enabled then
+		order += 1
+		local r = row(60, order)
+		Make.label(Strings.get(if state.passes.premium then "ui.premium_active" else "ui.premium_note"), {
+			Size = UDim2.new(if Monetization.PREMIUM.upsellButton then 0.66 else 1, 0, 1, 0),
+			TextColor3 = Theme.SUB,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = r,
+		})
+		if Monetization.PREMIUM.upsellButton and not state.passes.premium then
+			Make.button(Strings.get("ui.premium_join"), Theme.PAY, function()
+				pcall(function()
+					game:GetService("MarketplaceService"):PromptPremiumPurchase(player)
+				end)
+			end, { Size = UDim2.new(0.32, 0, 1, 0), Position = UDim2.new(0.68, 0, 0, 0), Parent = r })
+		end
 	end
 	order += 1
 	Make.label(

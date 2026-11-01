@@ -64,13 +64,8 @@ export type Rule = {
 	refill: number,
 }
 
-local purchasable: { [string]: boolean } = {}
-for _, pass in Monetization.passes do
-	purchasable[pass.key] = true
-end
-for _, product in Monetization.products do
-	purchasable[product.key] = true
-end
+-- 상점에서 살 수 있는 것만(비활성 상품·Premium 가상 키는 거부)
+local purchasable: { [string]: boolean } = Monetization.purchasable
 local slotSet: { [string]: boolean } = {}
 for _, slot in Sandbox.SLOTS do
 	slotSet[slot] = true

@@ -12,7 +12,20 @@ type Profile = ProfileTemplate.Profile
 
 local Sandbox = {}
 
-Sandbox.SLOTS = table.freeze({ "slot1", "slot2", "slot3" })
+Sandbox.SLOTS = table.freeze({ "slot1", "slot2", "slot3", "slot4", "slot5", "slot6", "slot7" })
+Sandbox.COMFORT_EXTRA_SLOTS = 3 -- 편의 패스(comfort_pack)
+
+-- 이 플레이어가 쓸 수 있는 저장 칸 수(편의 패스 +3, Premium +1). 이미 저장한 작품은 패스가 없어도 불러올 수 있다.
+function Sandbox.slotsFor(passes: { [string]: boolean }): number
+	local n = Tuning.SANDBOX_SLOTS
+	if passes.comfort_pack then
+		n += Sandbox.COMFORT_EXTRA_SLOTS
+	end
+	if passes.premium then
+		n += 1
+	end
+	return math.min(n, #Sandbox.SLOTS)
+end
 Sandbox.TITLES = table.freeze({
 	free = "자유 작품",
 	house = "멋진 집",
@@ -47,10 +60,14 @@ function Sandbox.save(
 	slot: string,
 	title: string,
 	board: Board.Board,
-	now: number
+	now: number,
+	passes: { [string]: boolean }?
 ): (boolean, string?)
 	if not Sandbox.isSlot(slot) then
 		return false, "bad_slot"
+	end
+	if (table.find(Sandbox.SLOTS, slot) :: number) > Sandbox.slotsFor(passes or {}) then
+		return false, "locked_slot"
 	end
 	if Sandbox.TITLES[title] == nil then
 		return false, "bad_title"
