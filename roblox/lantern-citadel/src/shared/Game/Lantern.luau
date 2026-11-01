@@ -12,6 +12,7 @@ local Fighter = require(script.Parent.Parent.Combat.Fighter)
 local Layout = require(script.Parent.Layout)
 local ProfileTemplate = require(script.Parent.Data.ProfileTemplate)
 local Embers = require(script.Parent.Embers)
+local Curves = require(script.Parent.Config.Curves)
 local Tuning = require(script.Parent.Config.Tuning)
 
 export type RestResult = {
@@ -76,8 +77,9 @@ function Lantern.respawn(slot: ProfileTemplate.Slot, fighter: Fighter.Fighter, n
 	Fighter.restore(fighter, Fighter.statsForLevel(slot.level), now)
 end
 
+-- 비용 곡선은 Config/Curves 한곳에서(품질 Phase 4)
 function Lantern.levelCost(level: number): number
-	return Tuning.LEVEL_COST_BASE + (level - 1) * Tuning.LEVEL_COST_STEP
+	return Curves.levelCost(level)
 end
 
 -- 반환: 성공 여부, 실패 이유("max" | "embers")

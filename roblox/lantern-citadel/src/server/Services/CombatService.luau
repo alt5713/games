@@ -25,6 +25,8 @@ local NetService = require(script.Parent.NetService)
 
 local Shared = ReplicatedStorage.Shared
 local Account = require(Shared.Game.Account)
+local Cheer = require(Shared.Game.Cheer)
+local Curves = require(Shared.Game.Config.Curves)
 local Damage = require(Shared.Combat.Damage)
 local Embers = require(Shared.Game.Embers)
 local Fighter = require(Shared.Combat.Fighter)
@@ -106,9 +108,28 @@ local function slotOf(player: Player)
 	return if profile then Account.activeSlot(profile) else nil
 end
 
+-- 등불의 응원(품질 Phase 4): 같은 구역에서 여러 번 잠들면 물약·체력이 조금 늘어난다(무료, 접속마다 새로)
+local cheers: { [Player]: Cheer.State } = {}
+
 local function statsFor(player: Player): Fighter.Stats
 	local slot = slotOf(player)
-	return Fighter.statsForLevel(if slot then slot.level else 1)
+	local base = Fighter.statsForLevel(if slot then slot.level else 1)
+	local cheer = cheers[player]
+	return if cheer then Cheer.stats(Cheer.level(cheer), base) else base
+end
+
+-- 지금 응원 단계(HUD·테스트용)
+function CombatService.cheerLevel(player: Player): number
+	local cheer = cheers[player]
+	return if cheer then Cheer.level(cheer) else 0
+end
+
+-- 새 등불을 켰거나 중간 보스·보스를 쓰러뜨림 → 응원 끝(다음 구역은 처음부터)
+function CombatService.cheerProgress(player: Player)
+	local cheer = cheers[player]
+	if cheer and cheer.sleeps > 0 then
+		Cheer.onProgress(cheer)
+	end
 end
 
 function CombatService.addTargetSource(name: string, source: TargetSource)
@@ -244,7 +265,7 @@ function CombatService.spawn(player: Player)
 		return
 	end
 	state.respawnAt = nil
-	Lantern.respawn(slotOf(player) or ({ level = 1 } :: any), state.fighter, Clock.now())
+	Fighter.restore(state.fighter, statsFor(player), Clock.now())
 	local ok, err = pcall(function()
 		player:LoadCharacter()
 	end)
@@ -268,6 +289,18 @@ function CombatService.onDeath(player: Player)
 			or Vector3.new(Layout.respawn.x, Layout.respawn.y, Layout.respawn.z)
 		dropped = Embers.onDeath(slot, pos.X, pos.Y, pos.Z, Clock.wall())
 		slot.deaths += 1
+		local cheer = cheers[player]
+		if cheer == nil then
+			cheer = Cheer.new()
+			cheers[player] = cheer
+		end
+		if Cheer.onSleep(cheer, Layout.zoneAt(pos.X, pos.Z)) then
+			local level = Cheer.level(cheer)
+			NetService.notify(player, "msg.cheer", {
+				flasks = level * Curves.CHEER.flasksPerLevel,
+				hp = math.floor(level * Curves.CHEER.hpPerLevel * 100 + 0.5),
+			})
+		end
 	end
 	local humanoid = humanoidOf(player)
 	if humanoid and humanoid.Health > 0 then
@@ -542,8 +575,18 @@ function CombatService.start()
 	NetService.on("Action", onAction)
 	NetService.on("Guard", onGuard)
 	Bus.profileLoaded:connect(addPlayer)
+	-- 앞으로 나아가면 등불의 응원이 끝난다
+	Bus.midbossCleared:connect(function(player: Player)
+		CombatService.cheerProgress(player)
+	end)
+	Bus.bossFight:connect(function(player: Player, status: string)
+		if status == "complete" then
+			CombatService.cheerProgress(player)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		states[player] = nil
+		cheers[player] = nil
 		local keep = {}
 		for _, item in pending do
 			if item.player ~= player then

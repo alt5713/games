@@ -12,6 +12,7 @@
 ]]
 
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Cheer = require(Shared.Game.Cheer)
 local CombatSim = require(script.Parent.CombatSim)
 local Embers = require(Shared.Game.Embers)
 local Fighter = require(Shared.Combat.Fighter)
@@ -84,6 +85,12 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 	local nextMinute = 60
 	local shadowIndex: number? = nil
 	local seenLantern: { [string]: boolean } = {}
+	local deathsByZone: { [string]: number } = {} -- 품질 Phase 4: 같은 구간에서 몇 번 잠들었나(막힘 검사)
+	local maxZoneDeaths = 0
+	local cheer = Cheer.new() -- 등불의 응원(서버 CombatService 와 같은 규칙)
+	local function stats()
+		return Cheer.stats(Cheer.level(cheer), Fighter.statsForLevel(slot.level))
+	end
 
 	local function snapshot()
 		return {
@@ -118,7 +125,7 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 			while Lantern.levelUp(slot) do
 				mark("first_level_up")
 			end
-			Fighter.restore(fighter, Fighter.statsForLevel(slot.level), t)
+			Fighter.restore(fighter, stats(), t)
 		end
 	end
 
@@ -144,6 +151,7 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 		if step.kind == "lantern" then
 			if not seenLantern[step.id] then
 				seenLantern[step.id] = true
+				Cheer.onProgress(cheer)
 				tick(skill.readSeconds)
 				restAt(step.id)
 				mark("lantern:" .. step.id)
@@ -173,6 +181,7 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 						amount += def.firstClearEmbers or 0
 						mark("midboss_clear")
 					end
+					Cheer.onProgress(cheer)
 					slot.midbossCleared = true
 				end
 				Embers.gain(slot, amount)
@@ -194,6 +203,7 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 			tick(r.seconds)
 			if r.won then
 				bossWon = true
+				Cheer.onProgress(cheer)
 				Embers.gain(slot, Tuning.BOSS_REWARD_EMBERS)
 				mark("boss_clear")
 			else
@@ -204,6 +214,13 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 
 		if died then
 			deaths += 1
+			local zoneKey = if step.kind == "boss" then "zone.arena" else (step.zone or "zone.unknown")
+			deathsByZone[zoneKey] = (deathsByZone[zoneKey] or 0) + 1
+			maxZoneDeaths = math.max(maxZoneDeaths, deathsByZone[zoneKey])
+			Cheer.onSleep(cheer, zoneKey)
+			if Cheer.level(cheer) > 0 then
+				mark("cheer")
+			end
 			CombatSim.learn(skill)
 			if slot.shadow then
 				-- 그림자를 못 찾고 또 쓰러짐 → 합쳐져 새 자리로
@@ -222,7 +239,7 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 					index += 1
 				end
 			end
-			Lantern.respawn(slot, fighter, t)
+			Fighter.restore(fighter, stats(), t)
 			-- 강해지기 비용이 모였으면 쉬고 올린다(잡몹도 돌아옴)
 			if Embers.total(slot) >= Lantern.levelCost(slot.level) and slot.level < Tuning.MAX_LEVEL then
 				restAt(route[lanternIndex].id)
@@ -248,7 +265,16 @@ function Progression.run(profileKey: string, seed: number, minutes: number?)
 		timeline[nextMinute // 60] = snapshot()
 		nextMinute += 60
 	end
-	return { timeline = timeline, milestones = milestones, final = snapshot() }
+	return {
+		timeline = timeline,
+		milestones = milestones,
+		final = snapshot(),
+		deathsByZone = deathsByZone,
+		maxZoneDeaths = maxZoneDeaths,
+		bossAttempts = bossAttempts,
+		bossWon = bossWon,
+		seconds = t,
+	}
 end
 
 local function median(values)

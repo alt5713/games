@@ -258,6 +258,7 @@ local NOTIFY_SOUNDS: { [string]: string } = {
 	["msg.daily_claimed"] = "recovered",
 	["msg.daily_claimed_cosmetic"] = "victory",
 	["msg.quest_done"] = "level_up",
+	["msg.cheer"] = "recovered",
 }
 
 -- 알림 문구 키 → 내 캐릭터 둘레 파티클
@@ -265,6 +266,7 @@ local NOTIFY_PARTICLES: { [string]: string } = {
 	["msg.lantern_first"] = "lantern_light",
 	["msg.rested"] = "lantern_rest",
 	["msg.level_up"] = "level_up",
+	["msg.cheer"] = "lantern_rest",
 }
 
 function FeelLogic.notifyCue(key: string): (string, string?)

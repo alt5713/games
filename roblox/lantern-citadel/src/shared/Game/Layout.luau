@@ -207,6 +207,28 @@ function Layout.nearestLantern(x: number, y: number, z: number, reach: number?):
 end
 
 -- 슬롯의 마지막 등불 id → 깨어날 자리(모르는 id 면 첫 등불)
+-- 위치 → 구역 키(zone.*). 등불의 응원(같은 구역에서 몇 번 잠들었나)에 쓴다(품질 Phase 4).
+function Layout.zoneAt(x: number, z: number): string
+	if Layout.inArena(x, z) then
+		return "zone.arena"
+	elseif Layout.inBox(Layout.cloister, x, z) or Layout.inBox(Layout.cloisterPassage, x, z) then
+		return "zone.cloister"
+	elseif Layout.inBox(Layout.antechamber, x, z) or Layout.inBox(Layout.bridge, x, z) then
+		return "zone.antechamber"
+	elseif Layout.inBox(Layout.landing, x, z) then
+		return "zone.landing"
+	elseif Layout.inBox(Layout.stairs, x, z) then
+		return "zone.stairs"
+	elseif
+		Layout.inBox(Layout.corridor, x, z)
+		or Layout.inBox(Layout.crossPassage, x, z)
+		or Layout.inBox(Layout.shortcut, x, z)
+	then
+		return "zone.corridor"
+	end
+	return "zone.courtyard"
+end
+
 function Layout.respawnFor(lanternId: string?): Point
 	local spot = if lanternId then lanternById[lanternId] else nil
 	return (spot or Layout.lantern).respawn

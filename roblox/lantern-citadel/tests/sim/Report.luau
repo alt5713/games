@@ -305,6 +305,78 @@ function Report.markdown(runs: number): string
 		end
 		line(("| %s | %s | %s | %s |"):format(pair[2], cells[1], cells[2], cells[3]))
 	end
+
+	-- 품질 Phase 4: 구역 곡선과 첫 30분 막힘 검사
+	local Curves = require(Shared.Game.Config.Curves)
+	local Difficulty = require(Shared.Game.Difficulty)
+	local Layout = require(Shared.Game.Layout)
+	line("")
+	line("### 구역 난이도 곡선(품질 Phase 4)")
+	line("")
+	line(
+		"| 구역 | 깨어나는 등불 | 가장 센 적 체력 | 가장 아픈 한 방 | 위협(체력×한 방) | 잡몹 불씨 합 | 등불에서 걷는 거리 |"
+	)
+	line("|---|---|---|---|---|---|---|")
+	for _, row in Difficulty.zones() do
+		line(
+			("| %s | %s | %d | %d | %d | %d | %d 스터드(%.0f초) |"):format(
+				Strings.get(row.zone, "ko"),
+				Strings.get(Layout.lanternById[row.lantern].zone, "ko") .. " 등불",
+				row.hp,
+				row.maxHit,
+				row.threat,
+				row.embers,
+				row.walk,
+				row.walk / Tuning.WALK_SPEED
+			)
+		)
+	end
+	line("")
+	line(
+		("등불의 응원: 같은 구역에서 %d번 잠들면 1단계(최대 %d단계), 단계마다 물약 +%d·최대 체력 +%d%%(무료, 판매 안 함, 결투에는 안 씀)."):format(
+			Curves.CHEER.start,
+			Curves.CHEER.maxLevel,
+			Curves.CHEER.flasksPerLevel,
+			math.floor(Curves.CHEER.hpPerLevel * 100 + 0.5)
+		)
+	)
+	line("")
+	line(
+		("| 첫 %d분(%d회) | 처음 해 보는 아이 | 조금 해 본 아이 | 익숙한 플레이어 |"):format(
+			Curves.TARGETS.minutes,
+			runs
+		)
+	)
+	line("|---|---|---|---|")
+	local rows30 = { worst = {}, reach = {}, clear = {}, attempts = {} }
+	for _, key in { "novice", "average", "skilled" } do
+		local worst, reach, clear, attempts = 0, 0, 0, {}
+		for seed = 1, runs do
+			local r = Progression.run(key, seed * 104729, Curves.TARGETS.minutes)
+			worst = math.max(worst, r.maxZoneDeaths)
+			if r.milestones.first_boss_attempt then
+				reach += 1
+			end
+			if r.bossWon then
+				clear += 1
+			end
+			table.insert(attempts, r.bossAttempts)
+		end
+		table.sort(attempts)
+		table.insert(rows30.worst, tostring(worst))
+		table.insert(rows30.reach, pct(reach / runs))
+		table.insert(rows30.clear, pct(clear / runs))
+		table.insert(rows30.attempts, tostring(attempts[math.ceil(#attempts / 2)]))
+	end
+	line(
+		("| 같은 구역에서 가장 많이 잠든 횟수(목표 ≤ %d) | %s |"):format(
+			Curves.TARGETS.maxSleepsPerZone,
+			table.concat(rows30.worst, " | ")
+		)
+	)
+	line(("| 첫 보스까지 간 비율 | %s |"):format(table.concat(rows30.reach, " | ")))
+	line(("| 30분 안에 보스 처치 | %s |"):format(table.concat(rows30.clear, " | ")))
+	line(("| 보스 도전 횟수(중앙값) | %s |"):format(table.concat(rows30.attempts, " | ")))
 	return table.concat(out, "\n")
 end
 

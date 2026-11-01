@@ -74,6 +74,9 @@ function LanternService.rest(player: Player, lanternId: string?): boolean
 		NetService.notify(player, "err.rest_" .. tostring(result.reason))
 		return false
 	end
+	if result.firstLight then
+		CombatService.cheerProgress(player) -- 새 등불 = 다음 구역(등불의 응원 끝)
+	end
 	CombatService.restore(player)
 	WorldService.setLanternGlow(id, true)
 	NetService.notify(player, if result.firstLight then "msg.lantern_first" else "msg.rested")

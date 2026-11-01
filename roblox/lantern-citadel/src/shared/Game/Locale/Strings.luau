@@ -299,6 +299,8 @@ local ko: { [string]: string } = {
 	["guide.boss"] = "빛의 장막으로 가요",
 	["guide.distance"] = "{m}m",
 	["guide.arrived"] = "다 왔어요!",
+	-- 등불의 응원(품질 Phase 4): 같은 구역에서 여러 번 잠들면(무료)
+	["msg.cheer"] = "등불이 응원해요! 물약 +{flasks}, 체력 +{hp}%",
 	["ui.controls_touch"] = "오른쪽 큰 버튼 공격 · 구르기로 피하기 · 가드는 누르고 있기",
 	["kick.load_failed"] = "데이터를 불러오지 못했어요. 잠시 후 다시 들어와 주세요. ({reason})",
 	["kick.other_server"] = "다른 서버에서 접속해서 이 서버의 연결을 끝냈어요.",
@@ -571,6 +573,8 @@ local en: { [string]: string } = {
 	["guide.boss"] = "Go to the veil of light",
 	["guide.distance"] = "{m}m",
 	["guide.arrived"] = "You're here!",
+	-- Lantern cheer (quality phase 4): after a few naps in the same place (free)
+	["msg.cheer"] = "The lantern cheers you on! Potions +{flasks}, HP +{hp}%",
 	["ui.controls_touch"] = "Big right button: attack · Roll to dodge · Hold Guard",
 	["kick.load_failed"] = "We couldn't load your data. Please rejoin in a moment. ({reason})",
 	["kick.other_server"] = "You joined from another server, so this one disconnected you.",

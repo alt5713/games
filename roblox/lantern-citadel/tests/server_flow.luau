@@ -603,6 +603,38 @@ check("death drops embers as a shadow, respawn at the lantern, then recover", fu
 	assert(slot(A).embers == 77, "embers back")
 end)
 
+check(
+	"lantern cheer: naps in the same place add potions and a bit of HP, a new lantern ends it (phase 4)",
+	function()
+		local Curves = virtualRequire(Shared.Game.Config.Curves)
+		local m2 = mob("m2").mob
+		local base = fighter(A).maxHp
+		local mark = Net.mark()
+		-- 위 검사에서 이미 이 구역에서 한 번 잠들었다 → 응원 시작까지 더 잠든다
+		for _ = 1, Curves.CHEER.start - 1 do
+			place(A, m2.x, m2.z - 5, m2.x, m2.z)
+			Combat.onDeath(A)
+			stepFor(Tuning.RESPAWN_DELAY + 0.2)
+		end
+		assert(Combat.cheerLevel(A) == 1, "cheer level 1, got " .. Combat.cheerLevel(A))
+		assert(fighter(A).maxFlasks == Tuning.FLASK_MAX + Curves.CHEER.flasksPerLevel, "one more potion")
+		assert(fighter(A).maxHp > base, "a bit more HP")
+		local cheered = false
+		for _, args in Net.since(mark, A, "Notify") do
+			if args[1] == "msg.cheer" then
+				cheered = true
+			end
+		end
+		assert(cheered, "the player is told about the cheer")
+		-- 결투 능력치는 응원과 상관없다(공정성)
+		Combat.cheerProgress(A)
+		assert(Combat.cheerLevel(A) == 0, "progress ends the cheer")
+		S.EnemyService.resetAll(true)
+		place(A, Layout.respawn.x, Layout.respawn.z, 0, 0)
+		stepFor(0.2)
+	end
+)
+
 check("the shortcut gate opens only from the inside, the clock door opens", function()
 	local gate = Layout.shortcutGate
 	place(A, gate.x, gate.z - 4, gate.x, gate.z)
