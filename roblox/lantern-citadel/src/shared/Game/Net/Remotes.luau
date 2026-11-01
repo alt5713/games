@@ -38,6 +38,7 @@ Remotes.ToServer = table.freeze({
 	DuelRequest = "DuelRequest",
 	DuelRespond = "DuelRespond",
 	ClaimQuest = "ClaimQuest", -- 품질 Phase 5: 일일 퀘스트 보상 받기(번호만, 진행은 서버가 셈)
+	EmberWish = "EmberWish", -- 품질 Phase 6: 불씨 소원(게임 재화 뽑기, 기본 꺼짐) — 인자 없음, 난수·차감은 서버
 })
 
 Remotes.ToClient = table.freeze({
@@ -60,11 +61,16 @@ export type Rule = {
 }
 
 local purchasable: { [string]: boolean } = {}
+-- 꺼 둔 상품(enabled = false)은 구매 요청 자체를 받지 않는다(품질 Phase 6)
 for _, pass in Monetization.passes do
-	purchasable[pass.key] = true
+	if Monetization.isEnabled(pass) then
+		purchasable[pass.key] = true
+	end
 end
 for _, product in Monetization.products do
-	purchasable[product.key] = true
+	if Monetization.isEnabled(product) then
+		purchasable[product.key] = true
+	end
 end
 
 local cosmeticKeys: { [string]: boolean } = {}
@@ -97,6 +103,7 @@ Remotes.Rules = table.freeze({
 	DuelRequest = { args = { userId }, capacity = 3, refill = 0.2 },
 	DuelRespond = { args = { userId, Validate.boolean() }, capacity = 3, refill = 0.5 },
 	ClaimQuest = { args = { Validate.number(1, DailyQuests.COUNT, true) }, capacity = 3, refill = 0.5 },
+	EmberWish = { args = {}, capacity = 2, refill = 0.2 },
 } :: { [string]: Rule })
 
 return table.freeze(Remotes)

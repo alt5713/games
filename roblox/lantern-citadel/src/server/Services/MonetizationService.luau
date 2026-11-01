@@ -52,10 +52,28 @@ local function debugPasses(): { [string]: boolean }
 	return result
 end
 
+-- Roblox Premium 회원인가(품질 Phase 6 Premium 친화 훅). 실패하면 아니라고 본다.
+function MonetizationService.isPremium(player: Player): boolean
+	local ok, name = pcall(function()
+		return (player :: any).MembershipType.Name
+	end)
+	return ok and name == "Premium"
+end
+
 function MonetizationService.passesFor(player: Player): { [string]: boolean }
 	local result = table.clone(owned[player] or {})
 	for key in debugPasses() do
 		result[key] = true
+	end
+	-- Premium 회원: Premium 전용 외형 + 함께 여는 편의(그 편의가 켜져 있을 때만). 판매·결제와 무관.
+	local premium = Monetization.PREMIUM
+	if premium.enabled and MonetizationService.isPremium(player) then
+		result.premium = true
+		local convenience = premium.convenience
+		local pass = if convenience then Monetization.passByKey[convenience] else nil
+		if pass and Monetization.isEnabled(pass) then
+			result[pass.key] = true
+		end
 	end
 	return result
 end
@@ -143,6 +161,13 @@ function MonetizationService.start()
 	end)
 
 	Bus.profileLoaded:connect(refreshPasses)
+	-- Premium 가입·해지가 게임 중에 바뀌면 외형 보유를 다시 보낸다
+	pcall(function()
+		Players.PlayerMembershipChanged:Connect(function(player: Player)
+			Bus.passesChanged:fire(player)
+			Bus.dirty:fire(player)
+		end)
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		owned[player] = nil
 		GamePassCache.clear(passCache, player.UserId)
@@ -154,6 +179,11 @@ function MonetizationService.start()
 			return
 		end
 		local pass = Monetization.passByKey[key]
+		local any = pass or Monetization.productByKey[key]
+		if any and not Monetization.isEnabled(any) then
+			NetService.notify(player, "shop.not_ready") -- 꺼 둔 상품(소유자 결정 전)
+			return
+		end
 		if pass then
 			if MonetizationService.passesFor(player)[key] then
 				NetService.notify(player, "shop.owned")

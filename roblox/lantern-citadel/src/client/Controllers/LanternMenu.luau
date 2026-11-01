@@ -188,11 +188,30 @@ local function renderLooks(state: { [string]: any })
 			rowButton(r, Strings.get("ui.equip"), Theme.GOOD, function()
 				Net.send("Equip", item.category, item.key)
 			end)
+		elseif item.source == "premium" or item.source == "wish" or item.source:sub(1, 7) == "reward:" then
+			-- 판매하지 않는 외형: 상점으로 보내지 않는다(Premium 회원·소원·보상으로만)
+			rowButton(r, Strings.get("ui.locked"), Theme.DISABLED, function() end)
 		else
 			rowButton(r, Strings.get("ui.locked"), Theme.DISABLED, function()
 				LanternMenu.show("shop")
 			end)
 		end
+	end
+	local count = #state.cosmetics
+	-- 불씨 소원(게임 재화 뽑기): 켜져 있을 때만 보인다(품질 Phase 6, 기본 꺼짐)
+	local wish = state.wish
+	if wish and wish.enabled then
+		if wish.left > 0 then
+			local r = row(Strings.format("ui.wish", wish), count + 1, Theme.ACCENT)
+			rowButton(r, Strings.get("ui.wish_button"), Theme.GOOD, function()
+				Net.send("EmberWish")
+			end)
+		else
+			note(Strings.get("ui.wish_done"), count + 1)
+		end
+	end
+	if not state.premium then
+		note(Strings.get("ui.premium_note"), count + 2)
 	end
 end
 

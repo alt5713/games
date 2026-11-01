@@ -1276,6 +1276,40 @@ check(
 	end
 )
 
+check(
+	"premium look for Premium members, switched-off candidates and the ember wish are refused (phase 6)",
+	function()
+		local G = makePlayer(108, "Gu")
+		G.MembershipType = { Name = "Premium" }
+		table.insert(players, G)
+		playerAdded.fire(G)
+		task.wait()
+		assert(S.MonetizationService.passesFor(G).premium == true, "premium recognised")
+		local snap = S.StateService.snapshot(G)
+		local premiumLook = nil
+		for _, item in snap.cosmetics do
+			if item.key == "premium_aurora_cloak" then
+				premiumLook = item
+			end
+		end
+		assert(premiumLook and premiumLook.owned, "member-only cloak unlocked")
+		Net.call(G, "Equip", "cloak", "premium_aurora_cloak")
+		assert(
+			Data.get(G).cosmetics.cloak == "premium_aurora_cloak"
+				or Net.last(G, "Notify") == "err.need_lantern",
+			"equip goes through the normal checks"
+		)
+		assert(S.MonetizationService.passesFor(A).premium ~= true, "others do not get it")
+		local violations = #Net.violations
+		Net.call(G, "PromptPurchase", "outfit_presets")
+		assert(#Net.violations == violations + 1, "a switched-off candidate is not even a valid purchase key")
+		stepFor(1)
+		Net.call(G, "EmberWish")
+		assert(Net.last(G, "Notify") == "err.wish_off", "the wish is off by default")
+		leaveGame(G)
+	end
+)
+
 check("friend bonus: friends in the same server both get a cosmetic once, nothing else", function()
 	befriend(106, 107)
 	local F = joinGame(106, "Fia")

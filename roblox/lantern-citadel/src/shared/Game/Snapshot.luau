@@ -7,6 +7,7 @@
 local Account = require(script.Parent.Account)
 local Cosmetics = require(script.Parent.Config.Cosmetics)
 local DailyQuests = require(script.Parent.DailyQuests)
+local EmberWish = require(script.Parent.EmberWish)
 local Duel = require(script.Parent.Duel)
 local Retention = require(script.Parent.Retention)
 local Embers = require(script.Parent.Embers)
@@ -45,6 +46,9 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 	end
 	local shop = {}
 	for _, pass in Monetization.passes do
+		if not Monetization.isEnabled(pass) then
+			continue -- 꺼 둔 상품은 상점에 안 보인다(품질 Phase 6)
+		end
 		table.insert(shop, {
 			key = pass.key,
 			kind = "pass",
@@ -60,6 +64,9 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 		})
 	end
 	for _, product in Monetization.products do
+		if not Monetization.isEnabled(product) then
+			continue
+		end
 		table.insert(shop, {
 			key = product.key,
 			kind = "product",
@@ -144,6 +151,14 @@ function Snapshot.build(profile: ProfileTemplate.Profile, ctx: Context): { [stri
 			losses = profile.pvp.losses,
 		},
 		priceNote = Monetization.PRICE_NOTE,
+		-- 품질 Phase 6: Premium 회원 외형이 열렸는지, 불씨 소원(꺼져 있으면 화면에 안 보임)
+		premium = ctx.passes.premium == true,
+		wish = {
+			enabled = Monetization.EMBER_WISH.enabled,
+			cost = Monetization.EMBER_WISH.cost,
+			left = #EmberWish.remaining(profile.cosmetics.owned),
+			odds = EmberWish.odds(profile.cosmetics.owned),
+		},
 	}
 end
 

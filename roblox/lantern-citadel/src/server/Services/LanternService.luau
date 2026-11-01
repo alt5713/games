@@ -23,9 +23,12 @@ local WorldService = require(script.Parent.WorldService)
 
 local Shared = ReplicatedStorage.Shared
 local Account = require(Shared.Game.Account)
+local EmberWish = require(Shared.Game.EmberWish)
 local Embers = require(Shared.Game.Embers)
+local Hash = require(Shared.Engine.Util.Hash)
 local Lantern = require(Shared.Game.Lantern)
 local Layout = require(Shared.Game.Layout)
+local Monetization = require(Shared.Game.Config.Monetization)
 local Tuning = require(Shared.Game.Config.Tuning)
 
 local LanternService = {}
@@ -84,6 +87,30 @@ function LanternService.rest(player: Player, lanternId: string?): boolean
 	Bus.rested:fire(player, id)
 	Bus.dirty:fire(player)
 	return true
+end
+
+-- 불씨 소원(품질 Phase 6): 게임 재화로만, 기본 꺼짐. 등불 곁에서만(메뉴와 같은 조건), 난수는 서버.
+local wishRng = Hash.rng(os.time() % 100000 + 7)
+local function onWish(player: Player)
+	if not Monetization.EMBER_WISH.enabled then
+		NetService.notify(player, "err.wish_off")
+		return
+	end
+	if not canUseMenu(player) then
+		return
+	end
+	local profile, slot = profileAndSlot(player)
+	if profile == nil or slot == nil then
+		return
+	end
+	local item, reason = EmberWish.pull(profile, slot, wishRng)
+	if item == nil then
+		NetService.notify(player, "err.wish_" .. tostring(reason))
+		return
+	end
+	NetService.notify(player, "msg.wish", { cost = Monetization.EMBER_WISH.cost })
+	Bus.cosmeticsChanged:fire(player)
+	Bus.dirty:fire(player)
 end
 
 local function onLevelUp(player: Player)
@@ -193,6 +220,7 @@ function LanternService.start()
 		end)
 	end
 	NetService.on("LevelUp", onLevelUp)
+	NetService.on("EmberWish", onWish)
 	NetService.on("BankEmbers", onBank)
 	NetService.on("SelectSlot", onSelectSlot)
 	NetService.on("Equip", onEquip)

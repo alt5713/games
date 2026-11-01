@@ -311,4 +311,171 @@ return function()
 			end
 		)
 	end)
+	describe(
+		"quality phase 6: VIP looks, Premium hook, disabled candidates, in-game-currency wish",
+		function()
+			local EmberWish = require(Shared.Game.EmberWish)
+			local Hash = require(Shared.Engine.Util.Hash)
+			local Remotes = require(Shared.Game.Net.Remotes)
+
+			it(
+				"the VIP pass only unlocks looks; candidates stay off and out of the shop and the remote list",
+				function()
+					local vip = Monetization.passByKey.vip_cosmetics
+					expect(vip).to.be.ok()
+					expect(vip.kind).to.equal("cosmetic")
+					expect(vip.id).to.equal(0)
+					expect(vip.priceStatus).to.equal("example")
+					local unlocks = 0
+					for _, item in Cosmetics.list do
+						if item.source == "pass:vip_cosmetics" then
+							unlocks += 1
+						end
+					end
+					expect(unlocks).to.equal(3)
+					for _, candidate in Monetization.candidates do
+						expect(candidate.enabled).to.equal(false)
+						expect(candidate.id).to.equal(0)
+						expect(Monetization.DECISIONS[candidate.key]).to.be.ok()
+						expect(Monetization.passByKey[candidate.key]).to.equal(nil)
+						expect(Remotes.Rules.PromptPurchase.args[1](candidate.key)).to.equal(false)
+					end
+					local snap = Snapshot.build(
+						ProfileTemplate.new(),
+						{ passes = {}, party = {}, inFight = false, now = 0 }
+					)
+					for _, item in snap.shop do
+						expect(Monetization.passByKey[item.key] or Monetization.productByKey[item.key]).to.be.ok()
+					end
+				end
+			)
+
+			it(
+				"Premium members get a member-only look (never sold); everyone else sees only a note",
+				function()
+					expect(Monetization.PREMIUM.upsell).to.equal(false) -- 아이 대상: 가입 유도 버튼 기본 꺼짐
+					expect(Cosmetics.owns({}, {}, "cloak", "premium_aurora_cloak")).to.equal(false)
+					expect(Cosmetics.owns({}, { premium = true }, "cloak", "premium_aurora_cloak")).to.equal(
+						true
+					)
+					local premiumSnap = Snapshot.build(
+						ProfileTemplate.new(),
+						{ passes = { premium = true }, party = {}, inFight = false, now = 0 }
+					)
+					expect(premiumSnap.premium).to.equal(true)
+					for _, product in Monetization.products do
+						expect(product.cosmetic ~= "premium_aurora_cloak").to.equal(true)
+					end
+					expect(Strings.has("ui.premium_note")).to.equal(true)
+				end
+			)
+
+			it(
+				"the policy catches selling Premium/wish looks, a Robux wish, and switched-off items without a reason",
+				function()
+					local catalog = {
+						passes = {},
+						products = {
+							{
+								key = "cos_cloak_cloud",
+								name = "구름 망토",
+								desc = "x",
+								examplePriceRobux = 20,
+								priceStatus = "example",
+								category = "cloak",
+								cosmetic = "wish_cloud_cloak",
+							},
+							{
+								key = "wish_ticket",
+								name = "소원 티켓",
+								desc = "x",
+								examplePriceRobux = 20,
+								priceStatus = "example",
+								category = "cloak",
+								cosmetic = "premium_aurora_cloak",
+								enabled = false,
+							},
+						},
+						candidates = {
+							{
+								key = "teleport_anywhere",
+								kind = "convenience",
+								name = "어디든",
+								desc = "x",
+								examplePriceRobux = 9,
+								priceStatus = "example",
+								enabled = true,
+							},
+						},
+						EMBER_WISH = { enabled = false, currency = "robux", cost = 0, source = "wish" },
+						DECISIONS = {},
+					}
+					local problems = table.concat(Policy.validate(catalog, Cosmetics), "\n")
+					for _, expected in
+						{
+							"cos_cloak_cloud: 외형 wish_cloud_cloak 의 출처가 이 상품이 아님",
+							"유료 랜덤으로 보이는 이름(소원)",
+							"wish_ticket: 꺼 둔 상품인데",
+							"teleport_anywhere: 결정 전에는 enabled = false",
+							"teleport_anywhere: 허용 목록에 없는 편의",
+							"게임 재화(불씨)가 아닌",
+							"뽑기 비용이 0 이하",
+							"꺼 둔 뽑기인데",
+						}
+					do
+						expect(problems:find(expected, 1, true) ~= nil).to.equal(true)
+					end
+				end
+			)
+
+			it(
+				"ember wish: off by default; when on it costs embers, never repeats a look, equal odds, stops when complete",
+				function()
+					expect(Monetization.EMBER_WISH.enabled).to.equal(false)
+					expect(Monetization.EMBER_WISH.currency).to.equal("embers")
+					local profile = ProfileTemplate.new()
+					local slot = profile.slots[1]
+					slot.embers = 10000
+					local rng = Hash.rng(5)
+					expect(select(2, EmberWish.pull(profile, slot, rng))).to.equal("off")
+					expect(slot.embers).to.equal(10000)
+					local pool = EmberWish.pool()
+					expect(#pool >= 2).to.equal(true)
+					expect(EmberWish.odds(profile.cosmetics.owned)).to.equal(1 / #pool)
+					local seen = {}
+					for i = 1, #pool do
+						local item = EmberWish.pull(profile, slot, rng, true)
+						expect(item).to.be.ok()
+						expect(item.source).to.equal("wish")
+						local id = item.category .. ":" .. item.key
+						expect(seen[id]).to.equal(nil)
+						seen[id] = true
+						expect(slot.embers).to.equal(10000 - i * Monetization.EMBER_WISH.cost)
+					end
+					local spent = slot.embers
+					expect(select(2, EmberWish.pull(profile, slot, rng, true))).to.equal("all_owned")
+					expect(slot.embers).to.equal(spent) -- 다 모으면 불씨를 안 씀
+					local poor = ProfileTemplate.new()
+					poor.slots[1].embers = Monetization.EMBER_WISH.cost - 1
+					expect(select(2, EmberWish.pull(poor, poor.slots[1], rng, true))).to.equal("embers")
+					expect(poor.slots[1].embers).to.equal(Monetization.EMBER_WISH.cost - 1)
+					expect(Remotes.Rules.EmberWish).to.be.ok()
+					expect(#Remotes.Rules.EmberWish.args).to.equal(0)
+				end
+			)
+
+			it(
+				"nothing sold for Robux gives embers, so a wish can never be bought with real money",
+				function()
+					for _, product in Monetization.products do
+						local profile = ProfileTemplate.new()
+						Account.grantProduct(profile, product.key)
+						expect(profile.slots[1].embers).to.equal(0)
+						expect(profile.slots[1].banked).to.equal(0)
+					end
+					expect(#Policy.validate(Monetization, Cosmetics)).to.equal(0)
+				end
+			)
+		end
+	)
 end

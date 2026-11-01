@@ -9,6 +9,8 @@
 	  reward:midboss : 중간 보스(풍향계 기사)를 처음 쓰러뜨리면(판매하지 않음)
 	  reward:daily   : 등불 출석 7번째 도장(판매하지 않음)
 	  reward:friend  : 친구와 같은 서버에서 함께 놀면(판매하지 않음, 초대 보상은 외형만)
+	  premium        : (품질 Phase 6) Roblox Premium 회원이면(판매하지 않음)
+	  wish           : (품질 Phase 6) 불씨 소원 — 게임 재화 불씨로만 뽑음, 모두 같은 확률, 가진 것은 안 나옴(판매하지 않음)
 ]]
 
 export type Category = "weapon" | "lantern" | "cloak"
@@ -153,6 +155,59 @@ local list: { Cosmetic } = {
 		color = { 180, 140, 90 },
 		source = "reward:boss",
 	},
+
+	-- 품질 Phase 6: VIP 외형 팩(게임 패스, 외형만)
+	{
+		key = "vip_gold_blade",
+		category = "weapon",
+		name = "VIP 금빛 검",
+		color = { 255, 210, 90 },
+		source = "pass:vip_cosmetics",
+	},
+	{
+		key = "vip_sun_flame",
+		category = "lantern",
+		name = "VIP 햇살 불꽃",
+		color = { 255, 230, 140 },
+		source = "pass:vip_cosmetics",
+	},
+	{
+		key = "vip_star_cloak",
+		category = "cloak",
+		name = "VIP 별빛 망토",
+		color = { 250, 220, 120 },
+		source = "pass:vip_cosmetics",
+	},
+	-- Premium 회원 전용(판매 안 함): Roblox Premium 회원이면 열림
+	{
+		key = "premium_aurora_cloak",
+		category = "cloak",
+		name = "오로라 회원 망토",
+		color = { 140, 230, 220 },
+		source = "premium",
+	},
+	-- 불씨 소원(게임 재화 뽑기, 기본 꺼짐)에서만 나오는 외형(판매 안 함)
+	{
+		key = "wish_ice_flame",
+		category = "lantern",
+		name = "얼음꽃 불꽃",
+		color = { 170, 230, 255 },
+		source = "wish",
+	},
+	{
+		key = "wish_peach_flame",
+		category = "lantern",
+		name = "복숭아 불꽃",
+		color = { 255, 190, 170 },
+		source = "wish",
+	},
+	{
+		key = "wish_cloud_cloak",
+		category = "cloak",
+		name = "구름 망토",
+		color = { 235, 240, 250 },
+		source = "wish",
+	},
 }
 
 local byCategory: { [string]: { [string]: Cosmetic } } = { weapon = {}, lantern = {}, cloak = {} }
@@ -196,6 +251,10 @@ function Cosmetics.owns(
 	local passKey = source:match("^pass:(.+)$")
 	if passKey then
 		return passes[passKey] == true
+	end
+	if source == "premium" then
+		-- 서버가 Premium 회원이고 PREMIUM.enabled 일 때만 passes.premium 을 켠다(MonetizationService)
+		return passes.premium == true
 	end
 	return owned[id(category, key)] == true
 end
