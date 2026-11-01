@@ -8,6 +8,7 @@
 
 local Types = require(script.Parent.Parent.Parent.Engine.Types)
 local GameTypes = require(script.Parent.Parent.GameTypes)
+local Progression = require(script.Parent.Progression)
 
 export type SystemInfo = {
 	safety: GameTypes.Safety,
@@ -23,8 +24,8 @@ local list: { Types.ZoneDef } = {
 		id = "anchor",
 		nameKey = "zone.anchor",
 		order = 1,
-		unlockCost = 0,
-		requiresShipTier = 1,
+		unlockCost = Progression.ZONE_UNLOCK.anchor,
+		requiresShipTier = Progression.ZONE_TIER.anchor,
 		valueMultiplier = 1,
 		pvp = false,
 		maxItems = 140,
@@ -33,8 +34,8 @@ local list: { Types.ZoneDef } = {
 		id = "sunset",
 		nameKey = "zone.sunset",
 		order = 2,
-		unlockCost = 3000,
-		requiresShipTier = 2,
+		unlockCost = Progression.ZONE_UNLOCK.sunset,
+		requiresShipTier = Progression.ZONE_TIER.sunset,
 		requiresZone = "anchor",
 		valueMultiplier = 1,
 		pvp = false,
@@ -44,8 +45,8 @@ local list: { Types.ZoneDef } = {
 		id = "abyss",
 		nameKey = "zone.abyss",
 		order = 3,
-		unlockCost = 20000,
-		requiresShipTier = 3,
+		unlockCost = Progression.ZONE_UNLOCK.abyss,
+		requiresShipTier = Progression.ZONE_TIER.abyss,
 		requiresZone = "sunset",
 		valueMultiplier = 1,
 		pvp = false,

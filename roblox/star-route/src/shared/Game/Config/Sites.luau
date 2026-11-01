@@ -36,7 +36,7 @@ local list: { SiteDef } = {
 		offset = { -240, 0, 280 },
 		radius = 90,
 		slots = 10,
-		nodes = { rock_blue = 50, rock_iron = 30, rock_copper = 15 },
+		nodes = { rock_blue = 40, rock_iron = 30, rock_copper = 30 },
 		planetColor = { 120, 170, 120 },
 	},
 	{

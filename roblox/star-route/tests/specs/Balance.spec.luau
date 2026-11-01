@@ -73,6 +73,78 @@ return function()
 		end)
 	end)
 
+	-- Quality Phase 4: 첫 30분 — 할 일 공백 90초 이하, 급격한 난이도 벽 없음(Config/Progression.TARGETS)
+	describe("Balance: first 30 minutes (no idle gaps, no walls)", function()
+		local T = Sim.TARGETS
+		local long =
+			Sim.runMany(SEEDS, { duration = T.SESSION_MINUTES * 60, efficiency = 0.7, timingError = 0.18 })
+		local longSlow =
+			Sim.runMany(SEEDS, { duration = T.SESSION_MINUTES * 60, efficiency = 0.45, timingError = 0.3 })
+
+		local function longestWait(r)
+			local m = 0
+			for _, w in (Sim.purchaseWaits(r)) do
+				m = math.max(m, w)
+			end
+			return m
+		end
+
+		it("never leaves a child more than 90 seconds without something to do", function()
+			for _, reports in { long, longSlow } do
+				for _, r in reports do
+					local gap = Sim.longestActivityGap(r)
+					expect(gap <= T.MAX_IDLE_GAP).to.equal(true)
+				end
+			end
+		end)
+
+		it("keeps the wait for the next purchase short (median)", function()
+			local typicalWaits, slowWaits = {}, {}
+			for _, r in long do
+				table.insert(typicalWaits, longestWait(r))
+			end
+			for _, r in longSlow do
+				table.insert(slowWaits, longestWait(r))
+			end
+			expect(Sim.median(typicalWaits) <= T.MAX_PURCHASE_WAIT).to.equal(true)
+			expect(Sim.median(slowWaits) <= T.MAX_PURCHASE_WAIT_SLOW).to.equal(true)
+		end)
+
+		it("has no sudden difficulty wall", function()
+			for _, reports in { long, longSlow } do
+				local jumps = {}
+				for _, r in reports do
+					local jump = Sim.worstWaitJump((Sim.purchaseWaits(r)), T.WAIT_JUMP_FLOOR)
+					expect(jump <= T.MAX_WAIT_JUMP_ANY).to.equal(true)
+					table.insert(jumps, jump)
+				end
+				expect(Sim.median(jumps) <= T.MAX_WAIT_JUMP).to.equal(true)
+			end
+		end)
+
+		it("reaches the Sunset system within 20 minutes (typical) and most slow kids within 30", function()
+			local arrive, reached = Sim.milestone(long, "arrive_sunset")
+			expect(reached).to.equal(SEEDS)
+			expect(arrive <= T.SUNSET_BY).to.equal(true)
+			local _, slowReached = Sim.milestone(longSlow, "arrive_sunset")
+			expect(slowReached >= SEEDS - 1).to.equal(true)
+		end)
+
+		it("badges help but stay a small part of income, and selling stays the main one", function()
+			local badgeShare, sellShare = {}, {}
+			for _, r in long do
+				local total = 0
+				for _, amount in r.earnedBySource do
+					total += amount
+				end
+				table.insert(badgeShare, (r.earnedBySource.badge or 0) / total)
+				table.insert(sellShare, (r.earnedBySource.sell or 0) / total)
+			end
+			expect(Sim.median(badgeShare) <= T.BADGE_INCOME_SHARE).to.equal(true)
+			expect(Sim.median(sellShare) >= 0.5).to.equal(true)
+		end)
+	end)
+
 	describe("Balance tables", function()
 		it("upgrade costs rise every level and the first one fits the first sale", function()
 			for _, axis in Upgrades.list do

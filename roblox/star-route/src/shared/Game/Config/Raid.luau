@@ -18,16 +18,18 @@
 	연출 수위: 드론은 폭발하지 않고 "도망가요"(콘텐츠 성숙도 최소~약함 목표).
 ]]
 
+local Progression = require(script.Parent.Progression)
+
 return table.freeze({
 	FIRST_DELAY = 300,
 	INTERVAL = 600,
 	DURATION = 150,
 	PIRATES = 4,
-	HP_PER_PIRATE = 60,
-	HP_PER_PLAYER = 30, -- 그 성계에 있는 플레이어 1명당 드론 체력 추가
+	HP_PER_PIRATE = Progression.RAID_HP_PER_PIRATE,
+	HP_PER_PLAYER = Progression.RAID_HP_PER_PLAYER, -- 그 성계에 있는 플레이어 1명당 드론 체력 추가
 	DAMAGE_PER_POWER = 6,
-	POOL = 1800,
-	PARTICIPATION = 150,
+	POOL = Progression.RAID_POOL,
+	PARTICIPATION = Progression.RAID_PARTICIPATION,
 	ORBIT_RADIUS = 55,
 	ORBIT_SPEED = 0.35, -- 라디안/초
 	SYSTEMS = table.freeze({ "sunset", "abyss" }),

@@ -366,6 +366,15 @@ local ko: { [string]: string } = {
 	["onb.starmap"] = "성계 지도를 열어요!",
 	["onb.claim"] = "오늘 보상 받으러 가요!",
 	["msg.milestone"] = "항해 배지! {goalText} (+{credits} 크레딧)",
+	-- 항해 배지 목표 글(Quality Phase 4, msg.milestone 의 {goalText})
+	["goal.mine"] = "바위 {target}개 깨기",
+	["goal.collect"] = "광석 {target}개 싣기",
+	["goal.sell"] = "광석 {target}개 팔기",
+	["goal.earn"] = "크레딧 {target} 벌기",
+	["goal.discover"] = "광석 {target}종류 발견",
+	["goal.upgrades"] = "업그레이드 {target}번",
+	["goal.contracts"] = "계약 {target}개 완료",
+	["goal.warps"] = "워프 {target}번",
 }
 
 local en: { [string]: string } = {
@@ -726,6 +735,15 @@ local en: { [string]: string } = {
 	["onb.starmap"] = "Open the Star Map!",
 	["onb.claim"] = "Go claim today's rewards!",
 	["msg.milestone"] = "Voyage badge! {goalText} (+{credits} credits)",
+	-- 항해 배지 목표 글(Quality Phase 4, msg.milestone 의 {goalText})
+	["goal.mine"] = "Break {target} rocks",
+	["goal.collect"] = "Load {target} ores",
+	["goal.sell"] = "Sell {target} ores",
+	["goal.earn"] = "Earn {target} credits",
+	["goal.discover"] = "Discover {target} kinds of ore",
+	["goal.upgrades"] = "Upgrade {target} times",
+	["goal.contracts"] = "Finish {target} contracts",
+	["goal.warps"] = "Warp {target} times",
 }
 
 local tables: { [string]: { [string]: string } } = { ko = ko, en = en }

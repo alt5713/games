@@ -39,6 +39,7 @@ local Items = require(Config.Items)
 local Market = require(Config.Market)
 local Monetization = require(Config.Monetization)
 local Nodes = require(Config.Nodes)
+local Progression = require(Config.Progression)
 local Ships = require(Config.Ships)
 local Sites = require(Config.Sites)
 local Stations = require(Config.Stations)
@@ -47,6 +48,7 @@ local Tutorial = require(Config.Tutorial)
 local Upgrades = require(Config.Upgrades)
 
 local GameTypes = require(script.Parent.GameTypes)
+local Milestones = require(script.Parent.Milestones)
 local ProfileTemplate = require(script.Parent.Data.ProfileTemplate)
 local Raid = require(Config.Raid)
 local RaidRules = require(script.Parent.RaidRules)
@@ -72,7 +74,7 @@ export type SaleSummary = { count: number, earned: number, unitPrice: number }
 
 local Actions = {}
 
-Actions.DISCOVERY_BONUS_MULTIPLIER = 5 -- 새 광석을 처음 캐면 기본가 × 5 보너스(예시 데이터)
+Actions.DISCOVERY_BONUS_MULTIPLIER = Progression.DISCOVERY_BONUS_MULTIPLIER -- 새 광석 첫 수거 보너스 배수
 -- 시세 확인 허용 폭: 화면에서 본 값보다 이만큼 넘게 나빠졌으면 거래하지 않고 다시 보여 준다(동시 거래 경합)
 Actions.QUOTE_TOLERANCE = 0.05
 Actions.BREAKER = PressureBreaker.DEFAULT
@@ -856,6 +858,7 @@ function Actions.beginSession(profile: Profile, now: number): (boolean, boolean)
 	if sessions.firstAt == 0 then
 		sessions.firstAt = now
 	end
+	sessions.previousAt = sessions.lastAt -- 복귀 안내용: 이번 접속 바로 전 접속 시각(첫 접속이면 0)
 	sessions.lastAt = now
 	local today = Day.index(now)
 	local newDay = sessions.lastDay ~= today
@@ -957,13 +960,24 @@ function Actions.recordInvite(profile: Profile, otherUserId: number): boolean
 end
 
 --[[
-	진행 배지(공유 서비스 Progress.after 가 부른다). 공통 엔진 Quality 판에서 Progress 가 이 함수를 부르게 되었다.
-	반환: 이번에 준 배지 목록 { id, kind, target, credits }. (C 의 배지 내용은 Quality Phase 5 에서 채운다)
+	항해 배지 지급(공유 서비스 Progress.after 가 진행이 바뀔 때마다 부른다). 규칙은 Game/Milestones.
+	배지 보상은 플레이로 번 돈이라 Wallet.earn(누적 획득·순위에 들어감). 종류마다 가장 낮은 것 하나씩.
+	반환: 이번에 준 배지 목록 { id, kind, target, credits }
 ]]
 export type MilestoneGrant = { id: string, kind: string, target: number, credits: number }
 
-function Actions.claimMilestones(_profile: Profile): { MilestoneGrant }
-	return {}
+function Actions.claimMilestones(profile: Profile): { MilestoneGrant }
+	local granted: { MilestoneGrant } = {}
+	for _, m in Milestones.ready(profile :: any, profile.milestones.done) do
+		profile.milestones.done[m.id] = true
+		local credits = if m.reward > 0 then Wallet.earn(profile, m.reward) else 0
+		table.insert(granted, { id = m.id, kind = m.kind :: string, target = m.target, credits = credits })
+	end
+	return granted
+end
+
+function Actions.nextMilestones(profile: Profile): { Milestones.NextBadge }
+	return Milestones.nextBadges(profile :: any, profile.milestones.done)
 end
 
 -- 개발자 상품 지급(ReceiptProcessor 의 핸들러가 프로필 "사본"에 대해 부른다)

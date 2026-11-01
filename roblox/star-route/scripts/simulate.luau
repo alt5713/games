@@ -1,6 +1,6 @@
 --!nonstrict
 --[[
-	밸런스 시뮬레이션:  lune run scripts/simulate.luau [시드 수=25] [분=10]
+	밸런스 시뮬레이션:  lune run scripts/simulate.luau [시드 수=25] [분=10]   (CI·docs/balance.md: 25 30)
 	실제 게임 규칙(Game/Actions, 설정 표)으로 첫 N분 진행을 여러 번 돌려 중앙값을 Markdown 표로 출력한다.
 	결과는 README "밸런스" 절에 붙여 넣는다. 모든 수치는 예시 데이터다.
 ]]
@@ -37,7 +37,7 @@ local function row(cells)
 end
 
 print(
-	("### 첫 %d분 진행 곡선 (시뮬레이션 %d회 중앙값, 혼자·닻별 성계. 보통 = 조종 효율 70%%·타이밍 오차 0.18초, 느림 = 45%%·0.3초)\n"):format(
+	("### 첫 %d분 진행 곡선 (시뮬레이션 %d회 중앙값, 혼자·닻별 → 노을 성계·패스 없음. 보통 = 조종 효율 70%%·타이밍 오차 0.18초, 느림 = 45%%·0.3초)\n"):format(
 		minutes,
 		seeds
 	)
@@ -63,6 +63,9 @@ local BALANCE_TARGETS = {
 	{ "starterMaxed", "참새호 업그레이드 상한", "5:00 이후" },
 	{ "playtimeBox", "10분 비행 상자", "10:00" },
 	{ "ship_mole", "두더지호(2번째 배) 구입", "보통 9~12분, 느림 14분 이내" },
+	{ "zone_sunset", "노을 성계 항로 열기", "-" },
+	{ "arrive_sunset", "노을 성계 도착", "보통 20분 이내" },
+	{ "ship_swallow", "제비호(3번째 배) 구입", "-" },
 }
 for _, entry in BALANCE_TARGETS do
 	local med, n, lo, hi = Sim.milestone(typical, entry[1])
@@ -110,7 +113,7 @@ print(
 		t(medianOf(slow, Sim.longestPurchaseGap))
 	)
 )
-local sources = { "sell", "contract", "quest", "daily", "tutorial", "discovery", "playtime" }
+local sources = { "sell", "contract", "quest", "daily", "tutorial", "discovery", "playtime", "badge" }
 local parts = {}
 for _, source in sources do
 	table.insert(
@@ -124,6 +127,82 @@ for _, source in sources do
 	)
 end
 print("- 수입 구성(보통, 중앙값): " .. table.concat(parts, " · "))
+
+-- Quality Phase 4: 할 일 공백·구매 기다림·벽(Config/Progression.TARGETS)
+local T = Sim.TARGETS
+local floor = T.WAIT_JUMP_FLOOR
+local function longestWait(r)
+	local waits = Sim.purchaseWaits(r)
+	local m = 0
+	for _, w in waits do
+		m = math.max(m, w)
+	end
+	return m
+end
+local function jump(r)
+	return Sim.worstWaitJump((Sim.purchaseWaits(r)), floor)
+end
+local function gap(r)
+	return (Sim.longestActivityGap(r))
+end
+local function maxOf(reports, fn)
+	local m = 0
+	for _, r in reports do
+		m = math.max(m, fn(r))
+	end
+	return m
+end
+print(
+	("\n### 할 일 공백·벽 (첫 %d분, 목표: 할 일 공백 %d초 이하, 구매 기다림 보통 %s·느림 %s 이하, 벽 %.1f배 이하)\n"):format(
+		minutes,
+		T.MAX_IDLE_GAP,
+		t(T.MAX_PURCHASE_WAIT),
+		t(T.MAX_PURCHASE_WAIT_SLOW),
+		T.MAX_WAIT_JUMP
+	)
+)
+row({ "지표", "보통 중앙값", "보통 최댓값", "느림 중앙값", "느림 최댓값" })
+row({ "---", "---", "---", "---", "---" })
+row({
+	"가장 긴 할 일 공백",
+	t(medianOf(typical, gap)),
+	t(maxOf(typical, gap)),
+	t(medianOf(slow, gap)),
+	t(maxOf(slow, gap)),
+})
+row({
+	"다음 구매까지 가장 긴 기다림",
+	t(medianOf(typical, longestWait)),
+	t(maxOf(typical, longestWait)),
+	t(medianOf(slow, longestWait)),
+	t(maxOf(slow, longestWait)),
+})
+row({
+	"벽 배수(갑자기 길어진 기다림)",
+	("%.2f"):format(medianOf(typical, jump)),
+	("%.2f"):format(maxOf(typical, jump)),
+	("%.2f"):format(medianOf(slow, jump)),
+	("%.2f"):format(maxOf(slow, jump)),
+})
+row({
+	"받은 항해 배지 수",
+	tostring(medianOf(typical, function(r)
+		local n = 0
+		for _ in r.profile.milestones.done do
+			n += 1
+		end
+		return n
+	end)),
+	"-",
+	tostring(medianOf(slow, function(r)
+		local n = 0
+		for _ in r.profile.milestones.done do
+			n += 1
+		end
+		return n
+	end)),
+	"-",
+})
 
 -- 채굴량 표
 print("\n### 채굴량 (노드 1개 = 기대 조각·값, 닻별 정거장 기본 시세)\n")

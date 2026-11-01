@@ -5,6 +5,7 @@ return function()
 	local Engine = ReplicatedStorage.Shared.Engine
 	local Game = ReplicatedStorage.Shared.Game
 	local WarpRoute = require(Engine.Travel.WarpRoute)
+	local Systems = require(game:GetService("ReplicatedStorage").Shared.Game.Config.Systems)
 	local Actions = require(Game.Actions)
 	local Ships = require(Game.Config.Ships)
 	local H = require(ServerStorage.Tests.Specs.Helpers)
@@ -69,7 +70,8 @@ return function()
 			expect(Actions.unlockZone(p, "sunset")).to.equal("requires_ship")
 			p.ships.owned.mole = true
 			expect(Actions.unlockZone(p, "sunset")).to.equal("no_credits")
-			p.credits = 3000
+			-- 항로 값은 Config/Progression(진행 곡선)에서 온다(예시 데이터)
+			p.credits = Systems.byId.sunset.unlockCost
 			expect(Actions.unlockZone(p, "sunset")).to.equal("ok")
 			expect(p.credits).to.equal(0)
 			expect(p.zones.unlocked.sunset).to.equal(true)

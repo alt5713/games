@@ -11,15 +11,16 @@
 
 local DailyQuests = require(script.Parent.Parent.Parent.Engine.Rewards.DailyQuests)
 local DailyReward = require(script.Parent.Parent.Parent.Engine.Rewards.DailyReward)
+local Progression = require(script.Parent.Progression)
 
 local loginRewards: { DailyReward.Reward } = {
-	{ credits = 150 },
-	{ credits = 250 },
-	{ credits = 350 },
-	{ credits = 450, boostMinutes = 10 },
-	{ credits = 600 },
-	{ credits = 800 },
-	{ credits = 1500, boostMinutes = 30 },
+	{ credits = Progression.LOGIN_REWARDS[1] },
+	{ credits = Progression.LOGIN_REWARDS[2] },
+	{ credits = Progression.LOGIN_REWARDS[3] },
+	{ credits = Progression.LOGIN_REWARDS[4], boostMinutes = 10 },
+	{ credits = Progression.LOGIN_REWARDS[5] },
+	{ credits = Progression.LOGIN_REWARDS[6] },
+	{ credits = Progression.LOGIN_REWARDS[7], boostMinutes = 30 },
 }
 
 local questPool: { DailyQuests.QuestDef } = {
@@ -48,7 +49,7 @@ return table.freeze({
 	questPool = table.freeze(questPool),
 	questById = table.freeze(questById),
 	QUESTS_PER_DAY = 3,
-	PLAYTIME_GOAL_SECONDS = 10 * 60,
-	PLAYTIME_REWARD = 600,
-	FRIEND_BONUS = 1.1,
+	PLAYTIME_GOAL_SECONDS = Progression.PLAYTIME_GOAL_SECONDS,
+	PLAYTIME_REWARD = Progression.PLAYTIME_REWARD,
+	FRIEND_BONUS = Progression.FRIEND_BONUS,
 })

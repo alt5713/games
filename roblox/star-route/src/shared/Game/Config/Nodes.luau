@@ -7,6 +7,7 @@
 ]]
 
 local GameTypes = require(script.Parent.Parent.GameTypes)
+local Progression = require(script.Parent.Progression)
 
 type NodeDef = GameTypes.NodeDef
 
@@ -15,7 +16,7 @@ local list: { NodeDef } = {
 		id = "rock_iron",
 		nameKey = "node.rock_iron",
 		rarity = "common",
-		hardness = 1,
+		hardness = Progression.NODE_HARDNESS.common,
 		pressureWindow = { 0.5, 0.9 },
 		yields = { { itemId = "iron_ore", min = 3, max = 5 } },
 		respawnSeconds = 18,
@@ -26,7 +27,7 @@ local list: { NodeDef } = {
 		id = "rock_blue",
 		nameKey = "node.rock_blue",
 		rarity = "common",
-		hardness = 1,
+		hardness = Progression.NODE_HARDNESS.common,
 		pressureWindow = { 0.55, 0.9 },
 		yields = { { itemId = "blue_crystal", min = 2, max = 4 }, { itemId = "iron_ore", min = 0, max = 1 } },
 		respawnSeconds = 20,
@@ -37,7 +38,7 @@ local list: { NodeDef } = {
 		id = "rock_copper",
 		nameKey = "node.rock_copper",
 		rarity = "uncommon",
-		hardness = 2,
+		hardness = Progression.NODE_HARDNESS.uncommon,
 		pressureWindow = { 0.6, 0.85 },
 		yields = { { itemId = "sunset_copper", min = 2, max = 3 } },
 		respawnSeconds = 28,
@@ -48,7 +49,7 @@ local list: { NodeDef } = {
 		id = "rock_ice",
 		nameKey = "node.rock_ice",
 		rarity = "uncommon",
-		hardness = 2,
+		hardness = Progression.NODE_HARDNESS.uncommon,
 		pressureWindow = { 0.6, 0.85 },
 		yields = { { itemId = "frost_ice", min = 3, max = 4 } },
 		respawnSeconds = 28,
@@ -59,7 +60,7 @@ local list: { NodeDef } = {
 		id = "rock_amber",
 		nameKey = "node.rock_amber",
 		rarity = "rare",
-		hardness = 3,
+		hardness = Progression.NODE_HARDNESS.rare,
 		pressureWindow = { 0.65, 0.84 },
 		yields = { { itemId = "star_amber", min = 1, max = 3 } },
 		respawnSeconds = 45,
@@ -70,7 +71,7 @@ local list: { NodeDef } = {
 		id = "rock_opal",
 		nameKey = "node.rock_opal",
 		rarity = "rare",
-		hardness = 3,
+		hardness = Progression.NODE_HARDNESS.rare,
 		pressureWindow = { 0.66, 0.84 },
 		yields = {
 			{ itemId = "rainbow_opal", min = 1, max = 2 },
@@ -84,7 +85,7 @@ local list: { NodeDef } = {
 		id = "rock_gold",
 		nameKey = "node.rock_gold",
 		rarity = "epic",
-		hardness = 4,
+		hardness = Progression.NODE_HARDNESS.epic,
 		pressureWindow = { 0.7, 0.84 },
 		yields = { { itemId = "meteor_gold", min = 1, max = 2 } },
 		respawnSeconds = 70,
@@ -95,7 +96,7 @@ local list: { NodeDef } = {
 		id = "rock_pearl",
 		nameKey = "node.rock_pearl",
 		rarity = "legendary",
-		hardness = 5,
+		hardness = Progression.NODE_HARDNESS.legendary,
 		pressureWindow = { 0.72, 0.84 },
 		yields = { { itemId = "void_pearl", min = 1, max = 1 }, { itemId = "star_amber", min = 0, max = 1 } },
 		respawnSeconds = 120,

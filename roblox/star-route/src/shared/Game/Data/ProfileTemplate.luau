@@ -33,6 +33,7 @@ export type Sessions = {
 	daysPlayed: number,
 	totalSeconds: number,
 	longestSeconds: number,
+	previousAt: number, -- v4: 이번 접속 바로 전 접속 시각(복귀 안내 "며칠 만에 왔어요")
 }
 
 export type RaidState = {
@@ -74,12 +75,17 @@ export type Profile = {
 		stagesRewarded: { [string]: boolean }, -- "s1".."s3": 튜토리얼 묶음 보상 받음
 	},
 	invites: { count: number, rewardedFrom: { [string]: boolean } },
+	-- v4: 항해 배지(Config/Progression.MILESTONES)·복귀 안내 창·설정(언어)
+	milestones: { done: { [string]: boolean } },
+	welcome: { lastShownDay: number }, -- 복귀 안내 창을 마지막으로 보여 준 날(하루 한 번)
+	settings: { language: string }, -- "" = 자동(Roblox 로캘), "ko" | "en"
 }
 
 local ProfileTemplate = {}
 
 -- v1: 첫 MVP 모양 / v2: sessions, raid 추가(steps[1]) / v3: cosmetics.unlocked, onboarding, invites 추가(steps[2])
-ProfileTemplate.VERSION = 3
+-- v4: milestones, welcome, settings, sessions.previousAt 추가(steps[3], Quality Phase 4·5)
+ProfileTemplate.VERSION = 4
 ProfileTemplate.START_FUEL = 90
 ProfileTemplate.NEW_PLAYER_PROTECTION = 20 * 60 -- 신규 유저 해적 보호(플레이 시간 초, 예시 데이터)
 
@@ -92,6 +98,7 @@ function ProfileTemplate.newSessions(): Sessions
 		daysPlayed = 0,
 		totalSeconds = 0,
 		longestSeconds = 0,
+		previousAt = 0,
 	}
 end
 
@@ -135,6 +142,9 @@ function ProfileTemplate.new(): Profile
 		raid = ProfileTemplate.newRaid(ProfileTemplate.NEW_PLAYER_PROTECTION),
 		onboarding = { funnel = {}, stagesRewarded = {} },
 		invites = { count = 0, rewardedFrom = {} },
+		milestones = { done = {} },
+		welcome = { lastShownDay = -1 },
+		settings = { language = "" },
 	}
 end
 

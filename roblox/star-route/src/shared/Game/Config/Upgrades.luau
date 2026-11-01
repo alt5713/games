@@ -5,28 +5,36 @@
 	  capacity 화물칸 +6 / 단계
 	  radius   조각 수거 범위 +1.5 / 단계
 	단계 상한 = min(축 maxLevel, 지금 배 upgradeCap) → 더 큰 배가 있어야 더 올릴 수 있다.
-	업그레이드는 로벅스로 팔지 않는다.
+	업그레이드는 로벅스로 팔지 않는다. 숫자는 Config/Progression(진행 곡선 한곳 모음)에서 읽는다.
 ]]
 
 local Types = require(script.Parent.Parent.Parent.Engine.Types)
+local Progression = require(script.Parent.Progression)
 
 local list: { Types.UpgradeAxis } = {
-	{ id = "power", nameKey = "upgrade.power", maxLevel = 25, baseCost = 70, growth = 1.33, perLevel = 0.2 },
+	{
+		id = "power",
+		nameKey = "upgrade.power",
+		maxLevel = Progression.UPGRADE_MAX_LEVEL,
+		baseCost = Progression.UPGRADE_BASE.power,
+		growth = Progression.UPGRADE_GROWTH.power,
+		perLevel = Progression.UPGRADE_PER_LEVEL.power,
+	},
 	{
 		id = "capacity",
 		nameKey = "upgrade.capacity",
-		maxLevel = 25,
-		baseCost = 55,
-		growth = 1.3,
-		perLevel = 6,
+		maxLevel = Progression.UPGRADE_MAX_LEVEL,
+		baseCost = Progression.UPGRADE_BASE.capacity,
+		growth = Progression.UPGRADE_GROWTH.capacity,
+		perLevel = Progression.UPGRADE_PER_LEVEL.capacity,
 	},
 	{
 		id = "radius",
 		nameKey = "upgrade.radius",
-		maxLevel = 25,
-		baseCost = 40,
-		growth = 1.27,
-		perLevel = 1.5,
+		maxLevel = Progression.UPGRADE_MAX_LEVEL,
+		baseCost = Progression.UPGRADE_BASE.radius,
+		growth = Progression.UPGRADE_GROWTH.radius,
+		perLevel = Progression.UPGRADE_PER_LEVEL.radius,
 	},
 }
 

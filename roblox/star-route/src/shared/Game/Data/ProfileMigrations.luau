@@ -8,6 +8,9 @@
 	  2 → 3: cosmetics.unlocked·onboarding·invites 추가. 이미 튜토리얼을 마친 유저는 온보딩 퍼널을 다시 보내지
 	         않도록 모든 단계를 "보냄"으로, 묶음 보상은 "받음"으로 표시한다(업데이트 직후 퍼널·크레딧이 부풀지 않게).
 	         진행 중이던 유저는 이미 지난 묶음만 같은 방식으로 표시한다(단계 번호는 v2 와 같아서 옮기지 않음).
+	  3 → 4: milestones(항해 배지)·welcome(복귀 안내)·settings(언어)·sessions.previousAt 추가. 이미 달성한 배지는
+	         보상 없이 "받음"으로 표시한다(업데이트 직후 기존 유저에게 배지 크레딧이 한꺼번에 몰리지 않게).
+	         previousAt 은 지난 접속 시각(lastAt)으로 채운다 → 업데이트 뒤 첫 접속에도 복귀 안내가 맞게 나온다.
 	단계를 마친 뒤 Migrations.repair 가 템플릿과 타입이 다른 값(손상)·NaN·무한대를 기본값으로 되돌린다
 	(손상된 필드 하나 때문에 로드가 매번 실패해 계정을 못 쓰게 되는 일 방지).
 	저장된 버전이 코드보다 새로우면 엔진이 오류를 내고, SessionStore 가 잠금을 풀고 로드를 거부한다.
@@ -23,11 +26,13 @@ local Config = script.Parent.Parent.Config
 local Contracts = require(Config.Contracts)
 local Items = require(Config.Items)
 local Monetization = require(Config.Monetization)
+local Progression = require(Config.Progression)
 local Ships = require(Config.Ships)
 local Systems = require(Config.Systems)
 local Tutorial = require(Config.Tutorial)
 local Upgrades = require(Config.Upgrades)
 
+local Milestones = require(script.Parent.Parent.Milestones)
 local ProfileTemplate = require(script.Parent.ProfileTemplate)
 
 local ProfileMigrations = {}
@@ -81,6 +86,31 @@ local steps: { [number]: Migrations.Step } = {
 		end
 		if type(data.invites) ~= "table" then
 			data.invites = { count = 0, rewardedFrom = {} }
+		end
+	end,
+	[3] = function(data)
+		if type(data.sessions) == "table" and type(data.sessions.previousAt) ~= "number" then
+			local lastAt = data.sessions.lastAt
+			data.sessions.previousAt = if type(lastAt) == "number" and lastAt == lastAt then lastAt else 0
+		end
+		if type(data.milestones) ~= "table" or type(data.milestones.done) ~= "table" then
+			local done: { [string]: boolean } = {}
+			-- 진행 값이 손상돼 있어도 이전이 멈추지 않게 표 모양일 때만 셈(나머지는 repair 가 고친다)
+			local ok = pcall(function()
+				Milestones.markAchieved({
+					stats = if type(data.stats) == "table" then data.stats else {},
+					totalEarned = if type(data.totalEarned) == "number" then data.totalEarned else 0,
+					discovery = if type(data.discovery) == "table" then data.discovery else {},
+					upgrades = if type(data.upgrades) == "table" then data.upgrades else {},
+				}, done)
+			end)
+			data.milestones = { done = if ok then done else {} }
+		end
+		if type(data.welcome) ~= "table" then
+			data.welcome = { lastShownDay = -1 }
+		end
+		if type(data.settings) ~= "table" then
+			data.settings = { language = "" }
 		end
 	end,
 }
@@ -155,6 +185,16 @@ function ProfileMigrations.prepare(data: any): ProfileTemplate.Profile
 		data.cosmetics.trail = "default"
 	end
 	data.invites.count = sanitizeNumber(data.invites.count, 0)
+	-- v4: 모르는 배지 id 제거, 언어는 "" / "ko" / "en" 만
+	for id, value in data.milestones.done do
+		if Progression.milestoneById[id] == nil or value ~= true then
+			data.milestones.done[id] = nil
+		end
+	end
+	if data.settings.language ~= "ko" and data.settings.language ~= "en" then
+		data.settings.language = ""
+	end
+	data.welcome.lastShownDay = math.floor(data.welcome.lastShownDay)
 	local raid = data.raid
 	raid.protectionLeft =
 		math.min(sanitizeNumber(raid.protectionLeft, 0), ProfileTemplate.NEW_PLAYER_PROTECTION)

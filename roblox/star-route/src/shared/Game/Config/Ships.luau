@@ -6,10 +6,11 @@
 	엔진 필드: speed(비행 속도), baseRadius(조각 수거 범위), baseCapacity(화물칸), basePower(채굴 레이저 힘),
 	upgradeCap(이 배에서 효과가 나는 업그레이드 최대 단계).
 	C 필드: fuelCapacity(연료 탱크), warpEfficiency(워프 연료 효율), warpSpeed(워프 충전 속도).
-	배는 로벅스로 팔지 않는다. 크레딧으로만 산다.
+	배는 로벅스로 팔지 않는다. 크레딧으로만 산다. 가격·업그레이드 상한은 Config/Progression 에서 읽는다.
 ]]
 
 local GameTypes = require(script.Parent.Parent.GameTypes)
+local Progression = require(script.Parent.Progression)
 
 type ShipDef = GameTypes.ShipDef
 
@@ -19,12 +20,12 @@ local list: { ShipDef } = {
 		nameKey = "ship.sparrow",
 		role = "balanced",
 		tier = 1,
-		price = 0,
+		price = Progression.SHIP_PRICE.sparrow,
 		speed = 42,
 		baseRadius = 14,
 		baseCapacity = 24,
 		basePower = 1.6,
-		upgradeCap = 6,
+		upgradeCap = Progression.SHIP_UPGRADE_CAP.sparrow,
 		requires = {},
 		fuelCapacity = 90,
 		warpEfficiency = 1,
@@ -37,12 +38,12 @@ local list: { ShipDef } = {
 		nameKey = "ship.mole",
 		role = "mining",
 		tier = 2,
-		price = 1200,
+		price = Progression.SHIP_PRICE.mole,
 		speed = 40,
 		baseRadius = 16,
 		baseCapacity = 36,
 		basePower = 2.6,
-		upgradeCap = 10,
+		upgradeCap = Progression.SHIP_UPGRADE_CAP.mole,
 		requires = { "sparrow" },
 		fuelCapacity = 100,
 		warpEfficiency = 1,
@@ -55,12 +56,12 @@ local list: { ShipDef } = {
 		nameKey = "ship.turtle",
 		role = "cargo",
 		tier = 2,
-		price = 1500,
+		price = Progression.SHIP_PRICE.turtle,
 		speed = 34,
 		baseRadius = 18,
 		baseCapacity = 80,
 		basePower = 1.8,
-		upgradeCap = 10,
+		upgradeCap = Progression.SHIP_UPGRADE_CAP.turtle,
 		requires = { "sparrow" },
 		fuelCapacity = 140,
 		warpEfficiency = 1.1,
@@ -73,12 +74,12 @@ local list: { ShipDef } = {
 		nameKey = "ship.swallow",
 		role = "fast",
 		tier = 3,
-		price = 12000,
+		price = Progression.SHIP_PRICE.swallow,
 		speed = 64,
 		baseRadius = 16,
 		baseCapacity = 50,
 		basePower = 2.4,
-		upgradeCap = 15,
+		upgradeCap = Progression.SHIP_UPGRADE_CAP.swallow,
 		requires = { "sparrow" },
 		requiresZone = "sunset",
 		fuelCapacity = 120,
@@ -92,12 +93,12 @@ local list: { ShipDef } = {
 		nameKey = "ship.whale",
 		role = "cargo",
 		tier = 4,
-		price = 45000,
+		price = Progression.SHIP_PRICE.whale,
 		speed = 46,
 		baseRadius = 22,
 		baseCapacity = 160,
 		basePower = 3.2,
-		upgradeCap = 20,
+		upgradeCap = Progression.SHIP_UPGRADE_CAP.whale,
 		requires = { "turtle" },
 		requiresZone = "abyss",
 		fuelCapacity = 220,
