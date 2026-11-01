@@ -20,6 +20,7 @@ local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
 local Make = require(script.Parent.Parent.UI.Make)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local Targets = require(script.Parent.Parent.UI.Targets)
 local CameraRig = require(script.Parent.CameraRig)
 local Fx = require(script.Parent.Fx)
 
@@ -616,6 +617,10 @@ function Builder.relayout()
 	Builder.applyLayout(width, height, UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 end
 
+function Builder.hasSelection(): boolean
+	return board ~= nil and selected ~= nil
+end
+
 function Builder.touchLayout(): Layout.TouchLayout?
 	return touchLayout
 end
@@ -676,6 +681,7 @@ function Builder.mount(screen: ScreenGui)
 		ScrollingDirection = Enum.ScrollingDirection.X,
 		Parent = root,
 	}, { Make.corner(14), Make.padding(6), Make.list(6, true) })
+	Targets.set("tray", tray)
 
 	controls = Make.new("Frame", {
 		Name = "Controls",
@@ -685,11 +691,14 @@ function Builder.mount(screen: ScreenGui)
 		BackgroundTransparency = 1,
 		Parent = root,
 	}, { Make.list(5) })
-	controlButton("ui.place", Theme.GOOD, function()
-		placeGhost()
-	end, 1)
+	Targets.set(
+		"place",
+		controlButton("ui.place", Theme.GOOD, function()
+			placeGhost()
+		end, 1)
+	)
 	controlButton("ui.remove", Theme.BAD, removeHovered, 2)
-	controlButton("ui.rotate", Theme.BLUE, rotateYaw, 3)
+	Targets.set("rotate", controlButton("ui.rotate", Theme.BLUE, rotateYaw, 3))
 	controlButton("ui.tilt", Theme.BLUE, rotateTilt, 4)
 	controlButton("ui.up", Theme.ROW, function()
 		layer += 1
@@ -739,14 +748,14 @@ function Builder.mount(screen: ScreenGui)
 	end, { Name = "More", Visible = false, Parent = root })
 	sandboxPanel = Make.new("Frame", {
 		Name = "SandboxPanel",
-		Size = UDim2.new(0.24, 0, 0, 112),
-		Position = UDim2.new(0.75, 0, 1, -122),
+		Size = UDim2.new(0.24, 0, 0, 176),
+		Position = UDim2.new(0.75, 0, 1, -186),
 		BackgroundColor3 = Theme.PANEL,
 		Visible = false,
 		Parent = root,
 	}, { Make.corner(14), Make.padding(6) })
 	Make.new("UIGridLayout", {
-		CellSize = UDim2.new(0.5, -4, 0, 30),
+		CellSize = UDim2.new(0.5, -4, 0, 48),
 		CellPadding = UDim2.fromOffset(4, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = sandboxPanel,

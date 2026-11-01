@@ -12,6 +12,7 @@ local Store = require(script.Parent.Parent.Store)
 local Make = require(script.Parent.Parent.UI.Make)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Fx = require(script.Parent.Fx)
+local Targets = require(script.Parent.Parent.UI.Targets)
 
 local Shared = ReplicatedStorage.Shared
 local Levels = require(Shared.Levels)
@@ -48,11 +49,11 @@ end
 
 local function row(height: number?, order: number?): Frame
 	return Make.new("Frame", {
-		Size = UDim2.new(1, -8, 0, height or 52),
+		Size = UDim2.new(1, -8, 0, height or 56),
 		BackgroundColor3 = Theme.ROW,
 		LayoutOrder = order or 0,
 		Parent = body,
-	}, { Make.corner(10), Make.padding(6) })
+	}, { Make.corner(10), Make.padding(4) })
 end
 
 -- ── 레벨 선택 ───────────────────────────────────────────
@@ -63,6 +64,16 @@ local function renderLevels()
 		return
 	end
 	local order = 0
+	-- 다음에 할 레벨(열렸고 아직 못 깬 첫 레벨) — 온보딩 화살표가 가리킨다
+	local nextId: string? = nil
+	for _, level in Levels.list do
+		local info = state.levels[level.id]
+		if info and info.unlocked and info.stars == 0 and not info.skipped then
+			nextId = level.id
+			break
+		end
+	end
+	Targets.set("levels.next", nil)
 	for _, stageKey in { "tutorial", "rotation", "trap", "master" } do
 		order += 1
 		Make.label(Strings.get("ui.stage_" .. stageKey), {
@@ -103,6 +114,9 @@ local function renderLevels()
 					end
 				end, { LayoutOrder = level.number, Parent = grid })
 				button.TextWrapped = true
+				if level.id == nextId then
+					Targets.set("levels.next", button)
+				end
 			end
 		end
 	end
@@ -208,7 +222,7 @@ local function renderVersus()
 		return
 	end
 	versusLevelIndex = math.clamp(versusLevelIndex, 1, #levels)
-	local picker = row(50, 1)
+	local picker = row(56, 1)
 	Make.button("◀", Theme.ROW, function()
 		versusLevelIndex = (versusLevelIndex - 2) % #levels + 1
 		Menus.open("versus")
@@ -228,7 +242,7 @@ local function renderVersus()
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
 			order += 1
-			local r = row(50, order)
+			local r = row(56, order)
 			Make.label((if isFriend(other.UserId) then "👫 " else "") .. other.DisplayName, {
 				Size = UDim2.new(0.6, 0, 1, 0),
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -242,7 +256,7 @@ local function renderVersus()
 	if order == 2 then
 		Make.label(Strings.get("ui.no_friends"), { LayoutOrder = 3, Parent = body })
 	end
-	local inviteRow = row(50, order + 1)
+	local inviteRow = row(56, order + 1)
 	Make.button(Strings.get("ui.invite"), Theme.ACCENT, function()
 		Menus.inviteFriends()
 	end, { Size = UDim2.fromScale(1, 1), Parent = inviteRow })
@@ -252,7 +266,7 @@ end
 
 local function renderShowcase()
 	local list: { any } = Store.showcase or {}
-	local mine = row(50, 0)
+	local mine = row(56, 0)
 	Make.button(Strings.get("ui.go_showcase"), Theme.BLUE, function()
 		local character = player.Character
 		local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -265,7 +279,7 @@ local function renderShowcase()
 		Make.label(Strings.get("ui.no_builds"), { LayoutOrder = 1, Parent = body })
 	end
 	for i, entry in list do
-		local r = row(50, i)
+		local r = row(56, i)
 		local title = if entry.titleKey and Sandbox.TITLES[entry.titleKey]
 			then Strings.named("title", entry.titleKey, Sandbox.TITLES[entry.titleKey])
 			else entry.title
@@ -293,7 +307,7 @@ local function renderSkins()
 		return
 	end
 	for i, skin in Skins.list do
-		local r = row(50, i)
+		local r = row(56, i)
 		local inviteLocked = skin.unlock == "invite" and not (state.invite and state.invite.rewarded)
 		local locked = (skin.pass ~= nil and not state.passes[skin.pass]) or inviteLocked
 		Make.new("Frame", {
@@ -328,6 +342,7 @@ end
 -- ── 상점(2단계 확인) ─────────────────────────────────────
 
 local armed: string? = nil
+local lastResultHasNext = false
 
 local function renderShop()
 	local state = Store.state
@@ -422,6 +437,15 @@ end
 
 function Menus.isOpen(): boolean
 	return window.Visible
+end
+
+-- 온보딩이 읽는 화면 상태
+function Menus.status(): { menuOpen: string?, resultOpen: boolean, hasNextLevel: boolean }
+	return {
+		menuOpen = if window and window.Visible then current else nil,
+		resultOpen = (resultFrame :: Frame?) ~= nil and resultFrame.Visible,
+		hasNextLevel = lastResultHasNext,
+	}
 end
 
 function Menus.inviteFriends()
@@ -526,7 +550,7 @@ function Menus.showResult(result: { [string]: any })
 		)
 	end
 	local buttons = Make.new("Frame", {
-		Size = UDim2.new(1, 0, 0, 48),
+		Size = UDim2.new(1, 0, 0, 52),
 		BackgroundTransparency = 1,
 		LayoutOrder = 7,
 		Parent = resultFrame,
@@ -541,12 +565,15 @@ function Menus.showResult(result: { [string]: any })
 			Net.send("StartLevel", result.levelId)
 		end
 	end, { Parent = buttons })
+	Targets.set("result.next", nil)
 	if result.nextLevelId then
-		Make.button(Strings.get("ui.next"), Theme.GOOD, function()
+		local nextButton = Make.button(Strings.get("ui.next"), Theme.GOOD, function()
 			resultFrame.Visible = false
 			Net.send("StartLevel", result.nextLevelId)
 		end, { Parent = buttons })
+		Targets.set("result.next", nextButton)
 	end
+	lastResultHasNext = result.nextLevelId ~= nil
 	Make.button(Strings.get("ui.close"), Theme.ROW, function()
 		resultFrame.Visible = false
 		Net.send("LeaveBoard")
@@ -566,7 +593,7 @@ function Menus.mount(screen: ScreenGui)
 	}, {
 		Make.corner(18),
 		Make.stroke(Theme.ACCENT, 3),
-		Make.new("UISizeConstraint", { MaxSize = Vector2.new(760, 620) }),
+		Make.new("UISizeConstraint", { MinSize = Vector2.new(320, 300), MaxSize = Vector2.new(760, 620) }),
 	})
 	titleLabel = Make.label("", {
 		Size = UDim2.new(1, -120, 0, 44),
@@ -576,14 +603,14 @@ function Menus.mount(screen: ScreenGui)
 		Parent = window,
 	})
 	Make.button(Strings.get("ui.close"), Theme.BAD, close, {
-		Size = UDim2.fromOffset(96, 40),
+		Size = UDim2.fromOffset(104, 48),
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -10, 0, 10),
 		Parent = window,
 	})
 	body = Make.new("ScrollingFrame", {
-		Size = UDim2.new(1, -20, 1, -70),
-		Position = UDim2.fromOffset(10, 60),
+		Size = UDim2.new(1, -20, 1, -74),
+		Position = UDim2.fromOffset(10, 64),
 		BackgroundTransparency = 1,
 		ScrollBarThickness = 8,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -595,21 +622,32 @@ function Menus.mount(screen: ScreenGui)
 		Name = "Invite",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 100),
-		Size = UDim2.fromOffset(420, 130),
+		Size = UDim2.fromScale(0.5, 0.3),
 		BackgroundColor3 = Theme.PANEL,
 		Visible = false,
 		Parent = screen,
-	}, { Make.corner(16), Make.padding(10), Make.stroke(Theme.ACCENT, 3) })
+	}, {
+		Make.corner(16),
+		Make.padding(10),
+		Make.stroke(Theme.ACCENT, 3),
+		Make.new("UISizeConstraint", { MinSize = Vector2.new(300, 140), MaxSize = Vector2.new(480, 170) }),
+	})
 
 	resultFrame = Make.new("Frame", {
 		Name = "Result",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(460, 360),
+		Size = UDim2.fromScale(0.55, 0.8),
 		BackgroundColor3 = Theme.BG,
 		Visible = false,
 		Parent = screen,
-	}, { Make.corner(18), Make.padding(12), Make.list(6), Make.stroke(Theme.ACCENT, 3) })
+	}, {
+		Make.corner(18),
+		Make.padding(12),
+		Make.list(6),
+		Make.stroke(Theme.ACCENT, 3),
+		Make.new("UISizeConstraint", { MinSize = Vector2.new(300, 340), MaxSize = Vector2.new(520, 440) }),
+	})
 end
 
 function Menus.start()

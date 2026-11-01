@@ -15,6 +15,7 @@ local Theme = require(script.Parent.UI.Theme)
 local Builder = require(Controllers.Builder)
 local CameraRig = require(Controllers.CameraRig)
 local Fx = require(Controllers.Fx)
+local Onboarding = require(Controllers.Onboarding)
 local Hud = require(Controllers.Hud)
 local Menus = require(Controllers.Menus)
 local Toast = require(Controllers.Toast)
@@ -44,6 +45,7 @@ local function build()
 	Menus.mount(gui)
 	Toast.mount(gui)
 	Fx.mount(gui)
+	Onboarding.mount(gui)
 end
 
 build()
@@ -110,5 +112,15 @@ CameraRig.start()
 Builder.start()
 Hud.start()
 Menus.start()
+Onboarding.setProvider(function()
+	local status = Menus.status()
+	return {
+		menuOpen = status.menuOpen,
+		resultOpen = status.resultOpen,
+		hasNextLevel = status.hasNextLevel,
+		selected = Builder.hasSelection(),
+	}
+end)
+Onboarding.start()
 
 Net.send("RequestSync")

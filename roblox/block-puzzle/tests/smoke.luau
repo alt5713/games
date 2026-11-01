@@ -334,9 +334,68 @@ check("Client UI mounts and renders every screen", function()
 	Hud.render(Snapshot.build(done, { now = 1800000000, passes = {} }))
 	assert(not banner.Visible, "banner hidden after tutorial")
 	Hud.render(state)
+
+	-- 첫 3분 온보딩: 새 유저 로비 → "레벨" 버튼에 화살표·하이라이트·문장
+	local Onboarding = virtualRequire(Client.Controllers.Onboarding)
+	Onboarding.mount(screen)
+	Onboarding.update(0)
+	local bubble = screen:FindFirstChild("OnboardingBubble")
+	assert(bubble and bubble.Visible and bubble.Text == Strings.get("onb.open_levels"), "onboarding bubble")
+	assert(screen:FindFirstChild("OnboardingArrow").Visible, "arrow points at the levels button")
+	local Targets = virtualRequire(Client.UI.Targets)
+	assert(Targets.get("menu.levels"):FindFirstChild("FxPulse"), "levels button highlighted")
+	-- 모바일 가독성 규칙(Game/UiRules): 높이를 계산할 수 있는 버튼은 48px 이상, 글자 최소 14px
+	local UiRules = virtualRequire(Shared.Game.UiRules)
+	local function pad(gui)
+		local p = gui:FindFirstChildOfClass("UIPadding")
+		return if p then p.PaddingTop.Offset + p.PaddingBottom.Offset else 0
+	end
+	local function height(gui)
+		if gui == nil or not gui:IsA("GuiObject") then
+			return nil
+		end
+		local size = gui.Size
+		if size.Y.Scale == 0 then
+			return size.Y.Offset
+		end
+		local parentHeight = height(gui.Parent)
+		if parentHeight == nil then
+			return nil
+		end
+		return (parentHeight - pad(gui.Parent)) * size.Y.Scale + size.Y.Offset
+	end
+	local function shown(gui, root)
+		local node = gui
+		while node and node ~= root do
+			if node:IsA("GuiObject") and not node.Visible then
+				return false
+			end
+			node = node.Parent
+		end
+		return true
+	end
+	local function checkUiRules(root, label)
+		local checked = 0
+		for _, d in root:GetDescendants() do
+			if d:IsA("TextButton") and shown(d, root) then
+				local grid = d.Parent and d.Parent:FindFirstChildOfClass("UIGridLayout")
+				local h = if grid then grid.CellSize.Y.Offset else height(d)
+				if h then
+					checked += 1
+					assert(h >= UiRules.MIN_TOUCH, ("%s: button %q is %dpx tall"):format(label, d.Text, h))
+				end
+			elseif d:IsA("UITextSizeConstraint") then
+				assert(d.MinTextSize >= UiRules.MIN_TEXT, label .. ": text can shrink below the minimum")
+			end
+		end
+		return checked
+	end
+	local touched = 0
 	for _, name in { "levels", "challenges", "versus", "showcase", "skins", "shop" } do
 		Menus.open(name)
+		touched += checkUiRules(screen, "menu " .. name)
 	end
+	assert(touched > 40, "ui rule check saw buttons: " .. touched)
 	Menus.showInvite({ fromUserId = 2, fromName = "Friend", levelId = Levels.list[3].id })
 	Menus.showResult({
 		mode = "campaign",
@@ -432,6 +491,7 @@ check("Client UI mounts and renders every screen", function()
 		"more panel holds buttons"
 	)
 	assert(Builder.touchLayout() ~= nil)
+	checkUiRules(builderRoot, "touch layout")
 	Builder.applyLayout(1280, 720, false)
 	assert(not builderRoot:FindFirstChild("More").Visible, "no more button on PC")
 	assert(placeButton.Parent.Name == "Controls", "back to the PC list")

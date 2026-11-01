@@ -10,6 +10,7 @@ local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
 local Make = require(script.Parent.Parent.UI.Make)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local Targets = require(script.Parent.Parent.UI.Targets)
 
 local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 
@@ -51,21 +52,22 @@ end
 
 function Hud.mount(screen: ScreenGui)
 	statsLabel = Make.label(Strings.gameTitle(), {
-		Size = UDim2.new(0, 520, 0, 36),
-		Position = UDim2.new(0, 12, 1, -48),
+		Size = UDim2.new(0.6, 0, 0, 40),
+		Position = UDim2.new(0, 12, 1, -52),
 		BackgroundTransparency = 0.25,
 		BackgroundColor3 = Theme.PANEL,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = screen,
 	})
 	Make.corner(10).Parent = statsLabel
+	Make.sizeLimit(statsLabel, Vector2.new(280, 40), Vector2.new(620, 40))
 	Make.padding(6).Parent = statsLabel
 
 	tutorialLabel = Make.label("", {
 		Name = "Tutorial",
-		Size = UDim2.new(0.6, 0, 0, 44),
+		Size = UDim2.new(0.6, 0, 0, 48),
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 64),
+		Position = UDim2.new(0.5, 0, 0, 60),
 		BackgroundTransparency = 0.15,
 		BackgroundColor3 = Theme.ACCENT,
 		TextColor3 = Theme.TEXT_DARK,
@@ -106,12 +108,13 @@ function Hud.mount(screen: ScreenGui)
 		if name == "challenges" then
 			text = Strings.get("ui.daily") .. " · " .. Strings.get("ui.weekly")
 		end
-		Make.button(text, color, function()
+		local button = Make.button(text, color, function()
 			local fn = handlers[name]
 			if fn then
 				fn()
 			end
 		end, { Size = UDim2.new(1, -8, 0, 50), LayoutOrder = index, Parent = menu })
+		Targets.set("menu." .. name, button)
 	end
 	Hud.onMenu("sandbox", function()
 		Net.send("OpenSandbox")

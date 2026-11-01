@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
+local UiRules = require(ReplicatedStorage.Shared.Game.UiRules)
 local Theme = require(script.Parent.Theme)
 
 local Make = {}
@@ -68,7 +69,10 @@ function Make.label(text: string, props: { [string]: any }?): TextLabel
 		end
 	end
 	local label = Make.new("TextLabel", base)
-	Make.new("UITextSizeConstraint", { MaxTextSize = 28, Parent = label })
+	Make.new(
+		"UITextSizeConstraint",
+		{ MinTextSize = UiRules.MIN_TEXT, MaxTextSize = UiRules.MAX_TEXT, Parent = label }
+	)
 	return label
 end
 
@@ -80,7 +84,7 @@ function Make.button(text: string, color: Color3, onClick: () -> (), props: { [s
 		TextScaled = true,
 		BackgroundColor3 = color,
 		AutoButtonColor = true,
-		Size = UDim2.fromOffset(120, 44),
+		Size = UDim2.fromOffset(120, UiRules.MIN_TOUCH),
 	}
 	if props then
 		for k, v in props do
@@ -88,7 +92,10 @@ function Make.button(text: string, color: Color3, onClick: () -> (), props: { [s
 		end
 	end
 	local button = Make.new("TextButton", base, { Make.corner(12), Make.stroke(), Make.padding(4) })
-	Make.new("UITextSizeConstraint", { MaxTextSize = 26, Parent = button })
+	Make.new(
+		"UITextSizeConstraint",
+		{ MinTextSize = UiRules.MIN_TEXT, MaxTextSize = UiRules.MAX_BUTTON_TEXT, Parent = button }
+	)
 	button.Activated:Connect(onClick)
 	return button
 end
@@ -104,6 +111,11 @@ function Make.applyState(button: TextButton, view: { [string]: any }, readyColor
 	button.AutoButtonColor = view.state == "ready" or view.state == "armed"
 	button.Visible = view.state ~= "hidden"
 	button:SetAttribute("State", view.state)
+end
+
+-- 화면 비율 크기 + 최소/최대 px (작은 폰에서 잘리지 않고, 큰 화면에서 너무 커지지 않게)
+function Make.sizeLimit(gui: Instance, minSize: Vector2, maxSize: Vector2)
+	Make.new("UISizeConstraint", { MinSize = minSize, MaxSize = maxSize, Parent = gui })
 end
 
 function Make.clear(container: Instance)
