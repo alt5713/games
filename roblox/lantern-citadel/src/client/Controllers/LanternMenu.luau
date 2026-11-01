@@ -36,7 +36,7 @@ local TAB_LABEL = {
 
 local function row(text: string, order: number, color: Color3?): Frame
 	local frame = Make.new("Frame", {
-		Size = UDim2.new(1, -8, 0, 44),
+		Size = UDim2.new(1, -8, 0, 56),
 		BackgroundColor3 = Theme.ROW,
 		LayoutOrder = order,
 		Parent = body,
@@ -55,7 +55,7 @@ local function rowButton(frame: Frame, text: string, color: Color3, onClick: () 
 	Make.button(text, color, onClick, {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -6, 0.5, 0),
-		Size = UDim2.new(0.34, 0, 0, 36),
+		Size = UDim2.new(0.34, 0, 0, 48),
 		Parent = frame,
 	})
 end
@@ -267,21 +267,21 @@ function LanternMenu.mount(screen: ScreenGui)
 	}, { Make.corner(16), Make.padding(10) })
 	Make.new(
 		"UISizeConstraint",
-		{ MinSize = Vector2.new(320, 300), MaxSize = Vector2.new(720, 560), Parent = panel }
+		{ MinSize = Vector2.new(340, 300), MaxSize = Vector2.new(760, 600), Parent = panel }
 	)
-	Make.label(Strings.get("ui.lantern_menu"), { Size = UDim2.new(1, -60, 0, 30), Parent = panel })
+	Make.label(Strings.get("ui.lantern_menu"), { Size = UDim2.new(1, -60, 0, 36), Parent = panel })
 	Make.button("X", Theme.BAD, function()
 		panel.Visible = false
 	end, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.fromOffset(40, 34),
+		Size = UDim2.fromOffset(48, 48),
 		Parent = panel,
 	})
 	tabBar = Make.new("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 38),
-		Size = UDim2.new(1, 0, 0, 36),
+		Position = UDim2.fromOffset(0, 52),
+		Size = UDim2.new(1, 0, 0, 48),
 		Parent = panel,
 	}, { Make.list(4, true) })
 	for i, tab in TABS do
@@ -291,8 +291,8 @@ function LanternMenu.mount(screen: ScreenGui)
 	end
 	body = Make.new("ScrollingFrame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 82),
-		Size = UDim2.new(1, 0, 1, -82),
+		Position = UDim2.fromOffset(0, 106),
+		Size = UDim2.new(1, 0, 1, -106),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 6,

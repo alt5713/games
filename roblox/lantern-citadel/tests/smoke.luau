@@ -369,6 +369,31 @@ check(
 	end
 )
 
+check(
+	"readability: Scale-based top-level layout, 48px buttons, minimum text size on every tab (phase 3)",
+	function()
+		local UiAudit = require("./lib/UiAudit")
+		local Readability = virtualRequire(Shared.UI.Readability)
+		local LanternMenu = virtualRequire(
+			virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.LanternMenu
+		)
+		serverSends("StateSync", snapshot(false))
+		local problems = {}
+		for _, tab in { "main", "signs", "slots", "looks", "shop", "ranking" } do
+			LanternMenu.show(tab)
+			for _, p in UiAudit.run(playerGui.CitadelHud, Readability) do
+				table.insert(problems, tab .. " " .. p)
+			end
+		end
+		LanternMenu.hide()
+		assert(#problems == 0, table.concat(problems, "\n"))
+		-- 온보딩 안내: 새 프로필이면 등불로 가라는 짧은 문장 + 화살표
+		local guide = find(playerGui, "Guide")
+		assert(guide and guide.Visible, "guide shown for a fresh profile")
+		assert(guide.Sentence.Text ~= "", "guide sentence")
+	end
+)
+
 check("language switch redraws the screen in English and back", function()
 	local Store = virtualRequire(virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client.Store)
 	local Strings = virtualRequire(Shared.Game.Locale.Strings)

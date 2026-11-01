@@ -22,7 +22,7 @@ function TutorialPanel.mount(screen: ScreenGui)
 		Name = "TutorialPanel",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 16),
-		Size = UDim2.new(0.5, 0, 0, 40),
+		Size = UDim2.fromScale(0.5, 0.07),
 		BackgroundColor3 = Theme.PANEL,
 		BackgroundTransparency = 0.2,
 		Visible = false,
@@ -30,7 +30,7 @@ function TutorialPanel.mount(screen: ScreenGui)
 	}, { Make.corner(12), Make.padding(6) })
 	Make.new(
 		"UISizeConstraint",
-		{ MinSize = Vector2.new(280, 36), MaxSize = Vector2.new(620, 48), Parent = frame }
+		{ MinSize = Vector2.new(280, 36), MaxSize = Vector2.new(620, 48), Parent = frame } -- 위 16~64px
 	)
 	label = Make.label("", { Size = UDim2.fromScale(1, 1), TextColor3 = Theme.ACCENT, Parent = frame })
 end

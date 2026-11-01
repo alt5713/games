@@ -210,4 +210,72 @@ return function()
 			expect(problems:find("thumbstick", 1, true) ~= nil).to.equal(true)
 		end)
 	end)
+	describe("readability (quality phase 3)", function()
+		local Readability = require(Shared.UI.Readability)
+
+		it("touch targets are at least 48px and the smallest touch button respects it", function()
+			expect(Readability.MIN_TOUCH >= 48).to.equal(true)
+			expect(TouchLayout.MIN_SIZE >= Readability.MIN_TOUCH).to.equal(true)
+			for _, size in { { 568, 320 }, { 667, 375 }, { 812, 375 }, { 1024, 768 }, { 1366, 1024 } } do
+				local layout = TouchLayout.compute(size[1], size[2])
+				for _, b in layout.buttons do
+					expect(Readability.touchOk(b.size, b.size)).to.equal(true)
+				end
+			end
+			expect(Readability.touchOk(47, 60)).to.equal(false)
+		end)
+
+		it("text never shrinks below the minimum, buttons a bit bigger; pixel math clamps", function()
+			expect(Readability.MIN_TEXT >= 14).to.equal(true)
+			expect(Readability.MIN_TEXT_BUTTON >= Readability.MIN_TEXT).to.equal(true)
+			expect(Readability.pixels(0.3, 0, 568, 240, 380)).to.equal(240)
+			expect(Readability.pixels(0.3, 0, 1366, 240, 380)).to.equal(380)
+			expect(Readability.pixels(0.5, 10, 800)).to.equal(410)
+			expect(Readability.chars("등불")).to.equal(2)
+		end)
+
+		it("every string key the client code asks for exists in both languages (source scan)", function()
+			local fs = LUNE_FS
+			local ko, en = Strings.table("ko"), Strings.table("en")
+			local missing = {}
+			local function scan(dir)
+				for _, entry in fs.readDir(dir) do
+					local path = dir .. "/" .. entry
+					if fs.isDir(path) then
+						scan(path)
+					elseif entry:match("%.luau$") then
+						local source = fs.readFile(path)
+						for key in source:gmatch('Strings%.%a+%("([%w_%.]+)"%s*[,%)]') do
+							if ko[key] == nil or en[key] == nil then
+								table.insert(missing, entry .. ":" .. key)
+							end
+						end
+					end
+				end
+			end
+			scan("src/client")
+			expect(table.concat(missing, " ")).to.equal("")
+		end)
+
+		it("mild rating wording: players fall asleep, nobody dies or bleeds (both languages)", function()
+			local bad = {}
+			for key, text in Strings.table("ko") do
+				for _, word in { "죽", "사망", "피가", "피를", "출혈", "시체" } do
+					if text:find(word, 1, true) then
+						table.insert(bad, key .. ":" .. word)
+					end
+				end
+			end
+			for key, text in Strings.table("en") do
+				local lower = text:lower()
+				for _, word in { "die", "dead", "death", "kill", "blood", "corpse" } do
+					if lower:find("%f[%a]" .. word .. "%f[%A]") then
+						table.insert(bad, key .. ":" .. word)
+					end
+				end
+			end
+			expect(table.concat(bad, " ")).to.equal("")
+			expect(Strings.get("fx.died", "ko"):find("잠들", 1, true) ~= nil).to.equal(true)
+		end)
+	end)
 end

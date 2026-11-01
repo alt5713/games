@@ -74,21 +74,22 @@ function Hud.mount(screen: ScreenGui)
 	local stats = Make.new("Frame", {
 		Name = "Stats",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(16, 16),
-		Size = UDim2.fromOffset(320, 120),
+		Position = UDim2.new(0, 16, 0, 16),
+		Size = UDim2.fromScale(0.3, 0.2),
 		Parent = screen,
 	})
-	hpBar = bar(stats, Theme.HP, UDim2.fromOffset(300, 22), UDim2.fromOffset(0, 0))
-	staminaBar = bar(stats, Theme.STAMINA, UDim2.fromOffset(260, 14), UDim2.fromOffset(0, 28))
+	Make.constrain(stats, 240, 104, 380, 150)
+	hpBar = bar(stats, Theme.HP, UDim2.fromScale(1, 0.2), UDim2.fromScale(0, 0))
+	staminaBar = bar(stats, Theme.STAMINA, UDim2.fromScale(0.86, 0.13), UDim2.fromScale(0, 0.25))
 	flaskLabel = Make.label("", {
-		Size = UDim2.fromOffset(150, 26),
-		Position = UDim2.fromOffset(0, 50),
+		Size = UDim2.fromScale(0.6, 0.22),
+		Position = UDim2.fromScale(0, 0.43),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = stats,
 	})
 	emberLabel = Make.label("", {
-		Size = UDim2.fromOffset(300, 26),
-		Position = UDim2.fromOffset(0, 78),
+		Size = UDim2.fromScale(1, 0.22),
+		Position = UDim2.fromScale(0, 0.7),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Theme.ACCENT,
 		Parent = stats,
@@ -97,62 +98,68 @@ function Hud.mount(screen: ScreenGui)
 	infoLabel = Make.label("", {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -16, 0, 16),
-		Size = UDim2.fromOffset(340, 24),
+		Size = UDim2.fromScale(0.34, 0.045),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = Theme.SUB,
 		Parent = screen,
 	})
+	Make.constrain(infoLabel, 200, 22, 420, 30)
 	partyLabel = Make.label("", {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 44),
-		Size = UDim2.fromOffset(340, 24),
+		Position = UDim2.new(1, -16, 0, 48),
+		Size = UDim2.fromScale(0.34, 0.045),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = screen,
 	})
+	Make.constrain(partyLabel, 200, 22, 420, 30)
 	local UserInputService = game:GetService("UserInputService")
 	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	controlsLabel = Make.label(Strings.get(if touch then "ui.controls_touch" else "ui.controls_text"), {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 16, 1, -16),
-		Size = UDim2.fromOffset(520, 44),
+		Size = UDim2.fromScale(0.45, 0.08),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Theme.SUB,
 		TextTransparency = 0.2,
 		Parent = screen,
 	})
+	Make.constrain(controlsLabel, 260, 36, 560, 56)
 
 	bossFrame = Make.new("Frame", {
 		Name = "BossBar",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -70),
-		Size = UDim2.new(0.6, 0, 0, 52),
+		Size = UDim2.fromScale(0.6, 0.1),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = screen,
 	})
+	Make.constrain(bossFrame, 260, 48, 900, 64)
 	bossName = Make.label(Strings.get("boss.name"), {
-		Size = UDim2.new(1, 0, 0, 24),
+		Size = UDim2.fromScale(1, 0.48),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = bossFrame,
 	})
-	bossBar = bar(bossFrame, Theme.BOSS, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 28))
+	bossBar = bar(bossFrame, Theme.BOSS, UDim2.fromScale(1, 0.36), UDim2.fromScale(0, 0.56))
 
 	banner = Make.label("", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.3),
-		Size = UDim2.new(0.6, 0, 0, 56),
+		Size = UDim2.fromScale(0.6, 0.1),
 		TextStrokeTransparency = 0.2,
 		Visible = false,
 		Parent = screen,
 	})
+	Make.constrain(banner, 260, 40, 900, 64)
 	bannerHint = Make.label("", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.3, 44),
-		Size = UDim2.new(0.5, 0, 0, 30),
+		Position = UDim2.fromScale(0.5, 0.38),
+		Size = UDim2.fromScale(0.5, 0.055),
 		TextStrokeTransparency = 0.3,
 		Visible = false,
 		Parent = screen,
 	})
+	Make.constrain(bannerHint, 220, 24, 760, 36)
 	deathFrame = Make.new("Frame", {
 		Name = "Asleep",
 		Size = UDim2.fromScale(1, 1),

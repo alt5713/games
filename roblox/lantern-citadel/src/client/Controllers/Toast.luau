@@ -19,10 +19,11 @@ function Toast.mount(screen: ScreenGui)
 		Name = "Toasts",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 120),
-		Size = UDim2.new(0.6, 0, 0, 200),
+		Position = UDim2.new(0.5, 0, 0, 142), -- 튜토리얼 띠·온보딩 안내 아래
+		Size = UDim2.fromScale(0.6, 0.32),
 		Parent = screen,
 	}, { Make.list(6) })
+	Make.constrain(container, 280, 160, 760, 260)
 end
 
 function Toast.show(text: string, color: Color3?)

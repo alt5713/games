@@ -16,6 +16,7 @@ local Theme = require(script.Parent.Parent.UI.Theme)
 
 local Shared = ReplicatedStorage.Shared
 local Strings = require(Shared.Game.Locale.Strings)
+local Readability = require(Shared.UI.Readability)
 local TouchLayout = require(Shared.UI.TouchLayout)
 
 local TouchControls = {}
@@ -81,10 +82,11 @@ function TouchControls.mount(screen: ScreenGui, force: boolean?)
 			AutoButtonColor = true,
 			Parent = frame,
 		}, { Make.corner(999), Make.stroke(STROKE[name], 3), Make.padding(8) })
-		Make.new(
-			"UITextSizeConstraint",
-			{ MaxTextSize = if name == "light" then 30 else 20, Parent = button }
-		)
+		Make.new("UITextSizeConstraint", {
+			MaxTextSize = if name == "light" then 30 else 20,
+			MinTextSize = Readability.MIN_TEXT,
+			Parent = button,
+		})
 		button.InputBegan:Connect(function(input: InputObject)
 			if input.UserInputType == Enum.UserInputType.Touch then
 				Input.handle(name, Enum.UserInputState.Begin)

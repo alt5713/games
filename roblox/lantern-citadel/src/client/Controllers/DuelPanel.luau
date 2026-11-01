@@ -49,22 +49,23 @@ function DuelPanel.mount(screen: ScreenGui)
 		Name = "DuelPanel",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -16, 0.45, 0),
-		Size = UDim2.fromOffset(240, 220),
+		Size = UDim2.fromScale(0.24, 0.42),
 		BackgroundColor3 = Theme.PANEL,
 		BackgroundTransparency = 0.1,
 		Visible = false,
 		Parent = screen,
 	}, { Make.corner(14), Make.padding(8) })
+	Make.constrain(panel, 220, 220, 300, 320)
 	Make.label(Strings.get("ui.duel"), { Size = UDim2.new(1, 0, 0, 26), Parent = panel })
 	toggle = Make.button(Strings.get("ui.pvp_on"), Theme.BLUE, function()
 		local state = Store.state
 		local enabled = state ~= nil and state.pvp ~= nil and state.pvp.enabled == true
 		Net.send("SetPvp", not enabled)
-	end, { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 40), Parent = panel })
+	end, { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 48), Parent = panel })
 	list = Make.new("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 76),
-		Size = UDim2.new(1, 0, 1, -76),
+		Position = UDim2.fromOffset(0, 84),
+		Size = UDim2.new(1, 0, 1, -84),
 		Parent = panel,
 	}, { Make.list(4) })
 
@@ -72,12 +73,13 @@ function DuelPanel.mount(screen: ScreenGui)
 		Name = "DuelCard",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 70),
-		Size = UDim2.fromOffset(360, 110),
+		Size = UDim2.fromScale(0.4, 0.22),
 		BackgroundColor3 = Theme.PANEL,
 		Visible = false,
 		ZIndex = 5,
 		Parent = screen,
 	}, { Make.corner(14), Make.padding(8) })
+	Make.constrain(card, 300, 120, 440, 150)
 	cardLabel = Make.label("", { Size = UDim2.new(1, 0, 0, 40), ZIndex = 6, Parent = card })
 	Make.button(Strings.get("ui.accept"), Theme.GOOD, function()
 		if pendingFrom then
@@ -86,8 +88,8 @@ function DuelPanel.mount(screen: ScreenGui)
 		card.Visible = false
 		pendingFrom = nil
 	end, {
-		Position = UDim2.new(0, 0, 1, -48),
-		Size = UDim2.new(0.48, 0, 0, 44),
+		Position = UDim2.new(0, 0, 1, -52),
+		Size = UDim2.new(0.48, 0, 0, 52),
 		ZIndex = 6,
 		Parent = card,
 	})
@@ -99,8 +101,8 @@ function DuelPanel.mount(screen: ScreenGui)
 		pendingFrom = nil
 	end, {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 1, -48),
-		Size = UDim2.new(0.48, 0, 0, 44),
+		Position = UDim2.new(1, 0, 1, -52),
+		Size = UDim2.new(0.48, 0, 0, 52),
 		ZIndex = 6,
 		Parent = card,
 	})
@@ -142,7 +144,7 @@ local function refresh()
 	for i, other in others do
 		Make.button(Strings.format("ui.duel_request", { name = other.DisplayName }), Theme.ACCENT, function()
 			Net.send("DuelRequest", other.UserId)
-		end, { Size = UDim2.new(1, 0, 0, 36), LayoutOrder = i, Parent = list })
+		end, { Size = UDim2.new(1, 0, 0, 48), LayoutOrder = i, Parent = list })
 	end
 end
 
