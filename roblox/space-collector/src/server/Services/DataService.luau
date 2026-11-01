@@ -131,8 +131,9 @@ local function onPlayerAdded(player: Player)
 	end
 	if session == nil then
 		warn(("[DataService] load failed for %d: %s"):format(player.UserId, tostring(reason)))
+		-- 킥 문구는 한국어 + 영어(공유 서비스라 두 게임 모두, 별광맥 항로 Quality Phase 7)
 		player:Kick(
-			"데이터를 불러오지 못했어요. 잠시 후 다시 들어와 주세요. ("
+			"데이터를 불러오지 못했어요. 잠시 후 다시 들어와 주세요. (Couldn't load your data. Please rejoin in a moment.) ("
 				.. tostring(reason)
 				.. ")"
 		)
@@ -163,7 +164,9 @@ function DataService.start()
 			task.wait(Tuning.AUTOSAVE_SECONDS)
 			SessionRegistry.autosave(registry, function(player: Player)
 				if player.Parent then
-					player:Kick("다른 서버에서 접속해서 이 서버의 연결을 끝냈어요.")
+					player:Kick(
+						"다른 서버에서 접속해서 이 서버의 연결을 끝냈어요. (You joined from another server, so this one was closed.)"
+					)
 				end
 			end)
 		end

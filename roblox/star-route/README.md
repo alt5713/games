@@ -620,6 +620,13 @@ Creator Rewards 일일 참여는 "활성 지출자가 그날 처음 연 게임�
 - **Premium Payouts 친화 훅**: `ctx.premium`(공유 `MonetizationService.isPremium`) → Premium 전용 엔진 불꽃 "별무리빛"(외형) + 접속하면 출석 자동 받기(편의, 양 같음). 가입 권유 창은 끔(D5). VIP·Premium 이 끝나면 그 전용 불꽃 대신 기본 불꽃으로 그림(저장된 선택은 유지).
 - 새 스펙 `Shop.spec` 15개 → C **268** 통과, A 373.
 
+### 15-7. Phase 7 — DataStore 안전
+
+- 재점검: 세션 잠금(UpdateAsync 변환 함수 안에서 잠금 확인·복사)·재시도(로드 6·저장 3·해제 5회)·잠금 인계(약 30초)·옛 서버 늦은 저장 무시·요청 예산 대기는 공유 엔진 `SessionStore`/`SessionRegistry`/`DataService` 그대로이며, 엔진 품질판의 **재시도 지터**(여러 서버가 같은 순간에 몰려 재시도하지 않게)가 C 에도 적용됨.
+- 저장 **v4**(Phase 4~5 에서 추가한 `milestones.done`·`welcome.lastShownDay`·`settings.language`·`sessions.previousAt`)의 이전·손상 복구를 점검·보강: 모르는 배지 id·`true` 가 아닌 값 제거(저장 크기 = 배지 수 이하), 모르는 언어 → 자동, 음수·NaN 시각 → 0/기본, v3 기존 유저의 달성 배지는 보상 없이 표시, 저장소 이름 `StarRouteProfiles_v1` 고정 확인.
+- 새 스펙 `SaveSafety.spec` 14개: v0·v1·v2·v3 → v4 사슬, 단계 빠짐 없음, 더 새 버전 거부, 이전 멱등, 손상 필드 4종, 배지 표 크기 상한, MockDataStore 왕복(v4 필드 유지·v3 레코드 → v4 로 저장), 재시도 + 지터 대기, 잠금 대기 → 인계 → 옛 서버 늦은 저장 무시.
+- **공통 엔진 변경(문구만)**: `space-collector/src/server/Services/DataService.luau` 의 킥 문구 2개를 "한국어 (English)" 로(이전 README 의 엔진 과제). 공개 API·동작 변화 없음 → **A 373 · C 282 모두 통과**.
+
 ## Open questions
 
 작업 중 질문하지 않고 아래처럼 가정했습니다. 다르면 알려 주세요.
