@@ -14,6 +14,7 @@ local Theme = require(script.Parent.UI.Theme)
 
 local Builder = require(Controllers.Builder)
 local CameraRig = require(Controllers.CameraRig)
+local Fx = require(Controllers.Fx)
 local Hud = require(Controllers.Hud)
 local Menus = require(Controllers.Menus)
 local Toast = require(Controllers.Toast)
@@ -42,6 +43,7 @@ local function build()
 	Builder.mount(gui)
 	Menus.mount(gui)
 	Toast.mount(gui)
+	Fx.mount(gui)
 end
 
 build()
@@ -78,7 +80,13 @@ Net.on("Result", function(result)
 	Menus.showResult(result)
 end)
 Net.on("Notify", function(key: string, args: { [string]: any }?)
-	local color = if key:sub(1, 4) == "err." then Theme.BAD else nil
+	local isError = key:sub(1, 4) == "err."
+	local color = if isError then Theme.BAD else nil
+	if isError then
+		Fx.sound("error")
+	elseif key == "tut.advanced" or key == "tut.done" or key == "msg.daily_reward" then
+		Fx.sound("reward")
+	end
 	-- 서버가 레벨 id 를 같이 보내면 지금 언어의 레벨 이름으로 바꾼다
 	if args and type(args.levelId) == "string" and type(args.name) == "string" then
 		args.name = Strings.named("level", args.levelId, args.name)

@@ -21,6 +21,7 @@ local Store = require(script.Parent.Parent.Store)
 local Make = require(script.Parent.Parent.UI.Make)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local CameraRig = require(script.Parent.CameraRig)
+local Fx = require(script.Parent.Fx)
 
 local Shared = ReplicatedStorage.Shared
 local Levels = require(Shared.Levels)
@@ -28,7 +29,10 @@ local Pieces = require(Shared.Puzzle.Pieces)
 local Rotation = require(Shared.Puzzle.Rotation)
 local Shape = require(Shared.Puzzle.Shape)
 local Solver = require(Shared.Puzzle.Solver)
+local ButtonState = require(Shared.Game.ButtonState)
+local Feel = require(Shared.Game.Config.Feel)
 local Layout = require(Shared.Game.Layout)
+local Milestones = require(Shared.Puzzle.Milestones)
 local Sandbox = require(Shared.Game.Sandbox)
 local Skins = require(Shared.Game.Config.Skins)
 local Strings = require(Shared.Game.Locale.Strings)
@@ -71,6 +75,10 @@ local ghost: Model? = nil
 local ghostSignature = ""
 local hover: { valid: boolean, offset: { number }?, removeId: number? } = { valid = false }
 local hintModel: Model? = nil
+local hintCooldownUntil = 0
+local skipCooldownUntil = 0
+local lastInfoAt = 0
+local layersDone: { [number]: boolean } = {}
 local hintUntil = 0
 local sandboxSlot = 1
 local sandboxTitle = 1
@@ -101,6 +109,8 @@ end
 
 local function rotateYaw()
 	rot = Rotation.yaw(rot)
+	Fx.sound("rotate")
+	Fx.punch(buttonsByKey.rotate)
 end
 
 local function rotateTilt()
@@ -108,6 +118,8 @@ local function rotateTilt()
 	local yk = yawPower(k)
 	local tilt = Rotation.compose(Rotation.compose(yk, Rotation.pitch(1)), Rotation.inverse(yk))
 	rot = Rotation.compose(tilt, rot)
+	Fx.sound("rotate", Feel.SOUNDS.rotate.speed * 0.85)
+	Fx.punch(buttonsByKey.tilt)
 end
 
 -- ── 판 상태 ─────────────────────────────────────────────
@@ -208,6 +220,9 @@ local function renderTray()
 					selected = def.key
 					clearGhost()
 					renderTray()
+					Fx.sound("pick")
+				else
+					Fx.sound("error")
 				end
 			end)
 			-- 터치: 트레이에서 판 위로 끌어다 놓기
@@ -259,6 +274,28 @@ local function refreshInfo()
 		)
 	end
 	infoLabel.Text = table.concat(parts, "   ·   ")
+	-- 힌트·건너뛰기 버튼: 가능 / 부족 / 쿨다운을 색 + 글자로
+	local now = os.clock()
+	local hintView = ButtonState.hint(
+		if state then state.hints else nil,
+		board.hintsAllowed == true and not board.finished,
+		hintCooldownUntil - now
+	)
+	Make.applyState(hintButton, hintView, Theme.ACCENT)
+	local skipInfo = nil
+	if state then
+		local skip = state.skip
+		skipInfo = {
+			tokens = state.skipTokens or 0,
+			free = if skip then skip.free else 0,
+			waitLeft = if skip then math.max(0, skip.minSeconds - t) else 0,
+		}
+	end
+	Make.applyState(
+		skipButton,
+		ButtonState.skip(skipInfo, board.skipAllowed == true and not board.finished, skipCooldownUntil - now),
+		Theme.ROW
+	)
 end
 
 local function renderVersus()
@@ -346,8 +383,7 @@ function Builder.setBoard(payload: { [string]: any }?)
 	if previous and #payload.placements ~= #previous.placements then
 		clearHint()
 	end
-	hintButton.Visible = payload.hintsAllowed
-	skipButton.Visible = payload.skipAllowed
+	Builder.feedback(previous, payload)
 	sandboxPanel.Visible = payload.mode == "sandbox"
 	renderTray()
 	refreshInfo()
@@ -482,7 +518,11 @@ local function updateGhost()
 end
 
 local function placeGhost()
-	if board == nil or selected == nil or not hover.valid or hover.offset == nil then
+	if board == nil or selected == nil or hover.offset == nil then
+		return
+	end
+	if not hover.valid then
+		Fx.sound("error")
 		return
 	end
 	local off = hover.offset :: { number }
@@ -661,7 +701,7 @@ function Builder.mount(screen: ScreenGui)
 		Net.send("Undo")
 	end, 7)
 	hintButton = controlButton("ui.hint", Theme.ACCENT, function()
-		Net.send("RequestHint")
+		Builder.requestHint()
 	end, 8)
 	controlButton("ui.cam_left", Theme.ROW, function()
 		CameraRig.turn(-1)
@@ -674,6 +714,11 @@ function Builder.mount(screen: ScreenGui)
 		Net.send("ResetBoard")
 	end, 12)
 	skipButton = controlButton("ui.skip", Theme.DISABLED, function()
+		if skipButton:GetAttribute("State") ~= "ready" then
+			Fx.sound("error")
+			return
+		end
+		skipCooldownUntil = os.clock() + Feel.COOLDOWN.skip
 		Net.send("UseSkip")
 	end, 13)
 	controlButton("ui.leave", Theme.BAD, function()
@@ -734,6 +779,74 @@ function Builder.mount(screen: ScreenGui)
 		Net.send("PublishBuild", "none")
 	end, { LayoutOrder = 6, Parent = sandboxPanel })
 	refreshSandboxLabels()
+end
+
+-- 힌트 요청: 버튼이 "가능" 상태일 때만 보내고 쿨다운을 건다(부족·쿨다운이면 소리만).
+function Builder.requestHint()
+	if hintButton:GetAttribute("State") == "cooldown" or hintButton:GetAttribute("State") == "short" then
+		Fx.sound("error")
+		Fx.punch(hintButton)
+		return
+	end
+	hintCooldownUntil = os.clock() + Feel.COOLDOWN.hint
+	Net.send("RequestHint")
+	refreshInfo()
+end
+
+local function pieceCenter(p: { [string]: any }): Vector3
+	local sum = Vector3.zero
+	local cells = Solver.placementCells({ piece = p.piece, rot = p.rot, x = p.x, y = p.y, z = p.z })
+	for _, c in cells do
+		sum += Visual.cellCenter(origin(), c.x, c.y, c.z)
+	end
+	return sum / math.max(1, #cells)
+end
+
+-- 서버가 보낸 판이 바뀐 순간의 손맛: 놓기(소리·파티클·+N칸), 빼기, 층 완성. 판정은 서버가 이미 끝냈다.
+function Builder.feedback(previous: { [string]: any }?, payload: { [string]: any })
+	local level = payload.levelId and Levels.byId[payload.levelId]
+	local target = if level then Levels.target(level) else nil
+	local sameBoard = previous ~= nil
+		and previous.levelId == payload.levelId
+		and previous.mode == payload.mode
+	local after = if target then Milestones.completedLayers(target, payload.placements) else {}
+	if not sameBoard or previous == nil then
+		layersDone = after
+		return
+	end
+	local prev = previous :: { [string]: any }
+	local placed = #payload.placements - #prev.placements
+	if placed > 0 then
+		local last = payload.placements[#payload.placements]
+		local color = Visual.pieceColor(last.piece, skinKey())
+		Fx.sound("place")
+		Fx.burst(pieceCenter(last), "place", color)
+		local gained = (payload.filled or 0) - (prev.filled or 0)
+		if gained > 0 then
+			Fx.popup(Strings.format("fx.cells", { n = gained }), Theme.TEXT, 0, Feel.popupScale(gained))
+		end
+		for _, y in Milestones.newlyCompleted(layersDone, after) do
+			task.delay(0.15, function()
+				Fx.sound("layer", Feel.SOUNDS.layer.speed + y * 0.08)
+				Fx.popup(Strings.format("fx.layer", { n = y + 1 }), Theme.ACCENT, -50, 1.2)
+				Fx.burst(pieceCenter(last), "layer", Theme.ACCENT)
+			end)
+		end
+	elseif placed < 0 then
+		Fx.sound("remove")
+	end
+	if payload.finished and not prev.finished and target then
+		Fx.sound("clear")
+		local b = payload.bounds
+		local center = payload.origin
+			+ Vector3.new(
+				(b.minX + b.maxX + 1) * Visual.CELL / 2,
+				Visual.CELL,
+				(b.minZ + b.maxZ + 1) * Visual.CELL / 2
+			)
+		Fx.burst(center, "clear", Theme.STAR_ON)
+	end
+	layersDone = after
 end
 
 local KEY_INDEX = {
@@ -797,7 +910,7 @@ function Builder.start()
 		elseif key == Enum.KeyCode.Backspace then
 			Net.send("Undo")
 		elseif key == Enum.KeyCode.H and board.hintsAllowed then
-			Net.send("RequestHint")
+			Builder.requestHint()
 		elseif KEY_INDEX[key] then
 			selectByIndex(KEY_INDEX[key])
 		end
@@ -872,7 +985,11 @@ function Builder.start()
 		end
 		computeHover()
 		updateGhost()
-		refreshInfo()
+		local now = os.clock()
+		if now - lastInfoAt >= Feel.INFO_REFRESH then
+			lastInfoAt = now
+			refreshInfo()
+		end
 		if hintModel and os.clock() > hintUntil then
 			clearHint()
 		end

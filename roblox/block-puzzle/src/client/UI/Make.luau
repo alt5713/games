@@ -3,6 +3,9 @@
 	간단한 UI 생성 도우미.
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Strings = require(ReplicatedStorage.Shared.Game.Locale.Strings)
 local Theme = require(script.Parent.Theme)
 
 local Make = {}
@@ -88,6 +91,19 @@ function Make.button(text: string, color: Color3, onClick: () -> (), props: { [s
 	Make.new("UITextSizeConstraint", { MaxTextSize = 26, Parent = button })
 	button.Activated:Connect(onClick)
 	return button
+end
+
+-- Game/ButtonState 결과를 버튼에 그린다: 색(style) + 글자(textKey). readyColor 로 "누를 수 있음" 색을 바꿀 수 있다.
+function Make.applyState(button: TextButton, view: { [string]: any }, readyColor: Color3?)
+	local style = view.style :: string
+	local color = if view.state == "ready" and readyColor
+		then readyColor
+		else (Theme :: any)[style] or Theme.DISABLED
+	button.BackgroundColor3 = color
+	button.Text = Strings.format(view.textKey, view.args)
+	button.AutoButtonColor = view.state == "ready" or view.state == "armed"
+	button.Visible = view.state ~= "hidden"
+	button:SetAttribute("State", view.state)
 end
 
 function Make.clear(container: Instance)

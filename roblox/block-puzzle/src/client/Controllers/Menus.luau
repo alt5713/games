@@ -11,9 +11,12 @@ local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
 local Make = require(script.Parent.Parent.UI.Make)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local Fx = require(script.Parent.Fx)
 
 local Shared = ReplicatedStorage.Shared
 local Levels = require(Shared.Levels)
+local ButtonState = require(Shared.Game.ButtonState)
+local Feel = require(Shared.Game.Config.Feel)
 local Monetization = require(Shared.Game.Config.Monetization)
 local Sandbox = require(Shared.Game.Sandbox)
 local Skins = require(Shared.Game.Config.Skins)
@@ -355,14 +358,13 @@ local function renderShop()
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = r,
 		})
-		local text = if owned
-			then Strings.get("ui.owned")
-			elseif armed == key then Strings.get("shop.confirm")
-			else Strings.get("ui.buy")
-		Make.button(text, if owned then Theme.DISABLED else Theme.PAY, function()
-			if owned then
+		local buyView = ButtonState.purchase(def :: any, owned, armed)
+		local buy = Make.button("", Theme.PAY, function()
+			if not ButtonState.enabled(buyView) then
+				Fx.sound("error")
 				return
 			end
+			Fx.sound("click")
 			if armed == key then
 				armed = nil
 				Net.send("PromptPurchase", key)
@@ -371,6 +373,7 @@ local function renderShop()
 			end
 			Menus.open("shop")
 		end, { Size = UDim2.new(0.32, 0, 1, 0), Position = UDim2.new(0.68, 0, 0, 0), Parent = r })
+		Make.applyState(buy, buyView, Theme.PAY)
 	end
 	for _, pass in Monetization.passes do
 		item(pass :: any, state.passes[pass.key] == true)
@@ -467,12 +470,45 @@ function Menus.showResult(result: { [string]: any })
 		LayoutOrder = 1,
 		Parent = resultFrame,
 	})
-	Make.label(starText(result.stars), {
+	-- 별: 하나씩 켜지며 소리가 한 칸씩 높아진다(Feel.starSequence)
+	local starRow = Make.new("Frame", {
+		Name = "Stars",
 		Size = UDim2.new(1, 0, 0, 56),
-		TextColor3 = Theme.STAR_ON,
+		BackgroundTransparency = 1,
 		LayoutOrder = 2,
 		Parent = resultFrame,
-	})
+	}, { Make.list(10, true) })
+	local starLabels = {}
+	for i = 1, 3 do
+		starLabels[i] = Make.label("☆", {
+			Size = UDim2.fromOffset(56, 56),
+			TextColor3 = Theme.STAR_OFF,
+			LayoutOrder = i,
+			Parent = starRow,
+		})
+	end
+	for i, step in Feel.starSequence(result.stars) do
+		task.delay(0.25 + step.delay, function()
+			local label = starLabels[i]
+			label.Text = "★"
+			label.TextColor3 = Theme.STAR_ON
+			Fx.punch(label)
+			Fx.sound("star", step.speed)
+		end)
+	end
+	local rewardDelay = 0.4 + #Feel.starSequence(result.stars) * Feel.STAR_DELAY
+	task.delay(rewardDelay, function()
+		local offset = 0
+		if result.firstClear then
+			Fx.popup(Strings.get("fx.first_clear"), Theme.GOOD, offset)
+			offset -= 44
+		end
+		local daily = result.daily
+		if daily and daily.first and (daily.rewardHints or 0) > 0 then
+			Fx.sound("reward")
+			Fx.popup(Strings.format("fx.hints", { n = daily.rewardHints }), Theme.ACCENT, offset)
+		end
+	end)
 	local function line(key: string, used: any, par: any, ok: boolean, order: number)
 		Make.label((if ok then "✔ " else "✖ ") .. Strings.format(key, { used = used, par = par }), {
 			TextColor3 = if ok then Theme.GOOD else Theme.SUB,

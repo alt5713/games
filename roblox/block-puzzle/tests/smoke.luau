@@ -133,7 +133,18 @@ local stubs = {
 	SocialService = {},
 	MarketplaceService = { PromptGamePassPurchaseFinished = event() },
 	DataStoreService = {},
-	TweenService = {},
+	TweenService = {
+		created = 0,
+		Create = function(self, _target, _info, _goal)
+			self.created += 1
+			return {
+				Play = function() end,
+				Cancel = function() end,
+				Completed = { Wait = function() end, Connect = function() end },
+			}
+		end,
+	},
+	SoundService = real:GetService("SoundService"),
 	HttpService = {},
 	Lighting = real:GetService("Lighting"),
 }
@@ -166,6 +177,11 @@ virtualGame, virtualRequire = VirtualGame.create(process.cwd, "default.project.j
 	NumberSequence = roblox.NumberSequence,
 	NumberRange = roblox.NumberRange,
 	RaycastParams = roblox.RaycastParams,
+	TweenInfo = {
+		new = function(...)
+			return { args = table.pack(...) }
+		end,
+	},
 	Enum = roblox.Enum,
 	task = task,
 	typeof = typeof,
@@ -366,6 +382,35 @@ check("Client UI mounts and renders every screen", function()
 		skipAllowed = true,
 		hintsUsed = 0,
 	})
+	-- 손맛: 같은 판에 조각이 하나 늘면 소리·파티클·+N칸 팝업, 바닥층이 다 차면 층 완성 연출
+	local Fx = virtualRequire(Client.Controllers.Fx)
+	Fx.mount(screen)
+	local tweensBefore = stubs.TweenService.created
+	Builder.setBoard({
+		mode = "campaign",
+		levelId = level.id,
+		origin = roblox.Vector3.new(0, 1, 0),
+		bounds = board.bounds,
+		inventory = board.inventory,
+		unlimited = false,
+		placements = {
+			{ id = 1, piece = "square4", rot = 1, x = 0, y = 0, z = 0, wrong = false },
+			{ id = 2, piece = "square4", rot = 1, x = 0, y = 0, z = 0, wrong = false },
+		},
+		moves = 2,
+		elapsed = 3,
+		filled = 8,
+		total = 8,
+		finished = true,
+		locked = false,
+		hintsAllowed = true,
+		skipAllowed = true,
+		hintsUsed = 0,
+	})
+	assert(stubs.TweenService.created > tweensBefore, "feedback tweens played")
+	assert(screen:FindFirstChild("FxLayer") and #screen.FxLayer:GetChildren() > 0, "popup shown")
+	assert(realWorkspace:FindFirstChild("FxEmitter"), "particle emitter reused part")
+	assert(real:GetService("SoundService"):FindFirstChild("Fx_place"), "built-in place sound")
 	Builder.showHint({ kind = "place", placement = { piece = "roof2", rot = 1, x = 0, y = 1, z = 0 } })
 	Builder.showHint({ kind = "remove", removeId = 1 })
 
