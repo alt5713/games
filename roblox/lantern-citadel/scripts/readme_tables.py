@@ -25,7 +25,12 @@ SPEC_TOPICS = {
     "content": "(Phase 4) 등나무 회랑·등불 3개·풍향계 기사 패턴·반복 등장·첫 처치 1회·v3",
     "retention": "(Phase 5) 튜토리얼 3단계·출석·친구 외형·온보딩 퍼널 순서·분석 상한·v4",
     "monetization": "(Phase 6) 정책 검사기(나쁜 목록 적발)·예시 가격·ProcessReceipt 멱등 7가지",
-    "ui": "(Phase 7) 한/영 문자열 표 일치·키 누락·터치 버튼 배치 10개 화면",
+    "ui": "(Phase 7) 한/영 문자열 표 일치·키 누락·터치 버튼 배치 10개 화면 · (품질 3) 48px·최소 글자·클라이언트 키 소스 검사·순화 표현",
+    "feel": "(품질 2) 버튼 상태(가능/부족/없음/쿨다운/막힘)·연출 계획·기본 제공 소리·음 배열 합성·팝업 쌓기·파티클 상한",
+    "onboarding": "(품질 3) 첫 3분 안내: 등불→공격→구르기→적, 화살표 각도·도착, 그림자·추천 목표, 짧은 문장",
+    "curves": "(품질 4) 비용·위협·등불 거리 곡선(벽 없음), 보스 숨 고르기, 등불의 응원, 첫 30분 막힘 검사",
+    "quests": "(품질 5) 일일 퀘스트 3개·받기 1번·보너스, 도장판 7칸, 복귀 안내, 늘 보이는 다음 목표, v5",
+    "world": "(품질 9) 원시 도형·SmoothPlastic/Neon·장식이 길을 안 막음·네온 색과 예고 색 거리·조명·외부 에셋 없음",
 }
 
 
@@ -57,9 +62,9 @@ def tests_table():
         out.append(f"| `tests/{name}.spec.luau` | {n} | {SPEC_TOPICS.get(name, '')} |")
     out.append(f"| **단위 테스트 합계 (Lune + TestEZ)** | **{total}** | `lune run tests/run_tests.luau` |")
     out.append(
-        f"| `tests/server_flow.luau` | {flow} | 진짜 서버 서비스 + 가짜 플레이어 8명: 접속·전투·보스·협동·결제·재접속·결투·회랑·튜토리얼·친구·분석 |"
+        f"| `tests/server_flow.luau` | {flow} | 진짜 서버 서비스 + 가짜 플레이어: 접속·전투·보스·협동·결제·재접속·결투·회랑·튜토리얼·친구·분석 · (품질) 장식·응원·퀘스트·복귀·Premium |"
     )
-    out.append(f"| `tests/smoke.luau` | {smoke} | 클라이언트 화면 조립: HUD·등불 메뉴·결투 카드·터치 버튼·언어 전환·문구 키 |")
+    out.append(f"| `tests/smoke.luau` | {smoke} | 클라이언트 화면 조립: HUD·등불 메뉴·결투 카드·터치 버튼·언어 전환·문구 키 · (품질) 버튼 상태·팝업·읽기 쉬움 검사·온보딩·일일 패널 |")
     out.append(f"| **전체 검사 수** | **{total + flow + smoke}** | `./scripts/ci.sh` |")
     return "\n".join(out), total, flow, smoke
 

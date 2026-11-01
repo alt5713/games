@@ -395,6 +395,32 @@ check(
 		local guide = find(playerGui, "Guide")
 		assert(guide and guide.Visible, "guide shown for a fresh profile")
 		assert(guide.Sentence.Text ~= "", "guide sentence")
+		-- 튜토리얼 2단계: 공격 버튼이 반짝이는 고리를 쓴다(버튼 자체 테두리는 그대로)
+		local Guide = virtualRequire(
+			virtualGame:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Guide
+		)
+		local step2 = snapshot(false)
+		step2.tutorial = {
+			step = 2,
+			done = false,
+			lights = 1,
+			rolls = 0,
+			needLights = 3,
+			needRolls = 1,
+			key = "tutorial.moves",
+		}
+		serverSends("StateSync", step2)
+		Guide.refresh()
+		local touch = find(playerGui, "TouchControls")
+		assert(touch.light:FindFirstChild("LC_GuideRing"), "attack button highlighted")
+		assert(guide.Sentence.Text:find("2"), "says how many attacks are left")
+		assert(
+			#UiAudit.run(playerGui.CitadelHud, Readability) == 0,
+			"highlight ring keeps the screen readable"
+		)
+		serverSends("StateSync", snapshot(false))
+		Guide.refresh()
+		assert(touch.light:FindFirstChild("LC_GuideRing") == nil, "highlight removed when the step changes")
 	end
 )
 

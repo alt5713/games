@@ -148,10 +148,17 @@ local function setHighlight(name: string?)
 	end
 	highlighted = target
 	if target and target:FindFirstChild("LC_GuideRing") == nil then
+		-- 버튼 자체의 테두리(UIStroke)는 ActionBar 가 상태 색으로 칠하므로, 바깥에 따로 고리 틀을 씌운다
 		target:SetAttribute("LC_Guide", true)
-		local ring = Make.stroke(Theme.ACCENT, 5)
-		ring.Name = "LC_GuideRing"
-		ring.Parent = target
+		Make.new("Frame", {
+			Name = "LC_GuideRing",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, 10, 1, 10),
+			ZIndex = target.ZIndex + 1,
+			Parent = target,
+		}, { Make.corner(999), Make.stroke(Theme.ACCENT, 4) })
 	end
 end
 
@@ -237,9 +244,10 @@ function Guide.refresh()
 	end
 	-- 하이라이트 깜빡임
 	if highlighted then
-		local ring = highlighted:FindFirstChild("LC_GuideRing") :: UIStroke?
-		if ring then
-			ring.Transparency = if math.floor(os.clock() * 4) % 2 == 0 then 0 else 0.6
+		local ring = highlighted:FindFirstChild("LC_GuideRing")
+		local stroke = ring and ring:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Transparency = if math.floor(os.clock() * 4) % 2 == 0 then 0 else 0.6
 		end
 	end
 end

@@ -1,8 +1,9 @@
-# 등불 성채(가칭) — 폴리싱 1차
+# 등불 성채(가칭) — 품질 2차
 
-> StarRoad 게임개발센터 · Roblox · Rojo 7 · Luau `--!strict` · 서버 권위 · 2026-10-27
-> 시작점: `feat/roblox-lantern-citadel` 9c6634e(보스 1명 프로토타입) → 폴리싱 Phase 1~8 커밋(`polish(lantern-citadel): phase N - …`)
-> 가격·수치·시간은 모두 **예시 데이터**입니다. 비공개 상태 그대로이며, 게시·공개 전환·출시는 하지 않았습니다.
+> StarRoad 게임개발센터 · Roblox · Rojo 7.7.1 · Luau `--!strict` · Lune 0.11.1 + TestEZ · 서버 권위 · 2026-11-01
+> 폴리싱 1차(`polish(lantern-citadel): phase 1~8`) → **품질 2차**(브랜치 `feat/roblox-lantern-citadel-quality`, 커밋 `quality(lantern-citadel): phase 1~10`)
+> 품질 계획·전후 숫자: [`QUALITY_PLAN.md`](QUALITY_PLAN.md) · 아이 테스터 안내: [`TEST_GUIDE_KO.md`](TEST_GUIDE_KO.md)
+> 가격·수치·시간은 모두 **예시 데이터**입니다. 상품 id 는 전부 `0`. 비공개 상태 그대로이며, 게시·공개 전환·출시·PR·머지는 하지 않았습니다.
 
 잠든 성채의 등불을 다시 켜는 3인칭 액션 게임입니다. 등불에서 쉬고, 성채 구간과 **등나무 회랑**을 지나,
 중간 보스 **풍향계 기사**와 보스 **태엽 파수꾼**(2페이즈)을 쓰러뜨립니다. 쓰러지면 들고 있던 **불씨**가 그 자리에 남고 다시 가서 되찾습니다.
@@ -15,21 +16,26 @@
 | 항목 | 상태 |
 |---|---|
 | 콘텐츠 | 등불 **3개**(성문 안뜰·등나무 회랑·태엽 홀 대기실) · 구역: 안뜰 → 무너진 회랑 → 종탑 계단 → 층계참 → 태엽 문 → 대기실 → 태엽 홀, 옆길 **등나무 회랑**(Phase 4) · 잡몹 3종 8마리 · **반복 등장 중간 보스 1명(패턴 4)** · 보스 1명(패턴 8, 2페이즈) · 결투장 |
+| **손맛(품질 2)** | 기본 제공 소리(`rbxasset://sounds/`)만 + 높낮이·음 배열 합성(승리 5음 아르페지오 등), 쌓이는 숫자 팝업, HUD 펀치·카메라 흔들림, 불씨 파티클(초당 상한), 예고 바닥 깜빡임(판정 직전 빨라짐), 2페이즈 번쩍임, 버튼 상태 **색 + 글자**(기력 부족·기력 없음·물약 없음·0.4초·잠깐!) |
+| **UI(품질 3)** | 화면 바로 아래 요소 전부 Scale UDim2 + 최소/최대 크기, 버튼 48px 이상, 글자 최소 14px(버튼 16px), **첫 3분 온보딩**(화살표·▼ 표시·버튼 반짝임·24자 이하 한 문장) |
+| **밸런스(품질 4)** | `Config/Curves`(비용·위협·거리·응원·목표) + `Game/Difficulty`(구역 곡선), **등불의 응원**(같은 구역 3번 잠들면 물약 +1·체력 +8%, 최대 3단계, 무료), 첫 30분 시뮬레이션: 같은 구역 잠듦 ≤ 5, 처음 해 보는 아이 첫 보스 100% 도달 |
+| **리텐션(품질 5)** | 일일 퀘스트 3개(쉬움·보통·어려움, UTC 날 고정), "오늘" 패널(도장 7칸 + 할 일 3개 + 받기), 3일 이상 쉬면 **복귀 안내 창** + 선물, 다음 목표가 늘 보임 |
 | 서버 권위 | 클라이언트는 행동 이름만 보냄. 히트 판정(거리·각도·높이·벽)·쿨다운·스태미나·무적·이동 속도(순간이동 되돌림)·레이트 리밋·인자 검증은 서버 |
-| 저장 | DataStore 세션 잠금(하트비트 만료) + 재시도 + **데이터 버전 v4** 마이그레이션(v0→v1→v2→v3→v4), 같은 서버 고아 잠금 즉시 인수 |
+| 저장 | DataStore 세션 잠금(하트비트 만료) + **지수 백오프·지터 재시도** + **데이터 버전 v5** 마이그레이션(v0→…→v5), 같은 서버 고아 잠금 즉시 인수, (품질 7) 저장 직전 보정(NaN·무한대·모르는 키 제거)·4MB 상한·스키마 검사·퍼즈 테스트 |
 | 재접속 | 마지막으로 쉰 등불에서 깨어남(슬롯마다) |
 | 협동 | 같은 서버 소환(도우미 2명), 보상 장부로 보스전·사람마다 한 번, 싸운 도우미만 |
 | PvP | **동의형 결투**: 결투장 안 + 서로 수락 + 카운트다운 뒤에만 판정, 신규 유저 보호(기본 꺼짐·20분·보스 1회), 져도 잃는 것 없음 |
 | 첫 세션 | 튜토리얼 3단계 → 추천 목표 4개, 등불 출석(7칸), 친구 보너스(외형만), AnalyticsService 온보딩 퍼널 9단계 |
-| 수익화 | 게임 패스 3(외형 2·편의 1) + 개발자 상품 5(고른 외형 1개) — 정책 검사기로 페이투윈·유료 랜덤 금지, 가격은 "예시 가격" 표시 |
-| UI | 모바일 전용 터치 버튼(큰 공격 + 회피), 한국어·영어 문자열 표(언어 버튼) |
-| 검사 | 아래 줄과 7절(테스트 결과) · Selene 0 · StyLua · `--!strict` 타입 검사(src/shared) 0 · 금지어·비밀값 0 · `rojo build` 성공 |
+| 수익화 | 게임 패스 4(외형 3 — **VIP 외형 팩** 추가 · 편의 1) + 개발자 상품 5(고른 외형 1개) + **Premium 회원 외형**(판매 안 함) — 정책 검사기로 페이투윈·유료 랜덤 금지, 가격은 "예시 가격" 표시. 애매한 것(외형 프리셋·불씨 소원·Premium 가입 안내)은 **꺼 둔 채** 결정 목록에 |
+| UI | 모바일 전용 터치 버튼(큰 공격 + 회피), PC 행동 줄, 한국어·영어 문자열 표(언어 버튼, 키 소스 검사) |
+| 월드(품질 9) | 원시 도형(상자·쐐기·원기둥·공)과 **SmoothPlastic·Neon 만** — 회랑 기둥, 등나무 아치·연보라 꽃, 안뜰 길 안내 불빛, 아레나 네온 테두리, 등불 고리, Atmosphere·Bloom·색감 |
+| 검사 | 아래 줄과 7절(테스트 결과) · Selene 0 · StyLua · 금지어·비밀값 0 · 밸런스 표 · `rojo build` 성공 · ⚠️ `luau-analyze`/`luau-lsp` 는 이번 작업 환경에 설치할 수 없어 **건너뜀**(아래 1-1) |
 | **Studio 실제 플레이** | ⚠️ 이 작업 환경에는 Studio 가 없어 **아직 못 해 봤습니다.** 손맛·카메라·지연은 9절 체크리스트로 사람이 확인해야 합니다. |
 | 상품 id | ⚠️ 전부 `0`(아직 없음). Creator Hub 에서 만든 뒤 `src/shared/Game/Config/Monetization.luau` 에 넣어야 구매 창이 열립니다. |
 
 **검사 결과**:
 <!-- AUTO:counts -->
-단위 **179** + 서버 흐름 **23** + 클라이언트 스모크 **7** = **209개 검사 통과**
+단위 **252** + 서버 흐름 **27** + 클라이언트 스모크 **10** = **289개 검사 통과**
 <!-- /AUTO:counts -->
 
 ---
@@ -44,7 +50,18 @@ rokit install          # rokit.toml: rojo 7.7.1, wally 0.3.2, selene 0.31.0, sty
 wally install          # (선택) Studio 안에서 TestEZ 를 쓸 때만. 헤드리스 테스트는 tests/vendor 사본을 씀
 ```
 
+Rokit 을 못 쓰는 곳(예: GitHub 릴리스 다운로드가 막힌 CI)에서는 같은 버전을 crates.io 에서 빌드할 수 있습니다(이번 품질 작업은 이 방법으로 검사):
+
+```bash
+cargo install --locked lune --version 0.11.1
+cargo install --locked stylua --version 2.3.0 --features luau
+cargo install --locked selene --version 0.31.0
+cargo install --locked rojo --version 7.7.1
+```
+
 `--!strict` 타입 검사는 [luau 릴리스](https://github.com/luau-lang/luau/releases)의 `luau-analyze`(0.700 에서 확인)를 PATH 에 두면 CI 가 함께 돌립니다.
+서버·클라이언트까지 보려면 `luau-lsp` 를 PATH 에 두고 Roblox 타입 정의(`globalTypes.d.luau`, luau-lsp 저장소 `scripts/`)를 `build/globalTypes.d.luau` 로 두면 CI 가 `luau-lsp analyze` 단계를 돌립니다.
+⚠️ 품질 2차 작업 환경에서는 두 도구 모두 설치할 수 없어(릴리스 다운로드 차단·소스 빌드 불가) 이 단계가 **건너뜀**으로 나옵니다. 사람이 한 번 돌려 주세요.
 
 ### 1-2. 검사 한 번에
 
@@ -66,9 +83,33 @@ rojo build default.project.json -o build/lantern-citadel.rbxl
 python3 scripts/readme_tables.py         # README 의 테스트 개수·밸런스 표 다시 채우기
 ```
 
-### 1-3. Studio 에서 플레이
+### 1-3. Rojo 빌드와 Studio 에서 열기
 
-1. `rojo build default.project.json -o build/lantern-citadel.rbxl` 후 Studio 로 열거나 `rojo serve` + Rojo 플러그인.
+**방법 A — 실시간 연결(코드를 고치면 바로 Studio 에 반영)**
+
+```bash
+rokit install
+```
+
+```bash
+rojo serve default.project.json
+```
+
+1. Roblox Studio 에서 **Rojo 플러그인**을 설치합니다(Studio 플러그인 창 또는 `rojo plugin install`). 버전은 서버와 같은 7.7.x.
+2. 빈 장소(Baseplate)를 열고, 플러그인 도구 모음의 **Rojo → Connect** 를 누릅니다(기본 주소 `localhost:34872`).
+3. 연결되면 `ReplicatedStorage.Shared`·`ServerScriptService.Server`·`StarterPlayerScripts.Client` 가 채워집니다. 그다음 플레이(F5).
+
+**방법 B — 파일로 빌드해서 열기**
+
+```bash
+rojo build default.project.json -o build/lantern-citadel.rbxl
+```
+
+`build/lantern-citadel.rbxl` 을 Studio 에서 엽니다(파일 → 열기).
+
+**Studio 에서 플레이할 때**
+
+1. 위 A 또는 B.
 2. **게임 설정 → 보안 → "Studio 에서 API 서비스 사용"**을 켜면 실제 DataStore 로 저장합니다(꺼져 있으면 메모리 저장소 + 경고).
 3. 플레이(F5). 맵·몹·보스·등불은 코드가 만듭니다(`WorldService`·`EnemyService`·`BossService`).
 4. 협동·결투: **테스트 → 클라이언트 및 서버 → 플레이어 2~3명**.
@@ -92,7 +133,24 @@ python3 scripts/readme_tables.py         # README 의 테스트 개수·밸런�
 
 ---
 
-## 2. 폴리싱 변경 요약 (Phase 1~8)
+## 2. 변경 요약
+
+### 2-1. 품질 2차 (quality Phase 1~10)
+
+| Phase | 커밋 | 한 일 | 새 테스트 |
+|---|---|---|---|
+| 1 감사 | d566011 | 코드·테스트 전체 읽기, `QUALITY_PLAN.md`(BEFORE 스냅샷·Phase 별 목록) | – |
+| 2 손맛 | 3c06809 | `Config/Feel`·`Game/Feel`, 클라이언트 `Juice`(소리·팝업·펀치·파티클·번쩍임·예고 깜빡임)·`ActionBar`(버튼 상태 색+글자), 적 처치 효과를 ParticleEmitter 한 개로 | `feel.spec` 17, 스모크 1 |
+| 3 UI | 272e0d0 | `UI/Readability`(48px·14px), HUD·패널 Scale 레이아웃, 첫 3분 온보딩(`Game/Onboarding` + `Guide`) | `onboarding.spec` 6, `ui.spec` +4, 스모크 1 |
+| 4 밸런스 | 5a569a3 | `Config/Curves`·`Game/Difficulty`, **등불의 응원**(`Game/Cheer`), 30분 시뮬레이션·구역 곡선 표 | `curves.spec` 11, 흐름 1 |
+| 5 리텐션 | cc78fd4 | `Game/DailyQuests`, "오늘" 패널·복귀 안내(`DailyPanel`), `Retention.nextUp`, 원격 `ClaimQuest`, 프로필 **v5** | `quests.spec` 11, 흐름 1, 스모크 1 |
+| 6 수익화 | af12441 | VIP 외형 팩, Premium 회원 외형 훅, 후보 상품(꺼짐)·`DECISIONS`, 불씨 소원(`Game/EmberWish`, 꺼짐), 정책 검사 확장 | `monetization.spec` +5, 흐름 1 |
+| 7 저장 | dc44f54 | 지수 백오프+지터, 저장 직전 보정, 4MB 상한, 모르는 키 제거, `Data/ProfileSchema` | `persistence.spec` +6(퍼즈 300) |
+| 8 성능·보안 | 909b8e9 | `Engine/Util/Throttle`(HUD 30Hz·행동 줄 10Hz·안내 5Hz·예고 20Hz), 원격 핸들러 1:1·상한 검사, 예고 고리 24→16 조각 | `security.spec` +5 |
+| 9 월드 | 95ec233 | `Config/WorldStyle`·`Game/Decor`, 재질 SmoothPlastic/Neon 통일, Atmosphere·Bloom·ColorCorrection | `world.spec` 8, 흐름 1 |
+| 10 마무리 | 이 커밋 | README(Rojo·Studio 열기)·`TEST_GUIDE_KO.md`·`QUALITY_PLAN.md` AFTER, CI 에 밸런스 표·luau-lsp(선택) 단계 | – |
+
+### 2-2. 폴리싱 1차 (Phase 1~8)
 
 | Phase | 커밋 | 한 일 |
 |---|---|---|
@@ -113,16 +171,18 @@ python3 scripts/readme_tables.py         # README 의 테스트 개수·밸런�
 roblox/lantern-citadel/
 ├─ default.project.json / test.project.json   Rojo 7 (게임 / 헤드리스 테스트용 가상 DataModel)
 ├─ rokit.toml, wally.toml, selene.toml, stylua.toml, roblox_lite.yml, testez.yml
+├─ QUALITY_PLAN.md · TEST_GUIDE_KO.md          품질 2차 계획·전후 비교 / 아이 테스터 안내
 ├─ scripts/ ci.sh · typecheck.luau · readme_tables.py
 ├─ docs/pvp-consent-design.md                 동의형 결투 설계(Phase 2 에서 구현)
 ├─ src/shared/                                ★ Roblox API 없는 규칙 → 헤드리스 테스트 + strict 타입 검사
 │  ├─ Combat/   Stamina · Moves · Fighter · Damage · Geometry
 │  ├─ Enemies/  BossDefs · BossBrain · MobDefs(잡몹 3 + 중간 보스) · MobBrain(다중 공격)
-│  ├─ Engine/   Security(RateLimiter·Validate·MoveCheck) · Util(Day·Hash)
-│  ├─ UI/       TouchLayout(모바일 버튼 배치)
-│  └─ Game/     Config(Tuning·Monetization·Cosmetics) · Data(ProfileTemplate v4·ProfileMigrations) · Locale/Strings(ko·en)
-│               Net/Remotes · Layout · Lantern · Embers · Party · TimeAttack · Account · Snapshot
-│               Rewards(보상 장부) · Duel(결투) · Retention(튜토리얼·출석·친구) · Funnel(분석 퍼널) · MonetizationPolicy
+│  ├─ Engine/   Security(RateLimiter·Validate·MoveCheck) · Util(Day·Hash·Throttle)
+│  ├─ UI/       TouchLayout(모바일 버튼 배치) · Readability(48px·최소 글자)
+│  └─ Game/     Config(Tuning·Monetization·Cosmetics·Feel·Curves·WorldStyle) · Data(ProfileTemplate v5·ProfileMigrations·ProfileSchema)
+│               Locale/Strings(ko·en) · Net/Remotes · Layout · Lantern · Embers · Party · TimeAttack · Account · Snapshot
+│               Rewards(보상 장부) · Duel(결투) · Retention(튜토리얼·출석·친구·복귀·다음 목표) · Funnel(분석 퍼널) · MonetizationPolicy
+│               (품질 2차) Feel(연출 계획) · Onboarding(첫 3분) · Difficulty(구역 곡선) · Cheer(등불의 응원) · DailyQuests · EmberWish · Decor
 ├─ src/server/
 │  ├─ Engine/   SessionStore · ReceiptProcessor · GamePassCache · RemoteGuard · MemoryDataStore · Leaderboard · Analytics
 │  ├─ Render/   Build · Models · Telegraph · Fx
@@ -130,7 +190,7 @@ roblox/lantern-citadel/
 │  │            Leaderboard · Retention · Telemetry · State
 │  └─ Main.server.luau · Bus.luau · Clock.luau
 ├─ src/client/  Main · Net · Store · UI(Theme·Make) · Controllers(Input·TouchControls·LockOn·Hud·LanternMenu·DuelPanel·
-│               TutorialPanel·Localizer·Animator·ShadowMarker·Toast)
+│               TutorialPanel·Localizer·Animator·ShadowMarker·Toast · (품질) Juice·ActionBar·Guide·DailyPanel)
 └─ tests/       *.spec.luau(단위) · server_flow.luau · smoke.luau · balance.luau · sim/(CombatSim·Progression·Report) · lib · mocks · vendor/testez
 ```
 
@@ -144,6 +204,9 @@ roblox/lantern-citadel/
 - **중간 보스 풍향계 기사**(Phase 4): 바람개비 베기(노랑)·돌풍 찌르기(노랑, 막기만)·회오리 바람(빨강, 안쪽 원 → 바깥 고리)·깃털 화살(빨강, 예고 순간 내 자리). 등불에서 쉴 때마다 다시 나타남. 첫 처치만 보너스 불씨 + 바람결 불꽃(판매 안 함).
 - **결투**(Phase 2): 결투장에서 신청 → 10초 안에 수락 → 3초 카운트다운 → 판정. 결투 전용 능력치(레벨 5·물약 1), 피해 ×0.5, 밖으로 3초 나가면 기권, 2분이면 무승부. 신청 받기 기본 꺼짐, 켜려면 누적 20분 + 보스 1회. 레벨 차 4 초과·같은 상대 3분 재신청·거절 10분 자동 거절. 지는 쪽도 잃는 것 없음(승패 수만).
 - **첫 세션**(Phase 5): 튜토리얼 ① 등불 쉬기 ② 약공격 3·구르기 1 ③ 적 하나 처치 → 불씨 50 → 추천 목표(회랑 등불 → 풍향계 기사 → 대기실 등불 → 보스). 등불 출석은 접속하면 하루 한 번 자동, 놓쳐도 이어지는 7칸(7번째 외형). 친구와 같은 서버면 둘 다 우정 별빛 망토(외형만).
+- **첫 3분 안내**(품질 3): 튜토리얼 위에 화살표(카메라 기준)·목표 위 ▼·눌러야 할 버튼 반짝임·한 문장(24자 이하). 우선순위: 체력 낮음 → 튜토리얼 → 불씨 그림자 → 추천 목표 → 할 일 → 오늘의 태엽.
+- **등불의 응원**(품질 4): 같은 구역에서 3번 잠들면 다음 도전에 물약 +1·최대 체력 +8%(한 번 더 잠들 때마다 한 단계, 최대 3). 새 등불·중간 보스·보스를 넘으면 끝. 공격력·보상은 그대로, 결투에는 안 씀, 저장 안 함(접속마다 새로).
+- **오늘의 할 일**(품질 5): 쉬움·보통·어려움 3개(처치·휴식·구르기·쳐내기·강해지기·보스 도전·중간 보스), 서버가 실제 행동으로 셈, "오늘" 패널에서 받기(불씨), 3개 다 받으면 보너스 50. 튜토리얼 뒤부터. 3일 넘게 쉬다 오면 복귀 안내 창 + 불씨 50.
 
 ---
 
@@ -160,11 +223,15 @@ roblox/lantern-citadel/
 | 튜토리얼·출석 조작 | 클라이언트가 보낼 원격이 없음. 서버가 실제 행동(Bus)과 서버 시계로만 판단 | `RetentionService` |
 | 잘못된 인자 | 위치 인자별 검증, 개수 초과 거부, 위반 많으면 킥(플레이어 언어로) | `Validate`, `RemoteGuard` |
 | 타임어택 조작 | 서버 시계, 혼자 기록만, 이론상 최소 시간보다 빠르면 버림 | `TimeAttack.finish` |
+| (품질) 퀘스트·소원 조작 | `ClaimQuest` 는 번호(1~3 정수)만, `EmberWish` 는 인자 없음 — 진행·보상·난수·차감은 서버. 둘 다 토큰 버킷 | `Remotes.Rules`, `DailyQuests`, `EmberWish` |
+| (품질) 원격 누락·중복 | 모든 ToServer 원격은 서버 핸들러가 정확히 1개, 규칙 상한(용량 ≤ 10·초당 ≤ 8) — 소스 검사 | `security.spec` |
+| (품질) 프레임 비용 | 클라이언트 프레임 루프는 `Throttle` 사용(구르기 속도·카메라 흔들림만 매 프레임) — 소스 검사 | `Engine/Util/Throttle` |
 
 ## 6. 저장
 
 - `LanternCitadelProfiles_v1`, 키 `player_<UserId>`. `SessionStore`: UpdateAsync 세션 잠금, 자동 저장(90초)마다 잠금 시각 갱신(하트비트), **자동 저장 5번(7.5분) 넘게 안 쓴 잠금은 크래시로 보고 인수**, 잠금을 잃은 서버는 덮어쓰지 않고 킥. 로드 6회·저장 3회·퇴장 저장 5회 재시도. 같은 서버의 고아 잠금(퇴장 저장 실패)은 기다리지 않고 인수.
-- 데이터 버전 **v4**: v1 등불 하나 → v2 등불 여러 개·마지막 등불·플레이 시간·PvP → v3 중간 보스 기록 → v4 튜토리얼·출석·분석 퍼널·친구 보너스. 코드보다 새 버전은 로드 거부(롤백 서버 보호). 로드할 때 모든 숫자·키 보정.
+- 데이터 버전 **v5**: v1 등불 하나 → v2 등불 여러 개·마지막 등불·플레이 시간·PvP → v3 중간 보스 기록 → v4 튜토리얼·출석·분석 퍼널·친구 보너스 → **v5 일일 퀘스트**(품질 5). 코드보다 새 버전은 로드 거부(롤백 서버 보호). 로드할 때 모든 숫자·키 보정.
+- (품질 7) 재시도 간격은 지수 백오프 + ±25% 지터(로드 2·4·8…초, 상한 12초). 저장 직전 복사본을 `prepare` 로 다시 보정(메모리에 NaN·무한대가 생겨도 JSON 인코딩 실패로 저장이 영영 막히지 않게), 템플릿에 없는 키는 지움, 4MB 넘으면 쓰지 않음(이전 데이터 보존). `ProfileSchema` 로 퍼즈 300개·v0~v4 견본이 모두 유효한 v5 가 되는지 검사.
 - 누적 플레이 시간은 저장 직전에 더함(신규 유저 보호 판단).
 
 ---
@@ -178,19 +245,24 @@ roblox/lantern-citadel/
 | `tests/boss.spec.luau` | 21 | 보스 패턴 데이터·상태 머신·텔레그래프·2페이즈·잡몹 상태 머신 |
 | `tests/combat.spec.luau` | 28 | 스태미나·콤보·판정 창·i-frame·패리·가드·강인도·판정 도형 |
 | `tests/content.spec.luau` | 13 | (Phase 4) 등나무 회랑·등불 3개·풍향계 기사 패턴·반복 등장·첫 처치 1회·v3 |
+| `tests/curves.spec.luau` | 11 | (품질 4) 비용·위협·등불 거리 곡선(벽 없음), 보스 숨 고르기, 등불의 응원, 첫 30분 막힘 검사 |
 | `tests/engine.spec.luau` | 13 | (Phase 1) 레이트 리미터·검증기·RemoteGuard·난수·날짜·메모리 저장소·스냅샷·문구 |
+| `tests/feel.spec.luau` | 17 | (품질 2) 버튼 상태(가능/부족/없음/쿨다운/막힘)·연출 계획·기본 제공 소리·음 배열 합성·팝업 쌓기·파티클 상한 |
 | `tests/fixes.spec.luau` | 19 | (Phase 2) 고아 잠금·하트비트·v1→v2·마지막 등불·보상 장부·동의형 결투 |
-| `tests/monetization.spec.luau` | 11 | (Phase 6) 정책 검사기(나쁜 목록 적발)·예시 가격·ProcessReceipt 멱등 7가지 |
-| `tests/persistence.spec.luau` | 8 | 세션 잠금·재시도·새 버전 거부·마이그레이션 보정·일일 순위 |
+| `tests/monetization.spec.luau` | 16 | (Phase 6) 정책 검사기(나쁜 목록 적발)·예시 가격·ProcessReceipt 멱등 7가지 |
+| `tests/onboarding.spec.luau` | 6 | (품질 3) 첫 3분 안내: 등불→공격→구르기→적, 화살표 각도·도착, 그림자·추천 목표, 짧은 문장 |
+| `tests/persistence.spec.luau` | 14 | 세션 잠금·재시도·새 버전 거부·마이그레이션 보정·일일 순위 |
 | `tests/progress.spec.luau` | 17 | 등불·불씨 그림자·협동 소환·타임어택 |
 | `tests/purchases.spec.luau` | 12 | 영수증 단일 콜백·중복 방지·외형만 판매·패스 |
+| `tests/quests.spec.luau` | 11 | (품질 5) 일일 퀘스트 3개·받기 1번·보너스, 도장판 7칸, 복귀 안내, 늘 보이는 다음 목표, v5 |
 | `tests/retention.spec.luau` | 12 | (Phase 5) 튜토리얼 3단계·출석·친구 외형·온보딩 퍼널 순서·분석 상한·v4 |
-| `tests/security.spec.luau` | 7 | 원격 규칙·인자 검증·연타 제한·이동 검사 |
-| `tests/ui.spec.luau` | 8 | (Phase 7) 한/영 문자열 표 일치·키 누락·터치 버튼 배치 10개 화면 |
-| **단위 테스트 합계 (Lune + TestEZ)** | **179** | `lune run tests/run_tests.luau` |
-| `tests/server_flow.luau` | 23 | 진짜 서버 서비스 + 가짜 플레이어 8명: 접속·전투·보스·협동·결제·재접속·결투·회랑·튜토리얼·친구·분석 |
-| `tests/smoke.luau` | 7 | 클라이언트 화면 조립: HUD·등불 메뉴·결투 카드·터치 버튼·언어 전환·문구 키 |
-| **전체 검사 수** | **209** | `./scripts/ci.sh` |
+| `tests/security.spec.luau` | 12 | 원격 규칙·인자 검증·연타 제한·이동 검사 |
+| `tests/ui.spec.luau` | 12 | (Phase 7) 한/영 문자열 표 일치·키 누락·터치 버튼 배치 10개 화면 · (품질 3) 48px·최소 글자·클라이언트 키 소스 검사·순화 표현 |
+| `tests/world.spec.luau` | 8 | (품질 9) 원시 도형·SmoothPlastic/Neon·장식이 길을 안 막음·네온 색과 예고 색 거리·조명·외부 에셋 없음 |
+| **단위 테스트 합계 (Lune + TestEZ)** | **252** | `lune run tests/run_tests.luau` |
+| `tests/server_flow.luau` | 27 | 진짜 서버 서비스 + 가짜 플레이어: 접속·전투·보스·협동·결제·재접속·결투·회랑·튜토리얼·친구·분석 · (품질) 장식·응원·퀘스트·복귀·Premium |
+| `tests/smoke.luau` | 10 | 클라이언트 화면 조립: HUD·등불 메뉴·결투 카드·터치 버튼·언어 전환·문구 키 · (품질) 버튼 상태·팝업·읽기 쉬움 검사·온보딩·일일 패널 |
+| **전체 검사 수** | **289** | `./scripts/ci.sh` |
 <!-- /AUTO:tests -->
 
 Selene 경고 0 · StyLua 통과 · `luau-analyze --mode=strict`(src/shared 공용 모듈) 오류 0 · 금지어(레퍼런스 게임 이름·고유 용어·금지 단어)·비밀값 검사 0 · `rojo build` 성공.
@@ -225,7 +297,7 @@ Phase 1~7 변경분(src)을 독립 리뷰어(코드만 보고 판단, 처음부�
 4. 플레이어 공격은 서버가 본 위치로 판정해 핑이 큰 아이는 "맞았는데 안 맞음"을 느낄 수 있습니다(방어 쪽만 0.1초 보정).
 5. 보스전·몹 재등장은 서버 공용입니다(질문 4·5). 결투가 끝나면 둘 다 가득 회복되므로 안뜰 근처에서 "몹 재등장 없는 회복"으로 쓸 수 있습니다(영향 작음).
 6. Studio 에서는 모든 세션의 jobId 가 "studio" 라 두 창 동시 접속 시 잠금을 바로 넘겨받습니다(테스트 환경에서만).
-7. 사운드가 없습니다. 보스 예고음이 다음 1순위입니다.
+7. ~~사운드가 없습니다.~~ → 품질 2차에서 기본 제공 소리 + 높낮이 합성으로 넣었습니다. 실제 Studio 에서 소리 id 가 모두 재생되는지·크기가 알맞은지는 사람이 확인해야 합니다(`Config/Feel`).
 
 ---
 
@@ -237,6 +309,7 @@ Phase 1~7 변경분(src)을 독립 리뷰어(코드만 보고 판단, 처음부�
 - Phase 3: 예고 최소 0.6초, "지금!" 신호, 잡몹이 첫 타에 바로 휘청이던 문제(강인도) 수정.
 - Phase 3 에서 찾은 문제: 보스 앞에 등불이 없어 지면 불씨가 아레나에 남고 강해지기를 거의 못 함(첫 강해지기 35~50%).
 - Phase 4: 등나무 회랑 + **대기실 등불** → 보스 앞에서 쉬며 레벨 4~5 로 도전, 다시 가는 길도 짧아짐. 그만큼 보스 체력 1200, 강해지기 60+40n, 잡몹 불씨 30/45/25.
+- 품질 Phase 4: 비용·수입·난이도 숫자를 `Config/Curves`·`Game/Difficulty` 에서 한눈에(아래 구역 곡선 표). 30분 시뮬레이션에서 처음 해 보는 아이가 보스 앞에서 최대 9번 잠드는 판이 있어 **등불의 응원**을 넣었습니다.
 
 <!-- AUTO:balance -->
 ### 보스 패턴: 예고(텔레그래프)와 회피 창
@@ -318,9 +391,9 @@ Phase 1~7 변경분(src)을 독립 리뷰어(코드만 보고 판단, 처음부�
 | 5 | 태엽 홀 · Lv5 · 135 · 2 · 2% | 태엽 홀 · Lv5 · 135 · 1 · 23% | 태엽 홀 · Lv4 · 735 · 0 · 95% |
 | 6 | 태엽 홀 · Lv5 · 135 · 2 · 3% | 태엽 홀 · Lv5 · 135 · 1 · 45% | 태엽 홀 · Lv4 · 735 · 0 · 98% |
 | 7 | 태엽 홀 · Lv5 · 135 · 3 · 8% | 태엽 홀 · Lv5 · 180 · 2 · 63% | 태엽 홀 · Lv4 · 735 · 0 · 100% |
-| 8 | 태엽 홀 · Lv5 · 135 · 3 · 17% | 태엽 홀 · Lv5 · 615 · 2 · 73% | 태엽 홀 · Lv4 · 735 · 0 · 100% |
-| 9 | 태엽 홀 · Lv5 · 135 · 4 · 27% | 태엽 홀 · Lv5 · 690 · 2 · 85% | 태엽 홀 · Lv4 · 735 · 0 · 100% |
-| 10 | 태엽 홀 · Lv5 · 135 · 5 · 40% | 태엽 홀 · Lv5 · 690 · 2 · 88% | 태엽 홀 · Lv4 · 735 · 0 · 100% |
+| 8 | 태엽 홀 · Lv5 · 135 · 3 · 22% | 태엽 홀 · Lv5 · 660 · 2 · 78% | 태엽 홀 · Lv4 · 735 · 0 · 100% |
+| 9 | 태엽 홀 · Lv5 · 140 · 4 · 43% | 태엽 홀 · Lv5 · 690 · 2 · 93% | 태엽 홀 · Lv4 · 735 · 0 · 100% |
+| 10 | 태엽 홀 · Lv5 · 210 · 4 · 68% | 태엽 홀 · Lv5 · 690 · 2 · 98% | 태엽 홀 · Lv4 · 735 · 0 · 100% |
 
 | 이정표(중앙값, 도달 비율) | 처음 해 보는 아이 | 조금 해 본 아이 | 익숙한 플레이어 |
 |---|---|---|---|
@@ -332,10 +405,30 @@ Phase 1~7 변경분(src)을 독립 리뷰어(코드만 보고 판단, 처음부�
 | 첫 불씨 그림자 회수 | 90초 (97%) | 199초 (92%) | 188초 (20%) |
 | 첫 강해지기 | 154초 (100%) | 112초 (100%) | 98초 (100%) |
 | 첫 보스 도전 | 238초 (100%) | 166초 (100%) | 101초 (100%) |
-| 보스 처치 | 489초 (40%) | 356초 (88%) | 190초 (100%) |
+| 보스 처치 | 531초 (68%) | 370초 (98%) | 190초 (100%) |
+
+### 구역 난이도 곡선(품질 Phase 4)
+
+| 구역 | 깨어나는 등불 | 가장 센 적 체력 | 가장 아픈 한 방 | 위협(체력×한 방) | 잡몹 불씨 합 | 등불에서 걷는 거리 |
+|---|---|---|---|---|---|---|
+| 등나무 회랑 | 등나무 회랑 등불 | 450 | 28 | 12600 | 135 | 79 스터드(5초) |
+| 무너진 회랑 | 성문 안뜰 등불 | 100 | 19 | 1900 | 105 | 107 스터드(7초) |
+| 종탑 계단 | 성문 안뜰 등불 | 40 | 11 | 440 | 50 | 159 스터드(10초) |
+| 층계참 | 성문 안뜰 등불 | 100 | 19 | 1900 | 45 | 191 스터드(12초) |
+| 태엽 홀 | 태엽 홀 대기실 등불 | 1200 | 46 | 55200 | 0 | 12 스터드(1초) |
+
+등불의 응원: 같은 구역에서 3번 잠들면 1단계(최대 3단계), 단계마다 물약 +1·최대 체력 +8%(무료, 판매 안 함, 결투에는 안 씀).
+
+| 첫 30분(60회) | 처음 해 보는 아이 | 조금 해 본 아이 | 익숙한 플레이어 |
+|---|---|---|---|
+| 같은 구역에서 가장 많이 잠든 횟수(목표 ≤ 5) | 5 | 4 | 2 |
+| 첫 보스까지 간 비율 | 100% | 100% | 100% |
+| 30분 안에 보스 처치 | 100% | 100% | 100% |
+| 보스 도전 횟수(중앙값) | 4 | 2 | 1 |
 <!-- /AUTO:balance -->
 
-**읽는 법**: 처음 해 보는 아이도 첫 세션(10분) 안에 절반 넘게 보스를 이기고(목표 35~85%), 조금 해 본 아이는 거의 다 이깁니다. 첫 등불 20초 안, 첫 전투 40초 안, 중간 보스 1분 반 안에 만납니다. 쓰러짐은 10분에 5번 안팎.
+**읽는 법**: 처음 해 보는 아이도 첫 세션(10분) 안에 약 3분의 2가 보스를 이기고(목표 35~85%), 조금 해 본 아이는 거의 다 이깁니다. 첫 등불 20초 안, 첫 전투 40초 안, 중간 보스 2분 안에 만납니다. 쓰러짐은 10분에 4번 안팎.
+**품질 2차(30분)**: 같은 구역에서 5번 넘게 잠드는 판이 없고(가장 많아야 5번 — 등불의 응원 덕분, 응원 없을 때는 9번), 모두 첫 보스까지 가고, 30분 안에 모두 보스를 이깁니다. 목표치는 `Config/Curves.TARGETS`, 검사는 `tests/curves.spec.luau`.
 
 ---
 
@@ -350,6 +443,10 @@ Phase 1~7 변경분(src)을 독립 리뷰어(코드만 보고 판단, 처음부�
 | 개발자 상품 | 오로라 불꽃 외형 | 외형 | 25 R$ | 고른 외형 1개 | – |
 | 개발자 상품 | 새벽 파랑·숲 초록·노을 주황 망토 | 외형 | 각 20 R$ | 고른 외형 1개 | – |
 | 판매 안 함 | 태엽 망토·바람결 불꽃·등불 도장 망토·우정 별빛 망토 | 보상 | – | 보스·중간 보스 첫 처치, 출석 7칸, 친구 보너스 | – |
+| 게임 패스(품질 6) | VIP 외형 팩 | 외형 | 199 R$ (예시 데이터) | VIP 금빛 검·햇살 불꽃·별빛 망토 | 공격력·보상·속도 |
+| Premium 훅(품질 6) | 오로라 회원 망토 | 외형(판매 안 함) | – | Roblox Premium 회원이면 자동으로 열림 | 능력치·불씨 |
+| 후보(꺼짐) | 외형 프리셋 | 편의 | 49 R$ (예시 데이터) | 외형 조합 3개 저장 | `enabled = false`, 상점·원격에 없음 — 결정 목록 |
+| 게임 재화 뽑기(꺼짐) | 불씨 소원 | 외형 | 불씨 150 (게임 재화) | 얼음꽃·복숭아 불꽃·구름 망토 중 하나(같은 확률, 중복 없음) | 로블록스 결제 연결 없음 — 결정 목록 |
 
 - 팔지 않는 것: 능력치·레벨·불씨·물약 수·보스 건너뛰기·부활·불씨 보호·유료 랜덤. `Game/MonetizationPolicy` 가 목록을 검사하고, 나쁜 예시 목록(공격력 두 배·랜덤 상자·불씨 1000개·보상 외형 판매)을 실제로 적발하는지도 테스트합니다.
 - `ProcessReceipt` 는 `MonetizationService` 한 곳에서만 지정(소스 검사 테스트). 프로필 사본에 지급 → 성공 시 원본 + PurchaseId 기록 → 저장 성공해야 `PurchaseGranted`. 같은 PurchaseId 는 다시 지급하지 않음(재진입·퇴장·서버 이동·잠금 손실까지 테스트).
@@ -401,6 +498,18 @@ Phase 1~7 변경분(src)을 독립 리뷰어(코드만 보고 판단, 처음부�
 - [ ] 환불·문의 방침, 결제 2단계 확인
 - [ ] `scripts/ci.sh` 통과 커밋에서만 게시 — **공개 전환·출시는 제환님 결정 후 사람이 직접**
 
+## 12-1. 소유자 결정 목록 (품질 2차)
+
+| # | 결정할 것 | 지금 상태(가정) | 위치 |
+|---|---|---|---|
+| D1 | **게임 정식 이름** | 가칭 "등불 성채" | `Strings.GAME_TITLE` |
+| D2 | **가격** | 전부 예시 데이터: 패스 79~199 R$, 외형 20~35 R$, VIP 199 R$ | `Config/Monetization`(`priceStatus = "example"`) |
+| D3 | **애매한 상품** — 외형 프리셋(편의 패스, 49 R$) | 꺼짐(`candidates`) | `Monetization.candidates`, `DECISIONS.outfit_presets` |
+| D4 | **애매한 상품** — 불씨 소원(게임 재화 뽑기) | 꺼짐(`EMBER_WISH.enabled = false`) | `DECISIONS.ember_wish` |
+| D5 | **애매한 상품** — 상점에 Roblox Premium 가입 안내 버튼 | 꺼짐(`PREMIUM.upsell = false`) | `DECISIONS.premium_upsell` |
+| D6 | VIP 외형 팩 예시 가격 확정 | 199 R$(예시) | `DECISIONS.vip_cosmetics_price` |
+| D7 | **게시 시점** | 비공개 유지, 게시·공개 전환 안 함 | 12절 체크리스트 통과 후 사람이 직접 |
+
 ## 13. 사람이 해야 할 일
 
 1. Studio 에서 11절 체크리스트로 실제 플레이(이 환경에는 Studio 없음).
@@ -430,7 +539,19 @@ Phase 1~7 변경분(src)을 독립 리뷰어(코드만 보고 판단, 처음부�
 
 ## Open questions
 
-> 폴리싱 중 "질문하지 말고 진행"하기 위해 정한 가정입니다. 바꾸려면 아래 번호로 알려 주세요.
+> 폴리싱·품질 작업 중 "질문하지 말고 진행"하기 위해 정한 가정입니다. 바꾸려면 아래 번호로 알려 주세요.
+
+**품질 2차**
+- QQ1. (도구) 이 작업 환경에서는 `rokit install`(GitHub 릴리스)이 막혀 같은 버전을 crates.io 에서 빌드해 검사했습니다. `luau-analyze`·`luau-lsp` 는 설치할 수 없어 strict 타입 검사 단계가 **건너뜀**입니다. 새 공용 모듈도 기존처럼 타입 주석을 달았지만, 사람이 한 번 `luau-analyze --mode=strict` 를 돌려 주세요.
+- QQ2. (소리) Roblox 클라이언트에 들어 있는 `rbxasset://sounds/` 파일만 썼습니다(swordslash·swordlunge·unsheath·snap·collide·swoosh·button·clickfast·bass·electronicpingshort). 플랫폼마다 파일이 다를 수 있어 Studio 에서 재생 확인이 필요합니다. 쓰러짐에는 사람 목소리(oof 등)를 쓰지 않았습니다.
+- QQ3. (버튼 상태) 서버 규칙대로 기력이 0 이 아니면 행동은 되므로, 모자라면 "기력 부족"(노랑, 눌러도 됨), 0 이면 "기력 없음"(회색)으로 나눴습니다. 쿨다운은 0.15초 이상일 때만 숫자로 보입니다.
+- QQ4. (온보딩) 화살표·▼·버튼 반짝임은 "첫 3분"에 한정하지 않고 다음 목표가 있는 동안 계속 보입니다(아이가 길을 잃지 않게). 끄는 설정은 아직 없습니다.
+- QQ5. (응원) 같은 구역 3번 잠들면 물약 +1·체력 +8%(최대 3단계). 첫 10분 처음 해 보는 아이 보스 처치율이 약 40% → 약 70%로 올라갔습니다(목표 35~85% 안). 2번부터 돕게 하면 90% 를 넘어 목표 밖이라 3번으로 정했습니다.
+- QQ6. (퀘스트) 보상은 불씨 30~80 + 세 개 다 받으면 50(예시 데이터). 놓쳐도 벌칙 없음, 연속 보너스 없음(출석과 같은 원칙). 튜토리얼 전에는 안 보입니다.
+- QQ7. (복귀) 3일 이상 쉬다 오면 안내 창 + 불씨 50. "며칠"은 마지막 출석 도장 날 기준(출석은 접속하면 자동).
+- QQ8. (Premium) Premium Payouts 는 Creator Rewards 로 바뀌었지만 Premium 친화 훅으로 회원 전용 외형 1개를 열어 둡니다(판매 안 함). Premium 이 함께 쓰는 편의(외형 프리셋)는 그 상품이 꺼져 있어 지금은 효과가 없습니다.
+- QQ9. (재질) 성채·모델·효과의 재질을 모두 SmoothPlastic/Neon 으로 통일했습니다(돌·나무·금속 질감 대신 색으로 구분). 장식은 충돌·판정이 없습니다.
+- QQ10. (성능) HUD 30Hz·행동 줄 10Hz·안내 5Hz·예고 깜빡임 20Hz 로 줄였습니다. 실제 기기 프레임은 마이크로프로파일러로 확인해야 합니다.
 
 **Phase 2 (버그 수정)**
 - Q2-1. 세션 잠금 만료를 30분 → **자동 저장 간격 × 5 = 7.5분**(예시)으로 줄였습니다. 자동 저장이 잠금 시각을 새로 쓰므로(하트비트) 살아 있는 서버의 잠금은 만료되지 않고, 잠금을 빼앗긴 서버는 저장하지 않고 킥합니다.
