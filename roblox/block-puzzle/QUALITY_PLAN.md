@@ -67,3 +67,57 @@ RemoteGuard(레이트 리밋 → 검증 → pcall → 위반 누적 킥), 튜토
 | 8 성능·보안 | 새 원격 레이트 리밋+검증 등록, RenderStepped 비용 절감, 보안 스펙 확장 | security.spec 확장 |
 | 9 월드 | 원시 도형 장식·조명(`Game/WorldDecor` 데이터), 스모크로 매끈한 면·재질 검사 | 스모크 검사 |
 | 10 마무리 | 전체 CI, README(Rojo 빌드·Studio 여는 법), `TEST_GUIDE_KO.md`, AFTER 비교표 | — |
+
+## 4. AFTER (Phase 10, 마지막 `./scripts/ci.sh` 기준)
+
+### 4-1. 전후 숫자 비교
+
+| 항목 | BEFORE | AFTER | 차이 |
+|---|---|---|---|
+| 단위 테스트(Lune + TestEZ) | 304 | **373** | +69 |
+| 스펙 파일 | 14 | **20** | +6 (feel · onboarding · balance · quests · datastore · world) |
+| `it` 블록 | 161 | **230** | +69 |
+| 스모크 / 서버 흐름 검사 | 6 / 25 | **6 / 28** | 흐름 +3, 스모크는 같은 6개 안에 손맛·온보딩·UI 규칙·월드 재질 확인 추가 |
+| **luau-lsp 고유 타입 오류** | **121** (CI 밖) | **0** (CI 게이트) | −121 |
+| Luau 스크립트(src) | 61개 · 9,916줄 | **77개 · 12,712줄** | +16개 · +2,796줄 |
+| 테스트·도구 Luau | 23개 · 4,400줄 | **29개 · 5,730줄** | +6개 · +1,330줄 |
+| 원격(클라→서버 / 서버→클라) | 21 / 9 | **23 / 10** | ClaimLogin · ClaimQuest / Welcome (모두 레이트 리밋 + 검증, 정적 검사) |
+| 한국어 문구 키 | 145 | **221** | +76 (영어 동기화 테스트 통과) |
+| 프로필 스키마 | v2 | **v3** | 마이그레이션 + 손상 데이터 퍼즈 |
+| 첫 30분 최대 난이도 점프 | +16 | **+14** | 회전 단계 순서 조정 |
+| 첫 30분 최장 무진전(초보 모델) | 측정 없음 | **60초** (목표 ≤ 90) | 힌트 반짝임 45초 |
+| 소리 / 연출 | 0 / 토스트 페이드만 | **내장 소리 10가지(파일 4개 + 재생 속도) · 펀치 · 파티클 · 숫자 팝업 · 별 순차** | |
+| 월드 장식 파트 | 0 | **87** (상한 260, 원시 도형만) | |
+
+### 4-2. CI 각 단계 결과 (AFTER)
+
+| 단계 | BEFORE | AFTER |
+|---|---|---|
+| StyLua 포맷 | ✅ | ✅ |
+| 금지어 / 비밀값 | ✅ / ✅ | ✅ / ✅ (검사 대상에 QUALITY_PLAN.md · TEST_GUIDE_KO.md 추가) |
+| Selene | ✅ 0 | ✅ 0 오류 · 0 경고 |
+| luau-lsp 엄격 타입 검사 | ❌ 121 (CI 없음) | ✅ **0** |
+| 컴파일 + 모호한 호출 + 문구 키 | ✅ | ✅ (+ 원격 등록 검사: 23개 모두 가드 1번, RemoteFunction 0) |
+| 단위 / 스모크 / 서버 흐름 | ✅ 304 / 6 / 25 | ✅ **373 / 6 / 28** |
+| `rojo build` | ✅ | ✅ |
+
+### 4-3. Phase별 결과
+
+| Phase | 결과 |
+|---|---|
+| 1 감사 | 이 문서, luau-lsp 121 → 0, `scripts/typecheck.sh` CI 게이트 |
+| 2 손맛 | `Config/Feel` · `ButtonState` · `Puzzle/Milestones` · `client/Controllers/Fx` |
+| 3 UI | Scale 레이아웃 · `UiRules`(48px/14px, 스모크 검사) · 첫 3분 온보딩 화살표·하이라이트 |
+| 4 밸런스 | `Config/Balance` · `Game/Pacing` · 무료 건너뛰기 · 막힘 안내 · 레벨 순서 조정 |
+| 5 리텐션 | 일일 퀘스트 3개 · 출석 달력 · 복귀 안내 · 다음 목표 |
+| 6 수익화 | `enabled` 플래그 · 편의 패스 · VIP 외형 · Premium 훅 (전부 id 0 · 예시 가격) |
+| 7 저장 | v3 마이그레이션 · 새 필드 검증 · 퍼즈 · 요청 예산 · 초대 큐 재시도 |
+| 8 성능·보안 | 원격 정적 검사 · 새 원격 스펙 · HoverCache · RaycastParams 재사용 · 루프 절전 |
+| 9 월드 | `Game/WorldDecor` 원시 도형 장식 · 조명 · StarRoad 표기 · 재질 검사 |
+| 10 마무리 | README(Rojo 빌드·Studio Connect) · `TEST_GUIDE_KO.md` · 이 AFTER |
+
+### 4-4. 남은 위험
+
+- Studio·실기기 실행을 못 했습니다(이 환경에 없음). 소리 경로, 화살표 위치(AbsolutePosition), 트윈 체감, 장식 배치는 사람이 확인해야 합니다.
+- 페이싱은 모델 추정입니다. 아이 테스트(TEST_GUIDE_KO.md) 결과로 `Config/Balance.PACING` 을 보정해야 합니다.
+- 기존 테스트 3곳은 의미를 바꾸지 않고 상수·id 로 표현만 바꿨습니다(README Open questions 22).

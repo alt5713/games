@@ -1,7 +1,8 @@
-# 쌓아쌓아 공방(가칭) — 3D 조립 퍼즐 (폴리싱판)
+# 쌓아쌓아 공방(가칭) — 3D 조립 퍼즐 (품질 개선판)
 
-> StarRoad 게임개발센터 · Roblox · Rojo 7 + Luau `--!strict` · 서버 권한 · 작성일 2026-10-27
-> 브랜치 `feat/roblox-block-puzzle` (폴리싱 Phase 1~7 커밋). main 반영·PR·공개 전환·출시는 하지 않았습니다.
+> StarRoad 게임개발센터 · Roblox · Rojo 7 + Luau `--!strict` · 서버 권한 · 작성일 2026-10-27 · 품질 개선 2026-11-01
+> 브랜치 `feat/roblox-block-puzzle-quality` (기준 `from-hwani-hq/feat-roblox-block-puzzle` 위에 품질 Phase 1~10 커밋).
+> main 반영·PR·게시(publish)·공개 전환·실제 결제는 하지 않았습니다. 품질 개선 전후 숫자는 [`QUALITY_PLAN.md`](QUALITY_PLAN.md), 아이 테스터 안내는 [`TEST_GUIDE_KO.md`](TEST_GUIDE_KO.md).
 > 근거 문서: 브랜치 `feat/roblox-research`의 `roblox/research/concept-block-puzzle.md`, `game-dev-procedure.md`
 > 가격, 수치, 시간, 상품 id 는 모두 **예시 데이터**입니다.
 
@@ -12,17 +13,18 @@
 
 ## 0. 현재 상태 한눈에
 
-| 항목 | 폴리싱 전 | 폴리싱 후 |
-|---|---|---|
-| 레벨 | 34개 | ✅ **44개** (기초 10 / 회전 10 / 함정 13 / **마스터 11**), 전부 솔버로 풀이·최적 증명, 힌트만으로 완성 가능 |
-| Lune + TestEZ 단위 테스트 | 182개 | ✅ **304개 통과** |
-| Lune 스모크(실제 Roblox API 덤프) | 6개 | ✅ **6개 검사 통과** (검사 수는 같고, 터치 배치·영어 화면·튜토리얼 안내 확인을 기존 검사에 추가) |
-| Lune 서버 통합 흐름 | 13개 | ✅ **25개 검사 통과** |
-| 정적 검사(StyLua·Selene·컴파일·금지어·비밀값·모호한 호출·문구 키) | — | ✅ 오류·경고 0 |
-| `rojo build` | ✅ | ✅ 성공 (`build/block-puzzle.rbxl`) |
-| **Roblox Studio 실제 플레이** | ⚠️ 못 함 | ⚠️ **여전히 못 해 봤습니다.** 이 작업 환경에는 Studio·실기기가 없습니다. 조작감·터치·복제 타이밍·실제 DataStore·결제 창·AnalyticsService 대시보드는 13절 체크리스트로 사람이 확인해야 합니다. |
-| 게임 패스·개발자 상품 id | 전부 `0` | 전부 `0`(아직 없음). Creator Hub에서 만든 뒤 `src/shared/Game/Config/Monetization.luau`에 넣어야 구매 창이 열립니다. |
-| 아트·사운드 | 자리표시 | 자리표시(기본 파트·색·프로시저럴 팔레트). 소리 없음. |
+| 항목 | 폴리싱 전 | 폴리싱 후 | **품질 개선 후** |
+|---|---|---|---|
+| 레벨 | 34개 | 44개 | ✅ **44개**, 전부 솔버로 풀이·최적 증명. 첫 30분 난이도 벽을 줄이려고 회전 단계 두 쌍 순서 조정(id 그대로) |
+| Lune + TestEZ 단위 테스트 | 182개 | 304개 | ✅ **373개 통과** (스펙 파일 14 → 20) |
+| Lune 스모크(실제 Roblox API 덤프) | 6개 | 6개 | ✅ **6개 검사 통과** (손맛 연출·온보딩·UI 규칙·월드 재질 확인을 기존 검사에 추가) |
+| Lune 서버 통합 흐름 | 13개 | 25개 | ✅ **28개 검사 통과** |
+| **luau-lsp 엄격 타입 검사** | — | ❌ 못 돌림(실제 고유 오류 121개) | ✅ **오류 0, CI 게이트** (`scripts/typecheck.sh`) |
+| 정적 검사(StyLua·Selene·컴파일·금지어·비밀값·모호한 호출·문구 키·원격 등록) | — | ✅ | ✅ 오류·경고 0 |
+| `rojo build` | ✅ | ✅ | ✅ 성공 (`build/block-puzzle.rbxl`) |
+| **Roblox Studio 실제 플레이** | ⚠️ 못 함 | ⚠️ 못 함 | ⚠️ **여전히 못 해 봤습니다.** 이 작업 환경에는 Studio·실기기가 없습니다. 조작감·터치·복제 타이밍·실제 DataStore·결제 창·AnalyticsService 대시보드는 13절 체크리스트로 사람이 확인해야 합니다. |
+| 게임 패스·개발자 상품 id | 전부 `0` | 전부 `0` | 전부 `0`(아직 없음, **예시 데이터**). 애매한 상품은 `enabled = false`. Creator Hub에서 만든 뒤 `src/shared/Game/Config/Monetization.luau`에 넣어야 구매 창이 열립니다. |
+| 아트·사운드 | 자리표시 | 자리표시 | 원시 도형 장식·가로등·나무·아치 문, **Roblox 기본 내장 소리**(rbxasset://sounds) + 재생 속도 변화, 트윈·파티클·숫자 팝업 |
 
 ---
 
@@ -32,7 +34,7 @@
 
 ```bash
 cd roblox/block-puzzle
-rokit install          # rokit.toml: rojo 7.7.1, wally 0.3.2, selene 0.31.0, stylua 2.3.0, lune 0.11.1
+rokit install          # rokit.toml: rojo 7.7.1, wally 0.3.2, selene 0.31.0, stylua 2.3.0, lune 0.11.1, luau-lsp 1.70.1
 wally install          # (선택) Studio 안에서 TestEZ를 쓸 때만. 헤드리스 테스트는 tests/vendor 사본을 씀
 ```
 
@@ -42,14 +44,15 @@ wally install          # (선택) Studio 안에서 TestEZ를 쓸 때만. 헤드�
 ### 1-2. 검사 한 번에 돌리기
 
 ```bash
-./scripts/ci.sh          # 포맷 → 금지어·비밀값 → Selene → 컴파일+정적 검사 → 단위 테스트 → 스모크 → 서버 흐름 → rojo build
+./scripts/ci.sh          # 포맷 → 금지어·비밀값 → Selene → luau-lsp 타입 검사 → 컴파일+정적 검사(원격 등록 포함) → 단위 테스트 → 스모크 → 서버 흐름 → rojo build
 ./scripts/ci.sh --fix    # StyLua로 포맷을 먼저 고침
 ```
 
 개별 실행:
 
 ```bash
-lune run tests/check_compile.luau          # 전체 컴파일 + 모호한 호출(assert(...)( 등)·없는 문구 키 검사
+./scripts/typecheck.sh                     # luau-lsp 엄격 타입 검사(src 전체, 정의 파일은 build/ 에 한 번 받음 — 첫 실행만 인터넷 필요)
+lune run tests/check_compile.luau          # 전체 컴파일 + 모호한 호출(assert(...)( 등)·없는 문구 키·원격 등록(모든 클라→서버 원격이 가드를 정확히 1번) 검사
 lune run tests/run_tests.luau              # 단위 테스트 전체 (tests/*.spec.luau)
 lune run tests/run_tests.luau solvable     # 이름에 solvable 이 들어간 테스트만(레벨 증명)
 lune run tests/smoke.luau                  # Roblox 인스턴스 조립 스모크
@@ -58,9 +61,23 @@ lune run scripts/level_report.luau         # 레벨 표: 칸 수, 지급 칸, �
 rojo build default.project.json -o build/block-puzzle.rbxl
 ```
 
-### 1-3. Studio에서 플레이
+### 1-3. Studio에서 열기 (Rojo)
 
-1. `rojo build default.project.json -o build/block-puzzle.rbxl` 후 파일을 Studio로 열거나, `rojo serve` + Studio Rojo 플러그인으로 연결합니다.
+**A. 실시간 연결(추천 — 코드를 고치면 Studio 에 바로 반영)**
+
+1. 도구 설치: `cd roblox/block-puzzle` → `rokit install` (처음 한 번)
+2. Studio 에 Rojo 플러그인 설치: `rojo plugin install` (또는 Creator Store 에서 "Rojo" 플러그인 7.7.x)
+3. 서버 켜기: `rojo serve default.project.json` → 터미널에 `localhost:34872` 가 뜹니다
+4. Roblox Studio 에서 **새 Baseplate** 를 열고 → 플러그인 탭 **Rojo** → **Connect**
+5. 연결되면 ReplicatedStorage.Shared · ServerScriptService.Server · StarterPlayerScripts.Client 가 생깁니다. **F5** 로 플레이
+
+**B. 파일로 열기**
+
+1. `rojo build default.project.json -o build/block-puzzle.rbxl`
+2. Studio → 파일 → 열기 → `build/block-puzzle.rbxl`
+
+**공통**
+
 2. **게임 설정 → 보안 → "Studio에서 API 서비스 사용"**을 켜면 실제 DataStore로 저장됩니다. 꺼져 있으면 서버가 **메모리 저장소**로 바꾸고 출력창에 경고를 남깁니다(저장되지 않음).
 3. 플레이(F5). 맵은 코드가 만듭니다(`WorldService`). 따로 맵을 만들 필요가 없습니다.
 4. 친구 대결·좋아요는 **테스트 → 클라이언트 및 서버 → 플레이어 2~3명**으로 시험합니다.
@@ -86,7 +103,22 @@ rojo build default.project.json -o build/block-puzzle.rbxl
 
 ---
 
-## 2. 폴리싱 변경 요약
+## 2. 품질 개선 요약 (2026-11-01, Phase 1~10)
+
+| Phase | 커밋 요약 | 주요 변경 | 새 스펙 |
+|---|---|---|---|
+| 1 | 감사 | `QUALITY_PLAN.md`(BEFORE 스냅샷·문제 13건), **luau-lsp 고유 오류 121 → 0** + CI 게이트, rokit 에 luau-lsp | 타입 검사 |
+| 2 | 손맛 | `Config/Feel`(연출 수치·**Roblox 내장 소리만**), `ButtonState`(가능/부족/쿨다운/준비 중 = **색 + 글자**), `Puzzle/Milestones`(층 완성), 클라이언트 `Fx`(트윈 펀치·파티클 이미터 1개 재사용·숫자 팝업·별 하나씩 + 음 높이) | feel.spec 11 |
+| 3 | UI | Scale + `UISizeConstraint` 레이아웃, 터치 48px·글자 14px(`UiRules`, 스모크가 모든 화면 검사), **첫 3분 온보딩**(`Game/Onboarding` 상태 기계 → 노란 화살표 + 테두리 반짝임 + 짧은 문장) | onboarding.spec 6 |
+| 4 | 밸런스 | `Config/Balance`(수입·비용·곡선·페이싱 한곳), `Game/Pacing`(초보 시간 모델 — **첫 15·30분 90초 넘는 막힘 0, 난이도 점프 ≤ 14**), 회전 단계 순서 조정(최대 점프 16 → 14), **무료 건너뛰기 하루 1개**(그 판 2분 이상 해 본 뒤), 막히면 힌트 → 건너뛰기 버튼 반짝임 | balance.spec 12 |
+| 5 | 리텐션 | **일일 퀘스트 3개**·**출석 달력 7칸**(받은 날 수 기준 — 빠져도 잃지 않음) 패널, **복귀 안내 창**(3일 이상), **다음 목표** 줄(늘 보임) | quests.spec 10 |
+| 6 | 수익화 | 상품 `enabled` 플래그(애매한 `hint_pack_10` 기본 비활성), **편의 패스**(저장 칸 +3)·**VIP 외형**(황금 스킨·이름표 왕관), **Premium 훅**(오로라 스킨·저장 칸 +1, 가입 버튼은 기본 꺼짐). 전부 id 0·예시 가격 | monetization.spec +5 |
+| 7 | 저장 | 프로필 **v3** 마이그레이션(skips·quests·login·unlocks), 새 필드 검증, **손상 데이터 퍼즈 테스트**(진행 중인 판 시간 값이 깨지면 재접속 때 멈추던 경로 수정), DataStore **요청 예산 대기**, 초대 큐 재시도 | datastore.spec 13 |
+| 8 | 성능·보안 | 새 원격 2개(ClaimLogin·ClaimQuest) 레이트 리밋+검증, **원격 등록 정적 검사**(23개 모두 가드 1번, RemoteFunction 0), 고스트 레이캐스트 캐시(`HoverCache`)·RaycastParams 재사용, 정보 줄 4Hz, 온보딩 루프 절전 | security.spec +7 |
+| 9 | 월드 | `Game/WorldDecor`(블록·경사·원기둥·공만, SmoothPlastic/Neon, 파트 상한 260): 아치 문·가로등·나무·꽃밭·길·작업대 테두리, StarRoad 표기, 대기·조명 | world.spec 5, 스모크 재질 검사 |
+| 10 | 마무리 | 전체 CI 통과, 이 README·`TEST_GUIDE_KO.md`·`QUALITY_PLAN.md` AFTER | — |
+
+## 2-1. 폴리싱 변경 요약 (이전 작업, 2026-10-27)
 
 | Phase | 커밋 요약 | 주요 변경 |
 |---|---|---|
@@ -118,9 +150,16 @@ rojo build default.project.json -o build/block-puzzle.rbxl
 | `tests/security.spec.luau` | 4 | 모든 원격 규칙·Place 인자·허용 목록·RemoteGuard |
 | `tests/solver.spec.luau` | 19 | 24회전·조각 방향·파서·최소 조각·경사·홀짝·고정 배치·노드 상한 |
 | `tests/strings.spec.luau` | 7 | ko/en 키·자리표시 일치, 영어에 한글 없음, 데이터 이름 영어, 언어 선택 (Phase 6) |
-| **단위 합계** | **304** | 0 실패 · 0 건너뜀 |
+| `tests/feel.spec.luau` 🆕 | 11 | 사운드는 내장 소리만·별 순서·쿨다운 ≥ 레이트 리밋 / 버튼 상태 판정·문구 키 / 층 완성 |
+| `tests/onboarding.spec.luau` 🆕 | 6 | 첫 3분 온보딩 상태 기계·짧은 문장·UI 규칙 |
+| `tests/balance.spec.luau` 🆕 | 12 | Balance 한곳·첫 15/30분 막힘·난이도 벽·힌트 예산·무료 스킵 |
+| `tests/quests.spec.luau` 🆕 | 10 | 일일 퀘스트·출석 달력·다음 목표·복귀 안내 |
+| `tests/datastore.spec.luau` 🆕 | 13 | v3 마이그레이션·손상 데이터·퍼즈·요청 예산 |
+| `tests/world.spec.luau` 🆕 | 5 | 원시 도형·재질·파트 상한·금지어 |
+| (기존 스펙 확장) | +12 | monetization +5, security +7, levels 예외 레벨 id 고정, reliability 버전 상수 |
+| **단위 합계** | **373** | 0 실패 · 0 건너뜀 (품질 개선 전 304) |
 | `tests/smoke.luau` | 6 | 월드, 44개 레벨 판 + 해답 렌더링, 스킨 6종, 경사면 방향, 클라이언트 원격(Net 회귀), UI 전 화면 + 튜토리얼 안내 + 터치 배치 + 영어 화면 |
-| `tests/server_flow.luau` | 25 | 진짜 서버 서비스 + 가짜 플레이어 9명: 캠페인·힌트·영수증·스킵·자유 모드·대결·주간·일일·잘못된 인자·배치 검증·초기화 별 상한·패스 재확인·느린 DataStore 동시 영수증·퇴장 저장·재접속 복원·나가기 삭제·튜토리얼·10분 지표·일일 퍼널·초대 보너스·오프라인 초대 큐·지표 실패 |
+| `tests/server_flow.luau` | 28 | (+3) 무료 건너뛰기, 출석·퀘스트 받기·복귀 안내, Premium 외형·비활성 상품 / 이전 25개: 진짜 서버 서비스 + 가짜 플레이어 9명: 캠페인·힌트·영수증·스킵·자유 모드·대결·주간·일일·잘못된 인자·배치 검증·초기화 별 상한·패스 재확인·느린 DataStore 동시 영수증·퇴장 저장·재접속 복원·나가기 삭제·튜토리얼·10분 지표·일일 퍼널·초대 보너스·오프라인 초대 큐·지표 실패 |
 | 정적 검사 | — | StyLua 포맷, Selene 0 경고, 전체 컴파일, 모호한 호출, 문구 키, 금지어, 비밀값 |
 | `rojo build` | — | 성공 |
 
@@ -194,11 +233,11 @@ rojo build default.project.json -o build/block-puzzle.rbxl
 | 12 | `r12_stairs` | 계단 | 회전 | 6 | 6 | 3 | 5 | 50 | 20.0 | 9분 40초 |
 | 13 | `r13_cat` | 앉은 고양이 | 회전 | 12 | 12 | 6 | 9 | 90 | 34.0 | 11분 10초 |
 | 14 | `r14_fish` | 뻐끔 물고기 | 회전 | 11 | 11 | 5 | 7 | 80 | 30.0 | 12분 30초 |
-| 15 | `r15_peak_house` | 뾰족 지붕 집 | 회전 | 18 | 18 | 7 | 10 | 100 | 46.0 | 14분 10초 |
-| 16 | `r16_big_tree` | 큰 나무 | 회전 | 17 | 18 | 6 | 9 | 100 | 39.5 | 15분 50초 |
+| 15 | `r16_big_tree` | 큰 나무 ↕ | 회전 | 17 | 18 | 6 | 9 | 100 | 39.5 | 14분 10초 |
+| 16 | `r15_peak_house` | 뾰족 지붕 집 ↕ | 회전 | 18 | 18 | 7 | 10 | 100 | 46.0 | 15분 50초 |
 | 17 | `r17_starship` | 별빛 우주선 | 회전 | 14 | 17 | 7 | 10 | 110 | 37.5 | 17분 40초 |
-| 18 | `r18_bunny` | 깡총 토끼 | 회전 | 12 | 12 | 4 | 6 | 70 | 29.0 | 18분 50초 |
-| 19 | `r19_tower` | 망루 | 회전 | 20 | 20 | 8 | 11 | 120 | 44.0 | 20분 50초 |
+| 18 | `r19_tower` | 망루 ↕ | 회전 | 20 | 20 | 8 | 11 | 120 | 44.0 | 19분 40초 |
+| 19 | `r18_bunny` | 깡총 토끼 ↕ | 회전 | 12 | 12 | 4 | 6 | 70 | 29.0 | 20분 50초 |
 | 20 | `r20_car` | 통통 자동차 | 회전 | 16 | 16 | 6 | 9 | 100 | 39.0 | 22분 30초 |
 | 21 | `x21_lighthouse` | 바닷가 등대 | 함정 | 16 | 24 | 5 | 8 | 90 | 37.0 | 24분 00초 |
 | 22 | `x22_windmill` | 바람개비 풍차 | 함정 | 13 | 19 | 5 | 8 | 110 | 31.0 | 25분 50초 |
@@ -225,6 +264,20 @@ rojo build default.project.json -o build/block-puzzle.rbxl
 | 43 | `x34_pyramid` | 계단 피라미드 | 마스터 | 32 | 64 | 14 | 20 | 220 | 96.0 | 81분 50초 |
 | 44 | `m44_volcano_isle` | 화산섬 🆕 | 마스터 | 40 | 74 | 17 | 24 | 240 | 111.0 | 85분 50초 |
 
+↕ 품질 개선 Phase 4: 첫 30분 안의 난이도 점프를 줄이려고 15↔16, 18↔19 순서를 바꿨습니다(id·실루엣·조각·별 기준은 그대로, 솔버 검증 통과).
+점프가 +16(14→15번) · +15(18→19번)에서 최대 +14(12→13번)로 줄었습니다.
+
+**첫 세션 페이싱 (Phase 4, `Game/Pacing` + `Config/Balance.PACING`, `balance.spec` 이 검사, 값은 예시)**
+
+| 목표 | 기준 | 지금 값 |
+|---|---|---|
+| 초보 모델 | 초보 판 시간 = 3별 기준 시간 × 1.6, 가장 어려운 한 수 = 평균 한 수 × 1.5 | — |
+| 90초 넘게 진전 없음 0번 | 한 수가 45초를 넘으면 힌트 반짝임(45초) + 따라 놓기(15초) = 60초. 1~2번은 온보딩 화살표 | 15분·30분 모두 최장 **60초**(7번 아치 다리) |
+| 결제 없이 힌트 충분 | 첫날 무료 힌트(3) + 튜토리얼(1) ≥ 힌트가 필요할 판 수 | 필요 **1** ≤ 예산 **4** |
+| 진행감 | 첫 15분 8판 이상, 30분 14판 이상(초보 속도) | **11판 / 17판** |
+| 난이도 벽 없음 | 첫 30분 안 앞 판 대비 점수 점프 ≤ 14 | 최대 **+14**(12→13번 앉은 고양이) |
+| 막혔을 때 | 45초 진전 없음 → 힌트 버튼 반짝 + 안내, 힌트가 없으면 150초 → (무료) 건너뛰기 반짝 | — |
+
 레벨 추가 방법: `src/shared/Levels/*.luau`에 글자 그림(`#` 꽉 참, `> < v ^` 경사, `.` 빈칸, 아래층부터)과 지급 조각을 쓰고
 `lune run scripts/level_report.luau`로 최소 조각 수·난이도 점수를 확인해 `stars`에 넣습니다. 틀리거나 곡선 규칙을 어기면 `levels.spec`이 실패합니다.
 
@@ -247,12 +300,15 @@ rojo build default.project.json -o build/block-puzzle.rbxl
 | 항목 | 값 | 비고 |
 |---|---|---|
 | 힌트 1번 | 솔버 해답에서 조각 하나의 자리·회전을 노랗게 보여 주고 그 조각을 자동 선택 | 실루엣 밖·막힌 조각이 있으면 먼저 "이 조각을 빼세요" |
-| 무료 힌트 | 하루 3개(UTC 자정 충전) | `Tuning.FREE_HINTS_PER_DAY` |
+| 무료 힌트 | 하루 3개(UTC 자정 충전) | `Config/Balance.INCOME` (Tuning 은 별칭) |
+| 무료 건너뛰기 🆕 | 하루 1개, 그 판을 2분 이상 해 본 뒤(별 0개) | `Balance.INCOME.FREE_SKIPS_PER_DAY`, `Balance.COST.FREE_SKIP_MIN_SECONDS` |
+| 퀘스트·출석 🆕 | 퀘스트 1개 완료 힌트 +1, 출석 달력 힌트·스킵 토큰·7일째 스킨 | `Balance.QUESTS`, `Balance.LOGIN_CALENDAR` |
 | 오늘의 퍼즐 보상 | 하루 첫 완성 시 힌트 토큰 +1 | `Tuning.DAILY_REWARD_HINTS` |
 | 힌트 3개 묶음(개발자 상품) | 토큰 +3 | 별 상한 규칙은 같음 |
 | 무제한 힌트(게임 패스) | 캠페인·오늘의 퍼즐에서 무제한 | 별 상한 규칙은 같음 |
 | 쓸 수 있는 모드 | 캠페인, 오늘의 퍼즐 | 주간 대결·친구 대결은 불가 |
-| 사용 순서 | 패스 → 무료 → 토큰 | `Progress.hintSource` |
+| 사용 순서 | 패스 → 무료 → 토큰 (건너뛰기: 무료(2분 뒤) → 토큰) | `Progress.hintSource`, `Progress.skipSource` |
+| 버튼 표시 🆕 | 힌트 (3) / 힌트 없음(회색) / 잠깐! 2초(회색) — 색 + 글자 | `Game/ButtonState` |
 | 모든 레벨 힌트만으로 완성 가능 | 44개 전부 | `levels.spec` "can be finished by following hints only" |
 
 
@@ -296,6 +352,11 @@ rojo build default.project.json -o build/block-puzzle.rbxl
 | 하루 10분 지표 | 30초마다 서버 시계로 플레이 시간 집계, 그날 처음 10분을 넘기면 `Played10MinutesToday` 1번 | `Retention.addPlayTime` |
 | 친구 초대 보너스(외형만) | 초대 링크(`Player:GetJoinData().ReferredByPlayerId`)로 들어온 **신규** 유저와 초대한 사람에게 "우정 무지개" 스킨. 초대한 사람이 다른 서버·오프라인이면 `StackWorkshopInvites_v1` 큐에 적어 두고 다음 접속 때 지급. 같은 친구는 1번만 셈 | `RetentionService` |
 | 재접속 복원 | 끊긴 판을 그대로 이어서(첫 세션 이탈 방지) | `PuzzleService.restore` |
+| 첫 3분 온보딩 🆕 | 튜토리얼 단계 위에 노란 화살표 + 버튼 테두리 반짝임 + 짧은 문장(레벨 버튼 → 1번 → 조각 → 놓기 → 다음 레벨 → 돌리기) | `Game/Onboarding`, `client/Controllers/Onboarding` |
+| 일일 퀘스트 3개 🆕 | 날짜마다 같은 3개(첫 칸은 쉬운 것), 서버가 본 행동만 셈, 보상 힌트 토큰 | `Game/DailyQuests`, 원격 `ClaimQuest` |
+| 출석 달력 🆕 | 7칸, **받은 날 수**로 진행(빠져도 잃지 않음), 7일째 노을빛 스킨 | `Game/LoginRewards`, 원격 `ClaimLogin` |
+| 복귀 안내 창 🆕 | 3일 이상 만에 오면 "다시 와 줘서 반가워요" + 다음 목표 + 보상 바로가기 | `Retention.welcomeBack`, 원격 `Welcome` |
+| 다음 목표 🆕 | 오른쪽 위 한 줄, 늘 보임(튜토리얼 → 출석 → 퀘스트 → 다음 레벨 → 오늘의 퍼즐 → 별 3개 → 자유 모드) | `Game/NextGoal` |
 
 **AnalyticsService 이벤트** (전부 `pcall`, 실패해도 게임 진행)
 
@@ -321,8 +382,15 @@ rojo build default.project.json -o build/block-puzzle.rbxl
 | 개발자 상품 | `skip_token` | 레벨 스킵 토큰 | 편의 | R$ 35 (예시) | 막힌 레벨을 별 0개로 통과 | 별 0개·순위 영향 없음 (유료로 둘지는 16절 질문) |
 | 무료(돈으로 못 삼) | — | 우정 무지개 스킨 | 외형 | — | 친구 초대 보너스 | — |
 | 무료 | — | 기본·파스텔 스킨, 하루 무료 힌트 3개, 오늘의 퍼즐 힌트 +1, 튜토리얼 힌트 +1 | — | — | — | — |
+| 게임 패스 🆕 | `comfort_pack` | 편의 패스 | 편의 | R$ 79 (예시) | 자유 모드 저장 칸 +3 | 퍼즐·별·순위와 무관 |
+| 게임 패스 🆕 | `vip_style` | VIP 외형 | 외형 | R$ 249 (예시) | 황금 스킨 + 전시 이름표 왕관 | 모양·점수 그대로 |
+| 개발자 상품 🆕 | `hint_pack_10` | 힌트 10개 묶음 | 편의 | R$ 69 (예시) | 힌트 토큰 +10 | **`enabled = false` (기본 비활성, 결정 목록)** |
+| Premium 훅 🆕 | `premium` | Roblox Premium 회원 | 외형·편의 | (Roblox 구독, 우리가 팔지 않음) | 오로라 스킨 + 저장 칸 +1 | 가입 버튼 `PREMIUM.upsellButton = false` |
+| 무료 🆕 | — | 노을빛 스킨(출석 7일), 무료 건너뛰기 하루 1개, 퀘스트·출석 힌트 | — | — | — | — |
 
 **원칙과 장치**
+- **판매 여부 플래그(Phase 6)**: 모든 상품에 `enabled`. `false` 면 상점에 안 보이고 원격 검증(`Monetization.purchasable`)에서 거부됩니다. 이미 산 영수증은 그대로 지급(손실 없음).
+- **뽑기 없음**: 유료든 게임 재화든 확률형 뽑기는 넣지 않았습니다(필요해지면 게임 재화 전용으로만 — 결정 목록).
 - **유료 가챠 없음**: 확률형 상품이 없습니다. 상품 효과는 `Monetization.ALLOWED_EFFECTS`(힌트 토큰·스킵 토큰)의 고정 숫자만 허용(테스트). 상점 문구에 뽑기·확률류 단어가 없는지 테스트.
 - **페이투윈 없음**: 별·기록·순위·조각을 돈으로 살 수 없습니다(힌트 → 별 최대 2개, "처음부터"·재접속으로도 상한 유지, 스킵 → 별 0개, 주간·대결 → 힌트·스킵 불가). 퍼즐은 무료로 끝까지 할 수 있습니다.
 - 결제 버튼은 로비 "상점" 창에만 있고(퍼즐 화면 안에는 없음), 보라색, **두 번 눌러야** Roblox 결제 창이 열립니다. 각 상품 옆에 [편의]/[외형]과 "(예시 가격)"이 보입니다.
@@ -343,7 +411,10 @@ rojo build default.project.json -o build/block-puzzle.rbxl
 | 서버 두 곳 동시 접속 | 세션 잠금. 다른 서버가 잠금을 가져가면 이 서버는 저장을 멈추고 킥 |
 | DataStore 일시 오류 | 로드 6회·저장 3회(해제 저장 5회) 재시도, 지수 백오프(최대 8초). 자동 저장 90초가 잠금 heartbeat. 해제 저장이 끝내 실패해도 같은 서버 재접속은 바로 로드 |
 | 롤백 서버가 새 데이터 덮어쓰기 | 저장 버전이 코드보다 새로우면 로드 거부 + 잠금 해제 |
-| 데이터 버전 | v1 → v2 이전(튜토리얼 필드, resume, stats, invite, 영수증 중복 제거). 이전은 여러 번 해도 같은 결과(테스트) |
+| 데이터 버전 | v1 → v2 이전(튜토리얼 필드, resume, stats, invite, 영수증 중복 제거) → **v3**(무료 스킵·일일 퀘스트·출석·무료 외형). 이전은 여러 번 해도 같은 결과(테스트) |
+| 손상 데이터 🆕 | 모든 필드에 쓰레기 값(NaN·무한대·문자열·이상한 표)을 넣는 퍼즈 테스트: 로드·스냅샷이 멈추지 않음. 퀘스트 배열 불일치 → 초기화, 진행 → 목표로 자름, `unlocks` 는 출석 스킨만(유료·Premium 외형 주입 불가), 진행 중인 판 시간이 깨지면 버림 |
+| DataStore 예산 🆕 | 자동 저장 전 `GetRequestBudgetForRequestType(UpdateAsync)` 가 0 이면 최대 5초 대기(퇴장·종료 저장은 기다리지 않음) |
+| 원격 등록 🆕 | `check_compile` 이 모든 클라→서버 원격(23개)이 `NetService.on`(레이트 리밋 → 검증 → pcall)으로 정확히 1번 등록됐는지, `OnServerEvent` 직접 연결·RemoteFunction 이 없는지 검사 |
 | 구매 경합·위조 | 위 7절(멱등 영수증, 패스 재확인) |
 | 아동 안전 | 쇼케이스 자유 글자 없음, 채팅 기능 없음, 신고 → 숨김. 광고 없음 |
 | 비밀값 | 코드에 없음. `.env.example`만, CI가 비밀값 패턴 검사 |
@@ -371,14 +442,18 @@ roblox/block-puzzle/
 │  ├─ Puzzle/        Rotation · Pieces · Shape · Solver · Board · Stars · Hint (Roblox API 없음)
 │  ├─ Levels/        Tutorial(1~10) · Rotation(11~20) · Trap(21~33) · Master(34~44) · Difficulty · init
 │  ├─ Engine/        Security(RateLimiter, Validate) · Util(Day, Hash)
-│  └─ Game/          Config(Monetization, Tuning, Skins) · Data(ProfileTemplate v2, ProfileMigrations)
+│  └─ Game/          Config(Monetization, Tuning, Skins, Balance🆕, Feel🆕) · Data(ProfileTemplate v3, ProfileMigrations)
 │                    Locale/Strings(ko+en) · Net/Remotes · Progress · Retention · Layout · Sandbox · Versus · Snapshot · Visual
+│                    🆕 ButtonState · UiRules · Onboarding · Pacing · DailyQuests · LoginRewards · NextGoal · HoverCache · WorldDecor
+│     Puzzle/        (+ Milestones🆕 층 완성)   Levels/ (+ LevelData🆕 타입)
 ├─ src/server/
 │  ├─ Engine/        SessionStore · ReceiptProcessor · GamePassCache · RemoteGuard · MemoryDataStore · Leaderboard · Analytics
 │  ├─ Services/      Net · World · Data · Monetization · Puzzle(+BoardRenderer) · Retention · Sandbox · Versus · Leaderboard · State
 │  └─ Bus.luau, Main.server.luau
-├─ src/client/       Main · Net · Store · UI(Theme, Make) · Controllers(Builder, CameraRig, Hud, Menus, Toast)
-└─ tests/            *.spec.luau(14개) · smoke · server_flow · check_compile · lib(VirtualGame, FakeNetService) · mocks · vendor/testez
+├─ src/client/       Main · Net · Store · UI(Theme, Make, Targets🆕) · Controllers(Builder, CameraRig, Hud, Menus, Toast, Fx🆕, Onboarding🆕)
+├─ scripts/typecheck.sh 🆕   luau-lsp 엄격 타입 검사
+├─ QUALITY_PLAN.md 🆕 · TEST_GUIDE_KO.md 🆕
+└─ tests/            *.spec.luau(20개) · smoke · server_flow · check_compile · lib(VirtualGame, FakeNetService) · mocks · vendor/testez
 ```
 
 ---
@@ -419,12 +494,24 @@ Phase 7에서 별도 리뷰 에이전트(폴리싱 diff 만 보고 독립적으�
 - 초대한 사람이 큐에서 크레딧을 받은 직후 저장 전에 서버가 죽으면 그 크레딧(스킨)이 없어질 수 있습니다. 외형 보상 하나라서 그대로 두었습니다.
 - 트레이에서 끌던 중 다른 손가락을 떼도 끌기가 끝납니다(멀티터치 구분 없음).
 - **Studio·실기기에서 한 번도 실행하지 못했습니다.** 터치 끌기, 버튼 위치, WedgePart 방향, 카메라는 테스트(배치 계산·인스턴스 조립·서버 흐름)로만 확인했습니다.
-- luau-lsp 타입 검사를 못 돌렸습니다(15절).
+- ~~luau-lsp 타입 검사를 못 돌렸습니다~~ → 품질 Phase 1 에서 오류 0 + CI 게이트.
 - 쇼케이스는 같은 서버 안에서만, 친구 대결도 같은 서버에서만 됩니다. 소리·햅틱이 없고, 색약 대응은 이름표와 모양 차이뿐입니다.
 
 ---
 
 ## 13. Studio · 실기기 플레이 테스트 체크리스트
+
+> 아이 테스터용 쉬운 안내서(5~10분, 체크박스)는 [`TEST_GUIDE_KO.md`](TEST_GUIDE_KO.md) 에 있습니다. 아래는 개발자용 전체 목록입니다.
+
+**품질 개선 추가 확인**
+- [ ] 소리: 조각 고르기·돌리기·놓기·층 완성·완성·별(점점 높게)·보상·오류 소리가 나고 너무 크지 않다
+- [ ] 놓을 때 반짝이 + "+N칸", 한 층이 다 차면 "N층 완성!", 별이 하나씩 켜진다
+- [ ] 힌트 버튼: "힌트 (3)" → 다 쓰면 회색 "힌트 없음", 누른 직후 "잠깐! 2초"
+- [ ] 새 계정: 노란 화살표가 레벨 버튼 → 1번 → 조각 상자 → 놓기 → 다음 레벨 → 돌리기 순서로 따라온다
+- [ ] 45초 가만히 있으면 힌트 버튼이 반짝이고 안내가 뜬다
+- [ ] 오늘의 보상: 출석 받기 1번만, 퀘스트 진행 막대·받기 버튼 상태
+- [ ] 3일 이상 지난 계정(또는 데이터 수정)으로 들어오면 복귀 안내 창
+- [ ] 아치 문·가로등·나무가 보이고, 장식에 걸려 움직임이 막히지 않는다(나무 줄기·기둥만 충돌)
 
 **시작·저장**
 - [ ] 접속하면 공방 바닥·시작 지점·작업대·전시관이 만들어지고 왼쪽 메뉴·아래 상태 줄이 보인다
@@ -515,7 +602,8 @@ Phase 7에서 별도 리뷰 에이전트(폴리싱 diff 만 보고 독립적으�
 1. **Studio·실기기 플레이 테스트** (13절) — 이 환경에서는 할 수 없었습니다. 특히 터치 끌기·버튼 크기, WedgePart 방향, 카메라, 재접속 복원 타이밍.
 2. **Creator Hub 작업**: 게임 패스·개발자 상품 생성, id 입력, 비공개 테스트 구매, 경험 설정·성숙도 설문.
 3. **가격·이름 결정** (16절) 후 `Monetization.luau`의 `examplePriceRobux`/`priceStatus`, `Strings.GAME_TITLE(_EN)` 반영.
-4. **luau-lsp 타입 검사** 한 번: 이 환경에서는 설치가 막혀 못 돌렸습니다(`rokit.toml` 밖 도구). PC 에서 `luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json src` 권장.
+4. ~~luau-lsp 타입 검사~~: 품질 Phase 1 에서 `rokit.toml` 에 넣고 CI 게이트로 만들었습니다(`./scripts/typecheck.sh`).
+4-1. **소리 확인**: `Config/Feel.SOUNDS` 의 `rbxasset://sounds/…` 내장 소리가 Studio·실기기에서 실제로 나는지, 크기가 적당한지(TEST_GUIDE_KO.md).
 5. **영어 문구 검수**(원어민 또는 번역 담당) — 제가 쓴 영어입니다.
 6. 아이콘·썸네일·사운드 제작, 쇼케이스 신고 운영 담당 지정.
 7. 플레이테스트 결과로 `Levels/Difficulty` 가중치·별 기준 시간·무료 힌트 수 조정.
@@ -538,6 +626,19 @@ Phase 7에서 별도 리뷰 에이전트(폴리싱 diff 만 보고 독립적으�
 12. **쇼케이스 신고 처리** 창구(디스코드? 이메일?)와 계정 제재 기준, 서버를 넘는 공용 전시관을 만들면 사전 검수를 할지.
 13. 컨셉 문서의 **"꼬마 로봇 길 잇기" 스테이지**와 **"완성하면 움직이는 장치" 연출**을 다음 마일스톤에 넣을까요?
 14. 영어 외 언어(일본어 등)를 출시 때 넣을까요?
+
+**품질 개선(2026-11-01)에서 새로 생긴 결정 (소유자 결정 목록)**
+
+| # | 결정할 것 | 지금 상태(가정) | 바꾸는 곳 |
+|---|---|---|---|
+| D1 | **게임 정식 이름** (한/영) | "쌓아쌓아 공방" / "Stack Stack Workshop" 가칭 | `Strings.GAME_TITLE(_EN)` |
+| D2 | **가격**(전부 예시): 무제한 힌트 199 · 스킨 팩 99 · 대형 부지 149 · **편의 패스 79** · **VIP 외형 249** · 힌트 3개 25 · 스킵 35 · (비활성) 힌트 10개 69 R$ | `priceStatus = "example"`, id 전부 0 | `Config/Monetization.luau` |
+| D3 | **애매한 상품** ① `hint_pack_10`(큰 힌트 묶음) ② 유료 `skip_token`(무료 스킵이 생겨 덜 필요) ③ Premium 가입 안내 버튼 | ① 비활성 ② 활성(기존 테스트·흐름 유지) — **비활성 권장** ③ 꺼짐 | `enabled`, `PREMIUM.upsellButton` |
+| D4 | **게시 시점** | 미정. 비공개 테스트(14절) → 아이 테스터(`TEST_GUIDE_KO.md`) → 게시. 레벨 순서를 바꾸는 배포는 월요일 00:00 UTC 직후 | 사람이 Studio 에서 |
+| D5 | Premium 훅 유지 여부 | Premium Payouts 는 2025-07 종료(Creator Rewards 로 바뀜, research 문서). 지금 훅은 **Premium 회원 외형·저장 칸 +1** 만 | `Monetization.PREMIUM.enabled` |
+| D6 | 출석 달력·퀘스트 보상 양 | 퀘스트 1개 = 힌트 1, 출석 7칸(힌트·스킵 토큰·7일째 스킨) | `Config/Balance.QUESTS`, `LOGIN_CALENDAR` |
+| D7 | 무료 건너뛰기(하루 1개, 2분 뒤) | 켬 | `Balance.INCOME.FREE_SKIPS_PER_DAY`, `COST.FREE_SKIP_MIN_SECONDS` |
+| D8 | 게임 재화 뽑기 | 넣지 않음(유료 뽑기는 절대 금지) | — |
 
 ---
 
@@ -562,3 +663,17 @@ Phase 7에서 별도 리뷰 에이전트(폴리싱 diff 만 보고 독립적으�
 15. Studio 에서는 `JobId`가 비어 있어서, 세션 잠금용 서버 이름을 Studio 세션마다 새로 만듭니다(팀 테스트끼리 잠금을 가로채지 않게).
 16. **판을 나갔다 들어온 사이의 시간은 별 기준 시간에 넣지 않습니다**(끊긴 아이가 손해 보지 않게). 넣기를 원하면 알려 주세요.
 17. **출시 뒤 레벨 단계를 바꾸는 배포는 월요일 00:00 UTC 직후**에 한다고 가정했습니다(주간 대결 레벨이 주 중간에 바뀌지 않게).
+
+**품질 개선(2026-11-01) 중 둔 가정**
+
+18. **Roblox 내장 소리**: `rbxasset://sounds/clickfast.wav · swoosh.wav · button.wav · electronicpingshort.wav` 는 Roblox 클라이언트 설치본에 들어 있는 기본 소리라고 보고 썼습니다(업로드·외부 음원 없음). Studio 에서 소리가 안 나면 경로만 `Config/Feel.SOUNDS` 에서 바꾸면 됩니다.
+19. **"줄 완성"** 은 이 퍼즐에 줄이 없어서 **실루엣 한 층(y)이 다 찬 순간**으로 해석했습니다(`Puzzle/Milestones`).
+20. **"90초 넘게 진전 없음"** 은 실제 플레이 데이터가 없어 **초보 시간 모델**(3별 기준 시간 × 1.6, 가장 어려운 한 수 = 평균 × 1.5)로 추정해 테스트합니다. 실제 아이 테스트 결과로 `Balance.PACING` 을 고쳐 주세요.
+21. 첫 30분 난이도 벽을 없애려고 **회전 단계 15↔16, 18↔19 순서**를 바꿨습니다. 출시 전이라 저장 데이터 영향은 없고(id 그대로), 오늘의 퍼즐 날짜별 레벨이 일부 바뀝니다.
+22. `tests/levels.spec` 의 "1~15번은 지급 칸 = 실루엣 칸" 검사를 **"1~20번 중 큰 나무·별빛 우주선만 예외"** 로 바꿨습니다(순서가 바뀌어도 같은 뜻, 더 넓게 검사). `tests/reliability.spec` 의 `version == 2` 는 `ProfileTemplate.VERSION`(3)으로, `monetization.spec` 의 상품 기본 필드에 `enabled` 를 넣었습니다 — 모두 검사 의미는 그대로입니다.
+23. **출석 달력은 연속이 아니라 받은 날 수**로 칸이 넘어갑니다(아이에게 "끊기면 손해" 압박을 주지 않으려고).
+24. **무료 건너뛰기**는 그 판을 서버 시계로 2분 이상 해 본 뒤에만 됩니다(바로 넘기기 방지). 토큰이 있으면 기다리지 않고 토큰을 씁니다.
+25. **Premium 훅**: research 문서대로 Premium Payouts 는 끝났지만 요청에 따라 "Premium 회원 전용 외형·편의" 훅만 두었습니다(별·진행·순위 영향 없음). 가입 안내 버튼(Roblox 결제 창)은 실제 결제 흐름이라 기본으로 껐습니다.
+26. 유료 `skip_token` 은 기존 테스트·흐름을 깨지 않으려고 **활성 그대로** 두고 결정 목록(D3)에 비활성 권장으로 올렸습니다. 새로 만든 애매한 상품(`hint_pack_10`)만 기본 비활성입니다.
+27. luau-lsp 정의 파일(`globalTypes.d.luau`)은 저장소에 넣지 않고 `scripts/typecheck.sh` 가 같은 태그(1.70.1)에서 `build/` 로 한 번 받습니다(첫 실행만 인터넷 필요).
+28. **아직 Studio·실기기에서 한 번도 실행하지 못했습니다.** 연출 타이밍·소리 크기·화살표 위치·장식 배치는 `TEST_GUIDE_KO.md` 와 13절 체크리스트로 사람이 확인해야 합니다.

@@ -18,7 +18,7 @@ stylua --check "${FORMAT_PATHS[@]}" --glob '**/*.luau' --glob '!tests/vendor/**'
 echo "== 금지어 검사"
 # 금지어를 이 스크립트에 그대로 쓰지 않도록 조각으로 이어 붙인다.
 BANNED_PATTERN="offi""cial|공""식|le""go|mini""fig|미니""피규어|스""터드"
-if grep -rniIE "$BANNED_PATTERN" --exclude-dir=vendor --exclude-dir=build --exclude-dir=Packages --exclude-dir=DevPackages src tests scripts README.md ; then
+if grep -rniIE "$BANNED_PATTERN" --exclude-dir=vendor --exclude-dir=build --exclude-dir=Packages --exclude-dir=DevPackages src tests scripts README.md QUALITY_PLAN.md TEST_GUIDE_KO.md ; then
 	echo "금지어가 발견되었습니다." >&2
 	exit 1
 fi
