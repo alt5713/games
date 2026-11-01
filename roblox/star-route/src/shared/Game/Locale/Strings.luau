@@ -107,11 +107,11 @@ local ko: { [string]: string } = {
 
 	-- 튜토리얼
 	["tut.launch"] = "'출항하기'를 눌러 참새호에 타요!",
-	["tut.first_break"] = "초록 소행성대로 날아가 바위에 레이저를 꾹! 게이지가 초록 칸일 때 손을 떼요.",
-	["tut.scoop"] = "흩어진 광석 조각 가까이 날아가면 저절로 실려요! ({progress}/{count})",
-	["tut.sell"] = "가운데 닻별 정거장으로 돌아가 '교역소'에서 팔아요!",
-	["tut.upgrade"] = "업그레이드 창에서 '채굴 레이저'를 올려요. 첫 번은 무료!",
-	["tut.contract"] = "정거장 '계약 게시판'에서 운송 계약을 하나 받아요!",
+	["tut.first_break"] = "바위 옆에서 레이저를 꾹! 초록 칸에서 떼요.",
+	["tut.scoop"] = "조각 가까이 날아가면 저절로 실려요! ({progress}/{count})",
+	["tut.sell"] = "정거장으로 돌아가 '교역소'에서 팔아요!",
+	["tut.upgrade"] = "'채굴 레이저'를 올려요. 첫 번은 무료!",
+	["tut.contract"] = "'계약 게시판'에서 계약을 하나 받아요!",
 	["tut.starmap"] = "성계 지도를 열어 다음 성계를 확인해요!",
 	["tut.done"] = "견습 광부 수료! 오늘의 의뢰도 확인해 봐요.",
 	["tut.stage1"] = "첫 채굴",
@@ -350,6 +350,22 @@ local ko: { [string]: string } = {
 	["ui.gauge_low"] = "조금 더…",
 	["ui.gauge_over"] = "앗, 넘쳤어요!",
 	["ui.crack_short"] = "쩍!",
+	-- 첫 3분 온보딩 화살표 문장(Quality Phase 3, 한국어 16자·영어 28자 이하)
+	["onb.launch"] = "출항하기를 눌러요!",
+	["onb.board"] = "탑승을 눌러요!",
+	["onb.laser"] = "레이저를 꾹 눌러요!",
+	["onb.let_go"] = "초록 칸에서 떼요!",
+	["onb.scoop"] = "조각 가까이 날아가요!",
+	["onb.go_station"] = "정거장으로 돌아가요!",
+	["onb.open_market"] = "교역소를 눌러요!",
+	["onb.sell_all"] = "'모두 팔기'를 눌러요!",
+	["onb.open_upgrades"] = "업그레이드를 눌러요!",
+	["onb.buy_power"] = "레이저 강화는 무료!",
+	["onb.open_contracts"] = "계약 게시판을 눌러요!",
+	["onb.accept"] = "계약 하나 받기!",
+	["onb.starmap"] = "성계 지도를 열어요!",
+	["onb.claim"] = "오늘 보상 받으러 가요!",
+	["msg.milestone"] = "항해 배지! {goalText} (+{credits} 크레딧)",
 }
 
 local en: { [string]: string } = {
@@ -451,11 +467,11 @@ local en: { [string]: string } = {
 
 	-- Tutorial
 	["tut.launch"] = "Tap 'Launch' to board the Sparrow!",
-	["tut.first_break"] = "Fly to the Green Asteroid Belt and hold the laser on a rock! Let go when the gauge is in the green.",
-	["tut.scoop"] = "Fly close to the ore pieces and they load by themselves! ({progress}/{count})",
-	["tut.sell"] = "Go back to Anchor Station in the middle and sell at the 'Market'!",
-	["tut.upgrade"] = "Upgrade the 'Mining Laser' in the upgrade window. The first one is free!",
-	["tut.contract"] = "Take a delivery contract from the station's 'Contract Board'!",
+	["tut.first_break"] = "Hold the laser near a rock! Let go in the green.",
+	["tut.scoop"] = "Fly close to the pieces to load them! ({progress}/{count})",
+	["tut.sell"] = "Fly back to the station and sell at the 'Market'!",
+	["tut.upgrade"] = "Upgrade the 'Mining Laser'. The first one is free!",
+	["tut.contract"] = "Take one contract from the 'Contract Board'!",
 	["tut.starmap"] = "Open the star map to see the next system!",
 	["tut.done"] = "Apprentice miner graduated! Check today's requests too.",
 	["tut.stage1"] = "First Mining",
@@ -694,6 +710,22 @@ local en: { [string]: string } = {
 	["ui.gauge_low"] = "A bit more…",
 	["ui.gauge_over"] = "Oops, too far!",
 	["ui.crack_short"] = "Crack!",
+	-- 첫 3분 온보딩 화살표 문장(Quality Phase 3, 한국어 16자·영어 28자 이하)
+	["onb.launch"] = "Tap Launch!",
+	["onb.board"] = "Tap Board!",
+	["onb.laser"] = "Hold the Laser button!",
+	["onb.let_go"] = "Let go in the green!",
+	["onb.scoop"] = "Fly close to the pieces!",
+	["onb.go_station"] = "Fly back to the station!",
+	["onb.open_market"] = "Tap Market!",
+	["onb.sell_all"] = "Tap Sell all!",
+	["onb.open_upgrades"] = "Tap Upgrades!",
+	["onb.buy_power"] = "Laser upgrade is free!",
+	["onb.open_contracts"] = "Tap Contract Board!",
+	["onb.accept"] = "Accept one contract!",
+	["onb.starmap"] = "Open the Star Map!",
+	["onb.claim"] = "Go claim today's rewards!",
+	["msg.milestone"] = "Voyage badge! {goalText} (+{credits} credits)",
 }
 
 local tables: { [string]: { [string]: string } } = { ko = ko, en = en }

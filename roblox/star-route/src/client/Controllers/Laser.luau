@@ -119,6 +119,11 @@ function Laser.isHolding(): boolean
 	return holding
 end
 
+-- 온보딩 화살표가 가리킬 레이저 버튼
+function Laser.button(): GuiObject?
+	return refs.button
+end
+
 function Laser.target(): BasePart?
 	return target
 end
@@ -132,11 +137,16 @@ function Laser.mount(screen: ScreenGui)
 		TextColor3 = Theme.TEXT,
 		BackgroundColor3 = Theme.LASER,
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -24, 1, -24),
+		Position = UDim2.fromScale(0.98, 0.96),
 		Size = UDim2.fromOffset(140, 140),
 		AutoButtonColor = false,
 		Parent = screen,
-	}, { Make.corner(70), Make.stroke(Color3.new(1, 1, 1), 3), Make.padding(28) }))
+	}, {
+		Make.corner(70),
+		Make.stroke(Color3.new(1, 1, 1), 3),
+		Make.padding(28),
+		Make.new("UITextSizeConstraint", { MinTextSize = Make.TEXT_MIN, MaxTextSize = 30 }),
+	}))
 	-- 언어를 바꾸면 바로 바뀌고(Locale.bind), 0.1초마다 상태 글자(ButtonState.laser)로 다시 쓴다
 	Locale.bind(button, "ui.laser")
 	refs.button = button
@@ -161,7 +171,7 @@ function Laser.mount(screen: ScreenGui)
 
 	refs.targetLabel = Make.label("", {
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -24, 1, -170),
+		Position = UDim2.fromScale(0.98, 0.58),
 		Size = UDim2.fromOffset(220, 30),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = screen,
@@ -173,7 +183,7 @@ function Laser.mount(screen: ScreenGui)
 		BackgroundColor3 = Theme.BG,
 		BackgroundTransparency = 0.15,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -110),
+		Position = UDim2.fromScale(0.5, 0.82),
 		Size = UDim2.fromOffset(360, 64),
 		Visible = false,
 		Parent = screen,

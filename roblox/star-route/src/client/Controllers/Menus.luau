@@ -49,6 +49,7 @@ local confirmAt = 0
 local lastTouch = 0 -- 창을 누르거나 스크롤한 시각(그동안은 다시 그리지 않음: 탭·드래그가 끊기지 않게)
 local pendingRedraw = false
 local pressedAt: { [string]: number } = {} -- 버튼 키 → 마지막으로 누른 시각(쿨다운 표시)
+local buttonsByKey: { [string]: GuiObject } = {} -- 지금 창에 그려진 버튼(온보딩 화살표용: row_power 등)
 local redraw: (force: boolean?) -> ()
 
 -- 줄 높이는 버튼(Layout.BUTTON)이 들어가도록 최소 ROW_MIN
@@ -130,6 +131,7 @@ local function stateButton(
 		Size = UDim2.new(if slot then 0.2 else 0.36, 0, 0, Layout.BUTTON),
 		Parent = parent,
 	})
+	buttonsByKey[key] = button
 	-- 막힌 버튼도 눌리게 둔다(왜 안 되는지 소리·글자로 알려 주기). AutoButtonColor 는 가능할 때만
 	button.AutoButtonColor = state.enabled
 	if state.color == "ACCENT" or state.color == "SHORT" then
@@ -241,7 +243,7 @@ renderers.market = function(state)
 		if any then
 			local all = row(50)
 			rowText(all, Strings.get("ui.sell_all"))
-			rowButton(all, Strings.get("ui.sell_all"), Theme.ACCENT, function()
+			buttonsByKey.sell_all = rowButton(all, Strings.get("ui.sell_all"), Theme.ACCENT, function()
 				Net.send("SellAll")
 			end)
 		end
@@ -317,9 +319,13 @@ local function contractRow(entry: any, active: boolean, state: any)
 		end, 2)
 	else
 		local key = "contract_" .. entry.id
-		stateButton(r, key, ButtonState.contract(entry.status, cooldownFor(key)), function()
+		local view = ButtonState.contract(entry.status, cooldownFor(key))
+		local button = stateButton(r, key, view, function()
 			Net.send("AcceptContract", entry.id)
 		end)
+		if view.enabled and not buttonsByKey.first_contract then
+			buttonsByKey.first_contract = button
+		end
 	end
 end
 
@@ -681,6 +687,7 @@ function redraw(force: boolean?)
 		return
 	end
 	local keepScroll = body.CanvasPosition
+	table.clear(buttonsByKey)
 	Make.clear(body)
 	Make.list(6).Parent = body
 	renderers[current :: string](state)
@@ -704,6 +711,26 @@ function Menus.open(name: string)
 			Net.send("TutorialEvent", "open_starmap")
 		end
 	end
+end
+
+-- 온보딩 화살표가 가리킬 창 안 버튼(row_power → 업그레이드 "채굴 레이저", row_sell_all, row_contract)
+local ROW_KEYS: { [string]: string } = {
+	row_power = "upgrade_power",
+	row_sell_all = "sell_all",
+	row_contract = "first_contract",
+}
+
+function Menus.buttonFor(focus: string): GuiObject?
+	local key = ROW_KEYS[focus]
+	local button = if key then buttonsByKey[key] else nil
+	if button and button.Parent then
+		return button
+	end
+	return nil
+end
+
+function Menus.current(): string?
+	return current
 end
 
 function Menus.isOpen(name: string): boolean

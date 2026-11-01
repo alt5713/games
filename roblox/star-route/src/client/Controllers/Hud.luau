@@ -58,6 +58,10 @@ function Hud.menuButton(name: string): TextButton?
 	return refs["menu_" .. name]
 end
 
+function Hud.boardButton(): TextButton?
+	return refs.board
+end
+
 function Hud.menuColor(name: string): Color3
 	for _, entry in Hud.MENUS do
 		if entry[1] == name then
@@ -97,7 +101,8 @@ local function meter(parent: Instance, name: string, color: Color3): (Frame, Tex
 end
 
 function Hud.mount(screen: ScreenGui)
-	local status = Layout.scaled(pill(screen, "Status", UDim2.fromOffset(12, 12), UDim2.fromOffset(260, 136)))
+	local status =
+		Layout.scaled(pill(screen, "Status", UDim2.fromScale(0.01, 0.015), UDim2.fromOffset(260, 136)))
 	Make.list(4).Parent = status
 	refs.credits =
 		Make.label("0", { TextColor3 = Theme.ACCENT, Size = UDim2.new(1, 0, 0, 28), Parent = status })
@@ -109,20 +114,20 @@ function Hud.mount(screen: ScreenGui)
 	Effects.registerPunch("fuel", refs.fuelFill.Parent)
 
 	local objective = Layout.scaled(
-		pill(screen, "Objective", UDim2.new(0.5, 0, 0, 12), UDim2.new(0.44, 0, 0, 48), Vector2.new(0.5, 0))
+		pill(screen, "Objective", UDim2.fromScale(0.5, 0.015), UDim2.new(0.44, 0, 0, 48), Vector2.new(0.5, 0))
 	)
 	refs.objective = Make.label("", { Size = UDim2.fromScale(1, 1), TextWrapped = true, Parent = objective })
 	Effects.registerPunch("objective", objective)
 
 	local raid = Layout.scaled(
-		pill(screen, "Raid", UDim2.new(0.5, 0, 0, 66), UDim2.new(0.44, 0, 0, 44), Vector2.new(0.5, 0))
+		pill(screen, "Raid", UDim2.fromScale(0.5, 0.17), UDim2.new(0.44, 0, 0, 44), Vector2.new(0.5, 0))
 	)
 	raid.Visible = false
 	refs.raid = raid
 	refs.raidFill, refs.raidText = meter(raid, "Bar", Theme.PIRATE)
 
 	local zone = Layout.scaled(
-		pill(screen, "Zone", UDim2.new(1, -12, 0, 12), UDim2.fromOffset(270, 124), Vector2.new(1, 0))
+		pill(screen, "Zone", UDim2.fromScale(0.99, 0.015), UDim2.fromOffset(270, 124), Vector2.new(1, 0))
 	)
 	Make.list(2).Parent = zone
 	refs.zoneName = Make.label("", { Size = UDim2.new(1, 0, 0, 28), Parent = zone })
@@ -138,7 +143,7 @@ function Hud.mount(screen: ScreenGui)
 	local menu = Layout.scaled(Make.new("Frame", {
 		Name = "Menu",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 12, 0.5, 30),
+		Position = UDim2.fromScale(0.01, 0.55),
 		AnchorPoint = Vector2.new(0, 0.5),
 		Size = UDim2.fromOffset(130, #Hud.MENUS * (Layout.BUTTON + 5)),
 		Parent = screen,
@@ -201,7 +206,7 @@ function Hud.mount(screen: ScreenGui)
 			Net.send("Board")
 		end, {
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -24),
+			Position = UDim2.fromScale(0.5, 0.97),
 			Size = UDim2.fromOffset(180, Layout.BUTTON + 4),
 			Visible = false,
 			Parent = screen,
@@ -221,7 +226,7 @@ function Hud.mount(screen: ScreenGui)
 			Flight.setAutopilot(nil)
 		end, {
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -190),
+			Position = UDim2.fromScale(0.5, 0.64),
 			Size = UDim2.fromOffset(220, Layout.BUTTON),
 			Visible = false,
 			Parent = screen,

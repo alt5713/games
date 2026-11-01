@@ -78,6 +78,10 @@ function Text.format(key: string, args: { [string]: any }?): string
 	if type(resolved.trailId) == "string" then
 		resolved.trail = Strings.get("trail." .. resolved.trailId)
 	end
+	-- 항해 배지·다음 목표: goal = goal.<종류> 키 → 목표 글(예: 5번 팔기)
+	if type(resolved.goal) == "string" and Strings.has(resolved.goal) then
+		resolved.goalText = Strings.format(resolved.goal, resolved)
+	end
 	return Strings.format(key, resolved)
 end
 

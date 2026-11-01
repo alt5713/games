@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 별광맥 항로 로컬/CI 공용 검사 스크립트. 업로드·publish 는 하지 않는다.
-#   사용: ./scripts/ci.sh            (포맷 검사 + 금지어 + 린트 + 컴파일 + 테스트 + 엔진 회귀 + 스모크 + 빌드)
+#   사용: ./scripts/ci.sh            (포맷 검사 + 금지어 + 린트 + 타입 + 컴파일 + 문자열 키 + 테스트 + 밸런스 + 엔진 회귀 + 스모크 + 빌드)
 #         ./scripts/ci.sh --fix      (StyLua 로 포맷을 고친 뒤 진행)
 # 공통 엔진(../space-collector)도 함께 검사한다(엔진을 고치면 A 게임이 깨지지 않았는지 확인).
 set -euo pipefail
@@ -59,6 +59,9 @@ echo "타입 오류 0"
 
 echo "== Luau compile check (src, tests/specs)"
 lune run "$ENGINE_DIR/tests/check_compile.luau"
+
+echo "== 문자열 키·이펙트 이름 검사 (코드가 쓰는 키 = ko/en 표, 서버 이펙트 = Juice)"
+lune run tests/check_strings.luau
 
 mkdir -p build
 
