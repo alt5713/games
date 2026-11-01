@@ -113,9 +113,33 @@ local function fill(data: any, template: any)
 	end
 end
 
+--[[
+	품질 Phase 7: 템플릿에 없는 키를 지운다(레코드 모양의 표만 — 키가 정해진 표). 손상 데이터의 낯선 키 안에
+	NaN·무한대가 숨어 있으면 DataStore JSON 인코딩이 실패해 저장이 영영 안 되므로, 모르는 키는 남기지 않는다.
+	빈 표(지도·목록: owned·litLanterns·receipts·reached …)는 따로 보정하므로 여기서는 건너뛴다.
+]]
+local function prune(data: any, template: any, allow: { [string]: boolean }?)
+	if type(data) ~= "table" then
+		return
+	end
+	for key in table.clone(data) do
+		if template[key] == nil and not (allow and allow[key]) then
+			data[key] = nil
+		end
+	end
+	for key, default in template do
+		if type(default) == "table" and next(default) ~= nil and #default == 0 then
+			prune(data[key], default)
+		end
+	end
+end
+
+local SLOT_OPTIONAL = { shadow = true }
+
 local function cleanSlot(raw: any, now: number?): ProfileTemplate.Slot
 	local slot = if type(raw) == "table" then raw else {}
 	fill(slot, ProfileTemplate.newSlot())
+	prune(slot, ProfileTemplate.newSlot(), SLOT_OPTIONAL)
 	slot.level = math.clamp(count(slot.level), 1, Tuning.MAX_LEVEL)
 	slot.embers = count(slot.embers)
 	slot.banked = count(slot.banked)
@@ -174,6 +198,7 @@ function ProfileMigrations.prepare(data: any, now: number?): ProfileTemplate.Pro
 
 	local rawSlots = data.slots
 	fill(data, ProfileTemplate.new())
+	prune(data, ProfileTemplate.new())
 	local slots = {}
 	if type(rawSlots) == "table" then
 		for i = 1, Monetization.EXTRA_SLOTS do

@@ -89,6 +89,14 @@ function DataService.init()
 		retryDelay = 2,
 		saveAttempts = 3,
 		releaseAttempts = 5,
+		-- 품질 Phase 7: 백오프 상한, 저장 직전 보정(NaN·무한대·모르는 값 → 안전한 값), 크기 상한(4MB)
+		maxDelay = 12,
+		beforeSave = function(data: any): any
+			return ProfileMigrations.prepare(data)
+		end,
+		measure = function(data: any): number
+			return #HttpService:JSONEncode(data)
+		end,
 	})
 end
 

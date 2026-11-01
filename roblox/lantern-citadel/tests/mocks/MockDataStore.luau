@@ -18,12 +18,27 @@ local function deepCopy(value)
 	return copy
 end
 
-function MockDataStore.new()
+-- options.strictJson: Roblox 처럼 NaN·무한대가 섞인 값은 저장하지 못하고 오류(품질 Phase 7)
+function MockDataStore.new(options)
 	return setmetatable({
 		data = {},
 		calls = 0,
 		failures = 0,
+		strictJson = options ~= nil and options.strictJson == true,
 	}, MockDataStore)
+end
+
+local function finite(value)
+	if type(value) == "number" then
+		return value == value and math.abs(value) ~= math.huge
+	elseif type(value) == "table" then
+		for k, v in value do
+			if not finite(k) or not finite(v) then
+				return false
+			end
+		end
+	end
+	return true
 end
 
 function MockDataStore:failNext(count)
@@ -53,6 +68,9 @@ function MockDataStore:UpdateAsync(key, transform)
 	local result = transform(deepCopy(self.data[key]))
 	if result == nil then
 		return nil
+	end
+	if self.strictJson and not finite(result) then
+		error("MockDataStore: cannot encode NaN/inf as JSON")
 	end
 	self.data[key] = deepCopy(result)
 	return deepCopy(result)

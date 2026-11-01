@@ -15,6 +15,12 @@
 	- release=true 로 저장하면 락을 푼다(플레이어 퇴장·서버 종료).
 
 	Roblox API 는 생성자에 주입하므로 tests/mocks 로 헤드리스 테스트한다.
+
+	품질 Phase 7 보강
+	  - 재시도 간격: 지수 백오프 + 지터(backoff) — 여러 서버가 동시에 실패해도 같은 순간에 몰리지 않게, 상한 있음.
+	  - 저장 직전 보정(beforeSave): 메모리의 프로필에 NaN·무한대 같은 값이 섞여도(JSON 인코딩 실패 → 저장이 영영 실패)
+	    복사본을 보정해서 쓴다. 보정이 실패하면 그대로 쓴다(덮어쓰기를 포기하지는 않음).
+	  - 크기 상한(measure + maxBytes): DataStore 한 값 한도(4MB)보다 크면 쓰지 않고 실패로 돌린다(이전 데이터 보존).
 ]]
 
 export type DataStoreLike = {
@@ -32,6 +38,11 @@ export type Options = {
 	retryDelay: number?,
 	saveAttempts: number?,
 	releaseAttempts: number?,
+	random: (() -> number)?, -- 0..1 지터용(테스트에서 고정)
+	maxDelay: number?, -- 백오프 상한(초)
+	beforeSave: ((any) -> any)?, -- 저장 직전 보정(복사본에)
+	measure: ((any) -> number)?, -- 저장할 값의 크기(바이트). 없으면 검사 안 함
+	maxBytes: number?,
 }
 
 export type Session = {
@@ -54,6 +65,11 @@ export type SessionStore = {
 	retryDelay: number,
 	saveAttempts: number,
 	releaseAttempts: number,
+	random: () -> number,
+	maxDelay: number,
+	beforeSave: ((any) -> any)?,
+	measure: ((any) -> number)?,
+	maxBytes: number,
 	live: { [string]: string }, -- 이 서버에서 살아 있는 세션(key → sessionId)
 }
 
@@ -71,6 +87,18 @@ local function deepCopy(value: any): any
 end
 
 SessionStore.deepCopy = deepCopy
+SessionStore.MAX_BYTES = 4000000 - 50000 -- DataStore 값 한도 4MB 에서 여유
+
+--[[
+	재시도 대기(초): base × 2^(attempt-1), 상한 cap, 그리고 ±25% 지터. r 은 0..1.
+	attempt 가 커져도 cap 을 넘지 않고, 같은 attempt 라도 r 에 따라 조금씩 다르다.
+]]
+function SessionStore.backoff(attempt: number, base: number, cap: number, r: number): number
+	local raw = base * 2 ^ math.max(0, attempt - 1)
+	local capped = math.min(cap, raw)
+	local jitter = 0.75 + 0.5 * math.clamp(r, 0, 1)
+	return math.min(cap, capped * jitter)
+end
 
 function SessionStore.new(options: Options): SessionStore
 	local counter = 0
@@ -88,6 +116,11 @@ function SessionStore.new(options: Options): SessionStore
 		retryDelay = options.retryDelay or 3,
 		saveAttempts = options.saveAttempts or 3,
 		releaseAttempts = options.releaseAttempts or 5,
+		random = options.random or math.random,
+		maxDelay = options.maxDelay or 15,
+		beforeSave = options.beforeSave,
+		measure = options.measure,
+		maxBytes = options.maxBytes or SessionStore.MAX_BYTES,
 		live = {},
 	}
 end
@@ -167,7 +200,7 @@ function SessionStore.load(
 
 		lastReason = if outcome == "locked" then "locked" else "error"
 		if attempt < self.loadAttempts then
-			self.wait(self.retryDelay * attempt)
+			self.wait(SessionStore.backoff(attempt, self.retryDelay, self.maxDelay, self.random()))
 		end
 	end
 	return nil, lastReason
@@ -187,10 +220,28 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 			self.live[session.key] = nil
 		end
 	end
+	-- 저장할 값: 복사본을 보정하고(실패하면 그대로) 크기를 본다
+	local payload = deepCopy(session.data)
+	if self.beforeSave then
+		local fixed, result = pcall(self.beforeSave :: any, deepCopy(session.data))
+		if fixed and type(result) == "table" then
+			payload = result
+		end
+	end
+	if self.measure then
+		local measured, size = pcall(self.measure :: any, payload)
+		if measured and type(size) == "number" and size > self.maxBytes then
+			-- 너무 크면 쓰지 않는다(이전 데이터를 지킴). 퇴장이면 세션은 닫는다.
+			if release then
+				session.active = false
+				forget()
+			end
+			return false
+		end
+	end
 	for attempt = 1, attempts do
 		local now = self.now()
 		local stillOurs = false
-		local payload = deepCopy(session.data)
 		local ok = pcall(function()
 			self.store:UpdateAsync(session.key, function(record)
 				local lock = record and record.meta and record.meta.lock
@@ -223,7 +274,7 @@ function SessionStore.save(self: SessionStore, session: Session, release: boolea
 			return true
 		end
 		if attempt < attempts then
-			self.wait(attempt)
+			self.wait(SessionStore.backoff(attempt, 1, self.maxDelay, self.random()))
 		end
 	end
 	if release then
