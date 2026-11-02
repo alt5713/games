@@ -1,0 +1,8 @@
+{
+  "name": "beat-conveyor-toss",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "ait build" },
+  "dependencies": { "@apps-in-toss/web-framework": "^3.9.0" }
+}
