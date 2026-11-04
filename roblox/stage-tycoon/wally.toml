@@ -1,0 +1,13 @@
+[package]
+name = "starroad/stage-tycoon"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+license = "UNLICENSED"
+private = true
+
+[dependencies]
+
+[dev-dependencies]
+# Studio 안에서 스펙을 돌릴 때 사용. 헤드리스(Lune) 실행은 tests/vendor/testez 사본을 쓴다.
+TestEZ = "roblox/testez@0.4.1"
