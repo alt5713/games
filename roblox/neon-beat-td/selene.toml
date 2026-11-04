@@ -1,0 +1,7 @@
+std = "roblox_lite"
+
+[config]
+empty_if = { comments_count = true }
+
+[lints]
+# Luau 타입 주석 / 문자열 보간과 충돌하는 규칙 없음. 기본값 사용.

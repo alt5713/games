@@ -1,0 +1,5 @@
+std = "roblox_lite+testez"
+
+[lints]
+# TestEZ 스펙 전역(describe/it/expect)은 testez.yml 에서 허용한다.
+global_usage = "warn"

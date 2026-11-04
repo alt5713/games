@@ -1,0 +1,70 @@
+return function()
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local Rebirth = require(ReplicatedStorage.Shared.Economy.Rebirth)
+	local Offline = require(ReplicatedStorage.Shared.Economy.Offline)
+	local Migrations = require(ReplicatedStorage.Shared.Data.Migrations)
+	local ProfileTemplate = require(ReplicatedStorage.Shared.Data.ProfileTemplate)
+
+	describe("Rebirth", function()
+		it("grows cost geometrically and multiplier linearly", function()
+			expect(Rebirth.cost(0)).to.equal(1000000)
+			expect(Rebirth.cost(2)).to.equal(25000000)
+			expect(Rebirth.multiplier(0)).to.equal(1)
+			expect(Rebirth.multiplier(3)).to.equal(2.5)
+		end)
+
+		it("resets buildings and fans but keeps trainees and lifetime fans", function()
+			local p = ProfileTemplate.new()
+			p.fans = 2000000
+			p.lifetimeFans = 5000000
+			p.owned.stage_small_theater = true
+			p.trainees.t_haram = { level = 2, copies = 1 }
+			expect(Rebirth.apply(p)).to.equal(true)
+			expect(p.rebirths).to.equal(1)
+			expect(p.fans).to.equal(0)
+			expect(p.owned.stage_small_theater).to.equal(nil)
+			expect(p.owned.dropper_mic).to.equal(true)
+			expect(p.trainees.t_haram.level).to.equal(2)
+			expect(p.lifetimeFans).to.equal(5000000)
+		end)
+
+		it("refuses without enough fans", function()
+			local p = ProfileTemplate.new()
+			p.fans = 10
+			expect(Rebirth.apply(p)).to.equal(false)
+			expect(p.rebirths).to.equal(0)
+		end)
+	end)
+
+	describe("Offline", function()
+		it("pays a capped fraction of income while away", function()
+			expect(Offline.reward(10, 1000, 1030)).to.equal(0)
+			expect(Offline.reward(10, 1000, 1000 + 3600)).to.equal(9000)
+			local reward, counted = Offline.reward(10, 1, 1 + 24 * 3600)
+			expect(counted).to.equal(Offline.MAX_SECONDS)
+			expect(reward).to.equal(math.floor(Offline.MAX_SECONDS * 10 * Offline.RATE))
+			expect(Offline.reward(10, 0, 5000)).to.equal(0)
+		end)
+	end)
+
+	describe("Migrations", function()
+		it("fills missing fields and sanitizes numbers", function()
+			local data = Migrations.run({ version = 1, fans = -5, daily = {} })
+			expect(data.fans).to.equal(0)
+			expect(data.daily.streak).to.equal(0)
+			expect(data.stats.shows).to.equal(0)
+			expect(data.owned.dropper_mic).to.equal(true)
+			expect(data.version).to.equal(ProfileTemplate.VERSION)
+		end)
+
+		it("replaces corrupt data with a fresh profile", function()
+			expect(Migrations.run("garbage").fans).to.equal(0)
+		end)
+
+		it("keeps existing values", function()
+			local data = Migrations.run({ version = 1, fans = 77, owned = { conveyor_basic = true } })
+			expect(data.fans).to.equal(77)
+			expect(data.owned.conveyor_basic).to.equal(true)
+		end)
+	end)
+end

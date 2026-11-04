@@ -1,0 +1,87 @@
+return function()
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local Engine = ReplicatedStorage.Shared.Engine
+	local GroupTarget = require(Engine.Events.GroupTarget)
+	local StepFlow = require(Engine.Tutorial.StepFlow)
+	local Tutorial = require(ReplicatedStorage.Shared.Game.Config.Tutorial)
+
+	describe("GroupTarget (giant debris)", function()
+		it("tracks contributions and is defeated at 0 hp", function()
+			local s = GroupTarget.newState()
+			GroupTarget.start(s, 100, 0, 60)
+			expect(GroupTarget.hit(s, 1, 30, 1)).to.equal(30)
+			expect(GroupTarget.hit(s, 2, 90, 2)).to.equal(70)
+			expect(s.phase).to.equal("defeated")
+			expect(GroupTarget.hit(s, 1, 10, 3)).to.equal(0)
+		end)
+
+		it("splits the pool by share plus participation", function()
+			local s = GroupTarget.newState()
+			GroupTarget.start(s, 100, 0, 60)
+			GroupTarget.hit(s, 1, 25, 1)
+			GroupTarget.hit(s, 2, 75, 1)
+			local payouts = GroupTarget.payouts(s, 1000, 100)
+			expect(payouts[1].userId).to.equal(1)
+			expect(payouts[1].credits).to.equal(100 + 250)
+			expect(payouts[2].credits).to.equal(100 + 750)
+		end)
+
+		it("expires and pays only participation", function()
+			local s = GroupTarget.newState()
+			GroupTarget.start(s, 100, 0, 60)
+			GroupTarget.hit(s, 1, 10, 1)
+			expect(GroupTarget.update(s, 30)).to.equal(false)
+			expect(GroupTarget.update(s, 60)).to.equal(true)
+			expect(s.phase).to.equal("expired")
+			local payouts = GroupTarget.payouts(s, 1000, 100)
+			expect(#payouts).to.equal(1)
+			expect(payouts[1].credits).to.equal(100)
+			expect(GroupTarget.hit(s, 1, 10, 61)).to.equal(0)
+		end)
+
+		it("ignores invalid damage", function()
+			local s = GroupTarget.newState()
+			GroupTarget.start(s, 100, 0, 60)
+			expect(GroupTarget.hit(s, 1, -5, 1)).to.equal(0)
+			expect(GroupTarget.hit(s, 1, 0 / 0, 1)).to.equal(0)
+			expect(s.hp).to.equal(100)
+			expect(#GroupTarget.payouts(s, 1000, 100)).to.equal(0)
+		end)
+	end)
+
+	describe("StepFlow (tutorial)", function()
+		it("advances only on the current step's event", function()
+			local s = StepFlow.newState()
+			expect(StepFlow.record(s, Tutorial.steps, "collect", 1)).to.equal(false)
+			expect(StepFlow.record(s, Tutorial.steps, "launch", 1, true)).to.equal(true)
+			expect(StepFlow.current(s, Tutorial.steps).id).to.equal("first_suck")
+		end)
+
+		it("counts progress for multi-count steps", function()
+			local s = StepFlow.newState()
+			StepFlow.record(s, Tutorial.steps, "launch", 1, true)
+			for _ = 1, 4 do
+				expect(StepFlow.record(s, Tutorial.steps, "collect")).to.equal(false)
+			end
+			expect(StepFlow.record(s, Tutorial.steps, "collect")).to.equal(true)
+		end)
+
+		it("does not let the client fake server events", function()
+			local s = StepFlow.newState()
+			StepFlow.record(s, Tutorial.steps, "launch", 1, true)
+			expect(StepFlow.record(s, Tutorial.steps, "collect", 99, true)).to.equal(false)
+			expect(s.progress).to.equal(0)
+		end)
+
+		it("finishes after the last step", function()
+			local s = StepFlow.newState()
+			for _, step in Tutorial.steps do
+				expect(StepFlow.record(s, Tutorial.steps, step.event, step.count, step.clientEvent)).to.equal(
+					true
+				)
+			end
+			expect(s.done).to.equal(true)
+			expect(StepFlow.current(s, Tutorial.steps)).to.equal(nil)
+		end)
+	end)
+end

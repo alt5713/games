@@ -1,0 +1,79 @@
+--!strict
+--[[
+	누적 팬 리더보드 (OrderedDataStore 래퍼, 주입식).
+	OrderedDataStore 는 정수만 저장하므로 큰 수를 log10 × SCALE 정수로 인코딩한다(순서 보존).
+	1e308 까지 표현 가능하고 복원 오차는 1e-8 수준이다.
+]]
+
+export type OrderedStoreLike = {
+	SetAsync: (self: any, key: string, value: number) -> any,
+	GetSortedAsync: (self: any, ascending: boolean, pageSize: number) -> any,
+}
+
+export type Entry = { userId: number, fans: number, rank: number }
+
+export type Leaderboard = {
+	store: OrderedStoreLike,
+	lastSubmitted: { [number]: number },
+}
+
+local Leaderboard = {}
+
+Leaderboard.SCALE = 1e9
+
+function Leaderboard.encode(fans: number): number
+	if fans ~= fans or fans < 1 then
+		return 0
+	end
+	-- +1: 팬 1명도 0(=기록 없음)과 구분되게
+	return math.floor(math.log10(math.min(fans, 1e308)) * Leaderboard.SCALE) + 1
+end
+
+function Leaderboard.decode(value: number): number
+	if value <= 0 then
+		return 0
+	end
+	return 10 ^ ((value - 1) / Leaderboard.SCALE)
+end
+
+function Leaderboard.new(store: OrderedStoreLike): Leaderboard
+	return { store = store, lastSubmitted = {} }
+end
+
+-- 값이 바뀌었을 때만 기록한다. 반환: 기록 시도 여부, 성공 여부
+function Leaderboard.submit(self: Leaderboard, userId: number, fans: number): (boolean, boolean)
+	local encoded = Leaderboard.encode(fans)
+	if encoded <= 0 or self.lastSubmitted[userId] == encoded then
+		return false, true
+	end
+	local ok = pcall(function()
+		self.store:SetAsync(tostring(userId), encoded)
+	end)
+	if ok then
+		self.lastSubmitted[userId] = encoded
+	end
+	return true, ok
+end
+
+function Leaderboard.top(self: Leaderboard, count: number): { Entry }?
+	local ok, pages = pcall(function()
+		return self.store:GetSortedAsync(false, count)
+	end)
+	if not ok or pages == nil then
+		return nil
+	end
+	local entries = {}
+	for index, item in pages:GetCurrentPage() do
+		local userId = tonumber(item.key)
+		if userId then
+			table.insert(entries, { userId = userId, fans = Leaderboard.decode(item.value), rank = index })
+		end
+	end
+	return entries
+end
+
+function Leaderboard.forget(self: Leaderboard, userId: number)
+	self.lastSubmitted[userId] = nil
+end
+
+return Leaderboard

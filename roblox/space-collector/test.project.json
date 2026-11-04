@@ -1,0 +1,32 @@
+{
+	"name": "StardustCleanupTests",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": {
+				"$path": "src/shared"
+			},
+			"TestEZ": {
+				"$path": "tests/vendor/testez"
+			}
+		},
+		"ServerScriptService": {
+			"Server": {
+				"$path": "src/server"
+			}
+		},
+		"ServerStorage": {
+			"Tests": {
+				"Specs": {
+					"$path": "tests/specs"
+				},
+				"Mocks": {
+					"$path": "tests/mocks"
+				},
+				"Balance": {
+					"$path": "tests/balance"
+				}
+			}
+		}
+	}
+}
