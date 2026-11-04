@@ -1,0 +1,147 @@
+{
+	"name": "StarRoute",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": {
+				"$className": "Folder",
+				"Engine": {
+					"$path": "../space-collector/src/shared/Engine"
+				},
+				"Game": {
+					"$path": "src/shared/Game"
+				}
+			}
+		},
+		"ServerScriptService": {
+			"Server": {
+				"$className": "Folder",
+				"Main": {
+					"$path": "src/server/Main.server.luau"
+				},
+				"Bus": {
+					"$path": "../space-collector/src/server/Bus.luau"
+				},
+				"Engine": {
+					"$path": "../space-collector/src/server/Engine"
+				},
+				"Services": {
+					"$className": "Folder",
+					"GameService": {
+						"$path": "src/server/Services/GameService.luau"
+					},
+					"MarketService": {
+						"$path": "src/server/Services/MarketService.luau"
+					},
+					"MiningService": {
+						"$path": "src/server/Services/MiningService.luau"
+					},
+					"PlayerContext": {
+						"$path": "src/server/Services/PlayerContext.luau"
+					},
+					"RaidService": {
+						"$path": "src/server/Services/RaidService.luau"
+					},
+					"ShipService": {
+						"$path": "src/server/Services/ShipService.luau"
+					},
+					"StateService": {
+						"$path": "src/server/Services/StateService.luau"
+					},
+					"WorldService": {
+						"$path": "src/server/Services/WorldService.luau"
+					},
+					"NetService": {
+						"$path": "../space-collector/src/server/Services/NetService.luau"
+					},
+					"DataService": {
+						"$path": "../space-collector/src/server/Services/DataService.luau"
+					},
+					"MonetizationService": {
+						"$path": "../space-collector/src/server/Services/MonetizationService.luau"
+					},
+					"FriendService": {
+						"$path": "../space-collector/src/server/Services/FriendService.luau"
+					},
+					"LeaderboardService": {
+						"$path": "../space-collector/src/server/Services/LeaderboardService.luau"
+					},
+					"MetricsService": {
+						"$path": "../space-collector/src/server/Services/MetricsService.luau"
+					},
+					"InviteService": {
+						"$path": "../space-collector/src/server/Services/InviteService.luau"
+					},
+					"Progress": {
+						"$path": "../space-collector/src/server/Services/Progress.luau"
+					}
+				}
+			}
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"Client": {
+					"$className": "Folder",
+					"Main": {
+						"$path": "src/client/Main.client.luau"
+					},
+					"Net": {
+						"$path": "../space-collector/src/client/Net.luau"
+					},
+					"Store": {
+						"$path": "../space-collector/src/client/Store.luau"
+					},
+					"UI": {
+						"$className": "Folder",
+						"Theme": {
+							"$path": "src/client/UI/Theme.luau"
+						},
+						"Make": {
+							"$path": "../space-collector/src/client/UI/Make.luau"
+						},
+						"Layout": {
+							"$path": "../space-collector/src/client/UI/Layout.luau"
+						},
+						"Locale": {
+							"$path": "../space-collector/src/client/UI/Locale.luau"
+						}
+					},
+					"Controllers": {
+						"$className": "Folder",
+						"Effects": {
+							"$path": "src/client/Controllers/Effects.luau"
+						},
+						"Flight": {
+							"$path": "src/client/Controllers/Flight.luau"
+						},
+						"Hud": {
+							"$path": "src/client/Controllers/Hud.luau"
+						},
+						"Laser": {
+							"$path": "src/client/Controllers/Laser.luau"
+						},
+						"Menus": {
+							"$path": "src/client/Controllers/Menus.luau"
+						},
+						"Tutorial": {
+							"$path": "src/client/Controllers/Tutorial.luau"
+						},
+						"Today": {
+							"$path": "src/client/Controllers/Today.luau"
+						},
+						"Toast": {
+							"$path": "../space-collector/src/client/Controllers/Toast.luau"
+						}
+					}
+				}
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"Gravity": 196.2,
+				"FallenPartsDestroyHeight": -400,
+				"StreamingEnabled": false
+			}
+		}
+	}
+}

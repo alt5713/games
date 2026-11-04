@@ -1,0 +1,42 @@
+{
+	"name": "StarRouteTests",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": {
+				"$className": "Folder",
+				"Engine": {
+					"$path": "../space-collector/src/shared/Engine"
+				},
+				"Game": {
+					"$path": "src/shared/Game"
+				}
+			},
+			"TestEZ": {
+				"$path": "../space-collector/tests/vendor/testez"
+			}
+		},
+		"ServerScriptService": {
+			"Server": {
+				"$className": "Folder",
+				"Engine": {
+					"$path": "../space-collector/src/server/Engine"
+				}
+			}
+		},
+		"ServerStorage": {
+			"Tests": {
+				"$className": "Folder",
+				"Specs": {
+					"$path": "tests/specs"
+				},
+				"Mocks": {
+					"$path": "../space-collector/tests/mocks"
+				},
+				"Balance": {
+					"$path": "tests/balance"
+				}
+			}
+		}
+	}
+}
