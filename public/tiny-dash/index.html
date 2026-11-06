@@ -26,7 +26,7 @@
     <div class="game-logo">Tiny <span>Dash</span></div>
     <div class="top-bar">
       <div class="score-badge">
-        <span class="score-title">SCORE</span>
+        <span class="score-title">점수</span>
         <span id="score-display" class="score-value">0</span>
       </div>
 
@@ -35,15 +35,16 @@
         <span id="theme-icon">🏞️</span> <span id="theme-name">봄날 초원</span> 🔀
       </button>
 
-      <div class="stage-badge">STAGE <span id="stage-display">1</span></div>
+      <div class="stage-badge">스테이지 <span id="stage-display">1</span></div>
 
       <div class="highscore-badge">
-        🏆 BEST <span id="highscore-display">0</span>
+        🏆 최고 <span id="highscore-display">0</span>
       </div>
 
       <button id="mute-btn" class="icon-btn" title="소리 켜기/끄기 (M)">🔊</button>
     </div>
     <div id="daily-chip" class="daily-chip">🎯 <span id="daily-text">오늘의 목표</span></div>
+    <div id="intro" class="intro"><b class="k">⬆ 앞으로 · ⬅ ➡ 옆으로</b><b class="t">탭: 앞으로 · 밀기: 방향</b><span>🚗 차 · 🚆 기차 · 🌊 물 조심! 통나무는 밟아요</span></div>
     <div class="controls-hint">방향키 또는 W, A, S, D로 점프 · M 소리</div>
   </div>
 
@@ -62,6 +63,7 @@
   </div>
 
   <div id="stage-toast" class="stage-toast"></div>
+  <div id="flash"></div>
 
   <!-- 모바일 가상 조작 패드 -->
   <div id="mobile-controls">
@@ -77,21 +79,21 @@
   <div id="modal-overlay">
     <div class="modal-box">
       <div id="death-icon" class="death-icon">💥</div>
-      <h1 class="modal-title">GAME OVER</h1>
+      <h1 class="modal-title">게임 오버</h1>
       <p id="death-reason" class="death-reason">차에 부딪혔습니다!</p>
       <div class="modal-scores">
         <div class="score-group">
-          <span class="label">FINAL SCORE</span>
+          <span class="label">이번 점수</span>
           <span id="final-score" class="val">0</span>
         </div>
         <div class="score-group">
-          <span class="label">BEST RECORD</span>
+          <span class="label">최고 기록</span>
           <span id="best-score" class="val">0</span>
         </div>
       </div>
       <div id="run-extra" class="run-extra"></div>
       <button id="restart-btn" class="restart-btn">다시 시작하기 🔄</button>
-      <div class="key-tip">SPACE 또는 ENTER 키를 눌러 재시작 가능</div>
+      <div class="key-tip">Space · Enter로 다시 시작</div>
     </div>
   </div>
 

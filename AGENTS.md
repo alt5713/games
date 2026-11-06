@@ -21,7 +21,7 @@ If a skill, agent file or upstream template says something different, this file 
 
 - Vanilla HTML/CSS/JS. Each game must run **from static files, offline**: every runtime dependency has a local
   copy under `public/<game>/vendor/` (a CDN may be tried first). Google Fonts are optional; system-font fallback required.
-- Keep the bundle small: game code (HTML+CSS+JS, uncompressed) ≤ 100 KB per game; vendored libs listed and justified.
+- Keep the bundle small: game code (HTML+CSS+JS, uncompressed) ≤ 100 KiB = 102,400 B per game (owner, 2026-11-06); vendored libs listed and justified.
 - Pure game logic in files with no DOM/WebGL access so Vitest can run them in Node.
 - `localStorage` keys namespaced per game (`tinydash_*`), all access in `try/catch`.
 

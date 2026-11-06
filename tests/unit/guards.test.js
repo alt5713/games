@@ -24,6 +24,22 @@ describe('AGENTS.md guards', () => {
   });
 });
 
+describe('Korean HUD (quality step 1)', () => {
+  it('HUD and result screen labels are Korean, not English', () => {
+    const html = fs.readFileSync(path.join(root, 'tiny-dash/index.html'), 'utf8');
+    for (const word of ['점수', '최고', '스테이지', '게임 오버', '이번 점수', '최고 기록']) expect(html).toContain(word);
+    expect(html).not.toMatch(/>\s*(SCORE|STAGE|GAME OVER|FINAL SCORE|BEST RECORD)\s*</);
+    expect(html).not.toMatch(/BEST <span/);
+    const game = fs.readFileSync(path.join(root, 'tiny-dash/js/game.js'), 'utf8');
+    expect(game).not.toMatch(/NEW BEST|STAGE CLEAR|SPEED UP|BONUS</);
+  });
+  it('first-play hint is short (no long tutorial)', () => {
+    const html = fs.readFileSync(path.join(root, 'tiny-dash/index.html'), 'utf8');
+    const intro = html.match(/<div id="intro"[^]*?<\/div>/)[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    expect(intro.length).toBeLessThanOrEqual(80);
+  });
+});
+
 describe('storage access is wrapped (B10)', () => {
   it('game code never calls localStorage.getItem/setItem directly', () => {
     const js = own.filter(f => f.endsWith('.js'));
@@ -33,9 +49,9 @@ describe('storage access is wrapped (B10)', () => {
 });
 
 describe('bundle size', () => {
-  it('game code (HTML+CSS+JS, without vendor/fonts) stays within 100,000 bytes', () => {
+  it('game code (HTML+CSS+JS, without vendor/fonts) stays within 100 KiB = 102,400 bytes', () => {
     const total = own.filter(f => f.includes('tiny-dash')).reduce((n, f) => n + fs.statSync(f).size, 0);
-    expect(total).toBeLessThanOrEqual(100000);
+    expect(total).toBeLessThanOrEqual(102400);
   });
 });
 

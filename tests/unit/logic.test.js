@@ -191,6 +191,12 @@ describe('juice helpers', () => {
     let s = 0.28;
     for (let i = 0; i < 60; i++) s = L.decayShake(s, 1 / 60);
     expect(s).toBe(0);
-    expect(L.shakeOffset(0, Math.random)).toEqual({ x: 0, z: 0 });
+    expect(L.shakeOffset(0, 1.23)).toEqual({ x: 0, z: 0 });
+  });
+  it('shake is smooth (no per-frame random jitter): neighbouring frames are close', () => {
+    const a = L.shakeOffset(0.28, 1.0), b = L.shakeOffset(0.28, 1.0 + 1 / 60);
+    expect(L.shakeOffset(0.28, 1.0)).toEqual(a); // deterministic
+    expect(Math.abs(a.x - b.x)).toBeLessThan(0.3);
+    expect(Math.abs(a.x)).toBeLessThanOrEqual(0.28);
   });
 });

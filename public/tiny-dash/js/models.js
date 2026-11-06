@@ -10,7 +10,7 @@ const CommonMaterials = {
   hen: new THREE.MeshLambertMaterial({ color: COLORS.henBody }),
   henWing: new THREE.MeshLambertMaterial({ color: COLORS.henWing }),
   duckling: new THREE.MeshLambertMaterial({ color: '#feca57' }),
-  frog: new THREE.MeshLambertMaterial({ color: '#2ed573' }),
+  frog: new THREE.MeshLambertMaterial({ color: '#b8e62e' }), // 풀(#2ed573)과 다른 연두
   frogBelly: new THREE.MeshLambertMaterial({ color: '#c8f7dc' }),
   pig: new THREE.MeshLambertMaterial({ color: '#ff9ff3' }),
   pigSnout: new THREE.MeshLambertMaterial({ color: '#f368e0' }),
@@ -24,8 +24,28 @@ const CommonMaterials = {
   trainStripe: new THREE.MeshLambertMaterial({ color: COLORS.trainStripe }),
   railTrack: new THREE.MeshLambertMaterial({ color: COLORS.railTrack }),
   lightRed: new THREE.MeshBasicMaterial({ color: '#ff3838' }),
-  lightOff: new THREE.MeshLambertMaterial({ color: '#2f3542' })
+  lightOff: new THREE.MeshLambertMaterial({ color: '#2f3542' }),
+  outline: new THREE.MeshBasicMaterial({ color: '#141414', side: THREE.BackSide }),
+  ring: new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.9, depthWrite: false }),
+  warn: new THREE.MeshBasicMaterial({ color: '#ff3838', transparent: true, opacity: 0.4, depthWrite: false }),
+  foam: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 })
 };
+
+// 플레이어 외곽선: 같은 지오메트리를 조금 키워 뒷면만 검게 그림 (inverted hull).
+// 플레이어의 자식이 아니라 따로 따라다님 → 충돌 판정(Box3)에 안 들어감
+function createOutline(player) {
+  const g = new THREE.Group();
+  player.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(player.matrixWorld).invert();
+  player.traverse(o => {
+    if (!o.isMesh) return;
+    const m = new THREE.Mesh(o.geometry, CommonMaterials.outline);
+    m.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    m.scale.multiplyScalar(1.22);
+    g.add(m);
+  });
+  return g;
+}
 
 // 테마별 매트리얼 캐시
 const ThemeMaterialsCache = {};

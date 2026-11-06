@@ -102,6 +102,14 @@ function createLaneInstance(index, previousType, themeKey = 'classic', forceGras
 
       // 난이도 완화: 넉넉한 통나무 길이와 여유로운 유속
       laneData.speed = 1.2 + Math.random() * 1.4;
+
+      // 강 가장자리 흰 물결선: 물 레인이 한눈에 보이게
+      const foamGeo = new THREE.BoxGeometry(LANE_WIDTH, 0.02, 0.06);
+      [-0.47, 0.47].forEach(z => {
+        const f = new THREE.Mesh(foamGeo, CommonMaterials.foam);
+        f.position.set(0, -0.04, z);
+        laneGroup.add(f);
+      });
       const T = TinyDashLogic.TUNING;
       const logCount = T.LOG_MIN + Math.floor(Math.random() * (T.LOG_MAX - T.LOG_MIN + 1));
       const spacing = LANE_WIDTH / logCount;
@@ -158,6 +166,14 @@ function createLaneInstance(index, previousType, themeKey = 'classic', forceGras
 
       // 난이도 완화: 기차가 너무 자주 오지 않고 여유롭게
       laneData.trainTimer = 4.5 + Math.random() * 6.5;
+
+      // 기차 경고: 레인 전체가 빨갛게 깜빡이는 바닥 띠 (평소엔 투명)
+      const warn = new THREE.Mesh(new THREE.PlaneGeometry(LANE_WIDTH, 0.96), CommonMaterials.warn);
+      warn.rotation.x = -Math.PI / 2;
+      warn.position.y = 0.09;
+      warn.visible = false;
+      laneGroup.add(warn);
+      laneData.warnMesh = warn;
       break;
     }
   }

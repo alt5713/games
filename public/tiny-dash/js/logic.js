@@ -223,9 +223,10 @@
   }
 
   // ---------- 화면 흔들림 ----------
-  function shakeOffset(intensity, rand) {
+  // 부드러운 흔들림: 매 프레임 무작위(떨림) 대신 빠른 사인파
+  function shakeOffset(intensity, t) {
     if (intensity <= 0) return { x: 0, z: 0 };
-    return { x: (rand() * 2 - 1) * intensity, z: (rand() * 2 - 1) * intensity };
+    return { x: Math.sin(t * 61) * intensity, z: Math.cos(t * 47) * intensity };
   }
   function decayShake(intensity, dt, rate = 10) {
     const v = intensity * Math.exp(-rate * dt);

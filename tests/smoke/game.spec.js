@@ -124,7 +124,7 @@ test.describe('desktop 1280x720', () => {
     expect(save.lifetimeLanes).toBe(12);
     expect(save.runs).toBe(1);
     await expect(page.locator('#run-extra')).toContainText('오늘의 목표');
-    await expect(page.locator('#run-extra')).toContainText('NEW BEST');
+    await expect(page.locator('#run-extra')).toContainText('신기록');
   });
 
   test('held single-key (auto-repeat) does not keep toggling', async ({ page }) => {
@@ -290,7 +290,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       for (const label of labels) {
       await page.evaluate(l => { document.getElementById('daily-text').textContent = l; }, label);
       const rects = await page.evaluate(() => {
-        const sel = ['.score-badge', '#theme-badge', '.stage-badge', '.highscore-badge', '#mute-btn', '#daily-chip', '.char-dock', '#mobile-controls'];
+        const sel = ['.score-badge', '#theme-badge', '.stage-badge', '.highscore-badge', '#mute-btn', '#daily-chip', '#intro', '.char-dock', '#mobile-controls'];
         return sel.map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { s, x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; });
       });
       for (const a of rects) {
