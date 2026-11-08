@@ -16,6 +16,27 @@ const BAG_UP = [{ cap: 15, cost: 30 }, { cap: 20, cost: 80 }, { cap: 30, cost: 1
 const WAGE = { rabbit: 2 };
 const PLOT_NAME = { shelter: '쉼터 오두막', market: '장터 가판' };
 
+// 도감: id → 정보. 처음 만나거나 모으면 등록돼요.
+const CODEX = [
+  { id: 'momo', cat: '친구', ic: '🐻', name: '구름 곰 모모', desc: '지도책을 물고 다니는 여행 길잡이. 낯을 전혀 안 가려요.' },
+  { id: 'haru', cat: '친구', ic: '👵', name: '하루 할머니', desc: '꺼진 쉼표 등대를 지키던 등대지기. 차 한 잔이면 이야기가 끝나질 않아요.' },
+  { id: 'rabbit', cat: '친구', ic: '🐰', name: '숲토끼', desc: '안개 숲의 수줍은 이웃. 빛나는 버섯 수프를 제일 좋아해요.' },
+  { id: 'wild', cat: '식물', ic: '🌼', name: '들꽃', desc: '길가에 피는 작은 노란 꽃. 따뜻한 날엔 향이 나요.' },
+  { id: 'daisy', cat: '식물', ic: '🌸', name: '데이지', desc: '아침 이슬을 머금는 하얀 꽃. 시장에서 인기가 많아요.' },
+  { id: 'glow', cat: '식물', ic: '🍄', name: '빛나는 갓버섯', desc: '어둑한 나무 그늘에서 은은하게 빛나는 버섯.' },
+  { id: 'fir', cat: '식물', ic: '🌲', name: '키 큰 소나무', desc: '흔들면 마른 가지가 후두둑 떨어져요. 좋은 땔감이 돼요.' },
+  { id: 'birch', cat: '식물', ic: '🌳', name: '하얀 자작나무', desc: '껍질이 종이처럼 하얘서 옛 여행자들이 편지를 썼대요.' },
+  { id: 'ember1', cat: '이야기', ic: '✨', name: '반딧불 불씨', desc: '안개 숲의 첫 번째 쉼표 불씨. 손바닥 위에서 따뜻하게 깜빡여요.' },
+];
+const CODEX_MILES = [{ n: 3, coins: 10 }, { n: 6, coins: 20 }, { n: 9, coins: 50 }];
+const STAGE_INFO = [
+  { n: 1, name: '아침 안개 숲', note: '줍기와 나무 흔들기, 마을 만들기 입문' },
+  { n: 2, name: '초록 언덕 마을', note: '농사 타이밍: 씨앗을 심고 며칠 뒤 수확' },
+  { n: 3, name: '고요한 호수', note: '낚시와 배 타기, 물고기 도감' },
+  { n: 4, name: '옛 유적 계곡', note: '퍼즐과 점프, 숨은 방 찾기' },
+  { n: 5, name: '눈꽃 산 정상', note: '온천과 별 보기로 휴식' },
+];
+
 // ---------- 렌더러 / 씬 ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -90,6 +111,7 @@ function fit(obj, height) {
 // ---------- 상태 ----------
 const defaults = () => ({
   day: 1, coins: 0, inv: { wood: 0, flower: 0 }, store: { wood: 0, flower: 0 }, bag: 10, bagLv: 0,
+  codex: {}, codexClaimed: [],
   picked: [], shaken: {}, mush: 0, questStep: 0, metHaru: false, emberTaken: false, stageClear: false,
   built: { shelter: false, market: false }, resident: { rabbit: false },
   savedAt: null, time: 0, pos: { x: STAGE1.start.x, z: STAGE1.start.z },
@@ -119,6 +141,12 @@ function addItem(k, n) {
 const interactables = []; // {x,z,r,label(str|fn),act,obj?,kind,pri?}
 const blockers = [];
 const treeObjs = [];
+const fadables = []; // 카메라를 가리면 흐려지는 큰 물체 {x,z,R,mats,op,on,active?}
+function makeFadable(obj, x, z, R, active) {
+  const mats = [];
+  obj.traverse((m) => { if (m.isMesh) { m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => mats.push(x)); } });
+  fadables.push({ x, z, R, mats, op: 1, on: false, active });
+}
 const plotObjs = {};
 let ember, emberLight, rabbit, rabbitInt, rabbitBlock, haruObj, campfireLight, fireflies;
 const rabbitPos = { x: STAGE1.rabbit.x, z: STAGE1.rabbit.z };
@@ -229,6 +257,7 @@ async function buildWorld(onProgress) {
     const o = place(clone(t.k), t.x, t.z, t.ry);
     o.scale.multiplyScalar(t.s);
     addBlocker(t.x, t.z, 0.7 * t.s);
+    makeFadable(o, t.x, t.z, (t.k === 'fir' ? 2.4 : 1.4) * t.s);
     const rec = { obj: o, s: t.s, shake: 0, base: o.rotation.y };
     treeObjs[i] = rec;
     if (!t.edge) interactables.push({ kind: 'tree', x: t.x, z: t.z, r: 2.3, pri: 1.5, label: () => (state.shaken[i] === state.day ? '🌲 오늘은 더 떨어질 게 없어요' : '🌲 나무 흔들기 (🪵)'), act: () => shakeTree(i) });
@@ -266,6 +295,7 @@ async function buildWorld(onProgress) {
     const building = clone(key === 'shelter' ? 'cottage' : 'cart');
     building.rotation.y = faceTo(pos, STAGE1.campfire);
     grp.add(marker, building); scene.add(grp);
+    if (key === 'shelter') makeFadable(building, pos.x, pos.z, 3.8, () => state.built.shelter);
     plotObjs[key] = { marker, building, ring, block: null };
     interactables.push({ kind: 'plot', x: pos.x, z: pos.z, r: key === 'shelter' ? 4.6 : 3.2, label: () => (state.built[key] ? `${PLOT_NAME[key]} 열기` : `🔨 ${PLOT_NAME[key]} 건설 터`), act: () => openPlot(key) });
   }
@@ -340,7 +370,94 @@ function openMenu(title, desc, rows) {
   const c = document.createElement('button'); c.className = 'close'; c.textContent = '닫기'; c.onclick = closeMenu; m.appendChild(c);
   m.style.display = 'block'; menuOpen = true;
 }
-function closeMenu() { $('menu').style.display = 'none'; menuOpen = false; }
+function closeMenu() { $('menu').style.display = 'none'; $('book').classList.remove('on'); menuOpen = false; }
+
+// ---------- 도감 ----------
+const codexCount = () => CODEX.filter((c) => state.codex[c.id]).length;
+function addCodex(id, n = 1) {
+  const first = !state.codex[id];
+  state.codex[id] = (state.codex[id] || 0) + n;
+  if (!first) return;
+  const e = CODEX.find((c) => c.id === id);
+  Sound.sfx.quest();
+  toast(`📖 도감 등록: ${e ? e.name : id}`);
+  const have = codexCount();
+  for (const m of CODEX_MILES) {
+    if (have >= m.n && !state.codexClaimed.includes(m.n)) {
+      state.codexClaimed.push(m.n); state.coins += m.coins;
+      setTimeout(() => toast(`🎁 도감 ${m.n}종 달성! 🪙 +${m.coins}`), 1600);
+    }
+  }
+  refreshHud();
+}
+
+// ---------- 지도책 ----------
+let bookTab = 'map';
+function toggleBook() {
+  if ($('book').classList.contains('on')) { closeMenu(); return; }
+  if (!started || dlgOpen || menuOpen) return;
+  openBook(bookTab);
+}
+function openBook(tab) {
+  bookTab = tab;
+  const b = $('book');
+  const tabs = [['map', '🗺️ 지도'], ['codex', '📖 도감'], ['town', '🏘️ 마을']];
+  let html = '<div class="tabs">' + tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'sel' : ''}">${l}</button>`).join('') + '</div><div class="body">';
+  if (tab === 'map') html += renderMapTab();
+  else if (tab === 'codex') html += renderCodexTab();
+  else html += renderTownTab();
+  html += '</div><button class="closebtn">닫기 (B / Esc)</button>';
+  b.innerHTML = html;
+  b.querySelectorAll('.tabs button').forEach((el) => { el.onclick = () => openBook(el.dataset.tab); });
+  b.querySelector('.closebtn').onclick = closeMenu;
+  b.classList.add('on'); menuOpen = true;
+}
+const check = (ok) => (ok ? '✅' : '⬜');
+function renderMapTab() {
+  const embers = Array.from({ length: 5 }, (_, i) => (i === 0 && state.emberTaken ? '🔥' : '⚪')).join('');
+  const got = state.emberTaken ? 1 : 0;
+  let h = `<h4>쉼표 불씨 ${got}/5</h4><div class="embers">${embers}</div>`;
+  for (const s of STAGE_INFO) {
+    if (s.n === 1) {
+      h += `<div class="stage cur"><b>${s.n}장 · ${s.name}</b> ${state.stageClear ? '— 클리어 ✨' : '— 진행 중'}<br><small>${s.note}</small><br>
+        ${check(state.metHaru)} 하루 할머니에게 인사<br>
+        ${check(state.questStep >= 2)} 토끼의 빛나는 버섯 부탁 (${state.questStep >= 2 ? '완료' : `${state.mush}/3`})<br>
+        ${check(state.emberTaken)} 숲 끝에서 반딧불 불씨 받기<br>
+        ${check(state.built.shelter)} 쉼터 오두막 건설 · ${check(state.built.market)} 장터 가판 건설 · ${check(state.resident.rabbit)} 토끼 이주</div>`;
+    } else h += `<div class="stage lock">🔒 <b>${s.n}장 · ${s.name}</b> — 준비 중<br><small>${s.note}</small></div>`;
+  }
+  return h;
+}
+function renderCodexTab() {
+  const have = codexCount(), total = CODEX.length;
+  const next = CODEX_MILES.find((m) => !state.codexClaimed.includes(m.n));
+  let h = `<h4>도감 ${have}/${total} (${Math.round(have / total * 100)}%)</h4><div class="prog"><i style="width:${have / total * 100}%"></i></div>`;
+  h += `<small style="color:#8a7a52;display:block;margin-bottom:8px">${next ? `${next.n}종 달성 보상: 🪙 ${next.coins}` : '모든 도감 보상을 받았어요!'}</small>`;
+  for (const cat of ['친구', '식물', '이야기']) {
+    h += `<h4>${cat}</h4>`;
+    for (const c of CODEX.filter((x) => x.cat === cat)) {
+      const n = state.codex[c.id];
+      h += n ? `<div class="row"><span class="ic">${c.ic}</span><div><b>${c.name}</b>${cat === '식물' ? ` <small style="display:inline">· ${n}번 만남</small>` : ''}<small>${c.desc}</small></div></div>`
+        : `<div class="row lock"><span class="ic">❓</span><div><b>???</b><small>아직 만나지 못했어요.</small></div></div>`;
+    }
+  }
+  return h;
+}
+function renderTownTab() {
+  let h = `<h4>쉼표 마을 · ${state.day}일차</h4>
+    <div class="row"><span class="ic">🪙</span><div><b>코인 ${state.coins}</b><small>가방 ${bagUsed()}/${state.bag} · 창고 🪵${state.store.wood} 🌼${state.store.flower}</small></div></div>`;
+  h += '<h4>건물</h4>';
+  for (const k of ['shelter', 'market']) {
+    h += state.built[k]
+      ? `<div class="row"><span class="ic">${k === 'shelter' ? '🏠' : '🛒'}</span><div><b>${PLOT_NAME[k]}</b><small>건설 완료</small></div></div>`
+      : `<div class="row lock"><span class="ic">🔨</span><div><b>${PLOT_NAME[k]}</b><small>건설 전 · 필요: ${costText(COST[k])}</small></div></div>`;
+  }
+  h += '<h4>주민</h4>';
+  h += state.resident.rabbit
+    ? `<div class="row"><span class="ic">🐰</span><div><b>숲토끼 — 정찰·채집</b><small>하루 간식 ${WAGE.rabbit}🪙 · 쉴 때마다 꽃 2, 나무 1을 창고에 둬요</small></div></div>`
+    : `<div class="row lock"><span class="ic">🏠</span><div><b>빈 자리</b><small>쉼터를 짓고 이웃을 초대해 보세요.</small></div></div>`;
+  return h;
+}
 
 function questLines() {
   const L = [];
@@ -408,18 +525,22 @@ function shakeTree(i) {
   state.shaken[i] = state.day;
   Sound.sfx.pick();
   toast(lucky ? '🪵 반짝이는 나뭇가지! 나무 +2' : '🪵 나무 +1'); refreshHud();
+  addCodex(STAGE1.trees[i].k === 'fir' ? 'fir' : 'birch');
 }
 function pickFlower(i, o) {
   if (!addItem('flower', 1)) return;
   o.visible = false; state.picked.push('f' + i); Sound.sfx.pick(); toast('🌼 꽃 +1'); refreshHud();
+  addCodex(STAGE1.flowers[i].k);
 }
 function pickMush(i, o) {
   if (state.questStep < 1) { toast('아직 어디에 쓰는지 몰라…'); return; }
   if (state.picked.includes('m' + i)) return;
   o.visible = false; if (o.userData.light) o.userData.light.visible = false;
   state.picked.push('m' + i); state.mush++; Sound.sfx.pick(); toast(`🍄 빛나는 버섯 ${state.mush}/3`); refreshHud();
+  addCodex('glow');
 }
 function talkHaru() {
+  addCodex('haru');
   if (!state.metHaru) {
     say('하루 할머니', [
       '어이구, 이 숲에서 불빛을 보다니… 먼 길 오셨구려. 앉아서 차 한 잔 하시게.',
@@ -438,6 +559,7 @@ function talkHaru() {
   say('하루 할머니', lines);
 }
 function talkRabbit() {
+  addCodex('rabbit');
   const home = state.resident.rabbit;
   if (home) { say('토끼', ['오늘도 숲을 한 바퀴 돌고 올게!', `간식 ${WAGE.rabbit}🪙이면 꽃이랑 나무를 가져다 놓을 수 있어.`]); return; }
   if (state.questStep === 0) {
@@ -453,7 +575,7 @@ function talkRabbit() {
 function takeEmber() {
   if (state.questStep < 2) { toast('등불이 아직 잠들어 있어요…'); return; }
   if (state.emberTaken) return;
-  state.emberTaken = true; state.stageClear = true; ember.visible = false; Sound.sfx.clear();
+  state.emberTaken = true; state.stageClear = true; ember.visible = false; Sound.sfx.clear(); addCodex('ember1');
   say('반딧불 불씨', ['포옥… 따뜻한 불씨가 손바닥 위에 내려앉았다.', '📖 지도책의 첫 장이 채워졌어요.', '— 1장 · 아침 안개 숲 클리어 —', '(2장 "초록 언덕 마을"은 준비 중이에요. 마을을 키우고 도감을 채우며 숲을 거닐어 봐요.)'], refreshHud);
 }
 
@@ -497,6 +619,7 @@ const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'Escape' && menuOpen) { closeMenu(); return; }
+  if (e.code === 'KeyB' || e.code === 'Tab') { e.preventDefault(); toggleBook(); return; }
   if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); doAct(); }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -511,6 +634,7 @@ addEventListener('pointermove', (e) => {
 $('dlg').addEventListener('pointerdown', (e) => { e.stopPropagation(); advance(); });
 $('p-mute').addEventListener('pointerdown', (e) => { e.stopPropagation(); $('p-mute').textContent = Sound.toggleMute() ? '🔇' : '🔊'; });
 $('p-mute').textContent = Sound.isMuted() ? '🔇' : '🔊';
+$('p-book').addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleBook(); });
 const stick = $('stick'), knob = $('knob'); const joy = { x: 0, y: 0 }; let joyId = null;
 stick.addEventListener('pointerdown', (e) => { joyId = e.pointerId; stick.setPointerCapture(e.pointerId); moveJoy(e); e.stopPropagation(); });
 stick.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) moveJoy(e); });
@@ -531,6 +655,7 @@ function doAct() {
 }
 
 // ---------- 메인 루프 ----------
+let camDistK = 1;
 let started = false, phase = 0, walkAmp = 0, momoAmp = 0, lastStep = 0, hudT = 0;
 const clock = new THREE.Clock();
 const prevMomo = new THREE.Vector3();
@@ -622,12 +747,42 @@ function step(dt) {
   hudT += dt; if (hudT > 0.25) { hudT = 0; renderQuest(); }
 
   // 카메라
-  const dist = 9, h = 1.6;
-  const cx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * dist;
-  const cz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * dist;
+  const dist0 = 9, h = 1.6;
+  const px = player.position.x, pz = player.position.z;
+  const dx = Math.sin(camYaw), dz = Math.cos(camYaw);
+  const L = dist0 * Math.cos(camPitch);
+  // 나무가 카메라와 주인공 사이를 가리면 카메라를 당긴다 (xz 평면에서 선분-원 교차)
+  let allowed = L;
+  for (const t of STAGE1.trees) {
+    const R = (t.k === 'fir' ? 2.0 : 1.2) * t.s;
+    const vx = t.x - px, vz = t.z - pz;
+    const u = vx * dx + vz * dz;
+    if (u <= 0.5 || u >= L + R) continue;
+    const d = Math.abs(vx * dz - vz * dx);
+    if (d < R) allowed = Math.min(allowed, u - Math.sqrt(R * R - d * d) - 0.3);
+  }
+  const f = THREE.MathUtils.clamp(allowed / L, 0.6, 1);
+  camDistK += (f - camDistK) * Math.min(1, dt * (f < camDistK ? 12 : 3));
+  const dist = dist0 * camDistK;
+  const cx = px + dx * Math.cos(camPitch) * dist;
+  const cz = pz + dz * Math.cos(camPitch) * dist;
   const cy = h + Math.sin(camPitch) * dist;
-  camera.position.lerp(tmpV.set(cx, cy, cz), Math.min(1, dt * 8));
+  camera.position.lerp(tmpV.set(cx, cy, cz), Math.min(1, dt * 10));
   camera.lookAt(player.position.x, 1.3, player.position.z);
+
+  // 카메라와 주인공 사이를 가리는 큰 물체는 반투명하게
+  const cx0 = camera.position.x, cz0 = camera.position.z, sx = px - cx0, sz = pz - cz0, len = Math.hypot(sx, sz) || 1, ux = sx / len, uz = sz / len;
+  for (const f of fadables) {
+    if (f.active && !f.active()) continue;
+    const vx = f.x - cx0, vz = f.z - cz0, u = vx * ux + vz * uz, d = Math.abs(vx * uz - vz * ux);
+    const occl = (u > -f.R * 0.5 && u < len - 0.5 && d < f.R) || Math.hypot(vx, vz) < f.R + 0.8;
+    const target = occl ? 0.16 : 1;
+    if (Math.abs(f.op - target) < 0.005) continue;
+    f.op += (target - f.op) * Math.min(1, dt * 9);
+    const trans = f.op < 0.99;
+    for (const m of f.mats) { m.opacity = f.op; if (trans !== f.on) { m.transparent = trans; m.depthWrite = !trans; m.needsUpdate = true; } }
+    f.on = trans;
+  }
 }
 function loop() {
   requestAnimationFrame(loop);
@@ -659,7 +814,8 @@ buildWorld((p) => { $('load').textContent = `에셋 불러오는 중 ${Math.roun
 startBtn.onclick = () => {
   Sound.init();
   $('title').style.display = 'none'; started = true; clock.getDelta();
+  if (!state.codex.momo) setTimeout(() => addCodex('momo'), 800);
   if (!saved) say('모모', ['(구름 곰 모모가 지도책을 물고 다가온다)', '여행자! 이 낡은 지도책, 한 장씩 채워 보지 않을래?', '서두를 필요 없어. 걷고, 줍고, 쉬다 보면 길이 열릴 거야.', '먼저 모닥불 옆의 하루 할머니께 인사드려 볼까?']);
 };
-window.__game = { state, player, momo, camera, get timeIdx() { return timeIdx; }, interactables, plotObjs };
+window.__game = { openBook, toggleBook, state, player, momo, camera, get timeIdx() { return timeIdx; }, interactables, plotObjs };
 loop();
