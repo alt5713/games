@@ -12,6 +12,8 @@ const campfire = { x: -3.5, z: 28 };
 const rabbit = { x: -8, z: -10 };
 const ember = { x: 0, z: -36 };
 const half = 43;
+const haru = { x: -7, z: 25 };
+const plots = { shelter: { x: -11, z: 31 }, market: { x: 7.5, z: 26 } };
 
 function pathDist(x, z) {
   let best = 1e9;
@@ -25,7 +27,7 @@ function pathDist(x, z) {
 }
 
 const mushrooms = [{ x: -12, z: 16 }, { x: 13, z: 7 }, { x: 10, z: -20 }];
-const keepClear = [campfire, rabbit, ember, start, ...mushrooms];
+const keepClear = [campfire, rabbit, ember, start, haru, plots.shelter, plots.market, ...mushrooms];
 
 const rng = makeRng(2024);
 const trees = [];
@@ -42,7 +44,7 @@ for (let tries = 0; tries < 900 && trees.length < 95; tries++) {
 // 가장자리 숲 벽
 for (let i = -half; i <= half; i += 5) {
   [[i, -half - 1], [i, half + 1], [-half - 1, i], [half + 1, i]].forEach(([x, z], j) =>
-    trees.push({ k: j % 2 ? 'fir' : 'ginkgo', x, z, s: 1.3, ry: i }));
+    trees.push({ k: j % 2 ? 'fir' : 'ginkgo', x, z, s: 1.3, ry: i, edge: true }));
 }
 
 const flowers = [];
@@ -66,4 +68,4 @@ for (let tries = 0; tries < 300 && shrooms.length < 14; tries++) {
   shrooms.push({ x, z, ry: rng() * 6.28 });
 }
 
-export const STAGE1 = { path, stream, bridge, start, campfire, rabbit, ember, half, trees, flowers, shrooms, mushrooms, bounds: [] };
+export const STAGE1 = { haru, plots, path, stream, bridge, start, campfire, rabbit, ember, half, trees, flowers, shrooms, mushrooms, bounds: [] };

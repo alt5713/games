@@ -19,7 +19,7 @@ function makeRig(root) {
   const q = new THREE.Quaternion(), e = new THREE.Euler();
   const pose = (name, x = 0, y = 0, z = 0) => {
     const b = bones[name]; if (!b) return;
-    e.set(x, y, z); q.setFromEuler(e);
+    e.set(x, y, z, 'ZYX'); q.setFromEuler(e);
     b.quaternion.copy(base[name]).multiply(q);
   };
   return { bones, pose };
@@ -29,12 +29,17 @@ function makeRig(root) {
 export function animateHuman(rig, ph, amp, t) {
   const s = Math.sin(ph), c = Math.cos(ph);
   const breathe = Math.sin(t * 1.8) * 0.015;
-  rig.pose('LeftUpLeg', s * 0.65 * amp);
-  rig.pose('RightUpLeg', -s * 0.65 * amp);
-  rig.pose('LeftLeg', Math.max(0, -s) * 0.7 * amp);
-  rig.pose('RightLeg', Math.max(0, s) * 0.7 * amp);
-  rig.pose('LeftArm', -s * 0.5 * amp, 0, 0);
-  rig.pose('RightArm', s * 0.5 * amp, 0, 0);
+  // 다리: 앞으로 나갈 때 x 회전이 음수. 뒤로 가는 다리는 무릎을 굽힌다.
+  rig.pose('LeftUpLeg', -s * 0.65 * amp);
+  rig.pose('RightUpLeg', s * 0.65 * amp);
+  rig.pose('LeftLeg', Math.max(0, -s) * 0.8 * amp);
+  rig.pose('RightLeg', Math.max(0, s) * 0.8 * amp);
+  // 팔: T-포즈에서 z축으로 내리고(왼 -, 오른 +) y축으로 앞뒤 흔들기
+  const drop = 1.38 + breathe * 2;
+  rig.pose('LeftArm', 0, s * 0.55 * amp, -drop);
+  rig.pose('RightArm', 0, s * 0.55 * amp, drop);
+  rig.pose('LeftForeArm', 0, 0, -0.12 - Math.max(0, s) * 0.3 * amp);
+  rig.pose('RightForeArm', 0, 0, 0.12 + Math.max(0, -s) * 0.3 * amp);
   rig.pose('Spine1', breathe + c * 0.03 * amp);
   rig.pose('Head', -breathe);
 }
