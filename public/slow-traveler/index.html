@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>느린 여행자의 지도</title>
+<meta name="description" content="천천히 걷고, 줍고, 모닥불 앞에서 쉬어가는 힐링 탐험 게임">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe3dc;font-family:system-ui,-apple-system,'Noto Sans KR',sans-serif;touch-action:none;user-select:none}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;color:#3b3a2e}
+.pill{background:rgba(255,252,240,.88);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#top{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap}
+#quest{position:absolute;top:56px;left:12px;max-width:min(320px,80vw);line-height:1.4;border-radius:16px}
+#hint{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);opacity:0;transition:opacity .25s;white-space:nowrap}
+#hint.on{opacity:1}
+#dlg{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);width:min(560px,92vw);background:rgba(255,252,240,.95);border-radius:20px;padding:16px 18px;box-shadow:0 6px 20px rgba(0,0,0,.2);display:none;pointer-events:auto;font-size:16px;line-height:1.5}
+#dlg b{display:block;color:#7a5a2c;margin-bottom:4px}
+#dlg small{display:block;color:#8a8a7a;margin-top:6px;text-align:right}
+#toast{position:absolute;top:18%;left:50%;transform:translateX(-50%);opacity:0;transition:opacity .4s;font-size:18px}
+#toast.on{opacity:1}
+#stick{position:absolute;left:24px;bottom:28px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.28);pointer-events:auto;display:none}
+#knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.8)}
+#act{position:absolute;right:28px;bottom:36px;width:84px;height:84px;border-radius:50%;border:0;background:#ffcf4a;font-size:18px;font-weight:800;color:#4a3412;pointer-events:auto;display:none;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+@media (pointer:coarse){#stick,#act{display:block}#hint{bottom:150px}}
+#title{position:fixed;inset:0;background:linear-gradient(#dff0e6,#f4ecd0);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#3b3a2e;text-align:center;padding:20px;z-index:5}
+#title h1{margin:0;font-size:clamp(28px,6vw,44px)}
+#title p{margin:0;color:#6b6a58}
+#title button{margin-top:14px;padding:14px 32px;border:0;border-radius:999px;background:#ffcf4a;font-size:18px;font-weight:800;color:#4a3412;cursor:pointer}
+#title button.sub{background:#fff;color:#6b6a58;font-size:14px;padding:8px 18px;margin-top:2px}
+#load{font-size:13px;color:#8a8a7a}
+</style>
+</head>
+<body>
+<div id="title">
+  <div style="font-size:54px">🏕️</div>
+  <h1>느린 여행자의 지도</h1>
+  <p>1장 · 아침 안개 숲</p>
+  <button id="start" disabled>불러오는 중…</button>
+  <button id="reset" class="sub" style="display:none">처음부터 다시</button>
+  <div id="load"></div>
+  <p style="font-size:13px;margin-top:16px">이동 WASD/방향키 · 상호작용 E/Space · 시점 드래그<br>모바일: 왼쪽 조이스틱 + 오른쪽 버튼</p>
+</div>
+<div id="hud">
+  <div id="top"><span class="pill" id="p-mush">🍄 0/3</span><span class="pill" id="p-flower">🌼 0</span><span class="pill" id="p-save">💾 저장 없음</span></div>
+  <div id="quest" class="pill"></div>
+  <div id="toast" class="pill"></div>
+  <div id="hint" class="pill"></div>
+  <div id="dlg"></div>
+  <div id="stick"><div id="knob"></div></div>
+  <button id="act">행동</button>
+</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
