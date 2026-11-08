@@ -1,5 +1,5 @@
 // 가벼운 절차적 사운드 (파일 없이 WebAudio로 생성). 첫 입력 후 init() 호출.
-let ctx, master, wind, windGain, fireGain, muted = false;
+let ctx, master, wind, windGain, fireGain, muted = false, vol = 0.8;
 const KEY = 'slowTraveler.mute';
 try { muted = localStorage.getItem(KEY) === '1'; } catch {}
 
@@ -11,7 +11,7 @@ function noiseBuffer(sec = 2) {
 export function init() {
   if (ctx) { ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-  ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.7; master.connect(ctx.destination);
+  ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : vol; master.connect(ctx.destination);
   // 바람(필터 노이즈) + 모닥불 지직거림
   const mk = (freq, q, type) => {
     const src = ctx.createBufferSource(); src.buffer = noiseBuffer(); src.loop = true;
@@ -44,9 +44,12 @@ export const sfx = {
   save() { [392, 494, 587, 784].forEach((f, i) => tone(f, 0.7, 'sine', 0.1, i * 0.14)); },
   quest() { [523, 659, 784].forEach((f, i) => tone(f, 0.35, 'triangle', 0.1, i * 0.1)); },
   clear() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 1.1, 'sine', 0.09, i * 0.16)); },
+  levelup() { [523, 659, 784, 988, 1175].forEach((f, i) => tone(f, 0.5, 'triangle', 0.1, i * 0.08)); },
+  whistle() { tone(1500, 0.25, 'sine', 0.1, 0, 2300); tone(2300, 0.3, 'sine', 0.08, 0.28, 1700); },
   step() { tone(110 + Math.random() * 30, 0.05, 'sine', 0.03); },
 };
 // 모닥불과의 거리(m)에 따라 지직거림 크기 조절
 export function ambient(fireDist) { if (!ctx) return; fireGain.gain.value = Math.max(0, 1 - fireDist / 14) * 0.035 * (0.6 + Math.random() * 0.8); }
-export function toggleMute() { muted = !muted; try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch {} if (master) master.gain.value = muted ? 0 : 0.7; return muted; }
+export function toggleMute() { muted = !muted; try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch {} if (master) master.gain.value = muted ? 0 : vol; return muted; }
+export function setVolume(v) { vol = v; if (master) master.gain.value = muted ? 0 : vol; }
 export const isMuted = () => muted;

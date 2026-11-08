@@ -47,39 +47,84 @@ canvas{display:block}
 #book .prog{height:8px;background:#eadfba;border-radius:99px;overflow:hidden;margin:2px 0 10px}
 #book .prog i{display:block;height:100%;background:#8cc46a}
 #book .closebtn{margin-top:10px;padding:10px;border:1px solid #d1bd86;border-radius:12px;background:#fff;font-size:14px;color:#6b5a2e;cursor:pointer}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .8s;z-index:9}
+#prologue{position:fixed;inset:0;background:#0d1020;color:#f3ecd6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:28px;z-index:8;text-align:center}
+#pl-text{font-size:clamp(17px,3.6vw,24px);line-height:1.9;white-space:pre-line;max-width:640px;min-height:9em}
+#pl-tap{font-size:13px;color:#8a8fb0;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.25}}
+#pl-skip{position:absolute;top:16px;right:16px;border:1px solid #4b5075;background:none;color:#8a8fb0;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
+#name{margin-top:6px;padding:11px 16px;border-radius:999px;border:2px solid #e0d8b0;background:#fffdf3;font-size:16px;text-align:center;width:min(280px,80vw);color:#3b3a2e}
+#xpbar{width:150px;height:6px;border-radius:99px;background:rgba(255,255,255,.55);overflow:hidden}
+#xpbar i{display:block;height:100%;width:0;background:#ffb347}
+#stam{width:150px;height:8px;border-radius:99px;background:rgba(255,255,255,.55);overflow:hidden;opacity:0;transition:opacity .3s}
+#stam.on{opacity:1}
+#stam i{display:block;height:100%;width:100%;background:#7fcf6a}
+#hotbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:8px;pointer-events:none}
+#hotbar.hide{display:none}
+#hotbar .slot{position:relative;width:54px;height:54px;border-radius:14px;background:rgba(255,252,240,.88);box-shadow:0 2px 8px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;font-size:26px;pointer-events:auto;cursor:pointer}
+#hotbar .slot.empty{opacity:.45;font-size:13px;color:#8a8a7a}
+#hotbar .slot.on{outline:3px solid #ffcf4a}
+#hotbar .slot b{position:absolute;left:5px;top:2px;font-size:11px;color:#7a6a3c}
+#hotbar .slot .cd{position:absolute;inset:0;border-radius:14px;background:rgba(40,40,40,.55);color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center}
+#btn-run{position:absolute;right:38px;bottom:132px;width:60px;height:60px;border-radius:50%;border:0;background:rgba(255,255,255,.75);font-size:26px;pointer-events:auto;display:none;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+#btn-run.on{background:#ffcf4a}
+@media (pointer:coarse){#btn-run{display:block}#hotbar{bottom:152px}}
+body.ui-open #stick,body.ui-open #act,body.ui-open #btn-run{display:none!important}
+#book .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0 12px}
+#book .cell{aspect-ratio:1;background:rgba(255,255,255,.7);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px}
+#book .cell.empty{opacity:.35;background:rgba(255,255,255,.4)}
+#book .btns{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+#book .btn{border:0;border-radius:10px;background:#ffcf4a;color:#4a3412;font-size:13px;font-weight:700;padding:7px 11px;cursor:pointer}
+#book .btn:disabled{background:#e6e2d2;color:#9a9684;cursor:default}
+#book .btn.sel{outline:3px solid #8cc46a}
+#book .btn.ghost{background:#fff;border:1px solid #d1bd86;color:#6b5a2e}
+#book .set{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 4px;border-bottom:1px solid #eadfba;font-size:14px}
+#book .set input[type=range]{width:46%}
+#book .stat{display:flex;align-items:center;gap:10px;padding:9px 10px;margin-bottom:7px;background:rgba(255,255,255,.65);border-radius:14px;font-size:14px;line-height:1.4}
+#book .stat .ic{font-size:24px;width:32px;text-align:center}
+#book .stat .pips{letter-spacing:2px;color:#e0a93a;font-size:13px}
+#book .lvbox{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+#book .lvbox .big{font-size:30px;font-weight:800;color:#e0a93a}
 #toast{position:absolute;top:18%;left:50%;transform:translateX(-50%);opacity:0;transition:opacity .4s;font-size:18px}
 #toast.on{opacity:1}
 #stick{position:absolute;left:24px;bottom:28px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.28);pointer-events:auto;display:none}
 #knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.8)}
 #act{position:absolute;right:28px;bottom:36px;width:84px;height:84px;border-radius:50%;border:0;background:#ffcf4a;font-size:18px;font-weight:800;color:#4a3412;pointer-events:auto;display:none;box-shadow:0 4px 12px rgba(0,0,0,.2)}
-@media (pointer:coarse){#stick,#act{display:block}#hint{bottom:150px}}
+@media (pointer:coarse){#stick,#act{display:block}#hint{bottom:222px}}
 #title{position:fixed;inset:0;background:linear-gradient(#dff0e6,#f4ecd0);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#3b3a2e;text-align:center;padding:20px;z-index:5}
 #title h1{margin:0;font-size:clamp(28px,6vw,44px)}
 #title p{margin:0;color:#6b6a58}
 #title button{margin-top:14px;padding:14px 32px;border:0;border-radius:999px;background:#ffcf4a;font-size:18px;font-weight:800;color:#4a3412;cursor:pointer}
 #title button.sub{background:#fff;color:#6b6a58;font-size:14px;padding:8px 18px;margin-top:2px}
 #load{font-size:13px;color:#8a8a7a}
+@media (max-width:600px){#p-wood,#p-flower{display:none}#quest{font-size:12.5px;padding:7px 12px}#toast{top:38%;max-width:86vw;text-align:center}}
+body.ui-open #stick,body.ui-open #act,body.ui-open #btn-run{display:none!important}
 </style>
 </head>
 <body>
+<div id="fade"></div>
+<div id="prologue"><div id="pl-text"></div><div id="pl-tap">탭 / Space ▶</div><button id="pl-skip">건너뛰기</button></div>
 <div id="title">
   <div style="font-size:54px">🏕️</div>
   <h1>느린 여행자의 지도</h1>
   <p>1장 · 아침 안개 숲</p>
+  <input id="name" maxlength="8" placeholder="여행자 이름 (기본: 여행자)" autocomplete="off">
   <button id="start" disabled>불러오는 중…</button>
   <button id="reset" class="sub" style="display:none">처음부터 다시</button>
   <div id="load"></div>
-  <p style="font-size:13px;margin-top:16px">이동 WASD/방향키 · 상호작용 E/Space · 시점 드래그<br>모바일: 왼쪽 조이스틱 + 오른쪽 버튼</p>
+  <p style="font-size:13px;margin-top:16px;line-height:1.7">이동 WASD · 상호작용 E · 달리기 Shift · 시점 드래그/Q·R · 시점 모드 C<br>인벤토리 I · 지도책 B · 설정 O · 스킬 1·2·3 / 손전등 F<br>모바일: 왼쪽 조이스틱 + 오른쪽 버튼</p>
 </div>
 <div id="hud">
-  <div id="tl"><div id="top"><span class="pill" id="p-day">📅 1일차</span><span class="pill" id="p-coin">🪙 0</span><span class="pill" id="p-wood">🪵 0</span><span class="pill" id="p-flower">🌼 0</span><span class="pill" id="p-bag">🎒 0/10</span><span class="pill" id="p-mush">🍄 0/3</span><span class="pill" id="p-save">💾 저장 없음</span><span class="pill" id="p-book" style="pointer-events:auto;cursor:pointer">📖 지도책</span><span class="pill" id="p-mute" style="pointer-events:auto;cursor:pointer">🔊</span></div>
-  <div id="quest" class="pill"></div></div>
+  <div id="tl"><div id="top"><span class="pill" id="p-lv" style="pointer-events:auto;cursor:pointer">⭐ Lv.1</span><span class="pill" id="p-day">📅 1일차</span><span class="pill" id="p-clock">🌅 06:30</span><span class="pill" id="p-coin">🪙 0</span><span class="pill" id="p-wood">🪵 0</span><span class="pill" id="p-flower">🌼 0</span><span class="pill" id="p-bag" style="pointer-events:auto;cursor:pointer">🎒 0/10</span><span class="pill" id="p-mush">🍄 0/3</span><span class="pill" id="p-save">💾 저장 없음</span><span class="pill" id="p-book" style="pointer-events:auto;cursor:pointer">📖 지도책</span><span class="pill" id="p-view" style="pointer-events:auto;cursor:pointer">🎥 추적</span><span class="pill" id="p-set" style="pointer-events:auto;cursor:pointer">⚙️</span><span class="pill" id="p-mute" style="pointer-events:auto;cursor:pointer">🔊</span></div>
+  <div id="quest" class="pill"></div><div id="xpbar" title="경험치"><i></i></div><div id="stam"><i></i></div></div>
   <div id="toast" class="pill"></div>
   <div id="hint" class="pill"></div>
+  <div id="hotbar"></div>
   <div id="dlg"></div>
   <div id="menu"></div>
   <div id="book"></div>
   <div id="stick"><div id="knob"></div></div>
+  <button id="btn-run">🏃</button>
   <button id="act">행동</button>
 </div>
 <script type="module" src="./js/main.js"></script>
