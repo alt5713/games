@@ -31,10 +31,10 @@ async function addNpc(E, spec) {
   const c = await E.loadCharacter(spec.id, spec.opts || {}, spec.scale || 1);
   E.place(c.group, spec.x, spec.z, spec.face || 0);
   if (spec.y) c.group.position.y = spec.y;
-  if (!spec.air) E.addBlocker(spec.x, spec.z, 0.6);
-  const it = { kind: 'npc', x: spec.x, z: spec.z, r: spec.r || 2.6, label: spec.label, act: spec.act, air: !!spec.air, pri: 0 };
+  if (!spec.air && !spec.walk) E.addBlocker(spec.x, spec.z, 0.6);
+  const it = { kind: 'npc', x: spec.x, z: spec.z, r: spec.r || 2.6, label: spec.label, act: spec.act, air: !!spec.air, pri: 0, when: spec.when };
   E.interactables.push(it);
-  return { it, rig: c.rig, group: c.group };
+  return { it, rig: c.rig, group: c.group, phase: 0 };
 }
 
 // ============================================================ 지상
@@ -81,6 +81,8 @@ export async function buildStage2(E) {
   for (const [k, x, z, ry] of [['barrel', -8, -11, 0], ['barrel', -7.3, -10.4, 1], ['hay', -26, -4.5, 0.3], ['hay', -18, -4, 1.1], ['hay', -30, 6, 0.5], ['barrel', 9, -8, 0.3], ['hay', 12, 16, 0.8], ['barrel', 15, -6, 0.2]]) { place(clone(k), x, z, ry); blk(x, z, 0.6); }
   place(clone('sign'), POS.gate.x + 2, POS.gate.z - 2, 0.3); blk(POS.gate.x + 2, POS.gate.z - 2, 0.5);
   place(clone('sign'), -3, -1, -0.6); blk(-3, -1, 0.4);
+  place(clone('sign'), -3, -44, 0.2); blk(-3, -44, 0.5);
+  E.interactables.push({ kind: 'gate', x: -3, z: -44, r: 3, label: '🧭 이정표: 고요한 호수 (3장)', act: () => { if (!S.cleared) toast('🧭 "고요한 호수 →" 풍차의 불씨를 먼저 받아 보자. (테스트: 지도책 → 지도 탭에서 바로 이동)'); else E.loadStage('3'); } });
   const gate = { kind: 'gate', x: POS.gate.x + 2, z: POS.gate.z - 2, r: 3, label: '🧭 이정표: 아침 안개 숲 (1장)으로 돌아가기', act: () => E.loadStage('1', { spawn: { x: 3, z: -38 } }) };
   E.interactables.push(gate);
 
@@ -223,13 +225,16 @@ export async function buildStage2(E) {
 
   // --- NPC ---
   const npcs = {};
-  npcs.duri = await addNpc(E, { id: 'pumpkin-stand-keeper-77ced9', ...POS.duri, face: 1.2, label: '🧑‍🌾 농부 두리와 이야기', act: talkDuri });
-  npcs.baker = await addNpc(E, { id: 'carving-chef-102bf5', ...POS.baker, face: 0.4, label: '👨‍🍳 제빵사 밀가루와 이야기', act: talkBaker });
-  npcs.courier = await addNpc(E, { id: 'delivery-courier-327e30', ...POS.courier, face: -1.2, label: '📮 우체부 편지와 이야기', act: talkCourier });
-  npcs.child = await addNpc(E, { id: 'village-child-bef09e', ...POS.child, face: 3.0, label: '🧒 꼬마 다래와 이야기', act: talkChild });
+  const day = () => !E.isNight();
+  npcs.duri = await addNpc(E, { id: 'pumpkin-stand-keeper-77ced9', ...POS.duri, face: 1.2, when: day, label: '🧑‍🌾 농부 두리와 이야기', act: talkDuri });
+  npcs.baker = await addNpc(E, { id: 'carving-chef-102bf5', ...POS.baker, face: 0.4, when: day, label: '👨‍🍳 제빵사 밀가루와 이야기', act: talkBaker });
+  npcs.courier = await addNpc(E, { id: 'delivery-courier-327e30', ...POS.courier, face: -1.2, walk: true, when: day, label: '📮 우체부 편지와 이야기', act: talkCourier });
+  npcs.child = await addNpc(E, { id: 'village-child-bef09e', ...POS.child, face: 3.0, walk: true, when: day, label: '🧒 꼬마 다래와 이야기', act: talkChild });
   npcs.wind = await addNpc(E, { id: 'park-ranger-c1697e', ...POS.windkeeper, face: 1.4, label: '🌬️ 풍차지기 바람과 이야기', act: talkWind });
   npcs.hermit = await addNpc(E, { id: 'mountaineer-13df29', x: T4.x + 0.6, z: T4.z - 2.0, y: CAN_Y, face: 2.4, air: true, label: '🧗 구름 산악인과 이야기', act: talkHermit });
   for (const n of Object.values(npcs)) rigs.push(n.rig);
+  const walkers = [{ n: npcs.courier, pts: [[7, -6], [0, -1], [-5, 4], [8, 6], [12, -2]], sp: 1.25, i: 0 }, { n: npcs.child, pts: [[9, 9], [14, 3], [6, 11], [3, 6]], sp: 1.8, i: 0 }];
+  let nightToast = false;
 
   function talkDuri() {
     E.addCodex('duri');
@@ -327,7 +332,20 @@ export async function buildStage2(E) {
   };
 
   const stepFn = (dt, t, dark) => {
-    rigs.forEach((r, i) => E.animateHuman(r, 0, 0, t + i * 1.7));
+    const nt = E.isNight(), walkSet = new Set(walkers.map((w) => w.n));
+    for (const n of [npcs.duri, npcs.baker, npcs.courier, npcs.child]) n.group.visible = !nt;
+    if (nt && !nightToast) { nightToast = true; toast('🌙 마을 사람들이 잠들었어요. 모닥불에서 쉬면 아침이 와요.'); } if (!nt) nightToast = false;
+    Object.values(npcs).forEach((n, i) => { if (!walkSet.has(n)) E.animateHuman(n.rig, 0, 0, t + i * 1.7); });
+    for (const w of walkers) {
+      const g = w.n.group, near = Math.hypot(E.player.position.x - g.position.x, E.player.position.z - g.position.z) < 3.6;
+      if (nt) { E.animateHuman(w.n.rig, 0, 0, t); continue; }
+      if (near) { g.rotation.y = Math.atan2(E.player.position.x - g.position.x, E.player.position.z - g.position.z); E.animateHuman(w.n.rig, 0, 0, t); }
+      else {
+        const [tx, tz] = w.pts[w.i], dx = tx - g.position.x, dz = tz - g.position.z, d = Math.hypot(dx, dz);
+        if (d < 0.4) w.i = (w.i + 1) % w.pts.length; else { g.position.x += dx / d * w.sp * dt; g.position.z += dz / d * w.sp * dt; g.rotation.y = Math.atan2(dx, dz); w.n.phase += dt * 7 * w.sp; E.animateHuman(w.n.rig, w.n.phase, 1, t); }
+      }
+      w.n.it.x = g.position.x; w.n.it.z = g.position.z;
+    }
     if (sails && S.windRepaired) sails.rotation.z += dt * 1.3;
     emberOrb.rotation.y = t; emberOrb.position.y = 1.6 + Math.sin(t * 2) * 0.12;
     const showE = S.windRepaired && !S.ember; emberOrb.visible = showE;

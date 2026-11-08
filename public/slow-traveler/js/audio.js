@@ -20,6 +20,7 @@ export function init() {
   };
   const w = mk(500, 0.6, 'lowpass'); windGain = w.g; wind = w.f; windGain.gain.value = 0.05;
   const fr = mk(2600, 1.2, 'bandpass'); fireGain = fr.g;
+  startMusic();
   // 새소리
   setInterval(() => { if (Math.random() < 0.6) chirp(); }, 4200);
   // 느린 패드 화음
@@ -53,3 +54,23 @@ export function ambient(fireDist) { if (!ctx) return; fireGain.gain.value = Math
 export function toggleMute() { muted = !muted; try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch {} if (master) master.gain.value = muted ? 0 : vol; return muted; }
 export function setVolume(v) { vol = v; if (master) master.gain.value = muted ? 0 : vol; }
 export const isMuted = () => muted;
+
+// ---- 배경음악(절차 생성): 장면별 오음계 멜로디 ----
+const MODES = {
+  forest: { root: 196, scale: [0, 2, 4, 7, 9], ms: 560, wave: 'sine', vol: 0.045, chord: [0, 7] },
+  village: { root: 233, scale: [0, 2, 4, 7, 9], ms: 400, wave: 'triangle', vol: 0.05, chord: [0, 4, 7] },
+  cave: { root: 110, scale: [0, 3, 5, 7, 10], ms: 980, wave: 'sine', vol: 0.06, chord: [0, 7] },
+  lake: { root: 175, scale: [0, 2, 5, 7, 9], ms: 700, wave: 'sine', vol: 0.045, chord: [0, 5, 9] },
+};
+let musicTimer = null, musicMode = null, mi = 4, mstep = 0;
+function startMusic() {
+  clearInterval(musicTimer); const m = MODES[musicMode]; if (!m || !ctx) return;
+  musicTimer = setInterval(() => {
+    mstep++; const r = Math.random();
+    mi = Math.max(0, Math.min(9, mi + (r < 0.4 ? 1 : r < 0.75 ? -1 : r < 0.9 ? 2 : -2)));
+    const oct = mi >= 5 ? 2 : 1, deg = m.scale[mi % 5], f = m.root * oct * Math.pow(2, deg / 12);
+    if (Math.random() < 0.82) tone(f, m.ms / 1000 * 2.4, m.wave, m.vol);
+    if (mstep % 8 === 1) m.chord.forEach((d, i) => tone(m.root * 0.5 * Math.pow(2, d / 12), m.ms / 1000 * 7, 'sine', m.vol * 0.7, i * 0.06));
+  }, m.ms);
+}
+export function setMusic(mode) { musicMode = mode; startMusic(); }

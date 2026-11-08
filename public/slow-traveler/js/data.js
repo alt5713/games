@@ -1,7 +1,7 @@
 // 게임 데이터(텍스트·수치). 로직은 main.js, 여기엔 선언만 둔다.
-export const ICON = { wood: '🪵', flower: '🌼', seed: '🌱', wheat: '🌾', bread: '🍞', ore: '⛏️', egg: '🥚' };
-export const ITEM_NAME = { wood: '나무', flower: '꽃', seed: '밀 씨앗', wheat: '밀', bread: '갓 구운 빵', ore: '반짝 광석', egg: '금빛 알' };
-export const PRICE = { wood: 3, flower: 5, seed: 1, wheat: 6, bread: 14, ore: 9, egg: 22 };
+export const ICON = { wood: '🪵', flower: '🌼', seed: '🌱', wheat: '🌾', bread: '🍞', ore: '⛏️', egg: '🥚', fish_a: '🐟', fish_b: '🐠', fish_c: '🐠', fish_d: '🐡', fish_e: '✨' };
+export const ITEM_NAME = { wood: '나무', flower: '꽃', seed: '밀 씨앗', wheat: '밀', bread: '갓 구운 빵', ore: '반짝 광석', egg: '금빛 알', fish_a: '초록 크로미스', fish_b: '불꽃 천사고기', fish_c: '여우얼굴 고기', fish_d: '달빛 고기', fish_e: '황금 고기' };
+export const PRICE = { wood: 3, flower: 5, seed: 1, wheat: 6, bread: 14, ore: 9, egg: 22, fish_a: 6, fish_b: 14, fish_c: 18, fish_d: 42, fish_e: 60 };
 export const COST = { shelter: { wood: 6, flower: 3 }, market: { wood: 8, flower: 0 } };
 export const BAG_UP = [{ cap: 15, cost: 30 }, { cap: 20, cost: 80 }, { cap: 30, cost: 160 }];
 export const WAGE = { rabbit: 2 };
@@ -41,9 +41,19 @@ export const CODEX = [
   { id: 'crystal', cat: '식물', ic: '💎', name: '깨어난 수정', desc: '동굴 깊은 곳에서 빛을 기다리던 수정. 손길에 깨어나요.' },
   { id: 'kite', cat: '이야기', ic: '🪁', name: '다래의 연', desc: '캐노피 꼭대기에 걸려 있던 알록달록한 연.' },
   { id: 'ember2', cat: '이야기', ic: '🌬️', name: '바람결 불씨', desc: '두 번째 쉼표 불씨. 풍차 날개가 돌 때마다 따뜻한 바람이 불어요.' },
+  { id: 'angler', cat: '친구', ic: '🎣', name: '낚시 노인 강태', desc: '호숫가 오두막의 낚시 선생. 서두르는 물고기는 없다고 말해요.' },
+  { id: 'fisher', cat: '친구', ic: '🧑‍🔧', name: '어부 물결', desc: '배를 고치고 물고기를 사 주는 부지런한 어부.' },
+  { id: 'diver', cat: '친구', ic: '🤿', name: '등대지기 파랑', desc: '호수 섬 등대를 홀로 지키는 잠수부. 진주를 모으고 있어요.' },
+  { id: 'fish_a', cat: '생물', ic: '🐟', name: '초록 크로미스', desc: '호숫가 얕은 곳에서 떼 지어 다니는 작은 물고기. 아무 때나 잘 물어요.' },
+  { id: 'fish_b', cat: '생물', ic: '🐠', name: '불꽃 천사고기', desc: '노을처럼 붉은 지느러미. 해 질 무렵에 자주 올라와요.' },
+  { id: 'fish_c', cat: '생물', ic: '🐠', name: '여우얼굴 고기', desc: '깊은 물에 사는 영리한 물고기. 배 위에서 낚기 쉬워요.' },
+  { id: 'fish_d', cat: '생물', ic: '🐡', name: '달빛 고기', desc: '밤에만 수면 가까이 올라오는 은빛 물고기.' },
+  { id: 'fish_e', cat: '생물', ic: '✨', name: '황금 고기', desc: '새벽 안개 속에서 아주 드물게 나타나는 전설의 물고기.' },
+  { id: 'pearl', cat: '이야기', ic: '🦪', name: '물속 동굴의 진주', desc: '고요한 호수 밑 동굴에서 잠자던 진주. 등대의 불을 되살려요.' },
+  { id: 'ember3', cat: '이야기', ic: '🌊', name: '물결빛 불씨', desc: '세 번째 쉼표 불씨. 호수의 파도처럼 천천히 일렁여요.' },
   { id: 'training', cat: '이야기', ic: '🎓', name: '수습 여행자 수료증', desc: '걷기, 줍기, 쉬기를 모두 익힌 증표. 지도책 뒷면에 도장이 찍혔어요.' },
 ];
-export const CODEX_MILES = [{ n: 3, coins: 10 }, { n: 6, coins: 20 }, { n: 10, coins: 50 }, { n: 15, coins: 60 }, { n: 20, coins: 120 }];
+export const CODEX_MILES = [{ n: 3, coins: 10 }, { n: 6, coins: 20 }, { n: 10, coins: 50 }, { n: 15, coins: 60 }, { n: 20, coins: 120 }, { n: 25, coins: 80 }, { n: 31, coins: 200 }];
 
 export const STAGE_INFO = [
   { n: 1, name: '아침 안개 숲', note: '훈련과 마을 만들기 입문' },
