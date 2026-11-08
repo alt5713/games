@@ -1,6 +1,7 @@
 // 게임 데이터(텍스트·수치). 로직은 main.js, 여기엔 선언만 둔다.
-export const ICON = { wood: '🪵', flower: '🌼' };
-export const PRICE = { wood: 3, flower: 5 };
+export const ICON = { wood: '🪵', flower: '🌼', seed: '🌱', wheat: '🌾', bread: '🍞', ore: '⛏️', egg: '🥚' };
+export const ITEM_NAME = { wood: '나무', flower: '꽃', seed: '밀 씨앗', wheat: '밀', bread: '갓 구운 빵', ore: '반짝 광석', egg: '금빛 알' };
+export const PRICE = { wood: 3, flower: 5, seed: 1, wheat: 6, bread: 14, ore: 9, egg: 22 };
 export const COST = { shelter: { wood: 6, flower: 3 }, market: { wood: 8, flower: 0 } };
 export const BAG_UP = [{ cap: 15, cost: 30 }, { cap: 20, cost: 80 }, { cap: 30, cost: 160 }];
 export const WAGE = { rabbit: 2 };
@@ -15,6 +16,7 @@ export const SLOT_NAME = { tool: '도구', shoes: '신발' };
 export const SKILLS = {
   sprint: { ic: '🏃', name: '달리기', passive: true, desc: 'Shift를 누른 채 이동하면 빨라져요. 스태미나를 써요. (모바일: 🏃 버튼)', learn: '처음부터 알고 있어요' },
   lantern: { ic: '🔦', name: '손전등', desc: '주변을 밝혀요. 한 번 누르면 켜지고, 또 누르면 꺼져요. 밤에 특히 좋아요.', learn: '하루의 심부름: 모닥불에 장작 2개' },
+  climb: { ic: '🧗', name: '나무 오르기', passive: true, desc: '사다리가 달린 큰 나무에 올라 캐노피 길을 걸을 수 있어요.', learn: '2장 마을 아이 다래의 부탁' },
   whistle: { ic: '🎵', name: '모모 휘파람', desc: '모모가 주변 채집물과 목적지를 반짝이는 빛기둥으로 알려줘요. (쿨타임 25초)', learn: '하루의 심부름: 꽃 3송이 건네기' },
 };
 
@@ -28,9 +30,20 @@ export const CODEX = [
   { id: 'fir', cat: '식물', ic: '🌲', name: '키 큰 소나무', desc: '흔들면 마른 가지가 후두둑 떨어져요. 좋은 땔감이 돼요.' },
   { id: 'birch', cat: '식물', ic: '🌳', name: '하얀 자작나무', desc: '껍질이 종이처럼 하얘서 옛 여행자들이 편지를 썼대요.' },
   { id: 'ember1', cat: '이야기', ic: '✨', name: '반딧불 불씨', desc: '안개 숲의 첫 번째 쉼표 불씨. 손바닥 위에서 따뜻하게 깜빡여요.' },
+  { id: 'duri', cat: '친구', ic: '🧑‍🌾', name: '농부 두리', desc: '언덕 마을의 농부. 씨앗은 서두르면 안 된다고 늘 말해요.' },
+  { id: 'baker', cat: '친구', ic: '👨‍🍳', name: '제빵사 밀가루', desc: '마을 빵집 주인. 빵은 하룻밤 재워야 맛있대요.' },
+  { id: 'windkeeper', cat: '친구', ic: '🌬️', name: '풍차지기 바람', desc: '멈춘 풍차 곁을 지키는 과묵한 산지기.' },
+  { id: 'courier', cat: '친구', ic: '📮', name: '우체부 편지', desc: '언덕 마을과 동굴까지 편지를 나르는 걸음 빠른 배달꾼.' },
+  { id: 'child', cat: '친구', ic: '🧒', name: '꼬마 다래', desc: '나무 타기 대장. 잃어버린 연을 찾고 있어요.' },
+  { id: 'scholar', cat: '친구', ic: '🧑‍🏫', name: '동굴 학자', desc: '지하 유적을 연구하는 학자. 어둠 속에서도 책을 읽어요.' },
+  { id: 'hermit', cat: '친구', ic: '🧗', name: '구름 산악인', desc: '캐노피 꼭대기에 사는 산악인. 하늘 위 차 한 잔이 일품이에요.' },
+  { id: 'wheat', cat: '식물', ic: '🌾', name: '밀', desc: '씨앗을 심고 이틀을 기다리면 황금빛으로 익어요.' },
+  { id: 'crystal', cat: '식물', ic: '💎', name: '깨어난 수정', desc: '동굴 깊은 곳에서 빛을 기다리던 수정. 손길에 깨어나요.' },
+  { id: 'kite', cat: '이야기', ic: '🪁', name: '다래의 연', desc: '캐노피 꼭대기에 걸려 있던 알록달록한 연.' },
+  { id: 'ember2', cat: '이야기', ic: '🌬️', name: '바람결 불씨', desc: '두 번째 쉼표 불씨. 풍차 날개가 돌 때마다 따뜻한 바람이 불어요.' },
   { id: 'training', cat: '이야기', ic: '🎓', name: '수습 여행자 수료증', desc: '걷기, 줍기, 쉬기를 모두 익힌 증표. 지도책 뒷면에 도장이 찍혔어요.' },
 ];
-export const CODEX_MILES = [{ n: 3, coins: 10 }, { n: 6, coins: 20 }, { n: 10, coins: 50 }];
+export const CODEX_MILES = [{ n: 3, coins: 10 }, { n: 6, coins: 20 }, { n: 10, coins: 50 }, { n: 15, coins: 60 }, { n: 20, coins: 120 }];
 
 export const STAGE_INFO = [
   { n: 1, name: '아침 안개 숲', note: '훈련과 마을 만들기 입문' },

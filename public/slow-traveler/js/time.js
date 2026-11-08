@@ -34,7 +34,7 @@ export function createTime({ scene, sun, hemi, getCenter }) {
   const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.8, sizeAttenuation: false, fog: false, transparent: true, opacity: 0, depthWrite: false }));
   stars.frustumCulled = false; scene.add(stars);
 
-  const T = { hour: 6.3, hoursPerSec: 0.04, dark: 0, fogMul: 1 };
+  const T = { hour: 6.3, hoursPerSec: 0.04, dark: 0, fogMul: 1, override: null };
 
   function sample(h) {
     let i = 0; while (i < K.length - 2 && K[i + 1].h <= h) i++;
@@ -45,17 +45,17 @@ export function createTime({ scene, sun, hemi, getCenter }) {
     };
   }
   T.apply = () => {
-    const s = sample(T.hour), c = getCenter();
+    const o = T.override, s = o ? { sky: skyCol.set(o.sky), sunC: sunCol.set(o.sun), fog: o.fog, si: o.si, hi: o.hi } : sample(T.hour), c = getCenter();
     scene.fog.color.copy(s.sky); scene.fog.density = s.fog * T.fogMul;
     sun.color.copy(s.sunC); sun.intensity = s.si; hemi.intensity = s.hi;
     const az = ((T.hour - 6) / 24) * Math.PI * 2;
     sun.position.set(c.x + Math.cos(az) * 60, c.y + Math.abs(Math.sin(az)) * 60 + 10, c.z + 22);
     sun.target.position.copy(c);
     T.dark = THREE.MathUtils.clamp((1.3 - s.si) / 0.9, 0, 1);
-    stars.material.opacity = THREE.MathUtils.clamp((T.dark - 0.45) / 0.45, 0, 1);
+    stars.material.opacity = o ? 0 : THREE.MathUtils.clamp((T.dark - 0.45) / 0.45, 0, 1);
     stars.position.copy(c);
   };
-  T.update = (dt) => { T.hour = (T.hour + dt * T.hoursPerSec) % 24; T.apply(); };
+  T.update = (dt) => { if (!T.override) T.hour = (T.hour + dt * T.hoursPerSec) % 24; T.apply(); };
   T.setDayMinutes = (m) => { T.hoursPerSec = m > 0 ? 24 / (m * 60) : 0; };
   T.clock = () => { const h = Math.floor(T.hour), m = Math.floor((T.hour - h) * 60 / 10) * 10; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
   T.phase = () => { const p = PHASES.find(([end]) => T.hour < end) || PHASES[PHASES.length - 1]; return { name: p[1], icon: p[2] }; };

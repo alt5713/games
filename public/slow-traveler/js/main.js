@@ -3,8 +3,9 @@ import { STAGE1, makeRng } from './stage1.js';
 import { loadCharacter, animateHuman, animateQuad } from './characters.js';
 import * as Sound from './audio.js';
 import { createTime } from './time.js';
+import { buildStage2, buildCave } from './stage2.js';
 import {
-  ICON, PRICE, COST, BAG_UP, WAGE, PLOT_NAME, SHOP, SLOT_NAME, SKILLS, CODEX, CODEX_MILES, STAGE_INFO,
+  ICON, ITEM_NAME, PRICE, COST, BAG_UP, WAGE, PLOT_NAME, SHOP, SLOT_NAME, SKILLS, CODEX, CODEX_MILES, STAGE_INFO,
   TRAIN, TRAIN_REWARD, TRAIN_GRAD, VIEWS, VIEW_ORDER, PROLOGUE,
   LV_MAX, XP_NEED, GROWTH, XP_GAIN, BOND_AT, BOND_PERK, BOLI_AT, BOLI_OUT,
 } from './data.js';
@@ -43,6 +44,9 @@ const timeSys = createTime({ scene, sun, hemi, getCenter: () => player.position 
 timeSys.setDayMinutes(settings.dayMin);
 Sound.setVolume(settings.vol);
 const tmpV = new THREE.Vector3();
+const stageRoot = new THREE.Group(); scene.add(stageRoot);
+let W = null, currentStage = '1', loading = false, commonReady = false, anim = null;
+const air = { on: false, y: 0 };
 
 // ---------- 에셋 ----------
 const cache = {};
@@ -59,20 +63,21 @@ function fit(obj, height) {
 
 // ---------- 상태 ----------
 const defaults = () => ({
-  name: '여행자', day: 1, coins: 0, inv: { wood: 0, flower: 0 }, store: { wood: 0, flower: 0 }, bag: 10, bagLv: 0,
+  name: '여행자', day: 1, coins: 0, inv: { wood: 0, flower: 0, seed: 0, wheat: 0, bread: 0, ore: 0, egg: 0 }, store: { wood: 0, flower: 0, seed: 0, wheat: 0, bread: 0, ore: 0, egg: 0 }, bag: 10, bagLv: 0,
   codex: {}, codexClaimed: [], picked: [], shaken: {}, mush: 0, questStep: 0, metHaru: false, emberTaken: false, stageClear: false,
   built: { shelter: false, market: false }, resident: { rabbit: false },
   items: { axe: false, boots: false }, equip: { tool: null, shoes: null },
-  skills: { sprint: true, lantern: false, whistle: false }, hotbar: [null, null, null],
+  skills: { sprint: true, lantern: false, whistle: false, climb: false }, hotbar: [null, null, null],
   sq: { wood: 0, woodDone: false, flowerDone: false, pet: 0, petDone: false },
   flags: {}, stat: { walk: 0, shake: 0, pick: 0 }, train: [], graduated: false,
   lv: 1, xp: 0, sp: 0, grow: { stamina: 0, forage: 0, stride: 0, sense: 0 }, bond: 0, boli: { days: 0 },
+  stage: '1', s2: { seedGiven: false, harvested: 0, duriDone: false, farm: [-1, -1, -1, -1, -1, -1], bread: { pending: 0, readyDay: 0 }, windPlanks: 0, windFed: false, windRepaired: false, letters: { got: false, d1: false, d2: false, done: false }, kite: { started: false, found: false, done: false }, eggs: [false, false, false], hermitDone: false, skyChest: false, cave: { crystals: [false, false, false], door: false, chest: false, oreDay: [-1, -1, -1, -1, -1], scholarMet: false }, ember: false, cleared: false },
   savedAt: null, hour: 6.3, seenPrologue: false, pos: { x: STAGE1.start.x, z: STAGE1.start.z },
 });
 const state = defaults();
 function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; } }
 function writeSave() {
-  state.pos = { x: STAGE1.campfire.x + 2.4, z: STAGE1.campfire.z + 2.4 };
+  if (W && currentStage !== '2c') state.pos = { ...W.save }; state.stage = currentStage === '2c' ? '2' : currentStage;
   state.savedAt = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
   state.hour = timeSys.hour;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
@@ -86,7 +91,7 @@ const bondLv = () => BOND_AT.filter((v) => state.bond >= v).length;
 const boliLv = () => BOLI_AT.filter((v) => state.boli.days >= v).length;
 const whistleCd = () => 25 - state.grow.sense * 3 - (bondLv() >= 2 ? 5 : 0);
 const whistleRange = () => 28 + state.grow.sense * 4 + (bondLv() >= 4 ? 6 : 0);
-const bagUsed = () => state.inv.wood + state.inv.flower;
+const bagUsed = () => Object.values(state.inv).reduce((a, b) => a + b, 0);
 const have = (k) => state.inv[k] + state.store[k];
 const canAfford = (c) => Object.entries(c).every(([k, n]) => have(k) >= n);
 function spend(c) { for (const [k, n] of Object.entries(c)) { const a = Math.min(n, state.inv[k]); state.inv[k] -= a; state.store[k] -= n - a; } }
@@ -142,39 +147,44 @@ function buildGround() {
     col.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; scene.add(m);
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; stageRoot.add(m);
   const w = new THREE.Mesh(new THREE.PlaneGeometry(120, STAGE1.stream.width), new THREE.MeshLambertMaterial({ color: 0x7ec8e3, transparent: true, opacity: 0.85 }));
-  w.rotation.x = -Math.PI / 2; w.position.set(0, 0.04, STAGE1.stream.z); scene.add(w);
+  w.rotation.x = -Math.PI / 2; w.position.set(0, 0.04, STAGE1.stream.z); stageRoot.add(w);
   const bank = new THREE.Mesh(new THREE.PlaneGeometry(120, STAGE1.stream.width + 1.2), new THREE.MeshLambertMaterial({ color: 0xc8b88a }));
-  bank.rotation.x = -Math.PI / 2; bank.position.set(0, 0.02, STAGE1.stream.z); scene.add(bank);
+  bank.rotation.x = -Math.PI / 2; bank.position.set(0, 0.02, STAGE1.stream.z); stageRoot.add(bank);
 }
 const addBlocker = (x, z, r) => { const b = { x, z, r }; blockers.push(b); return b; };
-function place(obj, x, z, ry = 0) { obj.position.x = x; obj.position.z = z; obj.rotation.y = ry; scene.add(obj); return obj; }
+function place(obj, x, z, ry = 0) { obj.position.x = x; obj.position.z = z; obj.rotation.y = ry; stageRoot.add(obj); return obj; }
 const faceTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 
-async function buildWorld(onProgress) {
+async function buildStage1(onProgress) {
   buildGround();
   const rng = makeRng(42);
   const ids = {
     fir: 'tall-pine-tree-ab4108', ginkgo: 'birch-tree-181b33', mush: 'mushroom-679e55', glow: 'glowing-bonnet-mushroom-13f518',
     wild: 'wildflower-68d3a1', daisy: 'common-daisy-6b2004', rabbit: 'forest-rabbit-ea2da0', bridge: 'log-plank-bridge-a5f74f',
-    camp: 'stone-ring-campfire-8a0c6f', lantern: 'camping-lantern-21d14b', cottage: 'thatched-cottage-0e63f5', cart: 'flower-seller-s-hand-d617f9',
+    camp: 'stone-ring-campfire-8a0c6f', lantern: 'camping-lantern-21d14b', cottage: 'thatched-cottage-0e63f5', cart: 'flower-seller-s-hand-d617f9', sign: 'signpost-0bf523',
   };
-  const heights = { fir: 9, ginkgo: 7, mush: 0.35, glow: 0.7, wild: 0.6, daisy: 0.45, rabbit: 0.7, bridge: 1.2, camp: 0.7, lantern: 0.6, cottage: 4.6, cart: 1.5 };
+  const heights = { fir: 9, ginkgo: 7, mush: 0.35, glow: 0.7, wild: 0.6, daisy: 0.45, rabbit: 0.7, bridge: 1.2, camp: 0.7, lantern: 0.6, cottage: 4.6, cart: 1.5, sign: 2.4 };
   const total = Object.keys(ids).length + 3; let n = 0;
   for (const k of Object.keys(ids)) {
-    try { cache[k] = fit(await loadAsset(ids[k]), heights[k]); } catch (e) { console.warn('asset fail', k, e); cache[k] = new THREE.Group(); }
+    if (!cache[k]) { try { cache[k] = fit(await loadAsset(ids[k]), heights[k]); } catch (e) { console.warn('asset fail', k, e); cache[k] = new THREE.Group(); } }
     onProgress(++n / total);
   }
   const clone = (k) => cache[k].clone(true);
 
-  try { const hero = await loadCharacter('hiker-visitor-d10aa5', { colorway: 'sage', hat: true, wear: 0.3 }); player.add(hero.group); playerRig = hero.rig; } catch (e) { console.warn('hero fail', e); }
-  onProgress(++n / total);
-  try {
-    const bear = await loadCharacter('black-bear-adbdc7', { coat: '#f6f3fb', flank: '#e7e2f0', points: '#d9d3e6', muzzle: '#ffe3d6', inner: '#d6cfe2', dark: '#4a4458', withers: 0.9 }, 0.4);
-    momo.add(bear.group); momoRig = bear.rig;
-  } catch (e) { console.warn('momo fail', e); }
-  onProgress(++n / total);
+  if (!commonReady) {
+    commonReady = true;
+    try { const hero = await loadCharacter('hiker-visitor-d10aa5', { colorway: 'sage', hat: true, wear: 0.3 }); player.add(hero.group); playerRig = hero.rig; } catch (e) { console.warn('hero fail', e); }
+    try {
+      const bear = await loadCharacter('black-bear-adbdc7', { coat: '#f6f3fb', flank: '#e7e2f0', points: '#d9d3e6', muzzle: '#ffe3d6', inner: '#d6cfe2', dark: '#4a4458', withers: 0.9 }, 0.4);
+      momo.add(bear.group); momoRig = bear.rig;
+    } catch (e) { console.warn('momo fail', e); }
+    player.position.set(state.pos.x, 0, state.pos.z); scene.add(player);
+    lanternLight = new THREE.PointLight(0xffe2a8, 0, 26, 1.5); lanternLight.position.set(0, 2.2, 0.3); player.add(lanternLight);
+    momo.position.set(state.pos.x + 1.2, 0, state.pos.z + 1.2); scene.add(momo);
+  }
+  onProgress(++n / total); onProgress(++n / total);
   try {
     haruObj = await loadCharacter('grandmother-in-a-rebozo-4d5190', { vigil: 'dawn' }); haruRig = haruObj.rig;
     place(haruObj.group, STAGE1.haru.x, STAGE1.haru.z, faceTo(STAGE1.haru, STAGE1.campfire));
@@ -182,11 +192,7 @@ async function buildWorld(onProgress) {
     interactables.push({ kind: 'haru', x: STAGE1.haru.x, z: STAGE1.haru.z, r: 2.8, label: '👵 하루 할머니와 이야기', act: talkHaru });
   } catch (e) { console.warn('haru fail', e); }
   onProgress(++n / total);
-
-  player.position.set(state.pos.x, 0, state.pos.z); scene.add(player);
-  lanternLight = new THREE.PointLight(0xffe2a8, 0, 26, 1.5); lanternLight.position.set(0, 2.2, 0.3); player.add(lanternLight);
-  momo.position.set(state.pos.x + 1.2, 0, state.pos.z + 1.2); scene.add(momo);
-  interactables.push({ kind: 'momo', follow: momo, x: 0, z: 0, r: 1.9, pri: 2.6, label: '🐻 모모와 놀기', act: openMomo });
+  addMomoInt();
 
   const bridge = clone('bridge');
   const bb = new THREE.Box3().setFromObject(bridge); const bw = bb.max.x - bb.min.x, bd = bb.max.z - bb.min.z;
@@ -195,7 +201,7 @@ async function buildWorld(onProgress) {
   place(bridge, STAGE1.bridge.x, STAGE1.stream.z, bridge.rotation.y);
 
   const camp = place(clone('camp'), STAGE1.campfire.x, STAGE1.campfire.z); camp.scale.multiplyScalar(2);
-  campfireLight = new THREE.PointLight(0xffa24a, 6, 14, 1.6); campfireLight.position.set(STAGE1.campfire.x, 1.3, STAGE1.campfire.z); scene.add(campfireLight);
+  campfireLight = new THREE.PointLight(0xffa24a, 6, 14, 1.6); campfireLight.position.set(STAGE1.campfire.x, 1.3, STAGE1.campfire.z); stageRoot.add(campfireLight);
   addBlocker(STAGE1.campfire.x, STAGE1.campfire.z, 1.0);
   interactables.push({ kind: 'camp', x: STAGE1.campfire.x, z: STAGE1.campfire.z, r: 3.2, label: '🔥 모닥불 (쉬기·저장·장작)', act: openCamp });
 
@@ -213,7 +219,7 @@ async function buildWorld(onProgress) {
   });
   STAGE1.mushrooms.forEach((m, i) => {
     const o = place(clone('glow'), m.x, m.z, rng() * 6.28); o.scale.multiplyScalar(2.2);
-    const l = new THREE.PointLight(0x9bffd8, 1.2, 4); l.position.set(m.x, 0.6, m.z); scene.add(l); o.userData.light = l;
+    const l = new THREE.PointLight(0x9bffd8, 1.2, 4); l.position.set(m.x, 0.6, m.z); stageRoot.add(l); o.userData.light = l;
     if (state.picked.includes('m' + i)) { o.visible = false; l.visible = false; }
     interactables.push({ kind: 'mush', x: m.x, z: m.z, r: 1.7, obj: o, label: '🍄 빛나는 버섯 줍기', act: () => pickMush(i, o) });
   });
@@ -228,7 +234,7 @@ async function buildWorld(onProgress) {
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.4), new THREE.MeshLambertMaterial({ color: 0xffcf4a, side: THREE.DoubleSide })); flag.position.set(0.38, 1.2, 0);
     const marker = new THREE.Group(); marker.add(ring, post, flag);
     const building = clone(key === 'shelter' ? 'cottage' : 'cart'); building.rotation.y = faceTo(pos, STAGE1.campfire);
-    grp.add(marker, building); scene.add(grp);
+    grp.add(marker, building); stageRoot.add(grp);
     if (key === 'shelter') makeFadable(building, pos.x, pos.z, 3.8, () => state.built.shelter);
     plotObjs[key] = { marker, building, ring, block: null };
     interactables.push({ kind: 'plot', x: pos.x, z: pos.z, r: key === 'shelter' ? 4.6 : 3.2, label: () => (state.built[key] ? `${PLOT_NAME[key]} 열기` : `🔨 ${PLOT_NAME[key]} 건설 터`), act: () => openPlot(key) });
@@ -245,7 +251,7 @@ async function buildWorld(onProgress) {
   ember = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1), new THREE.MeshBasicMaterial({ color: 0xfff0a0 })); ember.position.y = 1.4; g.add(ember);
   const lan = clone('lantern'); lan.scale.multiplyScalar(2); g.add(lan);
   place(g, STAGE1.ember.x, STAGE1.ember.z);
-  emberLight = new THREE.PointLight(0xffe08a, 0, 14); emberLight.position.set(STAGE1.ember.x, 1.5, STAGE1.ember.z); scene.add(emberLight);
+  emberLight = new THREE.PointLight(0xffe08a, 0, 14); emberLight.position.set(STAGE1.ember.x, 1.5, STAGE1.ember.z); stageRoot.add(emberLight);
   interactables.push({ kind: 'ember', x: STAGE1.ember.x, z: STAGE1.ember.z, r: 2.6, label: '✨ 반딧불 불씨 받기', act: takeEmber });
   if (state.emberTaken) ember.visible = false;
 
@@ -253,8 +259,34 @@ async function buildWorld(onProgress) {
   for (let i = 0; i < N; i++) { pos[i * 3] = (rng() - 0.5) * 70; pos[i * 3 + 1] = 0.5 + rng() * 3; pos[i * 3 + 2] = (rng() - 0.5) * 80; }
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   fireflies = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xfff3a0, size: 0.25, transparent: true, opacity: 0.9, depthWrite: false }));
-  scene.add(fireflies);
+  stageRoot.add(fireflies);
+
+  const gx = STAGE1.ember.x + 4, gz = STAGE1.ember.z - 4;
+  place(clone('sign'), gx, gz, 0.3); addBlocker(gx, gz, 0.5);
+  interactables.push({ kind: 'gate', x: gx, z: gz, r: 2.8, label: '🧭 이정표: 초록 언덕 마을 (2장)', act: () => { if (!state.stageClear) toast('🧭 "초록 언덕 마을 →" 먼저 이 숲의 불씨를 밝혀 보자. (테스트: 지도책 → 지도 탭에서 바로 이동)'); else loadStage('2'); } });
+
+  const stage1Step = (dt, t, dark) => {
+    if (haruRig) animateHuman(haruRig, 0, 0, t + 1.3);
+    const rd = Math.hypot(player.position.x - rabbitPos.x, player.position.z - rabbitPos.z);
+    if (rd < 9) { let a = faceTo(rabbitPos, player.position) - rabbit.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); rabbit.rotation.y += a * Math.min(1, dt * 4); }
+    rabbit.position.y = Math.max(0, Math.sin(t * 2.4)) * 0.03;
+    ember.rotation.y = t; ember.position.y = 1.5 + Math.sin(t * 2) * 0.12;
+    const on = state.questStep >= 2 && !state.emberTaken;
+    emberLight.intensity += ((on ? 9 + dark * 8 : 1.5) - emberLight.intensity) * Math.min(1, dt * 2);
+    ember.material.color.set(on ? 0xfff0a0 : 0x8a8672);
+    for (const key of ['shelter', 'market']) { const o = plotObjs[key]; if (o && o.marker.visible) o.ring.material.opacity = 0.55 + Math.sin(t * 3) * 0.25; }
+    const fp = fireflies.geometry.attributes.position;
+    for (let i = 0; i < fp.count; i++) { fp.setY(i, fp.getY(i) + Math.sin(t * 1.3 + i) * 0.003); fp.setX(i, fp.getX(i) + Math.cos(t * 0.8 + i * 1.7) * 0.004); }
+    fp.needsUpdate = true; fireflies.material.opacity = 0.25 + dark * 0.75; fireflies.material.size = 0.2 + dark * 0.18;
+  };
+  W = {
+    id: '1', name: '아침 안개 숲', half: STAGE1.half, camTrees: STAGE1.trees, fire: STAGE1.campfire,
+    save: { x: STAGE1.campfire.x + 2.4, z: STAGE1.campfire.z + 2.4 }, spawn: { x: STAGE1.start.x, z: STAGE1.start.z },
+    extraCollide: (x, z) => { const sz = STAGE1.stream.z, hw = STAGE1.stream.width / 2 + 0.2; return !(Math.abs(z - sz) < hw && Math.abs(x - STAGE1.bridge.x) > 1.3); },
+    onStep: stage1Step, questLines: stage1Quests,
+  };
 }
+function addMomoInt() { interactables.push({ kind: 'momo', follow: momo, x: 0, z: 0, r: 1.9, pri: 2.6, label: '🐻 모모와 놀기', act: openMomo }); }
 function applyBuilt() {
   for (const key of ['shelter', 'market']) {
     const o = plotObjs[key]; if (!o) continue;
@@ -336,15 +368,13 @@ function addCodex(id, n = 1) {
 
 // ---------- 퀘스트 목록 / HUD ----------
 let questMain = null, lastQuestHtml = '';
-function questLines() {
-  const L = [], R = rabbitPos, touch = isTouch();
-  const cur = TRAIN.find((s) => !state.train.includes(s.id));
-  if (cur) L.push({ t: `🎓 훈련 ${state.train.length + 1}/${TRAIN.length}: ${cur.t} — ${touch ? cur.touch : cur.hint}`, train: true });
+function stage1Quests() {
+  const L = [], R = rabbitPos;
   if (!state.metHaru) L.push({ t: '🔥 모닥불 옆 하루 할머니에게 인사하기', x: STAGE1.haru.x, z: STAGE1.haru.z, main: true });
   else if (state.questStep === 0) L.push({ t: '🐰 시냇물 건너편의 토끼를 찾아가 보자.', x: R.x, z: R.z, main: true });
   else if (state.questStep === 1) L.push(state.mush >= 3 ? { t: '🐰 버섯 3개를 보리에게 가져가자', x: R.x, z: R.z, main: true } : { t: `🍄 빛나는 버섯 모으기 (${state.mush}/3)`, main: true });
   else if (!state.emberTaken) L.push({ t: '🔥 숲 끝의 등불에서 반딧불 불씨를 받아오자.', x: STAGE1.ember.x, z: STAGE1.ember.z, main: true });
-  else L.push({ t: '✨ 1장 완료! 마을을 키우며 숲을 거닐어 보세요.' });
+  else L.push({ t: '✨ 1장 완료! 북쪽 이정표에서 2장으로 갈 수 있어요.', x: STAGE1.ember.x + 4, z: STAGE1.ember.z - 4, main: true });
   if (state.metHaru) {
     if (!state.sq.woodDone) L.push({ t: `🔥 하루의 심부름: 모닥불에 장작 넣기 (${state.sq.wood}/2)` });
     if (!state.sq.flowerDone) L.push({ t: `🌼 하루의 심부름: 꽃 3송이 건네기 (${Math.min(3, state.inv.flower)}/3)` });
@@ -353,6 +383,13 @@ function questLines() {
     else if (!state.built.market) L.push({ t: `🛒 장터 가판 짓기 ${costText(COST.market)}` });
     else if (state.questStep >= 2 && !state.resident.rabbit) L.push({ t: '🐰 보리에게 쉼터로 이사 오자고 말해보자' });
   }
+  return L;
+}
+function questLines() {
+  const L = [], touch = isTouch();
+  const cur = TRAIN.find((s) => !state.train.includes(s.id));
+  if (cur) L.push({ t: `🎓 훈련 ${state.train.length + 1}/${TRAIN.length}: ${cur.t} — ${touch ? cur.touch : cur.hint}`, train: true });
+  if (W && W.questLines) L.push(...W.questLines());
   if (state.sp > 0) L.push({ t: `⭐ 성장 포인트 ${state.sp}개가 있어요 (I → 성장)` });
   return L;
 }
@@ -450,14 +487,20 @@ function openPanel(kind, tab, keep) {
 }
 const check = (ok) => (ok ? '✅' : '⬜');
 function renderMap() {
-  const embers = Array.from({ length: 5 }, (_, i) => (i === 0 && state.emberTaken ? '🔥' : '⚪')).join('');
-  let h = `<h4>쉼표 불씨 ${state.emberTaken ? 1 : 0}/5</h4><div class="embers">${embers}</div>`;
-  for (const s of STAGE_INFO) {
-    if (s.n === 1) h += `<div class="stage cur"><b>${s.n}장 · ${s.name}</b> ${state.stageClear ? '— 클리어 ✨' : '— 진행 중'}<br><small>${s.note}</small><br>
-      ${check(state.metHaru)} 하루 할머니에게 인사<br>${check(state.questStep >= 2)} 보리의 빛나는 버섯 부탁 (${state.questStep >= 2 ? '완료' : `${state.mush}/3`})<br>
-      ${check(state.emberTaken)} 숲 끝에서 반딧불 불씨 받기<br>${check(state.sq.woodDone)} 장작 심부름 · ${check(state.sq.flowerDone)} 꽃다발 심부름 · ${check(state.sq.petDone)} 모모와 친해지기<br>
-      ${check(state.built.shelter)} 쉼터 건설 · ${check(state.built.market)} 장터 건설 · ${check(state.resident.rabbit)} 보리 이주 · ${check(state.graduated)} 훈련 수료</div>`;
-    else h += `<div class="stage lock">🔒 <b>${s.n}장 · ${s.name}</b> — 준비 중<br><small>${s.note}</small></div>`;
+  const got = (state.emberTaken ? 1 : 0) + (state.s2.ember ? 1 : 0);
+  const embers = Array.from({ length: 5 }, (_, i) => (i < got ? '🔥' : '⚪')).join('');
+  const S = state.s2;
+  const goBtn = (n, label) => `<div class="btns"><button class="btn ${String(n) === currentStage || (n === 2 && currentStage === '2c') ? 'ghost' : ''}" data-act="goto" data-a="${n}" ${String(n) === currentStage ? 'disabled' : ''}>${label}</button></div>`;
+  let h = `<h4>쉼표 불씨 ${got}/5</h4><div class="embers">${embers}</div>`;
+  for (const si of STAGE_INFO) {
+    const here = (si.n === 1 && currentStage === '1') || (si.n === 2 && (currentStage === '2' || currentStage === '2c'));
+    if (si.n === 1) h += `<div class="stage ${here ? 'cur' : ''}"><b>${si.n}장 · ${si.name}</b> ${state.stageClear ? '— 클리어 ✨' : '— 진행 중'}<br><small>${si.note}</small><br>
+      ${check(state.metHaru)} 하루 할머니에게 인사 · ${check(state.questStep >= 2)} 보리의 버섯 부탁 · ${check(state.emberTaken)} 불씨<br>${check(state.sq.woodDone)} 장작 · ${check(state.sq.flowerDone)} 꽃다발 · ${check(state.sq.petDone)} 모모와 친해지기<br>
+      ${check(state.built.shelter)} 쉼터 · ${check(state.built.market)} 장터 · ${check(state.resident.rabbit)} 보리 이주 · ${check(state.graduated)} 훈련 수료${goBtn(1, '🚪 1장으로 이동')}</div>`;
+    else if (si.n === 2) h += `<div class="stage ${here ? 'cur' : ''}"><b>${si.n}장 · ${si.name}</b> ${S.cleared ? '— 클리어 ✨' : '— 진행 중'}<br><small>${si.note}</small><br>
+      ${check(S.seedGiven)} 두리의 씨앗 · ${check(S.harvested >= 3)} 밀 3개 수확 · ${check(S.windRepaired)} 풍차 수리 · ${check(S.ember)} 불씨<br>
+      ${check(S.letters.done)} 편지 배달 · ${check(S.kite.done)} 다래의 연 · ${check(S.hermitDone)} 금빛 알 3개 · ${check(S.cave.chest)} 지하 유적 보물${goBtn(2, state.stageClear ? '🚪 2장으로 이동' : '🧪 2장으로 바로 이동 (테스트)')}</div>`;
+    else h += `<div class="stage lock">🔒 <b>${si.n}장 · ${si.name}</b> — 준비 중<br><small>${si.note}</small></div>`;
   }
   return h;
 }
@@ -498,11 +541,11 @@ function renderTrain() {
   return h;
 }
 function renderBag() {
-  const items = [...Array(state.inv.wood).fill('🪵'), ...Array(state.inv.flower).fill('🌼')];
+  const items = Object.entries(state.inv).flatMap(([k, n]) => Array(n).fill(ICON[k]));
   let cells = ''; for (let i = 0; i < state.bag; i++) cells += `<div class="cell ${items[i] ? '' : 'empty'}">${items[i] || ''}</div>`;
   const key = ['📖 지도책', ...(state.skills.lantern ? ['🔦 손전등'] : []), ...SHOP.filter((s) => state.items[s.id]).map((s) => `${s.ic} ${s.name}`)];
   return `<h4>가방 ${bagUsed()}/${state.bag}</h4><div class="grid">${cells}</div>
-    <div class="row"><span class="ic">📦</span><div><b>마을 창고</b><small>🪵 ${state.store.wood} · 🌼 ${state.store.flower} (쉼터에서 가방으로 옮길 수 있어요)</small></div></div>
+    <div class="row"><span class="ic">📦</span><div><b>마을 창고</b><small>${Object.entries(state.store).filter(([, n]) => n).map(([k, n]) => `${ICON[k]}${n}`).join(' ') || '비어 있음'} (쉼터에서 가방으로 옮길 수 있어요)</small></div></div>
     <div class="row"><span class="ic">🧰</span><div><b>중요한 물건</b><small>${key.join(' · ')}</small></div></div>
     <div class="row"><span class="ic">🪙</span><div><b>코인 ${state.coins}</b><small>장터에서 물건을 팔거나 도구를 살 수 있어요.</small></div></div>`;
 }
@@ -567,6 +610,7 @@ $('book').addEventListener('click', (e) => {
     case 'tog': settings[a] = !settings[a]; if (a === 'shadows') sun.castShadow = settings.shadows; saveSettings(); break;
     case 'day': settings.dayMin = +a; timeSys.setDayMinutes(settings.dayMin); saveSettings(); break;
     case 'view': setView(a); break;
+    case 'goto': closeMenu(); loadStage(a); return;
     case 'reset':
       if (!resetArmed) { resetArmed = true; toast('한 번 더 누르면 저장이 지워져요.'); setTimeout(() => (resetArmed = false), 3000); return; }
       try { localStorage.removeItem(SAVE_KEY); } catch {} location.reload(); return;
@@ -723,7 +767,7 @@ function openPlot(key) {
   if (key === 'shelter') {
     const r = state.resident.rabbit;
     openMenu('🏠 쉼터 오두막', `입주민: ${r ? `🐰 보리 (정찰·채집 Lv.${boliLv()}, 일당 ${WAGE.rabbit}🪙)` : '아직 없음'}\n창고: 🪵${state.store.wood} 🌼${state.store.flower}\n보유 코인: 🪙${state.coins}\n\n모닥불에서 쉬면 하루가 지나 주민이 일해요.`, [
-      { label: '창고 → 가방으로 옮기기', disabled: !(state.store.wood + state.store.flower) || bagUsed() >= state.bag, run: () => { for (const k of ['wood', 'flower']) { const mv = Math.min(state.store[k], state.bag - bagUsed()); state.store[k] -= mv; state.inv[k] += mv; } refreshHud(); openPlot('shelter'); } },
+      { label: '창고 → 가방으로 옮기기', disabled: !Object.values(state.store).some(Boolean) || bagUsed() >= state.bag, run: () => { for (const k of Object.keys(state.store)) { const mv = Math.min(state.store[k], state.bag - bagUsed()); state.store[k] -= mv; state.inv[k] += mv; } refreshHud(); openPlot('shelter'); } },
     ]);
   } else openMarket();
 }
@@ -732,7 +776,7 @@ function build(key) {
   say('하루 할머니', key === 'shelter' ? ['호오, 멋진 오두막이 올라갔구려!', state.questStep >= 2 ? '이제 보리에게 가서 이사 오라고 권해 보게나.' : '보리를 도와주고 나면 이곳에 이웃으로 맞아 보세.'] : ['장터가 열렸어! 모은 걸 팔고, 도구도 사고, 가방도 키울 수 있다오.']);
 }
 function openMarket() {
-  const sum = (o) => o.wood * PRICE.wood + o.flower * PRICE.flower, up = BAG_UP[state.bagLv];
+  const sum = (o) => Object.entries(o).reduce((a, [k, n]) => a + n * (PRICE[k] || 0), 0), up = BAG_UP[state.bagLv];
   const rows = [
     { label: `가방 물건 팔기 (+${sum(state.inv)}🪙)`, disabled: !sum(state.inv), run: () => sell('inv') },
     { label: `창고 물건 팔기 (+${sum(state.store)}🪙)`, disabled: !sum(state.store), run: () => sell('store') },
@@ -744,8 +788,8 @@ function openMarket() {
   openMenu('🛒 장터 가판', `시세: ${ICON.wood}${PRICE.wood}🪙 · ${ICON.flower}${PRICE.flower}🪙\n가방 🎒${bagUsed()}/${state.bag} · 창고 🪵${state.store.wood} 🌼${state.store.flower}\n보유 코인: 🪙${state.coins}`, rows);
 }
 function sell(src) {
-  const o = state[src], gain = o.wood * PRICE.wood + o.flower * PRICE.flower;
-  o.wood = 0; o.flower = 0; state.coins += gain; Sound.sfx.pick(); gainXp(XP_GAIN.sell); toast(`🪙 +${gain}`); refreshHud(); openMarket();
+  const o = state[src], gain = Object.entries(o).reduce((a, [k, n]) => a + n * (PRICE[k] || 0), 0);
+  for (const k of Object.keys(o)) o[k] = 0; state.coins += gain; Sound.sfx.pick(); gainXp(XP_GAIN.sell); toast(`🪙 +${gain}`); refreshHud(); openMarket();
 }
 
 // ---------- 카메라 / 시점 ----------
@@ -816,18 +860,20 @@ let started = false, phase = 0, walkAmp = 0, momoAmp = 0, lastStep = 0, hudT = 0
 const clock = new THREE.Clock();
 const prevMomo = new THREE.Vector3();
 function collide(x, z) {
-  const sz = STAGE1.stream.z, hw = STAGE1.stream.width / 2 + 0.2;
-  if (Math.abs(z - sz) < hw && Math.abs(x - STAGE1.bridge.x) > 1.3) return false;
+  if (W.extraCollide && !W.extraCollide(x, z)) return false;
   for (const b of blockers) if (Math.hypot(x - b.x, z - b.z) < b.r + 0.35) return false;
   return true;
 }
+const canWalk = (x, z) => (air.on ? (W.collideAir ? W.collideAir(x, z) : true) : collide(x, z));
+function startAnim(to, dur, cb, arc = 0) { anim = { t: 0, dur, from: player.position.clone(), to, cb, arc }; }
 function step(dt) {
   const t = clock.elapsedTime;
+  if (!W || loading) { timeSys.update(dt); return; }
   document.body.classList.toggle('ui-open', menuOpen);
   if (Math.abs(keys.KeyQ ? 1 : 0) || keys.KeyR) rotYaw(((keys.KeyQ ? 1 : 0) - (keys.KeyR ? 1 : 0)) * 1.9 * dt * settings.sens);
   let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
   let iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.y;
-  if (dlgOpen || menuOpen) ix = iz = 0;
+  if (dlgOpen || menuOpen || anim) ix = iz = 0;
   const m = Math.hypot(ix, iz); let moving = false, sprinting = false;
   const sMax = maxStam(); if (stam > sMax) stam = sMax;
   if (m > 0.05) {
@@ -837,14 +883,21 @@ function step(dt) {
     const wx = ix * c + iz * s, wz = -ix * s + iz * c;
     const nx = player.position.x + wx * sp * dt, nz = player.position.z + wz * sp * dt;
     const ox = player.position.x, oz = player.position.z;
-    if (collide(nx, player.position.z)) player.position.x = nx;
-    if (collide(player.position.x, nz)) player.position.z = nz;
+    if (canWalk(nx, player.position.z)) player.position.x = nx;
+    if (canWalk(player.position.x, nz)) player.position.z = nz;
     state.stat.walk += Math.hypot(player.position.x - ox, player.position.z - oz);
     const ty = Math.atan2(wx, wz); let d = ty - player.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     player.rotation.y += d * Math.min(1, dt * 12);
     phase += dt * (sprinting ? 13 : 9);
     const sgn = Math.sign(Math.sin(phase)); if (sgn !== lastStep) { lastStep = sgn; Sound.sfx.step(); }
   }
+  if (anim) {
+    anim.t += dt; const kk = Math.min(1, anim.t / anim.dur), e = kk * kk * (3 - 2 * kk);
+    player.position.set(anim.from.x + (anim.to.x - anim.from.x) * e, anim.from.y + (anim.to.y - anim.from.y) * e + Math.sin(kk * Math.PI) * anim.arc, anim.from.z + (anim.to.z - anim.from.z) * e);
+    if (Math.hypot(anim.to.x - anim.from.x, anim.to.z - anim.from.z) > 0.1) player.rotation.y = Math.atan2(anim.to.x - anim.from.x, anim.to.z - anim.from.z);
+    phase += dt * 11; moving = true;
+    if (kk >= 1) { const cb = anim.cb; anim = null; cb && cb(); }
+  } else player.position.y = air.on ? air.y : 0;
   // 스태미나
   if (sprinting) { stam -= 28 * dt; sprintTotal += dt; sprintIdle = 0; if (sprintTotal >= 2) setFlag('sprint'); if (stam <= 0) { stam = 0; exhausted = true; toast('😮‍💨 숨이 차요. 잠시 쉬면 회복돼요.'); } }
   else { sprintIdle += dt; if (sprintIdle > 0.5) stam = Math.min(sMax, stam + (14 + state.grow.stamina * 3) * dt); if (exhausted && stam > 25) exhausted = false; }
@@ -853,7 +906,7 @@ function step(dt) {
 
   walkAmp += ((moving ? (sprinting ? 1.25 : 1) : 0) - walkAmp) * Math.min(1, dt * 10);
   if (playerRig) animateHuman(playerRig, phase, walkAmp, t);
-  const lim = STAGE1.half; player.position.x = THREE.MathUtils.clamp(player.position.x, -lim, lim); player.position.z = THREE.MathUtils.clamp(player.position.z, -lim, lim);
+  const lim = W.half; player.position.x = THREE.MathUtils.clamp(player.position.x, -lim, lim); player.position.z = THREE.MathUtils.clamp(player.position.z, -lim, lim);
 
   // 모모
   const k = moving ? 1 : 0.55;
@@ -865,19 +918,16 @@ function step(dt) {
   momoAmp += (Math.min(1, mv / 2.5) - momoAmp) * Math.min(1, dt * 8);
   const fx = mv > 0.4 ? momo.position.x - prevMomo.x : player.position.x - momo.position.x, fz = mv > 0.4 ? momo.position.z - prevMomo.z : player.position.z - momo.position.z;
   let md = Math.atan2(fx, fz) - momo.rotation.y; md = Math.atan2(Math.sin(md), Math.cos(md)); momo.rotation.y += md * Math.min(1, dt * 8);
-  if (momoHop > 0) { momoHop -= dt; momo.position.y = Math.abs(Math.sin(momoHop * 12)) * 0.35 * (momoHop / 0.6); } else momo.position.y = 0;
+  const my0 = player.position.y;
+  if (momoHop > 0) { momoHop -= dt; momo.position.y = my0 + Math.abs(Math.sin(momoHop * 12)) * 0.35 * (momoHop / 0.6); } else momo.position.y = my0;
   if (momoRig) animateQuad(momoRig, t * 9, momoAmp, t);
-  if (haruRig) animateHuman(haruRig, 0, 0, t + 1.3);
-  const rd = Math.hypot(player.position.x - rabbitPos.x, player.position.z - rabbitPos.z);
-  if (rd < 9) { let a = faceTo(rabbitPos, player.position) - rabbit.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); rabbit.rotation.y += a * Math.min(1, dt * 4); }
-  rabbit.position.y = Math.max(0, Math.sin(t * 2.4)) * 0.03;
   for (const r of treeObjs) if (r && r.shake > 0) { r.shake -= dt; r.obj.rotation.z = r.shake > 0 ? Math.sin(r.shake * 40) * 0.04 * (r.shake / 0.5) : 0; }
 
   // 상호작용 탐색
   nearest = null; let best = 1e9;
   for (const it of interactables) {
     if (it.follow) { it.x = it.follow.position.x; it.z = it.follow.position.z; }
-    if (it.obj && !it.obj.visible) continue; if (it.kind === 'ember' && state.emberTaken) continue;
+    if (it.obj && !it.obj.visible) continue; if (it.kind === 'ember' && state.emberTaken) continue; if (!!it.air !== air.on) continue; if (it.when && !it.when()) continue;
     const d = Math.hypot(player.position.x - it.x, player.position.z - it.z), score = d + (it.pri || 0), r = it.rf ? it.rf() : it.r;
     if (d < r && score < best) { best = score; nearest = it; }
   }
@@ -891,17 +941,10 @@ function step(dt) {
   timeSys.fogMul = state.stageClear ? 0.55 : 1; timeSys.update(dt);
   const dark = timeSys.dark;
   campFlare = Math.max(0, campFlare - dt * 0.6);
-  campfireLight.intensity = (5 + Math.sin(t * 13) * 0.7 + Math.sin(t * 7.3) * 0.5) * (1 + dark * 0.7) + campFlare * 8;
-  Sound.ambient(Math.hypot(player.position.x - STAGE1.campfire.x, player.position.z - STAGE1.campfire.z));
-  ember.rotation.y = t; ember.position.y = 1.5 + Math.sin(t * 2) * 0.12;
-  const on = state.questStep >= 2 && !state.emberTaken;
-  emberLight.intensity += ((on ? 9 + dark * 8 : 1.5) - emberLight.intensity) * Math.min(1, dt * 2);
-  ember.material.color.set(on ? 0xfff0a0 : 0x8a8672);
+  if (campfireLight) campfireLight.intensity = (5 + Math.sin(t * 13) * 0.7 + Math.sin(t * 7.3) * 0.5) * (1 + dark * 0.7) + campFlare * 8;
+  Sound.ambient(W.fire ? Math.hypot(player.position.x - W.fire.x, player.position.z - W.fire.z) : 99);
+  if (W.onStep) W.onStep(dt, t, dark);
   lanternLight.intensity += ((lanternOn ? 8 + dark * 22 : 0) - lanternLight.intensity) * Math.min(1, dt * 6);
-  for (const key of ['shelter', 'market']) { const o = plotObjs[key]; if (o && o.marker.visible) o.ring.material.opacity = 0.55 + Math.sin(t * 3) * 0.25; }
-  const fp = fireflies.geometry.attributes.position;
-  for (let i = 0; i < fp.count; i++) { fp.setY(i, fp.getY(i) + Math.sin(t * 1.3 + i) * 0.003); fp.setX(i, fp.getX(i) + Math.cos(t * 0.8 + i * 1.7) * 0.004); }
-  fp.needsUpdate = true; fireflies.material.opacity = 0.25 + dark * 0.75; fireflies.material.size = 0.2 + dark * 0.18;
   if (whistleCdLeft > 0) { whistleCdLeft = Math.max(0, whistleCdLeft - dt); }
   for (let i = beams.length - 1; i >= 0; i--) { const b = beams[i]; b.life -= dt; b.m.material.opacity = 0.55 * Math.min(1, b.life / 2) * (0.75 + Math.sin(t * 6) * 0.25); if (b.life <= 0) { scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); beams.splice(i, 1); } }
   const h = timeSys.hour;
@@ -914,12 +957,12 @@ function step(dt) {
   // 카메라
   const V = VIEWS[viewMode], px = player.position.x, pz = player.position.z, dx = Math.sin(camYaw), dz = Math.cos(camYaw);
   if (viewMode === 'first') {
-    camera.position.set(px - dx * 0.05, 1.68, pz - dz * 0.05);
-    const cp = Math.cos(camPitch); camera.lookAt(px - dx * cp * 4, 1.68 - Math.sin(camPitch) * 4, pz - dz * cp * 4);
+    const py = player.position.y; camera.position.set(px - dx * 0.05, 1.68 + py, pz - dz * 0.05);
+    const cp = Math.cos(camPitch); camera.lookAt(px - dx * cp * 4, 1.68 + py - Math.sin(camPitch) * 4, pz - dz * cp * 4);
   } else {
-    const dist0 = V.dist * camZoom, hh = 1.6, L = dist0 * Math.cos(camPitch);
+    const dist0 = V.dist * camZoom, hh = 1.6 + player.position.y, L = dist0 * Math.cos(camPitch);
     let allowed = L;
-    for (const tr of STAGE1.trees) {
+    for (const tr of W.camTrees) {
       const R = (tr.k === 'fir' ? 2.0 : 1.2) * tr.s, vx = tr.x - px, vz = tr.z - pz, u = vx * dx + vz * dz;
       if (u <= 0.5 || u >= L + R) continue;
       const dd = Math.abs(vx * dz - vz * dx); if (dd < R) allowed = Math.min(allowed, u - Math.sqrt(R * R - dd * dd) - 0.3);
@@ -928,7 +971,7 @@ function step(dt) {
     camDistK += (f - camDistK) * Math.min(1, dt * (f < camDistK ? 12 : 3));
     const dist = dist0 * camDistK;
     camera.position.lerp(tmpV.set(px + dx * Math.cos(camPitch) * dist, hh + Math.sin(camPitch) * dist, pz + dz * Math.cos(camPitch) * dist), Math.min(1, dt * 10));
-    camera.lookAt(px, 1.3, pz);
+    camera.lookAt(px, 1.3 + player.position.y, pz);
   }
   // 카메라를 가리는 큰 물체는 반투명하게
   const cx0 = camera.position.x, cz0 = camera.position.z, sx = px - cx0, sz = pz - cz0, len = Math.hypot(sx, sz) || 1, ux = sx / len, uz = sz / len;
@@ -951,6 +994,41 @@ function loop() {
   renderer.render(scene, camera);
 }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// ---------- 장(스테이지) 이동 / 엔진 API ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function loadAssets(ids, heights) {
+  for (const k of Object.keys(ids)) {
+    if (cache[k]) continue;
+    try { cache[k] = fit(await loadAsset(ids[k]), heights[k]); } catch (e) { console.warn('asset fail', k, e); cache[k] = new THREE.Group(); }
+  }
+}
+const engine = {
+  THREE, root: stageRoot, state, cache, fit, makeRng, Sound, timeSys, player, momo, air, interactables, blockers, SKILLS, ICON, ITEM_NAME, PRICE,
+  loadAssets, loadCharacter, animateHuman, animateQuad, clone: (k) => cache[k].clone(true), place, addBlocker, makeFadable, faceTo, addMomoInt,
+  say, toast, openMenu, closeMenu, addItem, have, spend, bagUsed, gainXp, addCodex, refreshHud, trainTick, openCamp, writeSave, loadStage, startAnim,
+  setCampfire: (l) => { campfireLight = l; }, isAnimating: () => !!anim, camBoost: (v) => { camZoom = v; },
+};
+async function loadStage(id, opts = {}) {
+  if (loading) return; loading = true;
+  closeMenu(); menuOpen = true; dlgOpen = false; $('dlg').style.display = 'none';
+  $('fade').style.opacity = 1; await sleep(opts.quick ? 60 : 850);
+  stageRoot.clear(); interactables.length = 0; blockers.length = 0; treeObjs.length = 0; fadables.length = 0;
+  for (const k of Object.keys(plotObjs)) delete plotObjs[k];
+  for (const b of beams) { scene.remove(b.m); } beams.length = 0;
+  campfireLight = null; W = null; anim = null; air.on = false; air.y = 0; timeSys.override = null;
+  currentStage = id;
+  try {
+    if (id === '1') await buildStage1(() => {}); else if (id === '2') W = await buildStage2(engine); else if (id === '2c') W = await buildCave(engine);
+  } catch (e) { console.error('stage load fail', e); }
+  const sp = opts.spawn || W.spawn;
+  player.position.set(sp.x, 0, sp.z); momo.position.set(sp.x + 1.2, 0, sp.z + 1.2);
+  timeSys.override = W.override || null; timeSys.apply();
+  camera.position.set(sp.x, 6, sp.z + 9); camDistK = 1;
+  loading = false; menuOpen = false; refreshHud();
+  $('fade').style.opacity = 0;
+  if (!opts.quick) setTimeout(() => toast(`📍 ${W.name}`), 400);
+}
 
 // ---------- 프롤로그 / 시작 ----------
 let plNext = () => {};
@@ -980,7 +1058,7 @@ if (saved) {
 }
 const startBtn = $('start');
 $('reset').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch {} location.reload(); };
-buildWorld((p) => { $('load').textContent = `에셋 불러오는 중 ${Math.round(p * 100)}%`; }).then(() => {
+buildStage1((p) => { $('load').textContent = `에셋 불러오는 중 ${Math.round(p * 100)}%`; }).then(() => {
   $('load').textContent = ''; startBtn.disabled = false; startBtn.textContent = saved ? '이어서 여행하기' : '여행 시작';
   camera.position.set(player.position.x, 6, player.position.z + 9); camera.lookAt(player.position.x, 1.3, player.position.z);
   timeSys.apply(); refreshHud();
@@ -989,10 +1067,10 @@ startBtn.onclick = () => {
   Sound.init();
   if (!saved) state.name = ($('name').value || '').trim().slice(0, 8) || '여행자';
   $('title').style.display = 'none';
-  if (!saved && !state.seenPrologue) { state.seenPrologue = true; runPrologue(() => begin(true)); } else begin(false);
+  if (!saved && !state.seenPrologue) { state.seenPrologue = true; runPrologue(() => begin(true)); } else { begin(false); if (state.stage === '2') loadStage('2', { spawn: state.pos, quick: true }); }
 };
 window.__game = {
-  state, player, momo, camera, timeSys, interactables, plotObjs, settings, openPanel, togglePanel, useSkill, gainXp, trainTick, setView, castWhistle,
+  state, player, momo, camera, timeSys, interactables, plotObjs, settings, air, loadStage, blockers, get W() { return W; }, get stage() { return currentStage; }, openPanel, togglePanel, useSkill, gainXp, trainTick, setView, castWhistle,
   get viewMode() { return viewMode; }, get stam() { return stam; }, get started() { return started; }, get lanternOn() { return lanternOn; },
   get questMain() { return questMain; }, bondLv, boliLv, skipPrologue: () => $('pl-skip').onpointerdown && $('pl-skip').onpointerdown({ stopPropagation() {} }),
 };
