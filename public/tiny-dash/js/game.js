@@ -320,6 +320,8 @@ class TinyDashGame {
       this.scene.fog.near = t.fogNear;
       this.scene.fog.far = t.fogFar;
     }
+    // 발밑 고리 색: 테마가 따로 정하면 그 색 (지금은 사막만)
+    CommonMaterials.ring.color.set(t.ring || '#ffe066');
 
     if (this.themeName) {
       this.themeName.textContent = t.name;

@@ -1,0 +1,154 @@
+{
+  "label": "gpu-pre-step1",
+  "date": "2026-11-08T06:33:01.010Z",
+  "url": "local static server",
+  "notes": [],
+  "load": {
+    "coldLoads": 5,
+    "runs": [
+      {
+        "dcl": 423,
+        "load": 424,
+        "readyWall": 1573
+      },
+      {
+        "dcl": 438,
+        "load": 1668,
+        "readyWall": 2521
+      },
+      {
+        "dcl": 371,
+        "load": 1174,
+        "readyWall": 1951
+      },
+      {
+        "dcl": 294,
+        "load": 295,
+        "readyWall": 1401
+      },
+      {
+        "dcl": 507,
+        "load": 1176,
+        "readyWall": 1996
+      }
+    ],
+    "medianLoadEventMs": 1174,
+    "medianDclMs": 423,
+    "medianGameReadyWallMs": 1951
+  },
+  "play30s": {
+    "keyPresses": 49,
+    "deaths": 4,
+    "deathLog": [
+      {
+        "atMs": 5638,
+        "score": 4,
+        "reason": "달리는 차에 부딪혔습니다!"
+      },
+      {
+        "atMs": 13333,
+        "score": 8,
+        "reason": "달리는 차에 부딪혔습니다!"
+      },
+      {
+        "atMs": 19136,
+        "score": 6,
+        "reason": "강물에 빠져 익사했습니다!"
+      },
+      {
+        "atMs": 28567,
+        "score": 5,
+        "reason": "강물에 빠져 익사했습니다!"
+      }
+    ],
+    "maxScore": 8,
+    "geometriesAtEnd": 254
+  },
+  "bugs": {
+    "staleGameOverModal": {
+      "modalShownWhileAlive": false
+    },
+    "walkIntoVoid": {
+      "z": -3,
+      "laneExistsUnderPlayer": true,
+      "alive": true
+    },
+    "themeKeyWipesRun": {
+      "scoreAfterT": 20,
+      "bestSaved": "0",
+      "lostRun": false
+    },
+    "geometryLeak": {
+      "geometriesBefore": 206,
+      "geometriesAfter20Restarts": 234,
+      "leaked": false
+    }
+  },
+  "gpu": {
+    "atStart": {
+      "calls": 268,
+      "triangles": 3206,
+      "geometries": 228,
+      "textures": 1,
+      "programs": 3,
+      "materialsInScene": 33,
+      "sceneObjects": 682,
+      "particles48": {
+        "calls": 48,
+        "triangles": 576
+      }
+    },
+    "after20Restarts": {
+      "calls": 320,
+      "triangles": 3830,
+      "geometries": 258,
+      "textures": 1,
+      "programs": 3,
+      "materialsInScene": 34,
+      "sceneObjects": 713,
+      "particles48": {
+        "calls": 48,
+        "triangles": 576
+      }
+    }
+  },
+  "console": [
+    "[warning] [.WebGL-0x1bb400186c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x1bb400186c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x1bb400186c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x1bb400186c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ],
+  "pageErrors": [],
+  "failedRequests": [],
+  "bytes": {
+    "local": 115360,
+    "external": 0,
+    "three": 603445
+  },
+  "files": [
+    "200 4482 /",
+    "200 10850 /css/style.css",
+    "200 397 /js/config.js",
+    "200 2619 /js/constants.js",
+    "200 9473 /js/logic.js",
+    "200 6814 /js/sound.js",
+    "200 6938 /js/lane.js",
+    "200 18074 /js/models.js",
+    "200 1784 /js/ads.js",
+    "200 128 /js/main.js",
+    "200 38205 /js/game.js",
+    "200 603445 /vendor/three.min.js",
+    "200 15596 /fonts/fredoka-one.woff2"
+  ],
+  "mobile": {
+    "viewport": "390x844",
+    "dpadVisible": true,
+    "tapCallsMove": true,
+    "layout": {
+      "overlappingPairs": [],
+      "offScreen": []
+    },
+    "mobileConsole": [],
+    "mobilePageErrors": []
+  }
+}

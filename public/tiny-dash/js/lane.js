@@ -82,7 +82,7 @@ function createLaneInstance(index, previousType, themeKey = 'classic', forceGras
 
       for (let c = 0; c < carCount; c++) {
         const isTruck = Math.random() > 0.7;
-        const vehicle = createVehicle(isTruck);
+        const vehicle = createVehicle(isTruck, themeKey);
         const posX = -LANE_WIDTH / 2 + c * spacing + (Math.random() * 2 - 1);
         vehicle.position.set(posX, 0, 0);
         if (laneData.direction < 0) {

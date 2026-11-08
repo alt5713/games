@@ -142,6 +142,54 @@ test.describe('desktop 1280x720', () => {
   });
 });
 
+test.describe('desert contrast (step 1 follow-up)', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test('desert: blue ring (dark rim kept) and the dark outline make the lime frog stand out on sand', async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+      const g = window.gameInstance;
+      g.setTheme('desert', true, false);
+      for (let i = -1; i <= 2; i++) { g.removeObject(g.lanes.get(i).group); g.lanes.set(i, createLaneInstance(i, 'grass', 'desert', true)); g.scene.add(g.lanes.get(i).group); }
+    });
+    await wait(300);
+    const r = await page.evaluate(() => {
+      const g = window.gameInstance;
+      const grab = (dy, h) => {
+        g.renderer.render(g.scene, g.camera);
+        const c = g.renderer.domElement, v = g.player.position.clone().project(g.camera);
+        const x = (v.x + 1) / 2 * c.width, y = (1 - v.y) / 2 * c.height;
+        const t = document.createElement('canvas'); t.width = 80; t.height = h;
+        const k = t.getContext('2d'); k.drawImage(c, x - 40, y + dy, 80, h, 0, 0, 80, h);
+        return k.getImageData(0, 0, 80, h).data;
+      };
+      const count = (d, f) => { let n = 0; for (let i = 0; i < d.length; i += 4) if (f(d[i], d[i + 1], d[i + 2])) n++; return n; };
+      const blue = (r, gg, b) => b > r + 60 && b > gg + 60;
+      const dark = (r, gg, b) => 0.3 * r + 0.59 * gg + 0.11 * b < 45;
+      const ringBlue = count(grab(-20, 40), blue);
+      const darkWith = count(grab(-60, 60), dark);
+      g.outline.visible = false;
+      const darkWithout = count(grab(-60, 60), dark);
+      g.outline.visible = true;
+      return { ring: CommonMaterials.ring.color.getHexString(), rim: g.playerRing.children[0].material.color.getHexString(), frog: CommonMaterials.frog.color.getHexString(), ringBlue, darkWith, darkWithout };
+    });
+    expect(r.frog).toBe('b8e62e'); // frog body color unchanged
+    expect(r.ring).toBe('3742fa');
+    expect(r.rim).toBe('2f3542');
+    expect(r.ringBlue).toBeGreaterThanOrEqual(40);
+    expect(r.darkWith).toBeGreaterThan(r.darkWithout + 40);
+  });
+
+  test('other themes keep the default yellow ring and dark rim', async ({ page }) => {
+    await open(page);
+    const r = await page.evaluate(() => ['classic', 'snow', 'cyber', 'desert', 'classic'].map(t => {
+      window.gameInstance.setTheme(t, false, false);
+      return t + ':' + CommonMaterials.ring.color.getHexString() + '/' + window.gameInstance.playerRing.children[0].material.color.getHexString();
+    }));
+    expect(r).toEqual(['classic:ffe066/2f3542', 'snow:ffe066/2f3542', 'cyber:ffe066/2f3542', 'desert:3742fa/2f3542', 'classic:ffe066/2f3542']);
+  });
+});
+
 test.describe('touch 390x844', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

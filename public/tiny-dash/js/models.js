@@ -72,257 +72,71 @@ function getThemeMaterials(themeKey) {
   return mats;
 }
 
-// 1. 기본 닭
-function createHen() {
-  const hen = new THREE.Group();
-
-  const bodyGeo = new THREE.BoxGeometry(0.55, 0.6, 0.6);
-  const body = new THREE.Mesh(bodyGeo, CommonMaterials.hen);
-  body.position.y = 0.35;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  hen.add(body);
-
-  const combGeo = new THREE.BoxGeometry(0.12, 0.22, 0.28);
-  const comb = new THREE.Mesh(combGeo, CommonMaterials.henTuft);
-  comb.position.set(0, 0.72, -0.05);
-  comb.castShadow = true;
-  hen.add(comb);
-
-  const beakGeo = new THREE.BoxGeometry(0.18, 0.12, 0.2);
-  const beak = new THREE.Mesh(beakGeo, CommonMaterials.beak);
-  beak.position.set(0, 0.42, 0.38);
-  beak.castShadow = true;
-  hen.add(beak);
-
-  const wattleGeo = new THREE.BoxGeometry(0.12, 0.12, 0.08);
-  const wattle = new THREE.Mesh(wattleGeo, CommonMaterials.henTuft);
-  wattle.position.set(0, 0.28, 0.34);
-  hen.add(wattle);
-
-  const eyeGeo = new THREE.BoxGeometry(0.06, 0.08, 0.06);
-  const leftEye = new THREE.Mesh(eyeGeo, CommonMaterials.eye);
-  leftEye.position.set(0.28, 0.48, 0.22);
-  const rightEye = new THREE.Mesh(eyeGeo, CommonMaterials.eye);
-  rightEye.position.set(-0.28, 0.48, 0.22);
-  hen.add(leftEye, rightEye);
-
-  const wingGeo = new THREE.BoxGeometry(0.08, 0.28, 0.36);
-  const leftWing = new THREE.Mesh(wingGeo, CommonMaterials.henWing);
-  leftWing.position.set(0.3, 0.32, -0.04);
-  const rightWing = new THREE.Mesh(wingGeo, CommonMaterials.henWing);
-  rightWing.position.set(-0.3, 0.32, -0.04);
-  hen.add(leftWing, rightWing);
-
-  const legGeo = new THREE.BoxGeometry(0.08, 0.15, 0.08);
-  const leftLeg = new THREE.Mesh(legGeo, CommonMaterials.beak);
-  leftLeg.position.set(0.14, 0.07, 0);
-  const rightLeg = new THREE.Mesh(legGeo, CommonMaterials.beak);
-  rightLeg.position.set(-0.14, 0.07, 0);
-  hen.add(leftLeg, rightLeg);
-
-  const tailGeo = new THREE.BoxGeometry(0.14, 0.16, 0.12);
-  const tail = new THREE.Mesh(tailGeo, CommonMaterials.henWing);
-  tail.position.set(0, 0.45, -0.34);
-  hen.add(tail);
-
-  return hen;
-}
-
-// 2. 노란 병아리
-function createDuckling() {
-  const chick = new THREE.Group();
-
-  const bodyGeo = new THREE.BoxGeometry(0.55, 0.52, 0.55);
-  const body = new THREE.Mesh(bodyGeo, CommonMaterials.duckling);
-  body.position.y = 0.32;
-  body.castShadow = true;
-  chick.add(body);
-
-  const beakGeo = new THREE.BoxGeometry(0.22, 0.1, 0.18);
-  const beak = new THREE.Mesh(beakGeo, CommonMaterials.beak);
-  beak.position.set(0, 0.35, 0.34);
-  chick.add(beak);
-
-  const eyeGeo = new THREE.BoxGeometry(0.07, 0.07, 0.06);
-  const leftEye = new THREE.Mesh(eyeGeo, CommonMaterials.eye);
-  leftEye.position.set(0.28, 0.42, 0.18);
-  const rightEye = new THREE.Mesh(eyeGeo, CommonMaterials.eye);
-  rightEye.position.set(-0.28, 0.42, 0.18);
-  chick.add(leftEye, rightEye);
-
-  const wingGeo = new THREE.BoxGeometry(0.08, 0.22, 0.3);
-  const leftWing = new THREE.Mesh(wingGeo, CommonMaterials.duckling);
-  leftWing.position.set(0.3, 0.3, -0.04);
-  const rightWing = new THREE.Mesh(wingGeo, CommonMaterials.duckling);
-  rightWing.position.set(-0.3, 0.3, -0.04);
-  chick.add(leftWing, rightWing);
-
-  const legGeo = new THREE.BoxGeometry(0.08, 0.12, 0.08);
-  const leftLeg = new THREE.Mesh(legGeo, CommonMaterials.beak);
-  leftLeg.position.set(0.14, 0.06, 0);
-  const rightLeg = new THREE.Mesh(legGeo, CommonMaterials.beak);
-  rightLeg.position.set(-0.14, 0.06, 0);
-  chick.add(leftLeg, rightLeg);
-
-  return chick;
-}
-
-// 3. 초록 개구리
-function createFrog() {
-  const frog = new THREE.Group();
-
-  const bodyGeo = new THREE.BoxGeometry(0.6, 0.48, 0.6);
-  const body = new THREE.Mesh(bodyGeo, CommonMaterials.frog);
-  body.position.y = 0.28;
-  body.castShadow = true;
-  frog.add(body);
-
-  // 배 뱃살
-  const bellyGeo = new THREE.BoxGeometry(0.42, 0.36, 0.06);
-  const belly = new THREE.Mesh(bellyGeo, CommonMaterials.frogBelly);
-  belly.position.set(0, 0.26, 0.31);
-  frog.add(belly);
-
-  // 튀어나온 개구리 왕눈이
-  const eyeHolderGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
-  const leftEyeH = new THREE.Mesh(eyeHolderGeo, CommonMaterials.frog);
-  leftEyeH.position.set(0.2, 0.55, 0.15);
-  const rightEyeH = new THREE.Mesh(eyeHolderGeo, CommonMaterials.frog);
-  rightEyeH.position.set(-0.2, 0.55, 0.15);
-  frog.add(leftEyeH, rightEyeH);
-
-  const eyeGeo = new THREE.BoxGeometry(0.08, 0.08, 0.06);
-  const leftEye = new THREE.Mesh(eyeGeo, CommonMaterials.eye);
-  leftEye.position.set(0.2, 0.56, 0.24);
-  const rightEye = new THREE.Mesh(eyeGeo, CommonMaterials.eye);
-  rightEye.position.set(-0.2, 0.56, 0.24);
-  frog.add(leftEye, rightEye);
-
-  // 개구리 다리
-  const legGeo = new THREE.BoxGeometry(0.14, 0.16, 0.26);
-  const leftLeg = new THREE.Mesh(legGeo, CommonMaterials.frog);
-  leftLeg.position.set(0.32, 0.12, -0.1);
-  const rightLeg = new THREE.Mesh(legGeo, CommonMaterials.frog);
-  rightLeg.position.set(-0.32, 0.12, -0.1);
-  frog.add(leftLeg, rightLeg);
-
-  return frog;
-}
-
-// 4. 귀여운 아기돼지
-function createPig() {
-  const pig = new THREE.Group();
-
-  const bodyGeo = new THREE.BoxGeometry(0.6, 0.55, 0.65);
-  const body = new THREE.Mesh(bodyGeo, CommonMaterials.pig);
-  body.position.y = 0.35;
-  body.castShadow = true;
-  pig.add(body);
-
-  // 꿀꿀이 코
-  const snoutGeo = new THREE.BoxGeometry(0.24, 0.18, 0.14);
-  const snout = new THREE.Mesh(snoutGeo, CommonMaterials.pigSnout);
-  snout.position.set(0, 0.32, 0.38);
-  pig.add(snout);
-
-  // 콧구멍 2개
-  const nostrilGeo = new THREE.BoxGeometry(0.04, 0.06, 0.04);
-  const leftN = new THREE.Mesh(nostrilGeo, CommonMaterials.eye);
-  leftN.position.set(0.06, 0.32, 0.45);
-  const rightN = new THREE.Mesh(nostrilGeo, CommonMaterials.eye);
-  rightN.position.set(-0.06, 0.32, 0.45);
-  pig.add(leftN, rightN);
-
-  // 눈
-  const eyeGeo = new THREE.BoxGeometry(0.06, 0.07, 0.06);
-  const leftEye = new THREE.Mesh(eyeGeo, CommonMaterials.eye);
-  leftEye.position.set(0.22, 0.44, 0.28);
-  const rightEye = new THREE.Mesh(eyeGeo, CommonMaterials.eye);
-  rightEye.position.set(-0.22, 0.44, 0.28);
-  pig.add(leftEye, rightEye);
-
-  // 쫑긋 귀
-  const earGeo = new THREE.BoxGeometry(0.12, 0.14, 0.1);
-  const leftEar = new THREE.Mesh(earGeo, CommonMaterials.pigSnout);
-  leftEar.position.set(0.24, 0.64, 0.1);
-  const rightEar = new THREE.Mesh(earGeo, CommonMaterials.pigSnout);
-  rightEar.position.set(-0.24, 0.64, 0.1);
-  pig.add(leftEar, rightEar);
-
-  // 다리 4개
-  const legGeo = new THREE.BoxGeometry(0.12, 0.15, 0.12);
-  [
-    [0.18, 0.18], [-0.18, 0.18],
-    [0.18, -0.18], [-0.18, -0.18]
-  ].forEach(([x, z]) => {
-    const leg = new THREE.Mesh(legGeo, CommonMaterials.pigSnout);
-    leg.position.set(x, 0.07, z);
-    pig.add(leg);
-  });
-
-  return pig;
-}
-
-// 5. 펭귄
-function createPenguin() {
-  const penguin = new THREE.Group();
-
-  const bodyGeo = new THREE.BoxGeometry(0.55, 0.65, 0.55);
-  const body = new THREE.Mesh(bodyGeo, CommonMaterials.penguinBody);
-  body.position.y = 0.38;
-  body.castShadow = true;
-  penguin.add(body);
-
-  // 흰 배
-  const bellyGeo = new THREE.BoxGeometry(0.38, 0.5, 0.06);
-  const belly = new THREE.Mesh(bellyGeo, CommonMaterials.penguinBelly);
-  belly.position.set(0, 0.32, 0.28);
-  penguin.add(belly);
-
-  // 부리
-  const beakGeo = new THREE.BoxGeometry(0.16, 0.1, 0.16);
-  const beak = new THREE.Mesh(beakGeo, CommonMaterials.beak);
-  beak.position.set(0, 0.48, 0.35);
-  penguin.add(beak);
-
-  // 눈
-  const eyeGeo = new THREE.BoxGeometry(0.06, 0.07, 0.06);
-  const leftEye = new THREE.Mesh(eyeGeo, CommonMaterials.eye);
-  leftEye.position.set(0.18, 0.54, 0.26);
-  const rightEye = new THREE.Mesh(eyeGeo, CommonMaterials.eye);
-  rightEye.position.set(-0.18, 0.54, 0.26);
-  penguin.add(leftEye, rightEye);
-
-  // 날개
-  const wingGeo = new THREE.BoxGeometry(0.08, 0.36, 0.26);
-  const leftWing = new THREE.Mesh(wingGeo, CommonMaterials.penguinBody);
-  leftWing.position.set(0.31, 0.34, 0);
-  const rightWing = new THREE.Mesh(wingGeo, CommonMaterials.penguinBody);
-  rightWing.position.set(-0.31, 0.34, 0);
-  penguin.add(leftWing, rightWing);
-
-  // 주황 발
-  const footGeo = new THREE.BoxGeometry(0.16, 0.08, 0.22);
-  const leftFoot = new THREE.Mesh(footGeo, CommonMaterials.beak);
-  leftFoot.position.set(0.15, 0.04, 0.08);
-  const rightFoot = new THREE.Mesh(footGeo, CommonMaterials.beak);
-  rightFoot.position.set(-0.15, 0.04, 0.08);
-  penguin.add(leftFoot, rightFoot);
-
-  return penguin;
-}
+// 캐릭터 = 복셀 상자 목록: [가로, 높이, 깊이, 재질, 위치들, 그림자(1 드리움, 2 드리움+받음)]
+// 위치가 여러 개면 지오메트리 하나를 함께 씀. P(x,y,z) = 좌우 대칭 한 쌍
+const P = (x, y, z) => [[x, y, z], [-x, y, z]];
+const CHAR_SPECS = {
+  // 갈색 암탉
+  hen: [
+    [0.55, 0.6, 0.6, 'hen', [[0, 0.35, 0]], 2],
+    [0.12, 0.22, 0.28, 'henTuft', [[0, 0.72, -0.05]], 1],
+    [0.18, 0.12, 0.2, 'beak', [[0, 0.42, 0.38]], 1],
+    [0.12, 0.12, 0.08, 'henTuft', [[0, 0.28, 0.34]]],
+    [0.06, 0.08, 0.06, 'eye', P(0.28, 0.48, 0.22)],
+    [0.08, 0.28, 0.36, 'henWing', P(0.3, 0.32, -0.04)],
+    [0.08, 0.15, 0.08, 'beak', P(0.14, 0.07, 0)],
+    [0.14, 0.16, 0.12, 'henWing', [[0, 0.45, -0.34]]]
+  ],
+  // 노랑 병아리
+  duckling: [
+    [0.55, 0.52, 0.55, 'duckling', [[0, 0.32, 0]], 1],
+    [0.22, 0.1, 0.18, 'beak', [[0, 0.35, 0.34]]],
+    [0.07, 0.07, 0.06, 'eye', P(0.28, 0.42, 0.18)],
+    [0.08, 0.22, 0.3, 'duckling', P(0.3, 0.3, -0.04)],
+    [0.08, 0.12, 0.08, 'beak', P(0.14, 0.06, 0)]
+  ],
+  // 개구리: 몸, 배, 왕눈이 받침, 눈, 다리
+  frog: [
+    [0.6, 0.48, 0.6, 'frog', [[0, 0.28, 0]], 1],
+    [0.42, 0.36, 0.06, 'frogBelly', [[0, 0.26, 0.31]]],
+    [0.18, 0.18, 0.18, 'frog', P(0.2, 0.55, 0.15)],
+    [0.08, 0.08, 0.06, 'eye', P(0.2, 0.56, 0.24)],
+    [0.14, 0.16, 0.26, 'frog', P(0.32, 0.12, -0.1)]
+  ],
+  // 아기돼지: 몸, 코, 콧구멍, 눈, 귀, 다리 4개
+  pig: [
+    [0.6, 0.55, 0.65, 'pig', [[0, 0.35, 0]], 1],
+    [0.24, 0.18, 0.14, 'pigSnout', [[0, 0.32, 0.38]]],
+    [0.04, 0.06, 0.04, 'eye', P(0.06, 0.32, 0.45)],
+    [0.06, 0.07, 0.06, 'eye', P(0.22, 0.44, 0.28)],
+    [0.12, 0.14, 0.1, 'pigSnout', P(0.24, 0.64, 0.1)],
+    [0.12, 0.15, 0.12, 'pigSnout', [...P(0.18, 0.07, 0.18), ...P(0.18, 0.07, -0.18)]]
+  ],
+  // 펭귄: 몸, 흰 배, 부리, 눈, 날개, 주황 발
+  penguin: [
+    [0.55, 0.65, 0.55, 'penguinBody', [[0, 0.38, 0]], 1],
+    [0.38, 0.5, 0.06, 'penguinBelly', [[0, 0.32, 0.28]]],
+    [0.16, 0.1, 0.16, 'beak', [[0, 0.48, 0.35]]],
+    [0.06, 0.07, 0.06, 'eye', P(0.18, 0.54, 0.26)],
+    [0.08, 0.36, 0.26, 'penguinBody', P(0.31, 0.34, 0)],
+    [0.16, 0.08, 0.22, 'beak', P(0.15, 0.04, 0.08)]
+  ]
+};
 
 // 캐릭터 생성 팩토리
 function createCharacter(id = 'frog') {
-  switch (id) {
-    case 'duckling': return createDuckling();
-    case 'hen': return createHen();
-    case 'pig': return createPig();
-    case 'penguin': return createPenguin();
-    case 'frog':
-    default: return createFrog();
+  const g = new THREE.Group();
+  for (const [w, h, d, mat, places, shadow] of CHAR_SPECS[id] || CHAR_SPECS.frog) {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    for (const p of places) {
+      const m = new THREE.Mesh(geo, CommonMaterials[mat]);
+      m.position.set(...p);
+      m.castShadow = shadow > 0;
+      m.receiveShadow = shadow > 1;
+      g.add(m);
+    }
   }
+  return g;
 }
 
 // 복셀 나무 (테마별 잎사귀/줄기 적용)
@@ -357,9 +171,11 @@ function createTree(themeKey = 'classic') {
 }
 
 // 차량 생성 (승용차 / 트럭)
-function createVehicle(isTruck = false) {
+function createVehicle(isTruck = false, themeKey = null) {
   const vehicle = new THREE.Group();
-  const mat = CommonMaterials.carPalette[Math.floor(Math.random() * CommonMaterials.carPalette.length)];
+  const skip = (themeKey && THEMES[themeKey].carSkip) || [];
+  const pal = CommonMaterials.carPalette.filter((m, i) => !skip.includes(COLORS.cars[i]));
+  const mat = pal[Math.floor(Math.random() * pal.length)];
 
   const length = isTruck ? (1.8 + Math.random() * 0.4) : (1.1 + Math.random() * 0.2);
   const width = 0.68;

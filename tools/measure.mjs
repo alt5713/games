@@ -137,6 +137,37 @@ await wait(200);
 const g1 = (await st(page)).geos;
 bugs.geometryLeak = { geometriesBefore: g0, geometriesAfter20Restarts: g1, leaked: g1 > g0 * 1.5 };
 result.bugs = bugs;
+
+// E) headless GPU-side counts (SwiftShader; not real phone GPU timing)
+await page.evaluate(() => window.gameInstance.resetGame(false));
+await wait(300);
+const gpuStat = () => page.evaluate(() => {
+  const g = window.gameInstance, info = g.renderer.info;
+  const frame = () => { g.renderer.render(g.scene, g.camera); return { calls: info.render.calls, triangles: info.render.triangles }; };
+  const mats = new Set(); g.scene.traverse(o => { if (o.material) mats.add(o.material); });
+  const base = frame();
+  const out = { ...base, geometries: info.memory.geometries, textures: info.memory.textures, programs: (info.programs || []).length, materialsInScene: mats.size, sceneObjects: (() => { let n = 0; g.scene.traverse(() => n++); return n; })() };
+  if (g.outline) {
+    g.outline.visible = false; g.playerRing.visible = false;
+    const off = frame();
+    g.outline.visible = true; g.playerRing.visible = true;
+    out.outlineAndRing = { calls: base.calls - off.calls, triangles: base.triangles - off.triangles };
+  }
+  if (g.burst && g.particles) {
+    g.particles.forEach(p => { p.dead = true; p.mesh.visible = false; });
+    g.reducedMotion = false;
+    g.burst(g.player.position, 'orange', 48);
+    const on = frame();
+    out.particles48 = { calls: on.calls - base.calls, triangles: on.triangles - base.triangles };
+    g.particles.forEach(p => { p.dead = true; p.mesh.visible = false; });
+  }
+  return out;
+});
+const gpu0 = await gpuStat();
+for (let i = 0; i < 20; i++) { await page.evaluate(() => window.gameInstance.resetGame(false)); await wait(40); }
+await wait(300);
+const gpu1 = await gpuStat();
+result.gpu = { atStart: gpu0, after20Restarts: gpu1 };
 result.console = log.console; result.pageErrors = log.pageErrors; result.failedRequests = log.failed;
 result.bytes = log.bytes; result.files = log.files.slice(0, 40);
 await first.ctx.close();
