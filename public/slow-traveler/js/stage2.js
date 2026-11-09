@@ -361,6 +361,7 @@ export async function buildStage2(E) {
     const fp = fgeo.attributes.position; for (let i = 0; i < fp.count; i++) { fp.setY(i, fp.getY(i) + Math.sin(t * 1.3 + i) * 0.003); fp.setX(i, fp.getX(i) + Math.cos(t * 0.8 + i * 1.7) * 0.004); } fp.needsUpdate = true;
   };
 
+  E.addExtras('2', { board: { x: 2.8, z: -1.6 }, shards: [{ x: -38, z: 26, idx: 0 }, { x: 30, z: 32, idx: 1 }, { x: -18, z: -36, idx: 2 }, { x: 28, z: -9.8, y: CAN_Y, air: true, idx: 3 }] });
   E.addMomoInt();
   const W2 = {
     id: '2', name: '초록 언덕 마을', half: 50, camTrees, fire: POS.campfire, save: { x: POS.campfire.x + 2.4, z: POS.campfire.z + 2.4 }, spawn: { x: 0, z: 42 },
@@ -442,6 +443,7 @@ export async function buildCave(E) {
     if (doorOpenAnim > 0) { doorMesh.position.y = Math.max(-6, doorMesh.position.y - dt * 2.2); if (doorMesh.position.y <= -6) doorOpenAnim = 0; }
     for (const [o, i] of cave_ores) o.visible = C.oreDay[i] !== state.day;
   };
+  E.addExtras('2', { shards: [{ x: -8, z: -19, idx: 4 }] });
   E.addMomoInt();
   return Object.assign({}, {
     id: '2c', name: '지하 유적', half: 23, camTrees: [], fire: null, save: { x: 0, z: 18 }, spawn: { x: 0, z: 19 }, extraCollide: null,

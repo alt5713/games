@@ -130,7 +130,7 @@ export async function buildStage3(E) {
     setMsg('🎣 찌를 던졌어요… 기다리는 중', '"!"가 뜨면 E / 탭으로 당겨요. 일찍 당기면 놓쳐요.');
     fishing.timer = setTimeout(() => {
       if (!fishing) return; fishing.phase = 'bite'; setMsg('❗ <b>입질이다!</b> 지금 당겨요!', 'E / 탭'); E.Sound.sfx.whistle();
-      fishing.timer = setTimeout(() => endFish('😅 놓쳤어요… 다시 던져 볼까요?'), 1300 + S3.rod * 500);
+      fishing.timer = setTimeout(() => endFish('😅 놓쳤어요… 다시 던져 볼까요?'), 1800 + S3.rod * 500);
     }, W3.debug.fast ? 300 : 2000 + Math.random() * 3500);
   }
   function pickFish(w) {
@@ -256,10 +256,11 @@ export async function buildStage3(E) {
     const fp = fgeo.attributes.position; for (let i = 0; i < fp.count; i++) { fp.setY(i, fp.getY(i) + Math.sin(t * 1.3 + i) * 0.003); fp.setX(i, fp.getX(i) + Math.cos(t * 0.8 + i * 1.7) * 0.004); } fp.needsUpdate = true;
   };
 
+  E.addExtras('3', { board: { x: -1.2, z: 19.5 }, shards: [{ x: -30, z: -25, idx: 0 }, { x: 24, z: 22, idx: 1 }, { x: 0, z: -30, idx: 2 }, { x: 13.5, z: -20, idx: 3 }] });
   E.addMomoInt();
   const W3 = {
     id: '3', name: '고요한 호수', half: 50, camTrees, fire: P.campfire, save: { x: P.campfire.x + 2.4, z: P.campfire.z + 2.4 }, spawn: { x: 0, z: 42 },
-    extraCollide: (x, z) => isLand(x, z), walkOverride: (x, z) => (boating ? boatOk(x, z) : undefined), baseY: () => (boating ? 0.3 : 0),
+    extraCollide: (x, z) => isLand(x, z), walkOverride: (x, z) => (boating ? boatOk(x, z) : undefined), baseY: () => { if (boating) return 0.3; const px = E.player.position.x, pz = E.player.position.z; if (onDock(px, pz, 0.1)) return 0.47; if (Math.hypot(px - 4.9, pz + 17.4) < 1.8) return 0.4; return 0; },
     onStep: stepFn, questLines: quests, debug: { fast: false, cheat: false, get fishing() { return fishing; }, get boating() { return boating; } },
   };
   return W3;
@@ -290,6 +291,7 @@ export async function buildGrotto(E) {
     if (S3.pearls.filter(Boolean).length < 3) { toast('🔒 진주 3개의 빛이 있어야 열려요.'); return; } if (S3.chest) { toast('상자는 비어 있어요.'); return; }
     S3.chest = true; state.coins += 100; state.sp++; E.Sound.sfx.clear(); E.gainXp(50); say('보물 상자', ['끼익— 상자 안에는 물에 젖은 오래된 동전과 반짝이는 비늘이 들어 있었다.', '(🪙 +100, ⭐ 성장 포인트 +1)'], E.refreshHud); } });
   const quests = () => [S3.chest ? { t: '🦪 물속 동굴 탐험 완료! 진주를 파랑에게 가져가세요.' } : { t: `🦪 진주 ${S3.pearls.filter(Boolean).length}/3 · 가운데 보물 상자는 진주 3개로 열려요`, main: true }];
+  E.addExtras('3', { shards: [{ x: -14, z: -12, idx: 4 }] });
   E.addMomoInt();
   return {
     id: '3c', name: '물속 동굴', half: 23, camTrees: [], fire: null, save: { x: 0, z: 18 }, spawn: { x: 0, z: 19 }, extraCollide: null,

@@ -5,6 +5,7 @@ import * as Sound from './audio.js';
 import { createTime } from './time.js';
 import { buildStage2, buildCave } from './stage2.js';
 import { buildStage3, buildGrotto } from './stage3.js';
+import { addExtras, extraLines } from './extras.js';
 import {
   ICON, ITEM_NAME, PRICE, COST, BAG_UP, WAGE, PLOT_NAME, SHOP, SLOT_NAME, SKILLS, CODEX, CODEX_MILES, STAGE_INFO,
   TRAIN, TRAIN_REWARD, TRAIN_GRAD, VIEWS, VIEW_ORDER, PROLOGUE,
@@ -72,7 +73,7 @@ const defaults = () => ({
   sq: { wood: 0, woodDone: false, flowerDone: false, pet: 0, petDone: false },
   flags: {}, stat: { walk: 0, shake: 0, pick: 0 }, train: [], graduated: false,
   lv: 1, xp: 0, sp: 0, grow: { stamina: 0, forage: 0, stride: 0, sense: 0 }, bond: 0, boli: { days: 0 },
-  stage: '1', s2: { seedGiven: false, harvested: 0, duriDone: false, farm: [-1, -1, -1, -1, -1, -1], bread: { pending: 0, readyDay: 0 }, windPlanks: 0, windFed: false, windRepaired: false, letters: { got: false, d1: false, d2: false, done: false }, kite: { started: false, found: false, done: false }, eggs: [false, false, false], hermitDone: false, skyChest: false, cave: { crystals: [false, false, false], door: false, chest: false, oreDay: [-1, -1, -1, -1, -1], scholarMet: false }, ember: false, cleared: false },
+  board: {}, shards: {}, stage: '1', s2: { seedGiven: false, harvested: 0, duriDone: false, farm: [-1, -1, -1, -1, -1, -1], bread: { pending: 0, readyDay: 0 }, windPlanks: 0, windFed: false, windRepaired: false, letters: { got: false, d1: false, d2: false, done: false }, kite: { started: false, found: false, done: false }, eggs: [false, false, false], hermitDone: false, skyChest: false, cave: { crystals: [false, false, false], door: false, chest: false, oreDay: [-1, -1, -1, -1, -1], scholarMet: false }, ember: false, cleared: false },
   s3: { taught: false, rod: 0, caught: 0, species: { a: 0, b: 0, c: 0, d: 0, e: 0 }, anglerDone: false, masterDone: false, boatPlanks: 0, boatFixed: false, pearls: [false, false, false], pearlsGiven: false, lit: false, chest: false, ember: false, cleared: false },
   savedAt: null, hour: 6.3, seenPrologue: false, pos: { x: STAGE1.start.x, z: STAGE1.start.z },
 });
@@ -156,6 +157,7 @@ function buildGround() {
   bank.rotation.x = -Math.PI / 2; bank.position.set(0, 0.02, STAGE1.stream.z); stageRoot.add(bank);
 }
 const addBlocker = (x, z, r) => { const b = { x, z, r }; blockers.push(b); return b; };
+function pushOut(b) { const dx = player.position.x - b.x, dz = player.position.z - b.z, d = Math.hypot(dx, dz) || 1; if (d < b.r + 0.6) player.position.set(b.x + (dx / d) * (b.r + 0.9), player.position.y, b.z + (dz / d) * (b.r + 0.9)); }
 function place(obj, x, z, ry = 0) { obj.position.x = x; obj.position.z = z; obj.rotation.y = ry; stageRoot.add(obj); return obj; }
 const faceTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 
@@ -201,6 +203,19 @@ async function buildStage1(onProgress) {
   if (bw > bd) bridge.rotation.y = Math.PI / 2;
   bridge.scale.multiplyScalar((STAGE1.stream.width + 2.2) / Math.max(bw, bd));
   place(bridge, STAGE1.bridge.x, STAGE1.stream.z, bridge.rotation.y);
+  // 다리 위를 걸을 때 캐릭터 높이를 다리 바닥에 맞춘다 (레이캐스트)
+  const bridgeMeshes = []; bridge.traverse((o) => { if (o.isMesh) bridgeMeshes.push(o); });
+  const rc = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), org = new THREE.Vector3();
+  bridge.updateMatrixWorld(true);
+  let deckY = 0;
+  for (const dz of [-1.8, -1.2, -0.6, 0.3, 0.9, 1.5, 2.1]) for (const dx of [-0.4, 0, 0.4]) { rc.set(new THREE.Vector3(STAGE1.bridge.x + dx, 12, STAGE1.stream.z + dz), down); for (const h of rc.intersectObjects(bridgeMeshes, false)) deckY = Math.max(deckY, h.point.y); }
+  const deckHalf = 2.9, rampLen = 1.7;
+  const bridgeBase = () => {
+    // 다리 바닥(deckY)은 평평하고, 입구·출구 1.7m는 완만한 경사로 오르내린다
+    if (!deckY || Math.abs(player.position.x - STAGE1.bridge.x) > 1.3) return 0;
+    const dz = Math.abs(player.position.z - STAGE1.stream.z);
+    return dz <= deckHalf ? deckY : dz < deckHalf + rampLen ? deckY * (1 - (dz - deckHalf) / rampLen) : 0;
+  };
 
   const camp = place(clone('camp'), STAGE1.campfire.x, STAGE1.campfire.z); camp.scale.multiplyScalar(2);
   campfireLight = new THREE.PointLight(0xffa24a, 6, 14, 1.6); campfireLight.position.set(STAGE1.campfire.x, 1.3, STAGE1.campfire.z); stageRoot.add(campfireLight);
@@ -267,6 +282,7 @@ async function buildStage1(onProgress) {
   place(clone('sign'), gx, gz, 0.3); addBlocker(gx, gz, 0.5);
   interactables.push({ kind: 'gate', x: gx, z: gz, r: 2.8, label: '🧭 이정표: 초록 언덕 마을 (2장)', act: () => { if (!state.stageClear) toast('🧭 "초록 언덕 마을 →" 먼저 이 숲의 불씨를 밝혀 보자. (테스트: 지도책 → 지도 탭에서 바로 이동)'); else loadStage('2'); } });
 
+  addExtras(engine, '1', { board: { x: 5.8, z: 21 }, shards: [{ x: -30, z: 18, idx: 0 }, { x: 26, z: -4, idx: 1 }, { x: -26, z: -14, idx: 2 }, { x: 14, z: -34, idx: 3 }, { x: 6.5, z: -4.6, idx: 4 }] });
   const stage1Step = (dt, t, dark) => {
     if (haruRig) animateHuman(haruRig, 0, 0, t + 1.3);
     const rd = Math.hypot(player.position.x - rabbitPos.x, player.position.z - rabbitPos.z);
@@ -285,7 +301,8 @@ async function buildStage1(onProgress) {
     id: '1', name: '아침 안개 숲', half: STAGE1.half, camTrees: STAGE1.trees, fire: STAGE1.campfire,
     save: { x: STAGE1.campfire.x + 2.4, z: STAGE1.campfire.z + 2.4 }, spawn: { x: STAGE1.start.x, z: STAGE1.start.z },
     extraCollide: (x, z) => { const sz = STAGE1.stream.z, hw = STAGE1.stream.width / 2 + 0.2; return !(Math.abs(z - sz) < hw && Math.abs(x - STAGE1.bridge.x) > 1.3); },
-    onStep: stage1Step, questLines: stage1Quests,
+    onStep: stage1Step, questLines: stage1Quests, baseY: bridgeBase,
+    bridgeProbe: (x, z) => { bridge.updateMatrixWorld(true); rc.set(new THREE.Vector3(x, 12, z), down); return rc.intersectObjects(bridgeMeshes, false).map((h) => +h.point.y.toFixed(2)); },
   };
 }
 function addMomoInt() { interactables.push({ kind: 'momo', follow: momo, x: 0, z: 0, r: 1.9, pri: 2.6, label: '🐻 모모와 놀기', act: openMomo }); }
@@ -293,7 +310,7 @@ function applyBuilt() {
   for (const key of ['shelter', 'market']) {
     const o = plotObjs[key]; if (!o) continue;
     const done = state.built[key]; o.marker.visible = !done; o.building.visible = done;
-    if (done && !o.block) o.block = addBlocker(STAGE1.plots[key].x, STAGE1.plots[key].z, key === 'shelter' ? 2.7 : 1.3);
+    if (done && !o.block) { o.block = addBlocker(STAGE1.plots[key].x, STAGE1.plots[key].z, key === 'shelter' ? 2.7 : 1.3); pushOut(o.block); }
   }
 }
 function placeRabbitAtHome() {
@@ -392,11 +409,12 @@ function questLines() {
   const cur = TRAIN.find((s) => !state.train.includes(s.id));
   if (cur) L.push({ t: `🎓 훈련 ${state.train.length + 1}/${TRAIN.length}: ${cur.t} — ${touch ? cur.touch : cur.hint}`, train: true });
   if (W && W.questLines) L.push(...W.questLines());
+  L.push(...extraLines(state, currentStage.replace('c', '')));
   if (state.sp > 0) L.push({ t: `⭐ 성장 포인트 ${state.sp}개가 있어요 (I → 성장)` });
   return L;
 }
 function renderQuest() {
-  const lines = questLines().slice(0, 5), m = questLines().find((l) => l.main && l.x !== undefined);
+  const lines = questLines().slice(0, 6), m = questLines().find((l) => l.main && l.x !== undefined);
   questMain = m || null;
   let d = ''; if (m) d = ` · ${Math.round(Math.hypot(player.position.x - m.x, player.position.z - m.z))}m`;
   const html = lines.map((l) => (l.train ? `<span style="color:#2b7a4b">${l.t}</span>` : l.main ? l.t + d : `<span style="opacity:.82">${l.t}</span>`)).join('<br>');
@@ -452,10 +470,10 @@ function castWhistle() {
   whistleCdLeft = whistleCd(); Sound.sfx.whistle(); momoHop = 0.6;
   const range = whistleRange(); let n = 0;
   for (const it of interactables) {
-    if (it.kind !== 'flower' && it.kind !== 'mush') continue;
+    if (it.kind !== 'flower' && it.kind !== 'mush' && it.kind !== 'shard') continue;
     if (it.obj && !it.obj.visible) continue; if (it.kind === 'mush' && state.questStep < 1) continue;
     if (Math.hypot(player.position.x - it.x, player.position.z - it.z) > range) continue;
-    addBeam(it.x, it.z, it.kind === 'mush' ? 0x9bffd8 : 0xfff3a0, false); n++;
+    addBeam(it.x, it.z, it.kind === 'mush' ? 0x9bffd8 : it.kind === 'shard' ? 0xffd24a : 0xfff3a0, false); n++;
   }
   if (questMain) addBeam(questMain.x, questMain.z, 0xffffff, true);
   toast(n ? `🎵 모모가 ${n}곳을 찾았어요!` : '🎵 근처엔 아무것도 없어요. 조금 더 걸어 볼까?'); renderHotbar();
@@ -821,6 +839,7 @@ const keys = {};
 addEventListener('keydown', (e) => {
   if (inPrologue) { if (['Space', 'Enter', 'KeyE'].includes(e.code)) { e.preventDefault(); plNext(); } return; }
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+  if (e.metaKey) releaseInputs();
   keys[e.code] = true;
   if (e.code === 'Escape' && menuOpen) { closeMenu(); return; }
   if (!started) return;
@@ -832,7 +851,7 @@ addEventListener('keydown', (e) => {
   if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { useSkill(+e.code.slice(5) - 1); return; }
   if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); doAct(); }
 });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'MetaLeft' || e.code === 'MetaRight') releaseInputs(); });
 let dragging = false, lx = 0, ly = 0;
 renderer.domElement.addEventListener('pointerdown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
 addEventListener('pointerup', () => { dragging = false; });
@@ -867,6 +886,11 @@ const runBtn = $('btn-run');
 runBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); runHeld = true; runBtn.classList.add('on'); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) runBtn.addEventListener(ev, () => { runHeld = false; runBtn.classList.remove('on'); });
 
+// 키/조이스틱을 뗀 신호를 놓쳐서 계속 걷는 문제 방지: 포커스·메뉴·장 이동 때 입력을 모두 해제
+function releaseInputs() { for (const k of Object.keys(keys)) keys[k] = false; joy.x = joy.y = 0; joyId = null; knob.style.transform = ''; runHeld = false; runBtn.classList.remove('on'); }
+addEventListener('blur', releaseInputs);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseInputs(); });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerId === joyId) releaseInputs(); });
 let nearest = null;
 function doAct() { if (engine.capture) { engine.capture(); return; } if (!started || menuOpen) return; if (advance()) return; if (nearest) nearest.act(); }
 
@@ -874,17 +898,23 @@ function doAct() { if (engine.capture) { engine.capture(); return; } if (!starte
 let started = false, phase = 0, walkAmp = 0, momoAmp = 0, lastStep = 0, hudT = 0, stam = 100, exhausted = false, sprintTotal = 0, sprintIdle = 0, nightHinted = false;
 const clock = new THREE.Clock();
 const prevMomo = new THREE.Vector3();
-function collide(x, z) {
+let uiWas = false;
+function collide(x, z, ox, oz) {
   if (W.extraCollide && !W.extraCollide(x, z)) return false;
-  for (const b of blockers) if (Math.hypot(x - b.x, z - b.z) < b.r + 0.35) return false;
+  for (const b of blockers) {
+    const rr = b.r + 0.35, dn = Math.hypot(x - b.x, z - b.z);
+    // 이미 충돌체 안에 있어도 '멀어지는' 방향이면 이동 허용 → 끼어서 못 움직이는 문제 방지
+    if (dn < rr && (ox === undefined || dn <= Math.hypot(ox - b.x, oz - b.z))) return false;
+  }
   return true;
 }
-const canWalk = (x, z) => { if (W.walkOverride) { const r = W.walkOverride(x, z); if (r !== undefined) return r; } return air.on ? (W.collideAir ? W.collideAir(x, z) : true) : collide(x, z); };
+const canWalk = (x, z, ox, oz) => { if (W.walkOverride) { const r = W.walkOverride(x, z); if (r !== undefined) return r; } return air.on ? (W.collideAir ? W.collideAir(x, z) : true) : collide(x, z, ox, oz); };
 function startAnim(to, dur, cb, arc = 0) { anim = { t: 0, dur, from: player.position.clone(), to, cb, arc }; }
 function step(dt) {
   const t = clock.elapsedTime;
   if (!W || loading) { timeSys.update(dt); return; }
   document.body.classList.toggle('ui-open', menuOpen);
+  if (menuOpen || dlgOpen) { if (!uiWas) releaseInputs(); uiWas = true; } else uiWas = false;
   if (Math.abs(keys.KeyQ ? 1 : 0) || keys.KeyR) rotYaw(((keys.KeyQ ? 1 : 0) - (keys.KeyR ? 1 : 0)) * 1.9 * dt * settings.sens);
   let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
   let iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.y;
@@ -898,8 +928,8 @@ function step(dt) {
     const wx = ix * c + iz * s, wz = -ix * s + iz * c;
     const nx = player.position.x + wx * sp * dt, nz = player.position.z + wz * sp * dt;
     const ox = player.position.x, oz = player.position.z;
-    if (canWalk(nx, player.position.z)) player.position.x = nx;
-    if (canWalk(player.position.x, nz)) player.position.z = nz;
+    if (canWalk(nx, oz, ox, oz)) player.position.x = nx;
+    if (canWalk(player.position.x, nz, player.position.x, oz)) player.position.z = nz;
     state.stat.walk += Math.hypot(player.position.x - ox, player.position.z - oz);
     const ty = Math.atan2(wx, wz); let d = ty - player.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     player.rotation.y += d * Math.min(1, dt * 12);
@@ -912,7 +942,8 @@ function step(dt) {
     if (Math.hypot(anim.to.x - anim.from.x, anim.to.z - anim.from.z) > 0.1) player.rotation.y = Math.atan2(anim.to.x - anim.from.x, anim.to.z - anim.from.z);
     phase += dt * 11; moving = true;
     if (kk >= 1) { const cb = anim.cb; anim = null; cb && cb(); }
-  } else player.position.y = air.on ? air.y : (W.baseY ? W.baseY() : 0);
+  } else if (air.on) player.position.y = air.y;
+  else { const by = W.baseY ? W.baseY() : 0; player.position.y += (by - player.position.y) * Math.min(1, dt * 14); if (Math.abs(by - player.position.y) < 0.002) player.position.y = by; }
   // 스태미나
   if (sprinting) { stam -= 28 * dt; sprintTotal += dt; sprintIdle = 0; if (sprintTotal >= 2) setFlag('sprint'); if (stam <= 0) { stam = 0; exhausted = true; toast('😮‍💨 숨이 차요. 잠시 쉬면 회복돼요.'); } }
   else { sprintIdle += dt; if (sprintIdle > 0.5) stam = Math.min(sMax, stam + (14 + state.grow.stamina * 3) * dt); if (exhausted && stam > 25) exhausted = false; }
@@ -1022,11 +1053,11 @@ const engine = {
   THREE, root: stageRoot, state, cache, fit, makeRng, Sound, timeSys, player, momo, air, interactables, blockers, SKILLS, ICON, ITEM_NAME, PRICE,
   loadAssets, loadCharacter, animateHuman, animateQuad, clone: (k) => cache[k].clone(true), place, addBlocker, makeFadable, faceTo, addMomoInt,
   say, toast, openMenu, closeMenu, addItem, have, spend, bagUsed, gainXp, addCodex, refreshHud, trainTick, openCamp, writeSave, loadStage, startAnim,
-  lock: false, capture: null, isNight: () => timeSys.hour >= 21.2 || timeSys.hour < 5.4, setCampfire: (l) => { campfireLight = l; }, isAnimating: () => !!anim, camBoost: (v) => { camZoom = v; },
+  addExtras: (key, cfg) => addExtras(engine, key, cfg), lock: false, capture: null, isNight: () => timeSys.hour >= 21.2 || timeSys.hour < 5.4, setCampfire: (l) => { campfireLight = l; }, isAnimating: () => !!anim, camBoost: (v) => { camZoom = v; },
 };
 async function loadStage(id, opts = {}) {
   if (loading) return; loading = true;
-  closeMenu(); menuOpen = true; dlgOpen = false; $('dlg').style.display = 'none';
+  releaseInputs(); closeMenu(); menuOpen = true; dlgOpen = false; $('dlg').style.display = 'none';
   $('fade').style.opacity = 1; await sleep(opts.quick ? 60 : 850);
   stageRoot.clear(); interactables.length = 0; blockers.length = 0; treeObjs.length = 0; fadables.length = 0;
   for (const k of Object.keys(plotObjs)) delete plotObjs[k];
