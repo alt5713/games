@@ -6,23 +6,8 @@ function createLaneInstance(index, previousType, themeKey = 'classic', forceGras
   if (index <= 1 || forceGrass) {
     type = LANE_TYPES.GRASS;
   } else {
-    const prevType = previousType || LANE_TYPES.GRASS;
-    const rand = Math.random();
-    if (prevType === LANE_TYPES.GRASS) {
-      if (rand < 0.40) type = LANE_TYPES.ROAD;
-      else if (rand < 0.70) type = LANE_TYPES.WATER;
-      else if (rand < 0.85) type = LANE_TYPES.RAILWAY;
-      else type = LANE_TYPES.GRASS;
-    } else if (prevType === LANE_TYPES.ROAD) {
-      if (rand < 0.50) type = LANE_TYPES.ROAD;
-      else if (rand < 0.75) type = LANE_TYPES.GRASS;
-      else type = LANE_TYPES.WATER;
-    } else if (prevType === LANE_TYPES.WATER) {
-      if (rand < 0.45) type = LANE_TYPES.WATER;
-      else type = LANE_TYPES.GRASS;
-    } else if (prevType === LANE_TYPES.RAILWAY) {
-      type = LANE_TYPES.GRASS;
-    }
+    // 전이 확률은 logic.js TUNING (02-balance-check.md §5)
+    type = TinyDashLogic.pickLaneType(previousType || LANE_TYPES.GRASS, Math.random());
   }
 
   const laneGroup = new THREE.Group();
@@ -97,7 +82,7 @@ function createLaneInstance(index, previousType, themeKey = 'classic', forceGras
 
       for (let c = 0; c < carCount; c++) {
         const isTruck = Math.random() > 0.7;
-        const vehicle = createVehicle(isTruck);
+        const vehicle = createVehicle(isTruck, themeKey);
         const posX = -LANE_WIDTH / 2 + c * spacing + (Math.random() * 2 - 1);
         vehicle.position.set(posX, 0, 0);
         if (laneData.direction < 0) {
@@ -117,7 +102,16 @@ function createLaneInstance(index, previousType, themeKey = 'classic', forceGras
 
       // 난이도 완화: 넉넉한 통나무 길이와 여유로운 유속
       laneData.speed = 1.2 + Math.random() * 1.4;
-      const logCount = Math.floor(Math.random() * 2) + 2;
+
+      // 강 가장자리 흰 물결선: 물 레인이 한눈에 보이게
+      const foamGeo = new THREE.BoxGeometry(LANE_WIDTH, 0.02, 0.06);
+      [-0.47, 0.47].forEach(z => {
+        const f = new THREE.Mesh(foamGeo, CommonMaterials.foam);
+        f.position.set(0, -0.04, z);
+        laneGroup.add(f);
+      });
+      const T = TinyDashLogic.TUNING;
+      const logCount = T.LOG_MIN + Math.floor(Math.random() * (T.LOG_MAX - T.LOG_MIN + 1));
       const spacing = LANE_WIDTH / logCount;
 
       for (let l = 0; l < logCount; l++) {
@@ -172,6 +166,14 @@ function createLaneInstance(index, previousType, themeKey = 'classic', forceGras
 
       // 난이도 완화: 기차가 너무 자주 오지 않고 여유롭게
       laneData.trainTimer = 4.5 + Math.random() * 6.5;
+
+      // 기차 경고: 레인 전체가 빨갛게 깜빡이는 바닥 띠 (평소엔 투명)
+      const warn = new THREE.Mesh(new THREE.PlaneGeometry(LANE_WIDTH, 0.96), CommonMaterials.warn);
+      warn.rotation.x = -Math.PI / 2;
+      warn.position.y = 0.09;
+      warn.visible = false;
+      laneGroup.add(warn);
+      laneData.warnMesh = warn;
       break;
     }
   }

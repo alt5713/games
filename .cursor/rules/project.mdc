@@ -1,0 +1,12 @@
+---
+description: Project rules (single source: AGENTS.md)
+alwaysApply: true
+---
+
+Read and follow `AGENTS.md` at the repo root. It is the only rules source for this repo
+(branch policy, stack, test commands, monetization and IP rules, agent and skill list).
+
+Agent personas live in `.claude/agents/*.md` and workflows in `.claude/skills/*/SKILL.md`;
+when asked to run a skill such as `/quick-design`, open that `SKILL.md` and follow it step by step.
+
+@AGENTS.md

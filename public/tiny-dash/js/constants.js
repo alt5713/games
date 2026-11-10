@@ -27,6 +27,7 @@ const THEMES = {
   classic: {
     id: 'classic',
     name: '봄날 초원',
+    carSkip: ['#34495e'], // 도로와 거의 같은 색이라 이 테마에선 안 씀 (측정: 품질 1단계 후속)
     skyColor: '#8ae6fc',
     fogNear: 25,
     fogFar: 45,
@@ -44,6 +45,7 @@ const THEMES = {
   snow: {
     id: 'snow',
     name: '겨울 설원',
+    carSkip: ['#34495e'], // 도로와 거의 같은 색이라 이 테마에선 안 씀 (측정: 품질 1단계 후속)
     skyColor: '#dff9fb',
     fogNear: 22,
     fogFar: 42,
@@ -61,7 +63,9 @@ const THEMES = {
   desert: {
     id: 'desert',
     name: '석양 사막',
+    carSkip: ['#34495e'], // 도로와 거의 같은 색이라 이 테마에선 안 씀 (측정: 품질 1단계 후속)
     skyColor: '#f7d794',
+    ring: '#3742fa', // 노란 모래 위 대비: 노랑 고리 1.16~1.53 → 파랑 3.17~4.18 (다른 테마는 기본 노랑)
     fogNear: 25,
     fogFar: 46,
     grass: '#f5cd79',
@@ -99,7 +103,6 @@ const THEME_KEYS = Object.keys(THEMES);
 // 스테이지 진행: N 레인마다 결승선
 const STAGE_LENGTH = 50;
 const STAGE_BONUS = 10;
-const LOOP_SPEED_BOOST = 0.15;
 
 const COLORS = {
   road: '#57606f',

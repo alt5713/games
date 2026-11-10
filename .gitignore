@@ -2,3 +2,5 @@ node_modules/
 .pw/
 *.log
 .firebase/
+test-results/
+playwright-report/

@@ -1,0 +1,143 @@
+{
+  "label": "before",
+  "date": "2026-10-28T00:34:29.350Z",
+  "url": "local static server",
+  "notes": [],
+  "load": {
+    "coldLoads": 5,
+    "runs": [
+      {
+        "dcl": 533,
+        "load": 1073,
+        "readyWall": 1464
+      },
+      {
+        "dcl": 660,
+        "load": 665,
+        "readyWall": 1853
+      },
+      {
+        "dcl": 315,
+        "load": 1037,
+        "readyWall": 1830
+      },
+      {
+        "dcl": 531,
+        "load": 1352,
+        "readyWall": 2114
+      },
+      {
+        "dcl": 541,
+        "load": 1304,
+        "readyWall": 2064
+      }
+    ],
+    "medianLoadEventMs": 1073,
+    "medianDclMs": 533,
+    "medianGameReadyWallMs": 1853
+  },
+  "play30s": {
+    "keyPresses": 47,
+    "deaths": 5,
+    "deathLog": [
+      {
+        "atMs": 7305,
+        "score": 9,
+        "reason": "달리는 차에 부딪혔습니다!"
+      },
+      {
+        "atMs": 11026,
+        "score": 2,
+        "reason": "강물에 빠져 익사했습니다!"
+      },
+      {
+        "atMs": 22443,
+        "score": 8,
+        "reason": "강물에 빠져 익사했습니다!"
+      },
+      {
+        "atMs": 25839,
+        "score": 3,
+        "reason": "달리는 차에 부딪혔습니다!"
+      },
+      {
+        "atMs": 28871,
+        "score": 3,
+        "reason": "강물에 빠져 익사했습니다!"
+      }
+    ],
+    "maxScore": 9,
+    "geometriesAtEnd": 1700
+  },
+  "bugs": {
+    "staleGameOverModal": {
+      "modalShownWhileAlive": true
+    },
+    "walkIntoVoid": {
+      "z": -8,
+      "laneExistsUnderPlayer": false,
+      "alive": true
+    },
+    "themeKeyWipesRun": {
+      "scoreAfterT": 0,
+      "bestSaved": "0",
+      "lostRun": true
+    },
+    "geometryLeak": {
+      "geometriesBefore": 3002,
+      "geometriesAfter20Restarts": 7211,
+      "leaked": true
+    }
+  },
+  "console": [
+    "[warning] [.WebGL-0x2054001aa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x2054001aa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x2054001aa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x2054001aa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ],
+  "pageErrors": [],
+  "failedRequests": [],
+  "bytes": {
+    "local": 73270,
+    "external": 383942,
+    "three": 603445
+  },
+  "files": [
+    "200 4343 /",
+    "200 8039 /css/style.css",
+    "200 2650 /js/constants.js",
+    "200 6034 /js/sound.js",
+    "200 17506 /js/models.js",
+    "200 7433 /js/lane.js",
+    "200 128 /js/main.js",
+    "200 27137 /js/game.js",
+    "200 603445 https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+    "200 189226 https://fonts.googleapis.com/css2?family=Fredoka+One&family=Noto+Sans+KR:wght@600;800&display=swap",
+    "200 15596 https://fonts.gstatic.com/s/fredokaone/v15/k3kUo8kEI-tA1RRcTZGmTlHGCac.woff2",
+    "200 16116 https://fonts.gstatic.com/s/notosanskr/v40/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.116.woff2",
+    "200 17464 https://fonts.gstatic.com/s/notosanskr/v40/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.110.woff2",
+    "200 16204 https://fonts.gstatic.com/s/notosanskr/v40/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.115.woff2",
+    "200 24540 https://fonts.gstatic.com/s/notosanskr/v40/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.103.woff2",
+    "200 14564 https://fonts.gstatic.com/s/notosanskr/v40/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.118.woff2",
+    "200 16096 https://fonts.gstatic.com/s/notosanskr/v40/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.114.woff2",
+    "200 16568 https://fonts.gstatic.com/s/notosanskr/v40/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.119.woff2",
+    "200 25880 https://fonts.gstatic.com/s/notosanskr/v40/PbykFmXiEBPT4ITbgNA5CgmG0X7t.woff2",
+    "200 14296 https://fonts.gstatic.com/s/notosanskr/v40/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.117.woff2",
+    "200 17392 https://fonts.gstatic.com/s/notosanskr/v40/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.111.woff2"
+  ],
+  "mobile": {
+    "viewport": "390x844",
+    "dpadVisible": true,
+    "tapCallsMove": false,
+    "layout": {
+      "overlappingPairs": [
+        ".char-dock x #mobile-controls"
+      ],
+      "offScreen": [
+        ".highscore-badge"
+      ]
+    },
+    "mobileConsole": [],
+    "mobilePageErrors": []
+  }
+}
