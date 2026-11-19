@@ -2,8 +2,36 @@
   "hosting": {
     "target": "games",
     "public": "public",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "beat-conveyor/**",
+      "merge-defense/**",
+      "starroad-survivor/**",
+      "thumbs/beat-conveyor.svg",
+      "thumbs/merge-defense.svg",
+      "thumbs/starroad-survivor.svg",
+      "thumbs/garden.svg"
+    ],
     "cleanUrls": true,
-    "trailingSlash": true
+    "trailingSlash": true,
+    "redirects": [
+      {
+        "source": "/beat-conveyor{,/}",
+        "destination": "/tiny-dash/",
+        "type": 302
+      },
+      {
+        "source": "/merge-defense{,/}",
+        "destination": "/tiny-dash/",
+        "type": 302
+      },
+      {
+        "source": "/starroad-survivor{,/}",
+        "destination": "/tiny-dash/",
+        "type": 302
+      }
+    ]
   }
 }
