@@ -19,7 +19,7 @@ function createAdSlots(doc, cfg, game) {
         continueBtn = doc.createElement('button');
         continueBtn.className = 'ad-continue';
         continueBtn.dataset.adSlot = 'rewarded-continue';
-        continueBtn.textContent = '광고 보고 이어하기 (자리표시자)';
+        continueBtn.textContent = tr('광고 보고 이어하기 (자리표시자)');
         continueBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           // 스텁: 실제 광고 연결 전에는 아무 보상도 주지 않는다
@@ -35,7 +35,7 @@ function createAdSlots(doc, cfg, game) {
         banner = doc.createElement('div');
         banner.className = 'ad-banner';
         banner.dataset.adSlot = 'banner';
-        banner.textContent = '광고 자리 (비활성 자리표시자)';
+        banner.textContent = tr('광고 자리 (비활성 자리표시자)');
         box.insertAdjacentElement('afterend', banner);
       }
       banner.hidden = (doc.defaultView ? doc.defaultView.innerHeight : 999) < 560; // 공간이 부족하면 숨김
