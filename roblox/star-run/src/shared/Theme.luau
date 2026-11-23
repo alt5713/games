@@ -10,6 +10,7 @@ Theme.ZONES = {
 	{
 		land = { { 160, 226, 196 }, { 150, 206, 240 }, { 196, 176, 240 }, { 246, 182, 210 } },
 		material = { box = "Marble", cyl = "Glass", beam = "Foil", wedge = "Marble", accent = "Neon", truss = "Foil" },
+		props = { island = "LeafyGrass", rock = "Slate", glow = "Neon", extra = "Glass" },
 		checkpoint = { 255, 208, 92 },
 		accent = { 255, 236, 150 },
 		trim = { 255, 248, 230 },
@@ -30,6 +31,7 @@ Theme.ZONES = {
 	{
 		land = { { 236, 244, 255 }, { 190, 222, 255 }, { 214, 236, 250 }, { 255, 236, 210 } },
 		material = { box = "SmoothPlastic", cyl = "Glass", beam = "Foil", wedge = "SmoothPlastic", accent = "Neon", truss = "Foil" },
+		props = { island = "Grass", rock = "Limestone", glow = "Neon", extra = "SmoothPlastic" },
 		checkpoint = { 120, 206, 255 },
 		accent = { 160, 230, 255 },
 		trim = { 255, 255, 255 },
@@ -51,6 +53,7 @@ Theme.ZONES = {
 	{
 		land = { { 132, 150, 196 }, { 112, 170, 150 }, { 176, 168, 214 }, { 200, 186, 150 } },
 		material = { box = "Slate", cyl = "Wood", beam = "WoodPlanks", wedge = "Marble", accent = "Neon", truss = "Wood" },
+		props = { island = "LeafyGrass", rock = "Basalt", glow = "Neon", extra = "Wood" },
 		checkpoint = { 186, 214, 255 },
 		accent = { 255, 214, 140 },
 		trim = { 220, 230, 255 },
@@ -58,7 +61,7 @@ Theme.ZONES = {
 		fading = { 170, 255, 220 },
 		belt = { 80, 90, 120 },
 		lighting = {
-			ClockTime = 0.4,
+			ClockTime = 23.6,
 			Brightness = 1.6,
 			Ambient = { 70, 76, 120 },
 			OutdoorAmbient = { 110, 120, 170 },
@@ -76,6 +79,11 @@ Theme.LAVA = { 255, 96, 40 }
 Theme.HAZARD = { 255, 120, 90 }
 Theme.JUMP_PAD = { 120, 255, 170 }
 Theme.SPEED_PAD = { 255, 180, 60 }
+
+-- 밝기(0~255), 테두리가 어둡지 않은지 검사할 때 쓴다
+function Theme.luminance(c): number
+	return 0.2126 * c[1] + 0.7152 * c[2] + 0.0722 * c[3]
+end
 
 function Theme.zone(zone: number)
 	return Theme.ZONES[zone] or Theme.ZONES[1]

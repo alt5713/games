@@ -348,25 +348,39 @@ function WorldBuilder.new(api)
 		for _, d in decor.parts do
 			local part = Instance.new("Part")
 			part.Name = d.name
+			local rotate = CFrame.new()
 			if d.shape == "Ball" then
 				part.Shape = Enum.PartType.Ball
+				part.Size = Vector3.new(d.sx, d.sy, d.sz)
 			elseif d.shape == "Cylinder" then
+				-- 세운 원기둥: 높이 sy, 지름 sx
 				part.Shape = Enum.PartType.Cylinder
-			end
-			part.Size = Vector3.new(d.sx, d.sy, d.sz)
-			if d.cframe then
-				part.CFrame = d.cframe(R)
-			elseif d.yaw then
-				part.CFrame = yawFrame(d.cx, d.cy, d.cz, d.yaw)
+				part.Size = Vector3.new(d.sy, d.sx, d.sx)
+				rotate = CFrame.Angles(0, 0, math.rad(90))
 			else
-				part.CFrame = CFrame.new(d.cx, d.cy, d.cz)
+				part.Size = Vector3.new(d.sx, d.sy, d.sz)
+			end
+			local frame = if d.yaw then yawFrame(d.cx, d.cy, d.cz, d.yaw) else CFrame.new(d.cx, d.cy, d.cz)
+			if d.tilt then
+				frame = frame * CFrame.Angles(0, 0, d.tilt)
+			end
+			part.CFrame = frame * rotate
+			if d.light then
+				local light = Instance.new("PointLight")
+				light.Range = d.light.range
+				light.Brightness = d.light.brightness
+				light.Color = rgb(d.light.color)
+				light.Shadows = false
+				light.Parent = part
 			end
 			styled(part, d.color, d.material)
 			ghost(part)
 			part.Transparency = d.transparency or 0
 			if d.surfaceText then
 				surfaceText(part, (Enum.NormalId :: any)[d.surfaceFace or "Front"], d.surfaceText, d.surfaceSub)
-				if d.surfaceFace == nil then
+				if d.surfaceFace2 then
+					surfaceText(part, (Enum.NormalId :: any)[d.surfaceFace2], d.surfaceText, d.surfaceSub)
+				elseif d.surfaceFace == nil then
 					surfaceText(part, Enum.NormalId.Back, d.surfaceText, d.surfaceSub)
 				end
 			end

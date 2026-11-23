@@ -438,3 +438,6 @@ RunService.RenderStepped:Connect(function()
 	end
 	distanceLabel.Text = string.format("체크포인트 %d · %d m", index + 1, math.floor(offset.Magnitude + 0.5))
 end)
+
+-- 구역 조명(구역에 들어가면 부드럽게 바뀜)
+require(script.Parent:WaitForChild("Ambience")).start(player)

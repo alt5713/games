@@ -330,21 +330,112 @@ do
 	local plazaVolumes = Decor.playVolumes(data, true)
 	local bad = {}
 	for _, p in parts do
-		local probe = p
-		if p.yaw then
-			-- 돌려 놓은 파트는 돌린 뒤 상자로 본다
-			local c, s = math.abs(math.cos(p.yaw)), math.abs(math.sin(p.yaw))
-			probe = { cx = p.cx, cy = p.cy, cz = p.cz, sx = c * p.sx + s * p.sz, sy = p.sy, sz = s * p.sx + c * p.sz }
-		end
-		local list = if p.role == "plaza" or p.role == "sky" and p.name == "CloudSea" then volumes else plazaVolumes
-		for _, v in list do
-			if Decor.overlaps(probe, v) then
-				table.insert(bad, string.format("%s(%.0f,%.0f,%.0f)↔%s", p.name, p.cx, p.cy, p.cz, v.label))
-				break
+		local probe = Decor.boundsOf(p)
+		local hugs = p.role == "trim" or p.name == "CheckpointGlow" -- 발판에 붙은 선·빛(아래 따로 검사)
+		local list = if p.role == "plaza" or p.name == "CloudSea" then volumes else plazaVolumes
+		if not hugs then
+			for _, v in list do
+				if Decor.overlaps(probe, v) then
+					table.insert(bad, string.format("%s(%.0f,%.0f,%.0f)↔%s", p.name, p.cx, p.cy, p.cz, v.label))
+					break
+				end
 			end
 		end
 	end
 	check("꾸밈이 길(머리 위 공간·점프 통로·사다리 앞)을 막지 않음", #bad == 0, table.concat(bad, "; "))
+	-- 테두리: 윗면보다 아래, 아주 얇고(≤0.3) 조금만 넓으며(≤0.15), 발판보다 어둡지 않다(굵은 어두운 띠 X)
+	local trimBad, trims = {}, 0
+	for _, p in parts do
+		if p.role == "trim" then
+			trims += 1
+			local owner = data.pieces[p.owner]
+			local color = (require("../src/shared/Theme").look(owner))
+			local Theme = require("../src/shared/Theme")
+			if
+				p.cy + p.sy / 2 > owner.top - 0.05
+				or p.sy > 0.3
+				or p.sx - owner.len > 0.31
+				or Theme.luminance(p.color) < Theme.luminance(color) * 0.95
+			then
+				table.insert(trimBad, tostring(p.owner))
+			end
+		elseif p.name == "CheckpointGlow" then
+			local owner = nil
+			for _, cp in data.checkpoints do
+				if math.abs(cp.x - p.cx) < 0.01 and math.abs(cp.z - p.cz) < 0.01 then
+					owner = cp
+				end
+			end
+			if owner == nil or p.cy + p.sy / 2 > owner.top - owner.thick then
+				table.insert(trimBad, "glow")
+			end
+		end
+	end
+	check(string.format("테두리 %d개: 얇고 밝게, 윗면보다 아래(밟는 높이 그대로)", trims), trims >= 100 and #trimBad == 0, table.concat(trimBad, ","))
+
+	-- 구역마다 재질 4종 이상, 소품 있음, 등불 빛 12개 이하
+	local Theme = require("../src/shared/Theme")
+	local zoneMats = { {}, {}, {} }
+	for _, p in data.pieces do
+		local _, m = Theme.look(p)
+		zoneMats[p.zone][m] = true
+	end
+	for _, p in parts do
+		if p.zone then
+			zoneMats[p.zone][p.material] = true
+		end
+	end
+	local matInfo, matOk = {}, true
+	for z = 1, 3 do
+		local n = 0
+		for _ in zoneMats[z] do
+			n += 1
+		end
+		table.insert(matInfo, tostring(n))
+		if n < 4 then
+			matOk = false
+		end
+	end
+	check("구역마다 재질 4종 이상(" .. table.concat(matInfo, "/") .. ")", matOk)
+	local props = { 0, 0, 0 }
+	local lights = 0
+	for _, p in parts do
+		if p.role == "prop" and p.zone then
+			props[p.zone] += 1
+		end
+		if p.light then
+			lights += 1
+		end
+	end
+	info(string.format("구역 소품 파트: %d / %d / %d, 등불 빛 %d개", props[1], props[2], props[3], lights))
+	check("구역마다 소품 30개 이상", props[1] >= 30 and props[2] >= 30 and props[3] >= 30)
+	check("등불 빛(PointLight) 12개 이하(휴대폰)", lights <= 12)
+	local presetsOk = true
+	local clocks = {}
+	for z = 1, 3 do
+		local l = Theme.zone(z).lighting
+		if l == nil or l.atmosphere == nil or l.bloom == nil or l.color == nil then
+			presetsOk = false
+		else
+			clocks[l.ClockTime] = true
+		end
+	end
+	check("구역마다 조명 프리셋(시간대 서로 다름)", presetsOk and clocks[Theme.zone(1).lighting.ClockTime] and #(function()
+		local t = {}
+		for k in clocks do
+			table.insert(t, k)
+		end
+		return t
+	end)() == 3 or false)
+
+	local gates = 0
+	for _, p in parts do
+		if p.name == "GateBeam" then
+			gates += 1
+		end
+	end
+	check("구역 끝 3곳에 구역 문(기둥+이름판)", gates == 3, tostring(gates))
+
 	local lane = {}
 	for _, p in parts do
 		if p.role == "plaza" and Decor.overlaps(p, decor.startLane) then
