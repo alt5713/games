@@ -64,7 +64,8 @@ local function envWith(extra)
 end
 function loadModule(inst)
 	if modules[inst] == nil then
-		modules[inst] = luau.load(inst.Source, { debugName = inst.Name, environment = envWith({ script = inst }) })()
+		local source = string.gsub(inst.Source, ":WaitForChild%(", ":FindFirstChild(")
+		modules[inst] = luau.load(source, { debugName = inst.Name, environment = envWith({ script = inst }) })()
 	end
 	return modules[inst]
 end
@@ -225,30 +226,99 @@ print("클라이언트 HUD 생성")
 local player = roblox.Instance.new("Player")
 local playerGui = roblox.Instance.new("PlayerGui")
 playerGui.Parent = player
-local players = { LocalPlayer = player }
-local clientScript = game.StarterPlayer.StarterPlayerScripts.Client.Main
-local clientSource = prepare(clientScript.Source, "okButton.Activated:Connect", "return gui")
-clientSource = string.gsub(clientSource, 'local Players = game:GetService%("Players"%)', "local Players, UserInputServiceStub = ...")
-clientSource = string.gsub(clientSource, 'local UserInputService = game:GetService%("UserInputService"%)', "local UserInputService = UserInputServiceStub")
-local okClient, hud = pcall(function()
-	return luau.load(clientSource, { debugName = "client", environment = envWith({ script = clientScript }) })(players, { TouchEnabled = false, KeyboardEnabled = true })
-end)
-check("HUD 생성 코드 실행", okClient, tostring(hud))
-if okClient then
-	local texts = {}
-	for _, inst in hud:GetDescendants() do
-		if inst:IsA("TextButton") then
-			table.insert(texts, inst.Text)
+local clientFolder = game.StarterPlayer.StarterPlayerScripts.Client
+local HudModule = clientFolder:FindFirstChild("Hud")
+check("Hud 모듈이 빌드에 들어 있음", HudModule ~= nil)
+for _, touchMode in { false, true } do
+	local okHud, hud = pcall(function()
+		local Hud = loadModule(HudModule)
+		return Hud.create(playerGui, { touch = touchMode })
+	end)
+	local label = if touchMode then "휴대폰" else "PC"
+	check("HUD 생성 코드 실행(" .. label .. ")", okHud, tostring(hud))
+	if okHud then
+		local gui = hud.gui
+		local texts = {}
+		for _, inst in gui:GetDescendants() do
+			if inst:IsA("TextButton") then
+				table.insert(texts, inst.Text)
+			end
 		end
-	end
-	check("'알겠어요!' 버튼", table.find(texts, "알겠어요!") ~= nil)
-	local scalesOk = true
-	for _, inst in hud:GetChildren() do
-		if inst:IsA("GuiObject") and inst:FindFirstChildOfClass("UIScale") == nil then
-			scalesOk = false
+		check("버튼: 알겠어요!·다시 하기·닫기·소리", table.find(texts, "알겠어요!") ~= nil
+			and table.find(texts, "다시 하기") ~= nil
+			and table.find(texts, "닫기") ~= nil
+			and table.find(texts, "소리 켬") ~= nil, table.concat(texts, ","))
+		local scalesOk = true
+		for _, inst in gui:GetChildren() do
+			if inst:IsA("GuiObject") and inst:FindFirstChildOfClass("UIScale") == nil then
+				scalesOk = false
+			end
 		end
+		check("HUD 덩어리마다 UIScale(휴대폰 화면 맞춤)", scalesOk)
+		check("진행 막대: 구역 아이콘 3개 + 칸 구분 21개", #hud.zoneIcons == 3 and #hud.ticks == 21)
+		local okCalls, err = pcall(function()
+			for _, index in { 0, 1, 8, 9, 16, 23, 24 } do
+				hud.setProgress(index, index)
+			end
+			hud.setTimer(83.456, 21.3, 175.1)
+			hud.setTimer(nil, nil, 0)
+			hud.setSound(false)
+			hud.showResult({ time = 190.5, falls = 3, zones = { 50, 60, 80.5 }, best = 180, newBest = false, valid = true })
+			hud.showResult({ time = 170, falls = 0, zones = { 0, 60, 70 }, best = 170, newBest = true, valid = false })
+			hud.hideResult()
+			hud.setNav(true, 30, "체크포인트 1 · 12 m", false)
+		end)
+		check("HUD 바꾸기 함수(진행·타이머·소리·결과·화살표) 실행", okCalls, tostring(err))
+		hud.setProgress(8, 8)
+		check("체크포인트 8 → 1구역 막대 꽉 참, 2구역 비어 있음", hud.zoneFills[1].Size.X.Scale == 1 and hud.zoneFills[2].Size.X.Scale == 0)
+		hud.setTimer(83.456, nil, 0)
+		check("타이머 글자 1:23.46", hud.totalLabel.Text == "1:23.46", hud.totalLabel.Text)
+
+		-- 작은 휴대폰 가로 화면(800×360)에서 겹침 검사: 서로 안 겹치고, 아래 모서리(조이스틱·점프 버튼) 비움
+		local vw, vh = 800, 360
+		local k = hud.updateScale(roblox.Vector2.new(vw, vh))
+		local function rect(obj)
+			local sx = obj.Size.X.Offset * k + obj.Size.X.Scale * vw
+			local sy = obj.Size.Y.Offset * k + obj.Size.Y.Scale * vh
+			local px = obj.Position.X.Offset + obj.Position.X.Scale * vw - obj.AnchorPoint.X * sx
+			local py = obj.Position.Y.Offset + obj.Position.Y.Scale * vh - obj.AnchorPoint.Y * sy
+			return { x0 = px, y0 = py, x1 = px + sx, y1 = py + sy, name = obj.Name }
+		end
+		local function hit(a, b)
+			return a.x0 < b.x1 and a.x1 > b.x0 and a.y0 < b.y1 and a.y1 > b.y0
+		end
+		local boxes = {}
+		for _, name in { "Progress", "Timer", "SoundButton", "StarRunNav", "Tutorial" } do
+			table.insert(boxes, rect(gui[name]))
+		end
+		local over = {}
+		for i = 1, #boxes do
+			for j = i + 1, #boxes do
+				if hit(boxes[i], boxes[j]) then
+					table.insert(over, boxes[i].name .. "↔" .. boxes[j].name)
+				end
+			end
+		end
+		check("HUD 덩어리끼리 안 겹침(" .. label .. " 800×360)", #over == 0, table.concat(over, ", "))
+		if touchMode then
+			local stick = { x0 = 0, y0 = vh - 190, x1 = 260, y1 = vh, name = "조이스틱" }
+			local jump = { x0 = vw - 200, y0 = vh - 190, x1 = vw, y1 = vh, name = "점프" }
+			local blocked = {}
+			for _, b in boxes do
+				if hit(b, stick) or hit(b, jump) then
+					table.insert(blocked, b.name)
+				end
+			end
+			for _, name in { "Result" } do
+				local r = rect(gui[name])
+				if hit(r, stick) or hit(r, jump) then
+					table.insert(blocked, name)
+				end
+			end
+			check("휴대폰: 조이스틱·점프 버튼 자리와 안 겹침", #blocked == 0, table.concat(blocked, ","))
+		end
+		gui:Destroy()
 	end
-	check("HUD 덩어리마다 UIScale(휴대폰 화면 맞춤)", scalesOk)
 end
 
 if failures > 0 then

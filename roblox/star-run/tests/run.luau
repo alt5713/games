@@ -560,6 +560,48 @@ do
 	check("배경음악은 기본 꺼짐(음원 ID 를 지어내지 않음)", MusicConfig.enabled == false and allEmpty and MusicConfig.track(1) == nil)
 end
 
+print("기록(타이머)")
+do
+	local Records = require("../src/shared/Records")
+	check("시간 글자 83.456 → 1:23.46", Records.format(83.456) == "1:23.46", Records.format(83.456))
+	check("시간 글자 3725.2 → 1:02:05.20", Records.format(3725.2) == "1:02:05.20", Records.format(3725.2))
+	check("시간 없음 → --:--", Records.format(nil) == "--:--" and Records.format(-1) == "--:--")
+	-- 처음부터 끝까지 달리기: 구역 기록 3개 + 전체 기록
+	local run = Records.newRun(100, 0)
+	local zoneTimes, finished = {}, nil
+	for i = 1, 24 do
+		local e = Records.reach(run, i, 100 + i * 10)
+		if e.zoneDone then
+			zoneTimes[e.zoneDone] = e.zoneTime
+		end
+		if e.finished then
+			finished = e.total
+		end
+	end
+	check("구역 기록 80초씩 3개", zoneTimes[1] == 80 and zoneTimes[2] == 80 and zoneTimes[3] == 80)
+	check("전체 기록 240초, 처음부터라 유효", finished == 240 and run.valid)
+	check("완주 뒤에는 기록이 안 바뀜", Records.reach(run, 24, 999).finished == false and run.total == 240)
+	-- 이어 하기(체크포인트 5부터): 전체 기록 무효, 1구역 기록 없음, 2구역부터 기록
+	local resumed = Records.newRun(0, 5)
+	local z = {}
+	for i = 6, 24 do
+		local e = Records.reach(resumed, i, i)
+		if e.zoneDone then
+			z[e.zoneDone] = e.zoneTime
+		end
+	end
+	check("이어 하기: 전체 기록 무효, 이어 시작한 구역 기록 없음", not resumed.valid and z[1] == nil and z[2] == 8 and z[3] == 8)
+	check("더 빠른 기록만 최고", Records.better(10, 12) and not Records.better(12, 10) and Records.better(5, 0) and not Records.better(0, 5))
+	-- 저장 데이터 정리: 이상한 값은 기본값·범위 안으로
+	local d = Records.sanitize({ best = 99, checkpoint = -3, bestTime = "빠름", zoneBest = { 30, -1 }, soundOn = "네" })
+	check("저장 데이터 정리(범위·형식)", d.best == 24 and d.checkpoint == 0 and d.bestTime == 0 and d.zoneBest[1] == 30
+		and d.zoneBest[2] == 0 and d.soundOn == true)
+	check("저장 데이터가 표가 아니면 기본값", Records.sanitize(nil).best == 0 and Records.sanitize("x").version == 1)
+	local m = Records.merge({ best = 20, bestTime = 100, zoneBest = { 30, 0, 50 }, clears = 3 }, { best = 5, checkpoint = 5, bestTime = 120, zoneBest = { 40, 35, 0 }, soundOn = false, clears = 1 })
+	check("합치기: 더 먼 진행·더 빠른 기록", m.best == 20 and m.bestTime == 100 and m.zoneBest[1] == 30 and m.zoneBest[2] == 35
+		and m.zoneBest[3] == 50 and m.checkpoint == 5 and m.soundOn == false and m.clears == 3)
+end
+
 print("구운 맵")
 do
 	local roblox = require("@lune/roblox")

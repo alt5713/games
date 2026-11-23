@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Course = require(Shared:WaitForChild("Course"))
 local WorldBuilder = require(Shared:WaitForChild("WorldBuilder"))
 local Body = require(Shared:WaitForChild("Body"))
+local Records = require(Shared:WaitForChild("Records"))
 local Mechanics = require(script.Parent:WaitForChild("Mechanics"))
 
 local PLAYER_GROUP = "StarRunPlayers"
@@ -32,6 +33,8 @@ local function remote(name: string): RemoteEvent
 	return r :: RemoteEvent
 end
 local fadeRemote = remote("Fade") -- 서버→클라: ("out", 이유) 어둡게, ("in") 밝게
+local restartRemote = remote("Restart") -- 클라→서버: 결과 화면 "다시 하기"
+local settingsRemote = remote("Settings") -- 클라→서버: ("soundOn", true|false)
 remotes.Parent = ReplicatedStorage
 
 local data = Course.build()
@@ -72,6 +75,43 @@ local function currentIndex(player: Player): number
 	return if typeof(index) == "number" then index else 0
 end
 
+--[[
+	달리기 기록(타이머). 플레이어 속성으로 내보낸다(클라이언트 HUD 가 읽음).
+	  RunStart(서버 시각, 0 = 아직 안 달림), RunEnd(완주 시각, 0 = 달리는 중), RunValid(처음부터 달림),
+	  ZoneStart, ZoneValid, RunFalls, Zone1Time~Zone3Time(이번 기록), BestTime, BestZone1~3,
+	  LastTime·LastFalls·LastValid·LastNewBest·ResultSeq(완주 결과 화면용)
+]]
+local runs: { [Player]: any } = {}
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function publishRun(player: Player)
+	local run = runs[player]
+	player:SetAttribute("RunStart", if run then run.start else 0)
+	player:SetAttribute("RunEnd", if run and run.finished then run.start + run.total else 0)
+	player:SetAttribute("RunValid", run ~= nil and run.valid)
+	player:SetAttribute("ZoneStart", if run then run.zoneStart else 0)
+	player:SetAttribute("ZoneValid", run ~= nil and run.zoneValid)
+	player:SetAttribute("RunFalls", if run then run.falls else 0)
+	for z = 1, Records.ZONES do
+		player:SetAttribute("Zone" .. z .. "Time", if run and run.zoneTimes[z] then run.zoneTimes[z] else 0)
+	end
+end
+
+local function startRun(player: Player, fromIndex: number)
+	runs[player] = Records.newRun(now(), fromIndex)
+	publishRun(player)
+end
+
+local function clearRun(player: Player)
+	runs[player] = nil
+	publishRun(player)
+end
+
+local onRecord: (Player) -> () = function() end -- 저장 모듈이 바꿔 끼운다(작업 7)
+
 local function reachCheckpoint(player: Player, index: number)
 	if index <= currentIndex(player) then
 		return
@@ -86,6 +126,32 @@ local function reachCheckpoint(player: Player, index: number)
 	if stage and index > stage.Value then
 		stage.Value = index
 	end
+
+	local run = runs[player]
+	if run == nil then
+		return
+	end
+	local event = Records.reach(run, index, now())
+	if event.zoneDone then
+		local key = "BestZone" .. event.zoneDone
+		if Records.better(event.zoneTime, player:GetAttribute(key)) then
+			player:SetAttribute(key, event.zoneTime)
+		end
+	end
+	if event.finished then
+		local newBest = run.valid and Records.better(event.total, player:GetAttribute("BestTime"))
+		if newBest then
+			player:SetAttribute("BestTime", event.total)
+		end
+		player:SetAttribute("Clears", (player:GetAttribute("Clears") or 0) + 1)
+		player:SetAttribute("LastTime", event.total)
+		player:SetAttribute("LastFalls", run.falls)
+		player:SetAttribute("LastValid", run.valid)
+		player:SetAttribute("LastNewBest", newBest)
+		player:SetAttribute("ResultSeq", (player:GetAttribute("ResultSeq") or 0) + 1)
+	end
+	publishRun(player)
+	onRecord(player)
 end
 
 -- 체크포인트 윗면 위, 다음 길 쪽을 바라보는 자리
@@ -128,6 +194,11 @@ local function respawn(player: Player, reason: string?)
 	if player.Parent ~= nil and player.Character == character then
 		placeAtCheckpoint(player, character)
 		player:SetAttribute("RespawnCount", (player:GetAttribute("RespawnCount") or 0) + 1)
+		local run = runs[player]
+		if run and not run.finished then
+			run.falls += 1
+			player:SetAttribute("RunFalls", run.falls)
+		end
 	end
 	fadeRemote:FireClient(player, "in")
 	task.wait(FADE_SECONDS)
@@ -148,18 +219,34 @@ local function hookCheckpoints()
 end
 
 local returnBusy: { [Player]: boolean } = {}
-local function returnToPlaza(player: Player)
-	if returnBusy[player] or currentIndex(player) < TOTAL then
+local function returnToPlaza(player: Player, force: boolean?)
+	if returnBusy[player] or (currentIndex(player) < TOTAL and not force) then
 		return
 	end
 	returnBusy[player] = true
-	player:SetAttribute("CheckpointIndex", 0)
+	player:SetAttribute("CheckpointIndex", 0) -- 다시 도전용. BestCheckpoint·최고 기록은 그대로.
+	clearRun(player) -- 광장을 나서면 타이머가 다시 시작
 	local character = player.Character
 	if character then
 		placeAtCheckpoint(player, character)
 	end
 	task.delay(2, function()
 		returnBusy[player] = nil
+	end)
+end
+
+-- 결과 화면 "다시 하기"(완주한 뒤에만, 중간에 눌러도 진행이 사라지지 않게)·소리 설정
+local function hookRemotes()
+	restartRemote.OnServerEvent:Connect(function(player)
+		local run = runs[player]
+		if currentIndex(player) >= TOTAL or (run and run.finished) then
+			returnToPlaza(player, true)
+		end
+	end)
+	settingsRemote.OnServerEvent:Connect(function(player, key, value)
+		if key == "soundOn" and type(value) == "boolean" then
+			player:SetAttribute("SoundOn", value)
+		end
 	end)
 end
 
@@ -238,6 +325,13 @@ local function onPlayer(player: Player)
 		player:SetAttribute("CheckpointIndex", 0)
 		player:SetAttribute("BestCheckpoint", 0)
 		player:SetAttribute("RespawnCount", 0)
+		player:SetAttribute("BestTime", 0)
+		player:SetAttribute("SoundOn", true)
+		player:SetAttribute("ResultSeq", 0)
+		for z = 1, Records.ZONES do
+			player:SetAttribute("BestZone" .. z, 0)
+		end
+		publishRun(player)
 	end
 	player.RespawnLocation = checkpointParts[0] :: SpawnLocation
 	player.CharacterAdded:Connect(function(character)
@@ -274,6 +368,14 @@ local function watchPlayers()
 						break
 					end
 				end
+				if runs[player] == nil then
+					local plaza = data.checkpoints[0]
+					local index = currentIndex(player)
+					local outside = math.abs(pos.X - plaza.x) > plaza.len / 2 or math.abs(pos.Z - plaza.z) > plaza.wid / 2
+					if index > 0 or outside then
+						startRun(player, index) -- 광장을 나서는 순간(이어 하기면 바로) 타이머 시작
+					end
+				end
 				if currentIndex(player) >= TOTAL and onReturnPad(pos) then
 					returnToPlaza(player)
 				end
@@ -300,6 +402,7 @@ pcall(function()
 	(Players :: any).RespawnTime = 1
 end)
 hookCheckpoints()
+hookRemotes()
 hookReturnPad(buildReturnPad())
 startMechanics()
 
@@ -307,6 +410,7 @@ Players.PlayerAdded:Connect(onPlayer)
 Players.PlayerRemoving:Connect(function(player)
 	returnBusy[player] = nil
 	respawnBusy[player] = nil
+	runs[player] = nil
 end)
 for _, player in Players:GetPlayers() do
 	onPlayer(player)
