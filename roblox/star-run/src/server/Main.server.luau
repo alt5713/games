@@ -143,29 +143,8 @@ local function returnToPlaza(player: Player)
 	end)
 end
 
--- 도착 지점 → 광장 귀환 발판(밟아도 높이 변화 없음)
 local function buildReturnPad(): BasePart
-	local finish = data.checkpoints[TOTAL]
-	local heading = data.stages[TOTAL].heading
-	local pad = world:FindFirstChild("ReturnPad") :: BasePart?
-	if pad == nil then
-		local p = Instance.new("Part")
-		p.Name = "ReturnPad"
-		p.Shape = Enum.PartType.Cylinder
-		p.Size = Vector3.new(0.3, 5, 5)
-		p.CFrame = CFrame.new(finish.x + math.cos(heading) * 5, finish.top + 0.15, finish.z + math.sin(heading) * 5)
-			* CFrame.Angles(0, 0, math.rad(90))
-		p.Anchored = true
-		p.Color = Color3.fromRGB(120, 200, 255)
-		p.Material = Enum.Material.Neon
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CastShadow = false
-		builder.billboard(p, "광장으로 돌아가기 ▼", 3.5, 220, 40, { 190, 230, 255 })
-		p.Parent = world
-		pad = p
-	end
-	return pad :: BasePart
+	return world:WaitForChild("ReturnPad") :: BasePart
 end
 
 local returnPadPart: BasePart? = nil

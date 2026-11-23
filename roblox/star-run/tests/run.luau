@@ -367,6 +367,24 @@ do
 	check("체크포인트 깃발 1..24 순서", flagsOk, table.concat(flags, ","))
 end
 
+print("구운 맵")
+do
+	local roblox = require("@lune/roblox")
+	local BakeHash = require("../scripts/BakeHash")
+	local ok, model = pcall(function()
+		return roblox.deserializeModel(fs.readFile("map/StarRunWorld.rbxm"))
+	end)
+	local world = ok and model[1] or nil
+	check("map/StarRunWorld.rbxm 읽힘", world ~= nil and world.Name == "StarRunWorld")
+	check(
+		"구운 맵이 최신(소스가 바뀌면 lune run scripts/bake.luau)",
+		world ~= nil and world:GetAttribute("SourceHash") == BakeHash.compute() and world:GetAttribute("Fingerprint") == Course.fingerprint(data),
+		world and tostring(world:GetAttribute("SourceHash")) .. " ≠ " .. BakeHash.compute() or nil
+	)
+	local project = serde.decode("json", fs.readFile("default.project.json"))
+	check("프로젝트가 구운 맵을 Workspace 에 넣음", project.tree.Workspace.StarRunWorld["$path"] == "map/StarRunWorld.rbxm")
+end
+
 local top = data.checkpoints[24]
 info(string.format("조각 %d개(밟는 길 %d칸), 도착 높이 %.0f, 위치 (%.0f, %.0f)", #data.pieces, #data.path, top.top, top.x, top.z))
 

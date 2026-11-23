@@ -78,15 +78,39 @@ end
 local Shared = game.ReplicatedStorage.Shared
 local Course = loadModule(Shared.Course)
 
+print("rbxl 안 맵")
 local baked = ws:FindFirstChild("StarRunWorld")
+do
+	check("Workspace 에 StarRunWorld 가 들어 있음(편집 화면에서 보임)", baked ~= nil)
+	local steps = 0
+	if baked then
+		for _, d in baked.Course:GetChildren() do
+			if d:IsA("BasePart") and string.sub(d.Name, 1, 2) == "L_" and d.CanCollide then
+				steps += 1
+			end
+		end
+	end
+	check("rbxl 안 밟는 발판 120개 이상", steps >= 120, tostring(steps))
+	check("구운 맵 지문이 지금 코스와 같음", baked ~= nil and baked:GetAttribute("Fingerprint") == Course.fingerprint(Course.build()))
+end
 
 print("서버 맵 생성")
 local serverScript = game.ServerScriptService.Server.Main
+local serverCut = "-- 시작\n"
+local serverTail = "builder.applyLighting(game:GetService(\"Lighting\"), 1)\nreturn checkpointParts, standCFrame, world, byId, buildReturnPad"
+do
+	-- 구운 맵이 있으면 서버는 다시 만들지 않는다(같은 폴더를 그대로 쓴다)
+	local src = prepare(serverScript.Source, serverCut, serverTail)
+	local ok, _, _, world = pcall(function()
+		return luau.load(src, { debugName = "server-baked", environment = envWith({ script = serverScript }) })()
+	end)
+	check("구운 맵이 있으면 서버가 다시 만들지 않음", ok and baked ~= nil and world == baked, tostring(world))
+end
 -- 구운 맵을 지우고 서버가 처음부터 만드는 길도 확인한다
 if baked then
 	baked.Parent = nil
 end
-local serverSource = prepare(serverScript.Source, "-- 시작\n", "builder.applyLighting(game:GetService(\"Lighting\"), 1)\nreturn checkpointParts, standCFrame, world, byId, buildReturnPad")
+local serverSource = prepare(serverScript.Source, serverCut, serverTail)
 local ok, a, b, c, d, e = pcall(function()
 	return luau.load(serverSource, { debugName = "server", environment = envWith({ script = serverScript }) })()
 end)

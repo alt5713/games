@@ -21,6 +21,7 @@ local function walk(dir: string)
 	end
 end
 walk("src")
+walk("scripts")
 print(string.format("문법 검사: 파일 %d개, 실패 %d개", count, failures))
 if failures > 0 then
 	process.exit(1)

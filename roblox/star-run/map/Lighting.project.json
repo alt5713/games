@@ -1,0 +1,40 @@
+{
+  "name": "StarRunLighting",
+  "tree": {
+    "$className": "Lighting",
+    "$properties": {
+      "Ambient": {
+        "Color3": [
+          0.3764705955982208,
+          0.33725491166114807,
+          0.5490196347236633
+        ]
+      },
+      "Brightness": 2,
+      "ClockTime": 17.600000381469727,
+      "EnvironmentDiffuseScale": 0.5,
+      "EnvironmentSpecularScale": 0.4000000059604645,
+      "ExposureCompensation": 0.15000000596046448,
+      "GlobalShadows": true,
+      "OutdoorAmbient": {
+        "Color3": [
+          0.5882353186607361,
+          0.5411764979362488,
+          0.7450980544090271
+        ]
+      }
+    },
+    "StarRunAtmosphere": {
+      "$path": "lighting/StarRunAtmosphere.rbxm"
+    },
+    "StarRunBloom": {
+      "$path": "lighting/StarRunBloom.rbxm"
+    },
+    "StarRunColor": {
+      "$path": "lighting/StarRunColor.rbxm"
+    },
+    "StarRunSky": {
+      "$path": "lighting/StarRunSky.rbxm"
+    }
+  }
+}

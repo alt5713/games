@@ -23,6 +23,14 @@
 					"$path": "src/client"
 				}
 			}
+		},
+		"Workspace": {
+			"StarRunWorld": {
+				"$path": "map/StarRunWorld.rbxm"
+			}
+		},
+		"Lighting": {
+			"$path": "map/Lighting.project.json"
 		}
 	}
 }

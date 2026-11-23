@@ -1,0 +1,3 @@
+bake 완료: scripts/bake.luau 가 WorldBuilder(서버와 같은 코드)로 map/StarRunWorld.rbxm·조명 파일을 만들고, rojo build 가 이를 Workspace·Lighting 에 넣는다(rbxl 직접 굽기 모드도 있음).
+서버는 같은 지문의 맵이 있으면 다시 만들지 않고 움직임·판정만 연결. README 에 빌드 순서, scripts/build.sh 추가.
+검사: syntax 10파일·run 37개·smoke 19개(rbxl 안 발판 120개 이상, 구운 맵 재사용) 통과.

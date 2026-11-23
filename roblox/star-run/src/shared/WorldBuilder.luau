@@ -38,6 +38,7 @@ local function defaultApi()
 		NumberRange = NumberRange,
 		Vector2 = Vector2,
 		UDim2 = UDim2,
+		Font = Font,
 	}
 end
 
@@ -47,6 +48,11 @@ function WorldBuilder.new(api)
 	local UP = Vector3.new(0, 1, 0)
 
 	local self = {}
+
+	-- 글꼴은 FontFace 로 넣는다(Lune 파일 저장에서도 맞는 형식)
+	local function font(label: TextLabel, name: string)
+		label.FontFace = R.Font.fromEnum((Enum.Font :: any)[name])
+	end
 
 	local function rgb(c): Color3
 		return Color3.fromRGB(c[1], c[2], c[3])
@@ -88,7 +94,7 @@ function WorldBuilder.new(api)
 		main.Size = if sub then R.UDim2.fromScale(1, 0.62) else R.UDim2.fromScale(1, 1)
 		main.Text = text
 		main.TextScaled = true
-		main.Font = Enum.Font.GothamBlack
+		font(main, "GothamBlack")
 		main.TextColor3 = rgb(color or { 255, 236, 150 })
 		main.TextStrokeTransparency = 0.3
 		main.TextStrokeColor3 = Color3.fromRGB(40, 30, 80)
@@ -100,7 +106,7 @@ function WorldBuilder.new(api)
 			s.Size = R.UDim2.fromScale(0.9, 0.3)
 			s.Text = sub
 			s.TextScaled = true
-			s.Font = Enum.Font.GothamBold
+			font(s, "GothamBold")
 			s.TextColor3 = Color3.new(1, 1, 1)
 			s.Parent = gui
 		end
@@ -121,7 +127,7 @@ function WorldBuilder.new(api)
 		label.BackgroundTransparency = 1
 		label.Text = text
 		label.TextScaled = true
-		label.Font = Enum.Font.GothamBlack
+		font(label, "GothamBlack")
 		label.TextColor3 = rgb(color or { 255, 255, 255 })
 		label.TextStrokeTransparency = 0.1
 		label.TextStrokeColor3 = Color3.fromRGB(60, 50, 110)
@@ -368,6 +374,24 @@ function WorldBuilder.new(api)
 				billboard(part, d.billboard, 2.6, 90, 44, { 255, 236, 140 })
 			end
 			part.Parent = folders.Decor
+		end
+
+		-- 도착 지점 → 광장 귀환 발판(밟아도 높이 변화 없음, 판정은 서버)
+		do
+			local finish = data.checkpoints[Course.STAGE_COUNT]
+			local heading = data.stages[Course.STAGE_COUNT].heading
+			local pad = Instance.new("Part")
+			pad.Name = "ReturnPad"
+			pad.Shape = Enum.PartType.Cylinder
+			pad.Size = Vector3.new(0.3, 5, 5)
+			pad.CFrame = CFrame.new(finish.x + math.cos(heading) * 5, finish.top + 0.15, finish.z + math.sin(heading) * 5)
+				* CFrame.Angles(0, 0, math.rad(90))
+			styled(pad, { 120, 200, 255 }, "Neon")
+			pad.CanCollide = false
+			pad.CanQuery = false
+			pad.CastShadow = false
+			billboard(pad, "광장으로 돌아가기 ▼", 3.5, 220, 40, { 190, 230, 255 })
+			pad.Parent = world
 		end
 
 		world.Parent = parent

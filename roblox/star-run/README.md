@@ -24,6 +24,18 @@
 - 꾸밈은 발판 윗면 위 9 높이와 이어지는 발판 사이 통로를 침범하지 않음
 
 ## 빌드·검사
+맵은 미리 구워서 rbxl 에 넣는다. 그래서 Studio 편집 화면에서도 코스가 보인다.
+
+1. 맵 굽기(코스·꾸밈·테마 소스를 바꿨을 때만 필요):
+```bash
+lune run scripts/bake.luau
+```
+   `map/StarRunWorld.rbxm`(Workspace 코스), `map/lighting/*.rbxm`·`map/Lighting.project.json`(1구역 조명)을 만든다.
+2. rbxl 빌드(Rojo 가 `map/` 을 Workspace·Lighting 에 넣는다):
+```bash
+rojo build default.project.json -o dist/star-run.rbxl
+```
+3. 검사:
 ```bash
 lune run tests/syntax.luau
 ```
@@ -31,12 +43,11 @@ lune run tests/syntax.luau
 lune run tests/run.luau
 ```
 ```bash
-rojo build default.project.json -o dist/star-run.rbxl
-```
-```bash
 lune run tests/smoke.luau
 ```
-`smoke.luau` 는 빌드된 rbxl 을 Lune 으로 열어 서버 맵 생성·HUD 생성 코드를 실제 Roblox 클래스로 실행해 본다(물리·이벤트 제외).
-`dist/star-run.rbxl` 은 바로 열어 볼 수 있게 커밋해 둔 빌드 결과다.
+한 번에: `scripts/build.sh`
 
-Studio 에서 직접 플레이한 확인은 아직 하지 않았다. `TEST_GUIDE_KO.md` 참고.
+- `tests/run.luau` 는 구운 맵이 최신인지(소스 해시)도 본다. 실패하면 1번을 다시 한다.
+- 이미 만든 rbxl 에 직접 넣고 싶으면 `lune run scripts/bake.luau 파일.rbxl` (열어서 Workspace·Lighting 에 넣고 저장).
+- 서버는 Workspace 에 같은 지문(Fingerprint)의 `StarRunWorld` 가 있으면 다시 만들지 않고 움직임·판정만 연결한다. 없거나 다르면 그 자리에서 새로 만든다.
+- `smoke.luau` 는 빌드된 rbxl 을 Lune 으로 열어 서버 맵 생성·HUD 생성 코드를 실제 Roblox 클래스로 실행해 본다(물리·이벤트 제외).
