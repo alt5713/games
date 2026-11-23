@@ -1,0 +1,3 @@
+브랜치 feat/roblox-star-run-quality, 작업 커밋 452c277(level)…9259e95(finish) 8개 + 이 신호 커밋, 시작점 9ae48c0. main·PR·게시 없음.
+테스트: syntax 20파일 · run 79개 · smoke 37개 모두 통과, rojo build 성공(파트 802개, 재질 14종, 장애물 11종, 24스테이지).
+사람 확인 필요: Studio 실플레이(쐐기·컨베이어 방향, 움직이는 발판 탑승감, 패드 세기, 조명 색감, 휴대폰 배치), DataStore 실제 저장(API 켬), 배경음악 라이선스 확인 후 MusicConfig 채우기.
