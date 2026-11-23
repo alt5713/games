@@ -602,6 +602,75 @@ do
 		and m.zoneBest[3] == 50 and m.checkpoint == 5 and m.soundOn == false and m.clears == 3)
 end
 
+print("저장(DataStore) — 가짜 서비스")
+do
+	local SaveStore = require("../src/server/SaveStore")
+	local waits = {}
+	local function waiter(t)
+		table.insert(waits, t)
+	end
+	-- 가짜 DataStore: fails 번 실패한 뒤 성공, message 로 실패
+	local function fakeService(opts)
+		local db = opts.db or {}
+		local store = {}
+		local failsLeft = opts.fails or 0
+		local function maybeFail()
+			if opts.always or failsLeft > 0 then
+				failsLeft -= 1
+				error(opts.message or "502: 서버 바쁨")
+			end
+		end
+		function store:GetAsync(k)
+			maybeFail()
+			return db[k]
+		end
+		function store:UpdateAsync(k, fn)
+			maybeFail()
+			db[k] = fn(db[k])
+			return db[k]
+		end
+		return {
+			GetDataStore = function(_, name)
+				if opts.noStore then
+					error("You must publish this place to the web to access DataStore.")
+				end
+				return store
+			end,
+		}, db
+	end
+
+	local s0 = SaveStore.new({ service = nil })
+	local d0, ok0 = s0:load(1)
+	check("서비스 없음: 꺼짐, 기본값으로 계속", s0.disabled and not ok0 and d0.best == 0 and s0:save(1, d0) == false)
+
+	local s1 = SaveStore.new({ service = (fakeService({ noStore = true })) })
+	check("GetDataStore 실패(게시 안 된 곳): 꺼짐, 오류 없음", s1.disabled and s1:save(1, {}) == false)
+
+	waits = {}
+	local svc2, db2 = fakeService({ fails = 2, db = { player_7 = { best = 12, checkpoint = 12, bestTime = 300 } } })
+	local s2 = SaveStore.new({ service = svc2, wait = waiter })
+	local d2, ok2 = s2:load(7)
+	check("두 번 실패 후 불러오기 성공(재시도 1·2초)", ok2 and d2.best == 12 and #waits == 2 and waits[1] == 1 and waits[2] == 2)
+
+	waits = {}
+	local s3 = SaveStore.new({ service = (fakeService({ always = true })), wait = waiter, maxRetries = 3 })
+	local _, ok3 = s3:load(1)
+	check("계속 실패하면 재시도 3번 뒤 포기(호출 4번)", not ok3 and s3.calls == 4 and #waits == 3 and not s3.disabled)
+	check("계속 실패해도 저장은 false 만 돌려줌", s3:save(1, { best = 3 }) == false)
+
+	waits = {}
+	local s4 = SaveStore.new({ service = (fakeService({ always = true, message = "Studio access to APIs is not allowed." })), wait = waiter })
+	local _, ok4 = s4:load(1)
+	check("Studio API 꺼짐: 바로 꺼짐(재시도 안 함)", not ok4 and s4.disabled and s4.calls == 1 and #waits == 0)
+
+	local s5 = SaveStore.new({ service = svc2, wait = waiter })
+	check("저장 성공", s5:save(7, { best = 5, checkpoint = 5, bestTime = 280, zoneBest = { 90, 0, 0 } }))
+	local saved = db2.player_7
+	check("저장은 합치기(진행 12 유지, 기록 280 으로)", saved.best == 12 and saved.bestTime == 280 and saved.checkpoint == 5 and saved.zoneBest[1] == 90)
+	s5:save(7, { best = 2, checkpoint = 2 }, true)
+	check("불러오기 실패 상태 저장: 이어 할 체크포인트는 더 먼 쪽", db2.player_7.checkpoint == 5)
+end
+
 print("구운 맵")
 do
 	local roblox = require("@lune/roblox")

@@ -222,6 +222,24 @@ if ok then
 		and game.ReplicatedStorage.StarRunRemotes:FindFirstChild("Fade") ~= nil)
 end
 
+print("저장")
+do
+	local SaveStoreModule = game.ServerScriptService.Server:FindFirstChild("SaveStore")
+	local okSave, result = pcall(function()
+		local SaveStore = loadModule(SaveStoreModule)
+		local okService, service = pcall(function()
+			return game:GetService("DataStoreService")
+		end)
+		local s = SaveStore.new({ service = if okService then service else nil, wait = function() end })
+		local data, ok = s:load(1)
+		return { data = data, ok = ok, saved = s:save(1, data), disabled = s.disabled }
+	end)
+	check("DataStore 를 못 써도(Lune·Studio API 꺼짐) 저장 모듈이 멈추지 않음", okSave and result.data ~= nil, tostring(result))
+	if okSave then
+		print(string.format("  info 저장 상태: 불러오기 %s, 저장 %s, 꺼짐 %s", tostring(result.ok), tostring(result.saved), tostring(result.disabled)))
+	end
+end
+
 print("클라이언트 HUD 생성")
 local player = roblox.Instance.new("Player")
 local playerGui = roblox.Instance.new("PlayerGui")

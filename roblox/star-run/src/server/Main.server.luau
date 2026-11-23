@@ -1,11 +1,14 @@
 --[[
-	별길 달리기 서버: 맵(없으면 만들기), 조명, 움직이는 장애물, 체크포인트 저장, 떨어지면/용암에 닿으면 되돌리기,
-	플레이어끼리 안 부딪히기, 클리어 후 광장 귀환.
+	별길 달리기 서버: 맵(구워 둔 맵이 없을 때만 만들기), 조명, 움직이는 장애물(Mechanics), 체크포인트,
+	떨어지면/용암에 닿으면 페이드 후 되돌리기, 기록(타이머), 저장(SaveStore), 플레이어끼리 안 부딪히기, 광장 귀환.
 
 	플레이어 속성(클라이언트 HUD 가 읽음)
-	  CheckpointIndex : 지금 다시 시작할 체크포인트(앞으로만 늘어남, 광장 귀환에서만 0 으로)
-	  BestCheckpoint  : 가장 멀리 간 체크포인트(절대 줄지 않음)
-	  RespawnCount    : 떨어져서 되돌아간 횟수
+	  CheckpointIndex : 지금 다시 시작할 체크포인트(앞으로만 늘어남, 광장 귀환·다시 하기에서만 0 으로)
+	  BestCheckpoint  : 가장 멀리 간 체크포인트(절대 줄지 않음, 저장됨)
+	  RespawnCount    : 떨어져서 되돌아간 횟수(이번 접속)
+	  RunStart·RunEnd·RunValid·ZoneStart·ZoneValid·RunFalls·Zone1~3Time : 이번 달리기 기록
+	  BestTime·BestZone1~3·Clears·SoundOn : 저장되는 최고 기록·설정
+	  LastTime·LastFalls·LastValid·LastNewBest·ResultSeq : 완주 결과 화면
 ]]
 
 local Players = game:GetService("Players")
@@ -18,6 +21,7 @@ local WorldBuilder = require(Shared:WaitForChild("WorldBuilder"))
 local Body = require(Shared:WaitForChild("Body"))
 local Records = require(Shared:WaitForChild("Records"))
 local Mechanics = require(script.Parent:WaitForChild("Mechanics"))
+local SaveStore = require(script.Parent:WaitForChild("SaveStore"))
 
 local PLAYER_GROUP = "StarRunPlayers"
 local FADE_SECONDS = 0.3 -- 화면이 어두워지는 시간(클라이언트와 같음)
@@ -110,7 +114,11 @@ local function clearRun(player: Player)
 	publishRun(player)
 end
 
-local onRecord: (Player) -> () = function() end -- 저장 모듈이 바꿔 끼운다(작업 7)
+-- 저장할 것이 바뀌었음(자동 저장이 챙긴다)
+local dirty: { [Player]: boolean } = {}
+local function onRecord(player: Player)
+	dirty[player] = true
+end
 
 local function reachCheckpoint(player: Player, index: number)
 	if index <= currentIndex(player) then
@@ -311,6 +319,111 @@ local function onCharacter(player: Player, character: Model)
 	end)
 end
 
+-- ===== 저장(DataStore) =====
+local AUTOSAVE_SECONDS = 60
+local store = nil
+local loaded: { [Player]: { ok: boolean } } = {}
+
+local function snapshot(player: Player)
+	local zoneBest = {}
+	for z = 1, Records.ZONES do
+		zoneBest[z] = player:GetAttribute("BestZone" .. z) or 0
+	end
+	local index = currentIndex(player)
+	return {
+		checkpoint = if index >= TOTAL then 0 else index, -- 다 깼으면 다음에는 광장에서
+		best = player:GetAttribute("BestCheckpoint") or 0,
+		bestTime = player:GetAttribute("BestTime") or 0,
+		zoneBest = zoneBest,
+		soundOn = player:GetAttribute("SoundOn") ~= false,
+		clears = player:GetAttribute("Clears") or 0,
+	}
+end
+
+local function savePlayer(player: Player)
+	local state = loaded[player]
+	if store == nil or state == nil then
+		return -- 아직 불러오는 중이면 저장하지 않는다(빈 값으로 덮지 않게)
+	end
+	dirty[player] = nil
+	store:save(player.UserId, snapshot(player), not state.ok)
+end
+
+local function loadPlayer(player: Player)
+	if store == nil then
+		loaded[player] = { ok = false }
+		return
+	end
+	local saved, ok = store:load(player.UserId)
+	if player.Parent == nil then
+		return
+	end
+	loaded[player] = { ok = ok }
+	-- 불러오는 동안 이미 더 간 것은 지키고, 저장된 것을 더한다
+	local index = currentIndex(player)
+	if index == 0 and saved.checkpoint > 0 and runs[player] == nil then
+		player:SetAttribute("CheckpointIndex", saved.checkpoint)
+		local character = player.Character
+		if character and character:IsDescendantOf(workspace) then
+			placeAtCheckpoint(player, character)
+		end
+	end
+	local best = math.max(saved.best, player:GetAttribute("BestCheckpoint") or 0)
+	player:SetAttribute("BestCheckpoint", best)
+	local stats = player:FindFirstChild("leaderstats")
+	local stage = stats and stats:FindFirstChild("스테이지") :: IntValue?
+	if stage then
+		stage.Value = math.max(stage.Value, best)
+	end
+	if Records.better(saved.bestTime, player:GetAttribute("BestTime")) then
+		player:SetAttribute("BestTime", saved.bestTime)
+	end
+	for z = 1, Records.ZONES do
+		if Records.better(saved.zoneBest[z], player:GetAttribute("BestZone" .. z)) then
+			player:SetAttribute("BestZone" .. z, saved.zoneBest[z])
+		end
+	end
+	player:SetAttribute("SoundOn", saved.soundOn)
+	player:SetAttribute("Clears", math.max(saved.clears, player:GetAttribute("Clears") or 0))
+end
+
+local function startSaving()
+	local ok, service = pcall(function()
+		return game:GetService("DataStoreService")
+	end)
+	store = SaveStore.new({
+		service = if ok then service else nil,
+		wait = task.wait,
+		log = warn,
+	})
+	-- 일정 간격 자동 저장(바뀐 사람만)
+	task.spawn(function()
+		while true do
+			task.wait(AUTOSAVE_SECONDS)
+			for _, player in Players:GetPlayers() do
+				if dirty[player] then
+					task.spawn(savePlayer, player)
+				end
+			end
+		end
+	end)
+	-- 서버가 닫힐 때: 모두 저장(최대 20초 기다림)
+	game:BindToClose(function()
+		local pending = 0
+		for _, player in Players:GetPlayers() do
+			pending += 1
+			task.spawn(function()
+				savePlayer(player)
+				pending -= 1
+			end)
+		end
+		local started = os.clock()
+		while pending > 0 and os.clock() - started < 20 do
+			task.wait(0.2)
+		end
+	end)
+end
+
 local function onPlayer(player: Player)
 	if player:FindFirstChild("leaderstats") == nil then
 		local stats = Instance.new("Folder")
@@ -334,6 +447,13 @@ local function onPlayer(player: Player)
 		publishRun(player)
 	end
 	player.RespawnLocation = checkpointParts[0] :: SpawnLocation
+	task.spawn(loadPlayer, player)
+	player:GetAttributeChangedSignal("CheckpointIndex"):Connect(function()
+		dirty[player] = true
+	end)
+	player:GetAttributeChangedSignal("SoundOn"):Connect(function()
+		dirty[player] = true
+	end)
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
 	end)
@@ -401,6 +521,7 @@ setupCollisionGroup()
 pcall(function()
 	(Players :: any).RespawnTime = 1
 end)
+startSaving()
 hookCheckpoints()
 hookRemotes()
 hookReturnPad(buildReturnPad())
@@ -408,6 +529,9 @@ startMechanics()
 
 Players.PlayerAdded:Connect(onPlayer)
 Players.PlayerRemoving:Connect(function(player)
+	savePlayer(player) -- 나갈 때 저장(실패해도 넘어감)
+	loaded[player] = nil
+	dirty[player] = nil
 	returnBusy[player] = nil
 	respawnBusy[player] = nil
 	runs[player] = nil

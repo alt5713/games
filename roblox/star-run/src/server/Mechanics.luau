@@ -99,7 +99,10 @@ function Mechanics.start(data, byId: { [number]: BasePart }, onLava: (Player) ->
 			workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 		for _, m in movers do
-			m.part.AssemblyLinearVelocity = m.velocity
+			m.part.AssemblyLinearVelocity = m.velocity -- 위에 탄 캐릭터가 같이 움직이게
+		end
+		for _, sp in spinners do
+			sp.part.AssemblyAngularVelocity = Vector3.new(0, sp.speed, 0) -- 부딪히면 밀어내게
 		end
 		for _, f in faders do
 			local state = Mechanics.fadeState(t, f.fade)
