@@ -21,7 +21,7 @@ SoundConfig.KNOWN_FILES = {
 	"volume_slider.ogg",
 }
 
--- 이름 → { file, volume, speed }
+-- 이름 → { file, volume, speed }. 같은 파일을 피치만 바꿔 쓰는 것은 2개까지(체크포인트·구역 도착).
 SoundConfig.EFFECTS = {
 	checkpoint = { file = "volume_slider.ogg", volume = 0.7, speed = 1.2 },
 	clear = { file = "impact_explosion_03.mp3", volume = 0.3, speed = 1.3 },
@@ -29,6 +29,9 @@ SoundConfig.EFFECTS = {
 	lava = { file = "impact_water.mp3", volume = 0.6, speed = 1.5 },
 	jumpPad = { file = "action_jump.mp3", volume = 0.8, speed = 1.35 },
 	speedPad = { file = "action_swim.mp3", volume = 0.7, speed = 1.6 },
+	fadeWarn = { file = "action_get_up.mp3", volume = 0.45, speed = 1.4 },
+	click = { file = "action_jump_land.mp3", volume = 0.5, speed = 1.5 },
+	zone = { file = "volume_slider.ogg", volume = 0.8, speed = 0.75 },
 }
 
 function SoundConfig.id(name: string): string?

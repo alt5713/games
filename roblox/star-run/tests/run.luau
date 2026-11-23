@@ -508,6 +508,56 @@ do
 		files[e.file] = (files[e.file] or 0) + 1
 	end
 	check("효과음은 모두 rbxasset://sounds/ 안의 확인된 기본 파일", #bad == 0, table.concat(bad, ","))
+	local distinct, maxReuse = 0, 0
+	for _, count in files do
+		distinct += 1
+		maxReuse = math.max(maxReuse, count)
+	end
+	info(string.format("효과음 %d종, 서로 다른 파일 %d개", n, distinct))
+	check("효과음 6종 이상, 서로 다른 파일 6개 이상", n >= 6 and distinct >= 6)
+	check("같은 파일 피치만 바꿔 쓰기는 2개까지", maxReuse <= 2)
+	for _, need in { "checkpoint", "clear", "fall", "lava", "jumpPad", "speedPad", "fadeWarn" } do
+		if SoundConfig.EFFECTS[need] == nil then
+			table.insert(bad, need)
+		end
+	end
+	check("체크포인트·클리어·떨어짐·용암·점프 패드·속도 패드·사라지는 발판 소리", #bad == 0, table.concat(bad, ","))
+
+	local MusicConfig = require("../src/shared/MusicConfig")
+	local musicOk = #MusicConfig.zones == 3
+	for _, z in MusicConfig.zones do
+		if z.soundId ~= "" and string.match(z.soundId, "^rbxassetid://%d+$") == nil then
+			musicOk = false
+		end
+	end
+	check("배경음악 설정: 구역 3개, 음원 형식 맞음(비어 있어도 됨)", musicOk)
+	local allEmpty = true
+	for _, z in MusicConfig.zones do
+		if z.soundId ~= "" then
+			allEmpty = false
+		end
+	end
+	-- 소스 어디에도 지어낸 에셋 ID(rbxassetid://숫자)가 없고, 효과음 경로는 SoundConfig 에만
+	local leaks = {}
+	local function scan(dir: string)
+		for _, name in fs.readDir(dir) do
+			local path = dir .. "/" .. name
+			if fs.isDir(path) then
+				scan(path)
+			elseif string.sub(name, -5) == ".luau" then
+				local text = fs.readFile(path)
+				if string.find(text, "rbxassetid://%d") or string.find(text, "rbxassetid%.com") then
+					table.insert(leaks, path)
+				end
+				if string.find(text, "rbxasset://sounds/", 1, true) and name ~= "SoundConfig.luau" then
+					table.insert(leaks, path .. "(소리 경로)")
+				end
+			end
+		end
+	end
+	scan("src")
+	check("소스에 지어낸 에셋 ID 없음, 소리 경로는 SoundConfig 에만", #leaks == 0, table.concat(leaks, ", "))
+	check("배경음악은 기본 꺼짐(음원 ID 를 지어내지 않음)", MusicConfig.enabled == false and allEmpty and MusicConfig.track(1) == nil)
 end
 
 print("구운 맵")

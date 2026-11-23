@@ -23,6 +23,17 @@
 - 내려가는 구간 없음, 다른 구간 발판과 위아래 9 이상 떨어짐
 - 꾸밈은 발판 윗면 위 9 높이와 이어지는 발판 사이 통로를 침범하지 않음
 
+## 소리
+- 효과음: `src/shared/SoundConfig.luau`. Roblox 클라이언트에 들어 있는 기본 파일(`rbxasset://sounds/`)만 쓴다.
+  쓴 파일: volume_slider.ogg(체크포인트·구역 도착), impact_explosion_03.mp3(클리어), action_falling.ogg(떨어짐),
+  impact_water.mp3(용암), action_jump.mp3(점프 패드), action_swim.mp3(속도 패드), action_get_up.mp3(사라지는 발판 경고),
+  action_jump_land.mp3(버튼).
+- 배경음악: `src/shared/MusicConfig.luau`. **기본은 꺼짐, 음원 ID 는 비어 있다.** 채우는 방법:
+  1. 쓸 음원의 사용 허락(라이선스)을 사람이 먼저 확인한다. 다른 게임·회사의 음악은 넣지 않는다.
+  2. 구역마다 `soundId = "rbxassetid://숫자"` 를 넣는다(이 게임에서 쓸 수 있는 음원이어야 한다).
+  3. `MusicConfig.enabled = true` 로 바꾸고 `lune run tests/run.luau` 로 형식을 검사한다.
+- 화면 오른쪽 위 소리 버튼으로 효과음·음악을 함께 끄고 켠다(설정은 저장된다).
+
 ## 빌드·검사
 맵은 미리 구워서 rbxl 에 넣는다. 그래서 Studio 편집 화면에서도 코스가 보인다.
 

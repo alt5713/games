@@ -251,7 +251,7 @@ end
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera)
 hookCamera()
 
--- 효과음(Sfx: rbxasset://sounds/ 기본 파일만)
+-- 효과음(Sfx: SoundConfig 의 기본 파일만)
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local function play(name: string)
 	Sfx.play(name)
@@ -318,8 +318,14 @@ player:GetAttributeChangedSignal("CheckpointIndex"):Connect(function()
 				burst(part, 40, Color3.fromRGB(180, 220, 255), 16)
 			end
 		else
-			showToast(string.format("체크포인트 %d 저장!", index), 2)
-			play("checkpoint")
+			if index % Course.STAGES_PER_ZONE == 0 then
+				local nextZone = Course.ZONES[Course.zoneOf(index + 1)]
+				showToast(string.format("%d구역 %s 도착!", nextZone.id, nextZone.name), 3)
+				play("zone")
+			else
+				showToast(string.format("체크포인트 %d 저장!", index), 2)
+				play("checkpoint")
+			end
 			if part then
 				burst(part, 26, Color3.fromRGB(255, 232, 140), 12)
 			end
@@ -381,3 +387,7 @@ end)
 
 -- 구역 조명(구역에 들어가면 부드럽게 바뀜)
 require(script.Parent:WaitForChild("Ambience")).start(player)
+
+-- 배경음악(기본 꺼짐)·사라지는 발판 경고음
+local Soundscape = require(script.Parent:WaitForChild("Soundscape"))
+Soundscape.start(Sfx)
