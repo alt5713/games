@@ -1,0 +1,3 @@
+finish 완료: scripts/build.sh 로 굽기·syntax 20파일·run 79개·rojo build·smoke 37개 모두 통과, dist/star-run.rbxl 갱신.
+TEST_GUIDE_KO.md 를 새 버전 실플레이 체크리스트(공통·구역별·휴대폰·저장)로, README 를 새 범위·파일·난이도 기준으로 바꿈.
+quality-1123-summary.md(29줄) 작성. 브랜치 feat/roblox-star-run-quality 에 push(PR 없음).
