@@ -203,6 +203,22 @@ if ok then
 		end
 	end
 	check("리스폰 자리가 체크포인트 0~24 윗면 위(끼지 않음)", #bad == 0, table.concat(bad, ","))
+	-- R6·작은 R15 도 발이 윗면 바로 위
+	local rigBad = {}
+	for _, r in { { roblox.Enum.HumanoidRigType.R6, 0, 2, 3 }, { roblox.Enum.HumanoidRigType.R15, 1.35, 2, 2.35 } } do
+		for _, index in { 0, 5, 24 } do
+			local cf = standCFrame(index, rig(r[1], r[2], r[3]))
+			local part = checkpointParts[index]
+			local top = part.CFrame.Position.Y + (if part:IsA("SpawnLocation") then part.Size.Y / 2 else part.Size.X / 2)
+			local feet = cf.Position.Y - r[4]
+			if feet < top - 0.01 or feet > top + 1 then
+				table.insert(rigBad, string.format("%s %d", r[1].Name, index))
+			end
+		end
+	end
+	check("R6·작은 R15 리스폰도 윗면 위(발 높이 계산)", #rigBad == 0, table.concat(rigBad, ","))
+	check("되돌리기 페이드 신호(RemoteEvent) 준비", game.ReplicatedStorage:FindFirstChild("StarRunRemotes") ~= nil
+		and game.ReplicatedStorage.StarRunRemotes:FindFirstChild("Fade") ~= nil)
 end
 
 print("클라이언트 HUD 생성")

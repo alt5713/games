@@ -458,6 +458,58 @@ do
 	check("체크포인트 깃발 1..24 순서", flagsOk, table.concat(flags, ","))
 end
 
+print("조작감: 발 높이·떨어짐 규칙")
+do
+	local Body = require("../src/shared/Body")
+	check("R15 기본(HipHeight 2, 뿌리 2) 발 = 뿌리 - 3", Body.rootHeight("R15", 2, 2) == 3)
+	check("R6 기본(HipHeight 0, 뿌리 2) 발 = 뿌리 - 3", Body.rootHeight("R6", 0, 2) == 3)
+	check("작은 R15(HipHeight 1.35) 발 = 뿌리 - 2.35", math.abs(Body.rootHeight("R15", 1.35, 2) - 2.35) < 1e-9)
+	check("큰 R15(HipHeight 3, 뿌리 2.5) 발 = 뿌리 - 4.25", math.abs(Body.rootHeight("R15", 3, 2.5) - 4.25) < 1e-9)
+
+	-- 구역 안에서 뒤로 걸어가기는 허용, 진짜 낙하만 되돌림
+	local okBack = true
+	for index = 0, 23 do
+		local floor = Course.fallFloor(data, index)
+		local zone = Course.zoneOf(math.min(index + 1, 24))
+		local first = Course.zoneRange(zone)
+		for _, p in data.path do
+			local st = p.stage or 0
+			if st > first and st <= index + 1 then
+				local low = if p.shape == "wedge" then p.low else p.top
+				if Course.shouldRespawn(floor, low, true) then
+					okBack = false
+				end
+			end
+		end
+		if Course.shouldRespawn(floor, data.checkpoints[first].top, true) then
+			okBack = false
+		end
+	end
+	check("지금 구역의 앞 칸·구역 시작점에 서 있으면 되돌리지 않음", okBack)
+	local f12 = Course.fallFloor(data, 12)
+	check("다른 구역(아래 1구역 높이)에 서면 되돌림", Course.shouldRespawn(f12, data.checkpoints[3].top, true))
+	check("공중에서 조금 떨어지는 중이면 아직 안 되돌림", not Course.shouldRespawn(f12, f12 - 6, false))
+	check("공중이어도 구역 바닥보다 한참 아래면 되돌림", Course.shouldRespawn(f12, f12 - 20, false))
+	check("광장(0)에서는 광장 높이가 기준", Course.fallFloor(data, 0) == 0)
+end
+
+print("효과음 설정")
+do
+	local SoundConfig = require("../src/shared/SoundConfig")
+	local bad, files, n = {}, {}, 0
+	for name, e in SoundConfig.EFFECTS do
+		n += 1
+		if not table.find(SoundConfig.KNOWN_FILES, e.file) then
+			table.insert(bad, name)
+		end
+		if string.sub(SoundConfig.id(name) :: string, 1, 18) ~= "rbxasset://sounds/" then
+			table.insert(bad, name .. " 경로")
+		end
+		files[e.file] = (files[e.file] or 0) + 1
+	end
+	check("효과음은 모두 rbxasset://sounds/ 안의 확인된 기본 파일", #bad == 0, table.concat(bad, ","))
+end
+
 print("구운 맵")
 do
 	local roblox = require("@lune/roblox")

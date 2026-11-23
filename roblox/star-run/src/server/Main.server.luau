@@ -15,12 +15,24 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Course = require(Shared:WaitForChild("Course"))
 local WorldBuilder = require(Shared:WaitForChild("WorldBuilder"))
+local Body = require(Shared:WaitForChild("Body"))
 local Mechanics = require(script.Parent:WaitForChild("Mechanics"))
 
 local PLAYER_GROUP = "StarRunPlayers"
-local FALL_BELOW = 15
-local LANDED_BELOW = 4
+local FADE_SECONDS = 0.3 -- 화면이 어두워지는 시간(클라이언트와 같음)
 local TOTAL = Course.STAGE_COUNT
+
+-- 서버 ↔ 클라이언트 신호
+local remotes = ReplicatedStorage:FindFirstChild("StarRunRemotes") or Instance.new("Folder")
+remotes.Name = "StarRunRemotes"
+local function remote(name: string): RemoteEvent
+	local r = remotes:FindFirstChild(name) or Instance.new("RemoteEvent")
+	r.Name = name
+	r.Parent = remotes
+	return r :: RemoteEvent
+end
+local fadeRemote = remote("Fade") -- 서버→클라: ("out", 이유) 어둡게, ("in") 밝게
+remotes.Parent = ReplicatedStorage
 
 local data = Course.build()
 local builder = WorldBuilder.new()
@@ -84,11 +96,9 @@ local function standCFrame(index: number, character: Model): CFrame?
 	if humanoid == nil or root == nil then
 		return nil
 	end
-	local rootHeight = if humanoid.RigType == Enum.HumanoidRigType.R15
-		then humanoid.HipHeight + root.Size.Y / 2
-		else 3
+	local rootHeight = Body.fromHumanoid(humanoid, root)
 	local topY = info.top + (if index == 0 then 0.4 else 0)
-	local pos = Vector3.new(info.x, topY + math.max(rootHeight, 2) + 0.4, info.z)
+	local pos = Vector3.new(info.x, topY + rootHeight + 0.4, info.z)
 	local nextStage = data.stages[math.min(index + 1, TOTAL)]
 	local heading = nextStage.heading
 	return CFrame.lookAt(pos, pos + Vector3.new(math.cos(heading), 0, math.sin(heading)))
@@ -105,13 +115,23 @@ local function placeAtCheckpoint(player: Player, character: Model)
 	character:PivotTo(cf)
 end
 
-local function respawn(player: Player)
+-- 되돌리기: 0.3초 어둡게 → 체크포인트로 옮김 → 밝게. 떨어짐·용암 모두 같은 흐름.
+local respawnBusy: { [Player]: boolean } = {}
+local function respawn(player: Player, reason: string?)
 	local character = player.Character
-	if character == nil then
+	if character == nil or respawnBusy[player] then
 		return
 	end
-	placeAtCheckpoint(player, character)
-	player:SetAttribute("RespawnCount", (player:GetAttribute("RespawnCount") or 0) + 1)
+	respawnBusy[player] = true
+	fadeRemote:FireClient(player, "out", reason or "fall")
+	task.wait(FADE_SECONDS)
+	if player.Parent ~= nil and player.Character == character then
+		placeAtCheckpoint(player, character)
+		player:SetAttribute("RespawnCount", (player:GetAttribute("RespawnCount") or 0) + 1)
+	end
+	fadeRemote:FireClient(player, "in")
+	task.wait(FADE_SECONDS)
+	respawnBusy[player] = nil
 end
 
 local function hookCheckpoints()
@@ -233,6 +253,12 @@ local function insideCheckpoint(info, pos: Vector3): boolean
 	return math.sqrt(dx * dx + dz * dz) <= info.len / 2 + 0.5 and pos.Y >= info.top and pos.Y <= info.top + 7
 end
 
+-- 체크포인트마다 떨어짐 기준 높이(구역 안에서 뒤로 걷기는 허용)
+local floors = {}
+for index = 0, TOTAL do
+	floors[index] = Course.fallFloor(data, index)
+end
+
 local function watchPlayers()
 	while true do
 		task.wait(0.2)
@@ -251,11 +277,10 @@ local function watchPlayers()
 				if currentIndex(player) >= TOTAL and onReturnPad(pos) then
 					returnToPlaza(player)
 				end
-				local base = data.checkpoints[currentIndex(player)] or data.checkpoints[0]
-				local feetY = pos.Y - 3
+				local feetY = pos.Y - Body.fromHumanoid(humanoid, root)
 				local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
-				if pos.Y < base.top - FALL_BELOW or (grounded and feetY < base.top - LANDED_BELOW) then
-					respawn(player)
+				if Course.shouldRespawn(floors[currentIndex(player)], feetY, grounded) then
+					task.spawn(respawn, player, "fall")
 				end
 			end
 		end
@@ -263,7 +288,9 @@ local function watchPlayers()
 end
 
 local function startMechanics()
-	Mechanics.start(data, byId, respawn)
+	Mechanics.start(data, byId, function(player)
+		task.spawn(respawn, player, "lava")
+	end)
 end
 
 -- 시작
@@ -279,6 +306,7 @@ startMechanics()
 Players.PlayerAdded:Connect(onPlayer)
 Players.PlayerRemoving:Connect(function(player)
 	returnBusy[player] = nil
+	respawnBusy[player] = nil
 end)
 for _, player in Players:GetPlayers() do
 	onPlayer(player)

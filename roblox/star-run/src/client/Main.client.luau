@@ -10,7 +10,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -18,7 +17,6 @@ local Course = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 
 local player = Players.LocalPlayer
 local TOTAL = Course.STAGE_COUNT
-local CAMERA_START_DISTANCE = 18
 
 local function attr(name: string): number
 	local v = player:GetAttribute(name)
@@ -253,21 +251,10 @@ end
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera)
 hookCamera()
 
--- 효과음: Roblox 클라이언트 기본 소리만(rbxasset://sounds/). 없으면 조용히 넘어간다.
-local function makeSound(id: string, volume: number, speed: number): Sound
-	local s = Instance.new("Sound")
-	s.SoundId = id
-	s.Volume = volume
-	s.PlaybackSpeed = speed
-	s.Parent = SoundService
-	return s
-end
-local cpSound = makeSound("rbxasset://sounds/volume_slider.ogg", 0.6, 1.2)
-local clearSound = makeSound("rbxasset://sounds/impact_explosion_03.mp3", 0.25, 1.3)
-local function play(s: Sound)
-	pcall(function()
-		s:Play()
-	end)
+-- 효과음(Sfx: rbxasset://sounds/ 기본 파일만)
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local function play(name: string)
+	Sfx.play(name)
 end
 
 -- 반짝임 터뜨리기
@@ -325,14 +312,14 @@ player:GetAttributeChangedSignal("CheckpointIndex"):Connect(function()
 		local part = checkpointPart(index)
 		if index >= TOTAL then
 			showToast("★ 모두 클리어! 정말 잘했어요! ★", 4)
-			play(clearSound)
+			play("clear")
 			if part then
 				burst(part, 70, Color3.fromRGB(255, 226, 120), 22)
 				burst(part, 40, Color3.fromRGB(180, 220, 255), 16)
 			end
 		else
 			showToast(string.format("체크포인트 %d 저장!", index), 2)
-			play(cpSound)
+			play("checkpoint")
 			if part then
 				burst(part, 26, Color3.fromRGB(255, 232, 140), 12)
 			end
@@ -357,55 +344,8 @@ player:GetAttributeChangedSignal("RespawnCount"):Connect(function()
 end)
 refresh()
 
--- 캐릭터: 처음 한 번 카메라 거리 맞추기 + 착지 반짝임
-local cameraSet = false
-local function onCharacter(character: Model)
-	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
-	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
-	if humanoid == nil or root == nil then
-		return
-	end
-	if not cameraSet then
-		cameraSet = true
-		task.defer(function()
-			pcall(function()
-				local before = player.CameraMinZoomDistance
-				player.CameraMinZoomDistance = CAMERA_START_DISTANCE
-				task.wait(0.1)
-				player.CameraMinZoomDistance = before
-			end)
-		end)
-	end
-	local feet = Instance.new("Attachment")
-	feet.Name = "StarRunFeet"
-	feet.Position = Vector3.new(0, -2.8, 0)
-	feet.Parent = root
-	local dust = Instance.new("ParticleEmitter")
-	dust.Rate = 0
-	dust.Lifetime = NumberRange.new(0.25, 0.45)
-	dust.Speed = NumberRange.new(3, 5)
-	dust.SpreadAngle = Vector2.new(85, 85)
-	dust.EmissionDirection = Enum.NormalId.Top
-	dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
-	dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
-	dust.LightEmission = 0.8
-	dust.Color = ColorSequence.new(Color3.fromRGB(255, 244, 200))
-	dust.Parent = feet
-	local airborneSince = 0
-	humanoid.StateChanged:Connect(function(old, new)
-		if new == Enum.HumanoidStateType.Freefall then
-			airborneSince = os.clock()
-		elseif new == Enum.HumanoidStateType.Landed and old == Enum.HumanoidStateType.Freefall then
-			if os.clock() - airborneSince > 0.15 then
-				dust:Emit(7)
-			end
-		end
-	end)
-end
-player.CharacterAdded:Connect(onCharacter)
-if player.Character then
-	task.spawn(onCharacter, player.Character)
-end
+-- 조작감: 패드·되돌리기 페이드·카메라 시작 거리·착지 반짝임
+require(script.Parent:WaitForChild("Feel")).start({ sfx = Sfx, toast = showToast })
 
 -- 화살표: 다음 체크포인트 방향(카메라 기준)
 RunService.RenderStepped:Connect(function()

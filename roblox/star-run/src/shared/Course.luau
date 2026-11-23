@@ -881,6 +881,35 @@ function Course.bounds(p)
 	return { x0 = x0, x1 = x1, y0 = y0, y1 = y1, z0 = z0, z1 = z1 }
 end
 
+--[[
+	떨어짐 판정 기준 높이: 지금 구역의 시작 체크포인트부터 다음 스테이지까지 밟는 윗면 중 가장 낮은 곳.
+	이 구역 안에서 뒤로 걸어가거나 아래 칸으로 떨어져 서는 것은 괜찮다. 이보다 낮으면 진짜 낙하.
+]]
+Course.LANDED_BELOW = 4 -- 서 있는 발이 기준보다 이만큼 낮으면 되돌림(다른 구역·바닥)
+Course.FALL_BELOW = 14 -- 공중이어도 발이 기준보다 이만큼 낮으면 되돌림
+
+function Course.fallFloor(data, index: number): number
+	local zone = Course.zoneOf(math.min(index + 1, Course.STAGE_COUNT))
+	local first = Course.zoneRange(zone)
+	local last = math.min(index + 1, Course.STAGE_COUNT)
+	local floor = data.checkpoints[first].top
+	for _, p in data.path do
+		local stage = p.stage or 0
+		if stage > first and stage <= last then
+			local low = if p.shape == "wedge" then p.low else p.top
+			floor = math.min(floor, low + (if p.move then math.min(0, p.move.dy) else 0))
+		end
+	end
+	return floor
+end
+
+function Course.shouldRespawn(floor: number, feetY: number, grounded: boolean): boolean
+	if grounded then
+		return feetY < floor - Course.LANDED_BELOW
+	end
+	return feetY < floor - Course.FALL_BELOW
+end
+
 -- 빌드 결과가 바뀌었는지 알기 위한 짧은 지문(구워 둔 맵과 비교)
 function Course.fingerprint(data): string
 	local h = 0
