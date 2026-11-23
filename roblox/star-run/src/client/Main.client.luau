@@ -14,10 +14,10 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
-local StageData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StageData"))
+local Course = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Course"))
 
 local player = Players.LocalPlayer
-local TOTAL = StageData.STAGE_COUNT
+local TOTAL = Course.STAGE_COUNT
 local CAMERA_START_DISTANCE = 18
 
 local function attr(name: string): number
@@ -262,8 +262,8 @@ local function makeSound(id: string, volume: number, speed: number): Sound
 	s.Parent = SoundService
 	return s
 end
-local cpSound = makeSound("rbxasset://sounds/electronicpingshort.wav", 0.5, 1.15)
-local clearSound = makeSound("rbxasset://sounds/electronicpingshort.wav", 0.7, 0.8)
+local cpSound = makeSound("rbxasset://sounds/volume_slider.ogg", 0.6, 1.2)
+local clearSound = makeSound("rbxasset://sounds/impact_explosion_03.mp3", 0.25, 1.3)
 local function play(s: Sound)
 	pcall(function()
 		s:Play()
@@ -290,7 +290,7 @@ local function burst(parent: Instance, count: number, color: Color3, speed: numb
 	end)
 end
 
-local checkpoints = workspace:WaitForChild("Checkpoints")
+local checkpoints = workspace:WaitForChild("StarRunWorld"):WaitForChild("Checkpoints")
 local function checkpointPart(index: number): BasePart?
 	local p = checkpoints:FindFirstChild("CP_" .. index)
 	return if p and p:IsA("BasePart") then p else nil
@@ -303,18 +303,19 @@ local lastRespawn = attr("RespawnCount")
 local function refresh()
 	local index = attr("CheckpointIndex")
 	local best = attr("BestCheckpoint")
+	local zone = Course.ZONES[Course.zoneOf(math.min(index + 1, TOTAL))]
 	if index >= TOTAL then
-		stageLabel.Text = "★ 1구역 별밭 클리어! ★"
+		stageLabel.Text = "★ 모든 구역 클리어! ★"
 		goalLabel.Text = "파란 발판을 밟으면 광장으로 돌아가요"
 	elseif index == 0 and best >= TOTAL then
 		stageLabel.Text = string.format("다시 도전 · 0 / %d (클리어함)", TOTAL)
 		goalLabel.Text = "다음 목표 ▶ 체크포인트 1"
 	elseif index == 0 then
-		stageLabel.Text = string.format("1구역 별밭 · 0 / %d", TOTAL)
+		stageLabel.Text = string.format("%d구역 %s · 0 / %d", zone.id, zone.name, TOTAL)
 		goalLabel.Text = "다음 목표 ▶ 화살표를 따라 체크포인트 1 로!"
 	else
-		stageLabel.Text = string.format("1구역 별밭 · %d / %d", index, TOTAL)
-		goalLabel.Text = string.format("다음 목표 ▶ 체크포인트 %d · %s", index + 1, StageData.stageName(index + 1))
+		stageLabel.Text = string.format("%d구역 %s · %d / %d", zone.id, zone.name, index, TOTAL)
+		goalLabel.Text = string.format("다음 목표 ▶ 체크포인트 %d · %s", index + 1, Course.stageName(index + 1))
 	end
 end
 
@@ -323,7 +324,7 @@ player:GetAttributeChangedSignal("CheckpointIndex"):Connect(function()
 	if index > lastIndex then
 		local part = checkpointPart(index)
 		if index >= TOTAL then
-			showToast("★ 1구역 클리어! 정말 잘했어요! ★", 4)
+			showToast("★ 모두 클리어! 정말 잘했어요! ★", 4)
 			play(clearSound)
 			if part then
 				burst(part, 70, Color3.fromRGB(255, 226, 120), 22)
