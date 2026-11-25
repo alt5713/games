@@ -6,7 +6,8 @@ If a skill, agent file or upstream template says something different, this file 
 ## Repo
 
 - Static web games hub, hosted on Firebase Hosting (`firebase.json` → `public/`). Live: https://game.alt5713.com/
-- Games: `public/<game>/` — currently `public/tiny-dash/` (Three.js r128, plain `<script>` tags, no build step).
+- Games: `public/<game>/` — `public/tiny-dash/` (Three.js r128, plain `<script>` tags, no build step),
+  `public/lantern-pass/` (Three.js r160, one HTML file) and `public/lantern-pass-pf/` (Three.js r160 ES modules, third-party GLB models).
 - Docs: `docs/` (design → `docs/design/`, production/QA → `docs/production/`, CCGS demo → `docs/ccgs-demo/`).
 - Tests: `tests/unit/` (Vitest), `tests/smoke/` (Playwright). Tools: `tools/`.
 
@@ -22,6 +23,7 @@ If a skill, agent file or upstream template says something different, this file 
 - Vanilla HTML/CSS/JS. Each game must run **from static files, offline**: every runtime dependency has a local
   copy under `public/<game>/vendor/` (a CDN may be tried first). Google Fonts are optional; system-font fallback required.
 - Keep the bundle small: game code (HTML+CSS+JS, uncompressed) ≤ 100 KiB = 102,400 B per game (owner, 2026-11-06); vendored libs listed and justified.
+  Model files (GLB) are counted separately (owner, 2026-11-25): keep them in `public/<game>/assets/` and state their total size in the PR.
 - Pure game logic in files with no DOM/WebGL access so Vitest can run them in Node.
 - `localStorage` keys namespaced per game (`tinydash_*`), all access in `try/catch`.
 
@@ -49,6 +51,9 @@ npm run measure        # headless measurement → docs/ccgs-demo/measure-<label>
 - Never use the words `공식` / `official` (also banned by the deploy guard: `crossy`, `길건너`, `grok`, `그록`, `collab`)
   in shipped files (`public/`). Describe the game in its own words.
 - Assets are generated in code (voxels, Web Audio synth) or made by the owner.
+- Third-party 3D models are allowed when their licence permits shipping them inside a game (owner, 2026-11-25).
+  Keep the files local under `public/<game>/assets/`, ship a `CREDITS.md` with each model's credit line, show a short credit
+  in the game, and re-read the source's licence page before each release. Still no other games' names, characters or logos.
 
 ## Agents and skills (CCGS lite, see `.claude/THIRD_PARTY_NOTICE.md`)
 
