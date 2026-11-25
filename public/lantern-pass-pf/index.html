@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Lantern Pass</title>
+<meta name="description" content="Lantern Pass: a self-playing low-poly tower defense diorama. The commander plays until you take over.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0705">
+<style>
+html,body{margin:0;height:100%;background:#07090f;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font:600 14px ui-monospace,Menlo,Consolas,monospace;color:#e8d8b8}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#vg{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 52%,rgba(0,0,0,.6) 100%)}
+.p{position:fixed;background:rgba(14,9,7,.88);box-shadow:inset 0 0 0 2px #7a5a30,0 0 0 2px #0a0705;padding:8px 12px;box-sizing:border-box;line-height:1.35}
+.p small{display:block;font-weight:400;font-size:11px;color:#b8a888}
+.c{text-align:center}
+#st{left:12px;top:12px;display:flex;gap:14px;align-items:center}
+#wv{left:50%;top:12px;transform:translateX(-50%);min-width:170px;color:#ff9a4a;overflow:hidden}
+#wb{position:absolute;left:0;bottom:0;height:3px;background:#e0902a;width:0}
+#cm{right:12px;top:12px;min-width:150px;cursor:pointer}
+#bl{left:12px;bottom:12px;display:flex;gap:8px;padding:6px 8px}
+#br{right:12px;bottom:12px;display:flex;gap:8px;padding:6px 8px}
+.bt{padding:4px 9px;cursor:pointer}.bt:hover{background:#3a2616}
+#bn{left:50%;bottom:92px;transform:translateX(-50%);width:min(460px,calc(100% - 40px));transition:opacity .8s;pointer-events:none;opacity:0}
+#bn b{font-size:22px;color:#ffd9a0;display:block}
+#tip{left:50%;top:76px;transform:translateX(-50%);display:none;color:#ffd9a0}
+#pop{display:none;min-width:236px;max-width:320px;padding:10px 12px}
+#pop .h{color:#ffcf7a;margin-bottom:6px;display:flex;justify-content:space-between;gap:10px}
+#pop .st{color:#e0b040;letter-spacing:2px}
+#pop .cards{display:flex;gap:6px;margin-bottom:8px}
+#pop .cd{flex:1;padding:6px 2px;text-align:center;cursor:pointer;background:#24160d;box-shadow:inset 0 0 0 2px #5a4128}
+#pop .cd:hover,#pop .cd.on{box-shadow:inset 0 0 0 2px #e0b040;background:#33200f}
+#pop .cd.no{opacity:.45}
+#pop .cd i{font-style:normal;font-size:10px;color:#b8a888;display:block;text-align:left;padding-left:4px}
+#pop .cd .s{font-size:22px;display:block;line-height:1.1}
+#pop .cd b{color:#e0b040;font-size:13px}
+#pop .ds{font-weight:400;font-size:12px;color:#d8c8a8;min-height:32px}
+#pop .nx{color:#7ee08a;font-weight:400;font-size:12px}
+#pop .btns{display:flex;gap:6px;margin-top:8px}
+#pop .btns span{flex:1;padding:6px 4px;text-align:center;cursor:pointer;background:#24160d;box-shadow:inset 0 0 0 2px #5a4128}
+#pop .btns span:hover{box-shadow:inset 0 0 0 2px #e0b040}
+#pop .btns .no{opacity:.45}
+.ic{display:inline-block;width:10px;height:14px;background:#ff8a2c;border-radius:50%/65% 65% 35% 35%;vertical-align:-2px;margin-right:4px}
+.co{display:inline-block;width:11px;height:11px;background:#e0b040;border-radius:50%;margin-right:4px;box-shadow:inset -2px -2px 0 #a07820}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#07090f;color:#e8b04a;font-size:20px;letter-spacing:.08em;z-index:9}
+#load small{color:#a79e8a;font-weight:400;font-size:13px;margin-top:8px;letter-spacing:.02em}
+#lbar{width:220px;height:4px;background:#2a1c12;margin-top:14px}#lbar i{display:block;height:100%;width:0;background:#e0902a}
+#cr{position:fixed;left:50%;bottom:4px;transform:translateX(-50%);font-size:10px;font-weight:400;color:#6a6258}
+#cr a{color:#8a8070}
+@media(max-width:560px){body{font-size:12px}#wv{min-width:120px}#cm{min-width:0;max-width:40vw}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>
+</head><body>
+<div id="load">Lantern Pass<small id="lmsg">Lighting the lanterns</small><div id="lbar"><i id="lfill"></i></div></div>
+<div id="vg"></div>
+<div class="p" id="st"><span><i class="ic"></i><span id="hp">20</span></span><span><i class="co"></i><span id="gd">0</span></span><span>&#9760; <span id="kl">0</span></span></div>
+<div class="p c" id="wv"><span id="wt">Wave 1</span><small id="wl"></small><div id="wb"></div></div>
+<div class="p c" id="cm"><span id="cmt" style="color:#ff9a4a">AI commander</span><small id="cms">Click a pad to take over</small></div>
+<div class="p" id="bl"><span class="bt" id="bp" title="Pause (P)">&#10074;&#10074;</span><span class="bt" id="bs" title="Speed (Tab)">1x</span><span class="bt" id="bm" title="Sound">&#128263;</span></div>
+<div class="p" id="br"><span class="bt" id="br1" title="Rotate (Q)">&#10226;</span><span class="bt" id="br2" title="Rotate (E)">&#10227;</span><span class="bt" id="bz1">&#8722;</span><span class="bt" id="bz2">+</span></div>
+<div class="p c" id="bn"><b id="bnt"></b><small id="bns"></small></div>
+<div class="p c" id="tip"></div>
+<div class="p" id="pop"></div>
+<div id="cr">3D models: <a href="https://polyfork.dev" target="_blank" rel="noopener">Polyfork</a> (CC BY 4.0) &middot; <a href="CREDITS.md" target="_blank">credits</a></div>
+<script type="module" src="game.js"></script>
+</body></html>
