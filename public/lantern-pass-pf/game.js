@@ -9,7 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const KO = (() => { const q = new URLSearchParams(location.search).get('lang'); return q ? q === 'ko' : /^ko/i.test(navigator.language || ''); })();
 if (KO) document.documentElement.lang = 'ko';
-const N = 10, RG = 3, T = N + 2 * RG, VX = 3, VS = 1 / VX, NV = T * VX, PT = .22, PD = .3, GL = .08;
+const N = 10, RG = 2, T = N + 2 * RG, VX = 5, VS = 1 / VX, NV = T * VX, PT = .22, PD = .3, GL = .08;
 const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967295; };
 const key = (x, y) => x + ',' + y, $ = id => document.getElementById(id);
 const hsl = (h, s, l) => new THREE.Color().setHSL(h, s, l);
@@ -42,10 +42,13 @@ const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(.5, 8
 
 // ---------- themes, maps ----------
 const THEMES = {
-  ash: { bg: 0x0a0605, fog: .028, hemiS: 0x8a6a6a, hemiG: 0x2a1408, hemiI: 1.6, moon: 0xaab8ff, moonI: 1.35, exp: 1.3, ground: hsl(.05, .14, .2), cliff: hsl(.04, .1, .12), path: hsl(.08, .3, .34), soil: hsl(.06, .32, .13), b1: hsl(.04, .1, .09), b2: hsl(.03, .1, .05), glow: [1.5, .2, .02], glowC: 0xff5a18, lightC: 0xff5a1a, part: 'ember', partC: 0xff9040 },
-  frost: { bg: 0x070b14, fog: .024, hemiS: 0x93aedc, hemiG: 0x1c2538, hemiI: 1.15, moon: 0xc0d0ff, moonI: 1.25, exp: 1.15, ground: hsl(.6, .3, .8), cliff: hsl(.6, .12, .34), path: hsl(.08, .12, .42), soil: hsl(.07, .22, .22), b1: hsl(.6, .1, .2), b2: hsl(.62, .12, .11), glow: [.3, .75, 1.2], glowC: 0x55b8ff, lightC: 0x4aa8ff, part: 'snow', partC: 0xdce8ff },
-  gloom: { bg: 0x050a07, fog: .03, hemiS: 0x6a8a78, hemiG: 0x142018, hemiI: 1.25, moon: 0x9ae0b8, moonI: 1.0, exp: 1.35, ground: hsl(.3, .32, .15), cliff: hsl(.27, .12, .1), path: hsl(.09, .3, .24), soil: hsl(.08, .3, .1), b1: hsl(.3, .08, .07), b2: hsl(.3, .1, .04), glow: [.1, .8, .18], glowC: 0x4aff7a, lightC: 0x5aff7a, part: 'spore', partC: 0xa0ff90 }
+  ash: { bg: 0x0b0706, fog: .024, hemiS: 0xb08a6a, hemiG: 0x3a1c0c, hemiI: 1.15, moon: 0xffcfa0, moonI: 1.5, exp: 1.3, ground: hsl(.055, .34, .23), cliff: hsl(.045, .32, .17), path: hsl(.075, .36, .33), soil: hsl(.06, .4, .16), b1: hsl(.04, .3, .11), b2: hsl(.03, .25, .06), glow: [1.5, .2, .02], glowC: 0xff5a18, lightC: 0xff5a1a, part: 'ember', partC: 0xff9040 },
+  frost: { bg: 0x070b14, fog: .024, hemiS: 0x93aedc, hemiG: 0x1c2538, hemiI: .95, moon: 0xc0d0ff, moonI: 1.15, exp: 1.15, ground: hsl(.6, .3, .8), cliff: hsl(.6, .12, .34), path: hsl(.08, .12, .42), soil: hsl(.07, .22, .22), b1: hsl(.6, .1, .2), b2: hsl(.62, .12, .11), glow: [.3, .75, 1.2], glowC: 0x55b8ff, lightC: 0x4aa8ff, part: 'snow', partC: 0xdce8ff },
+  gloom: { bg: 0x050a07, fog: .03, hemiS: 0x6a8a78, hemiG: 0x142018, hemiI: 1.0, moon: 0x9ae0b8, moonI: 1.0, exp: 1.4, ground: hsl(.3, .32, .15), cliff: hsl(.27, .12, .1), path: hsl(.09, .3, .24), soil: hsl(.08, .3, .1), b1: hsl(.3, .08, .07), b2: hsl(.3, .1, .04), glow: [.1, .8, .18], glowC: 0x4aff7a, lightC: 0x5aff7a, part: 'spore', partC: 0xa0ff90 }
 };
+THEMES.ash.cobble = hsl(.075, .26, .36); THEMES.ash.ground2 = hsl(.04, .3, .17); THEMES.ash.b1b = hsl(.07, .42, .26);
+THEMES.frost.cobble = hsl(.6, .06, .5); THEMES.frost.ground2 = hsl(.6, .32, .68); THEMES.frost.b1b = hsl(.6, .14, .32);
+THEMES.gloom.cobble = hsl(.1, .1, .27); THEMES.gloom.ground2 = hsl(.1, .3, .13); THEMES.gloom.b1b = hsl(.1, .2, .13);
 const PROPS = {
   ash: { trees: [['twisted-dead-oak-49457b', .085], ['dead-tree-6795fa', .15], ['dead-tree-6795fa', .11]], rocks: [['lair-stalagmite-7d4d95', .17], ['obsidian-fang-rock-67e326', .2], ['claw-scored-boulder-c756f3', .2]],
     deco: [['skull-and-bone-scatter-3dea4c', .3], ['smouldering-ash-heap-b3243e', .18], ['broken-stone-column-c91287', .16], ['tattered-warning-banner-772efa', .15]], fence: ['wooden-fence-3d8ee7', .3],
@@ -80,35 +83,46 @@ function partsOf(id) { const g = G[id]; if (!g.parts) { g.parts = []; g.scene.tr
 function cloneStatic(id, s) { const o = G[id].scene.clone(true); o.scale.setScalar(s); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; }
 
 // ---------- map building ----------
-let MAP, TH, mapIdx = 0, MO = null, path = [], padList = [], kind = {}, seed = 0, pdist = {}, VH = null, padMeshes = [], rings = {};
-const kd = (x, y) => kind[key(x, y)] || 'rock';
+let MAP, TH, mapIdx = 0, MO = null, path = [], padList = [], seed = 0, VH = null, padMeshes = [], rings = {}, CURVE = null, RS = [], LAKES = [], PLOTS = [];
 function vn(x, y) { const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, s = t => t * t * (3 - 2 * t), a = hash(x0 + seed, y0), b = hash(x0 + 1 + seed, y0), c = hash(x0 + seed, y0 + 1), d = hash(x0 + 1 + seed, y0 + 1); return a + (b - a) * s(fx) + (c - a) * s(fy) + (a - b - c + d) * s(fx) * s(fy); }
-function pdOf(cx, cy) { const k = key(cx, cy); if (pdist[k] === undefined) { let m = 99; for (const q of path) m = Math.min(m, Math.max(Math.abs(q[0] - cx), Math.abs(q[1] - cy))); pdist[k] = m; } return pdist[k]; }
-const nearPath = (x, y) => pdOf(x, y) <= 1;
-function cellH(cx, cy, x, y) { const k = kd(cx, cy); if (k === 'path') return PT; if (k === 'pad' || k === 'plot') return PD; if (k === 'glow') return GL;
-  const n = vn(x * .33, y * .33) * 1.15 + vn(x * .8, y * .8) * .4 + vn(x * 2.1, y * 2.1) * .12, d = pdOf(cx, cy), front = clamp(((cx + cy) / (2 * N - 2) - .5) * 2, 0, 1);
-  return Math.min(.36 + n * .7 + (d >= 2 ? (d - 1) * .26 : 0), (.3 + d * .36) * (1 - front * .5) + .08); }
-function vertexH(i, j) { const xs = i % VX === 0 ? [i / VX - 1, i / VX] : [Math.floor(i / VX)], ys = j % VX === 0 ? [j / VX - 1, j / VX] : [Math.floor(j / VX)]; let h = 99;
-  for (const a of xs) for (const b of ys) { if (a < 0 || b < 0 || a >= T || b >= T) continue; h = Math.min(h, cellH(a - RG, b - RG, i * VS - RG, j * VS - RG)); } return h; }
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function buildRoad() { const pts = path.map((q, i) => { const jj = (i === 0 || i === path.length - 1) ? 0 : .26; return new THREE.Vector3(q[0] + .5 + (hash(i + seed, 3) - .5) * jj, 0, q[1] + .5 + (hash(i * 7 + seed, 5) - .5) * jj); });
+  CURVE = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .5); RS = []; const n = (path.length - 1) * 8; for (let i = 0; i <= n; i++) { const q = CURVE.getPoint(i / n); RS.push([q.x, q.z]); } }
+function posAt(d) { const q = CURVE.getPoint(clamp(d / (path.length - 1), 0, 1)); return [q.x, q.z]; }
+function roadDist(x, y) { let m = 1e9; for (const q of RS) { const d = (q[0] - x) * (q[0] - x) + (q[1] - y) * (q[1] - y); if (d < m) m = d; } return Math.sqrt(m); }
+function padDist(x, y) { let m = 99; for (const q of padList) { const d = Math.hypot(q[0] + .5 - x, q[1] + .5 - y); if (d < m) m = d; } for (const q of PLOTS) { const d = Math.hypot(q[0] + .5 - x, q[1] + .5 - y) - .12; if (d < m) m = d; } return m; }
+function lakeD(x, y) { let m = 99; for (const q of LAKES) { const d = Math.hypot(q[0] + .5 - x, q[1] + .5 - y) - q[2]; if (d < m) m = d; } return m + (vn(x * 1.7 + 9, y * 1.7) - .5) * .3; }
+function groundH(x, y) { const dr = roadDist(x, y), pd = padDist(x, y); if (pd < .48) return PD;
+  const n = vn(x * .33, y * .33) * 1.1 + vn(x * .8, y * .8) * .4 + vn(x * 2.1, y * 2.1) * .12, f = (x + y) / (2 * N), front = clamp((f - .5) * 2, 0, 1), back = clamp((.5 - f) * 2.2, 0, 1);
+  const mount = back * back * 2.1 * smooth(1.1, 2.6, dr) * (.6 + vn(x * .5 + 3, y * .5) * .7);
+  let h = PT + (Math.min(.08 + n * .6 + Math.max(0, dr - 1.6) * .25, (.18 + dr * .36) * (1 - front * .55)) + mount) * smooth(.5, 1.35, dr);
+  if (pd < .95) h = PD + (h - PD) * smooth(.48, .95, pd);
+  if (dr > .85 && pd > .8) { const ld = lakeD(x, y); if (ld < 0) h = GL; else if (ld < .3) h = GL + (h - GL) * smooth(0, .3, ld); }
+  return h; }
 function hAt(x, y) { const fx = clamp((x + RG) * VX, 0, NV - .001), fy = clamp((y + RG) * VX, 0, NV - .001), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, W = NV + 1;
   return VH[j * W + i] * (1 - u) * (1 - v) + VH[j * W + i + 1] * u * (1 - v) + VH[(j + 1) * W + i] * (1 - u) * v + VH[(j + 1) * W + i + 1] * u * v; }
 function buildChunk(cx, cy, glowMat) {
-  const k = kd(cx, cy), pos = [], col = [], gpos = [], bi = (cx + RG) * VX, bj = (cy + RG) * VX, W = NV + 1;
+  const pos = [], col = [], gpos = [], bi = (cx + RG) * VX, bj = (cy + RG) * VX, W = NV + 1;
   const P = (a, b) => [a * VS - .5, VH[(bj + b) * W + bi + a], b * VS - .5];
   const tri = (p, q, r, c) => { pos.push(...p, ...q, ...r); for (let i = 0; i < 3; i++) col.push(c.r, c.g, c.b); };
   for (let a = 0; a < VX; a++) for (let b = 0; b < VX; b++) {
     const p00 = P(a, b), p10 = P(a + 1, b), p01 = P(a, b + 1), p11 = P(a + 1, b + 1), flip = (a + b + cx + cy) & 1;
-    const ts = flip ? [[p00, p01, p11], [p00, p11, p10]] : [[p00, p01, p10], [p10, p01, p11]];
-    ts.forEach((t, ti) => { const r = hash((bi + a) * 5 + ti + seed, (bj + b) * 7), hi = Math.max(t[0][1], t[1][1], t[2][1]), lo = Math.min(t[0][1], t[1][1], t[2][1]), steep = hi - lo > .2;
-      if (k === 'glow' && hi <= GL + .01) { gpos.push(...t[0], ...t[1], ...t[2]); return; }
-      let c; if (k === 'path') c = hi <= PT + .05 ? jit(TH.path, .1, r) : jit(TH.soil, .08, r); else if (k === 'pad') c = jit(TH.path, .06, r).offsetHSL(0, -.1, -.04);
-      else if (steep) c = jit(TH.cliff, .1, r); else if (k === 'glow') c = jit(TH.cliff, .08, r); else { c = jit(TH.ground, .1, r); }
+    const ts = flip ? [[p00, p01, p11], [p00, p11, p10]] : [[p00, p01, p10], [p10, p01, p11]], qhi = Math.max(p00[1], p10[1], p01[1], p11[1]), qlo = Math.min(p00[1], p10[1], p01[1], p11[1]);
+    ts.forEach((t, ti) => { const r = hash((bi + a) * 5 + ti + seed, (bj + b) * 7), hi = Math.max(t[0][1], t[1][1], t[2][1]), steep = qhi - qlo > .17;
+      if (hi <= GL + .012) { gpos.push(...t[0], ...t[1], ...t[2]); return; }
+      const mx = (t[0][0] + t[1][0] + t[2][0]) / 3 + cx + .5, my = (t[0][2] + t[1][2] + t[2][2]) / 3 + cy + .5, dr = roadDist(mx, my), pd = padDist(mx, my); let c;
+      if (pd < .5) c = jit(TH.cobble, .1, r).offsetHSL(0, 0, -.04);
+      else if (dr < .36) { c = jit(TH.cobble, .22, r); if (r > .86) c.offsetHSL(0, 0, .07); }
+      else if (dr < .54) c = jit(TH.path, .1, r);
+      else if (steep) c = jit(hi > 1.2 ? TH.cliff.clone().lerp(TH.b1b, .5) : TH.cliff, .12, r);
+      else if (dr < .82) c = jit(TH.path, .08, r).lerp(TH.ground, .55);
+      else c = jit(vn(mx * 1.2 + 4, my * 1.2) > .6 ? TH.ground2 : TH.ground, .1, r);
       tri(t[0], t[1], t[2], c); });
   }
   const edges = []; for (let s = 0; s < VX; s++) { edges.push([P(s, 0), P(s + 1, 0)], [P(s, VX), P(s + 1, VX)], [P(0, s), P(0, s + 1)], [P(VX, s), P(VX, s + 1)]); }
-  edges.forEach(([A, B], ei) => { const r = hash(bi * 3 + ei + seed, bj * 5 + ei), lv = [[0, 0], [-.28, -.28], null, null];
-    const ys = (p, l) => l === 0 ? p[1] : l === 1 ? p[1] - .28 : l === 2 ? Math.min(p[1] - .28, -.4) : -1.4, cs = [jit(TH.soil, .08, r), jit(TH.b1, .1, r), jit(TH.b2, .06, r)];
-    for (let l = 0; l < 3; l++) { const a0 = [A[0], ys(A, l), A[2]], b0 = [B[0], ys(B, l), B[2]], a1 = [A[0], ys(A, l + 1), A[2]], b1 = [B[0], ys(B, l + 1), B[2]]; tri(a0, b0, b1, cs[l]); tri(a0, b1, a1, cs[l]); } });
+  const lv = [0, -.24, -.5, -.8, -1.15, -1.6], cs = [TH.soil, TH.b1b, TH.b1, TH.b1b, TH.b2];
+  edges.forEach(([A, B], ei) => { const r = hash(bi * 3 + ei + seed, bj * 5 + ei), ys = (q, l) => l === 0 ? q[1] : l === 1 ? q[1] + lv[1] : Math.min(q[1] + lv[1], lv[l]);
+    for (let l = 0; l < 5; l++) { const c = jit(cs[l], .08, r + l * .2), a0 = [A[0], ys(A, l), A[2]], b0 = [B[0], ys(B, l), B[2]], a1 = [A[0], ys(A, l + 1), A[2]], b1 = [B[0], ys(B, l + 1), B[2]]; tri(a0, b0, b1, c); tri(a0, b1, a1, c); } });
   const g = new THREE.Group(), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, TMAT); m.castShadow = m.receiveShadow = true; g.add(m);
   if (gpos.length) { const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gpos, 3)); g.add(new THREE.Mesh(gg, glowMat)); }
@@ -116,62 +130,64 @@ function buildChunk(cx, cy, glowMat) {
 }
 const padStone = std(0x7c8492), padStone2 = std(0x9aa2b0);
 function makeMap(idx) {
-  mapIdx = idx; MAP = MAPS[idx]; TH = THEMES[MAP.theme]; seed = idx * 13 + 5; pdist = {};
+  mapIdx = idx; MAP = MAPS[idx]; TH = THEMES[MAP.theme]; seed = idx * 13 + 5;
   path = []; const wp = MAP.wp; for (let i = 0; i < wp.length - 1; i++) { let [x, y] = wp[i]; const [tx, ty] = wp[i + 1]; while (x !== tx || y !== ty) { path.push([x, y]); x += Math.sign(tx - x); y += Math.sign(ty - y); } } path.push(wp[wp.length - 1]);
-  kind = {}; const gl = new Set(MAP.glow.map(c => key(...c)));
-  MAP.glow.forEach(([x, y]) => { [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].forEach(([a, b]) => { const nx = x + a, ny = y + b; if (pdOf(nx, ny) >= 2 && hash(nx + seed, ny * 3) < .6 && !MAP.pads.some(q => q[0] === nx && q[1] === ny) && !MAP.houses.some(q => q[0] === nx && q[1] === ny)) gl.add(key(nx, ny)); }); });
-  gl.forEach(k => kind[k] = 'glow'); MAP.houses.forEach(c => kind[key(c[0], c[1])] = 'plot'); MAP.pads.forEach(c => kind[key(...c)] = 'pad'); path.forEach(c => kind[key(...c)] = 'path'); padList = MAP.pads.slice();
+  padList = MAP.pads.slice(); PLOTS = MAP.houses.slice(); buildRoad();
+  LAKES = []; MAP.glow.forEach(([x, y]) => { LAKES.push([x, y, .5 + hash(x + seed, y) * .2]); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { if (hash(x + a + seed, (y + b) * 3) < .5) LAKES.push([x + a * .7, y + b * .7, .4]); }); });
   scene.background.set(TH.bg); scene.fog.color.set(TH.bg); scene.fog.density = TH.fog; hemi.color.set(TH.hemiS); hemi.groundColor.set(TH.hemiG); hemi.intensity = TH.hemiI; moon.color.set(TH.moon); moon.intensity = TH.moonI; renderer.toneMappingExposure = TH.exp;
-  VH = new Float32Array((NV + 1) * (NV + 1)); for (let j = 0; j <= NV; j++) for (let i = 0; i <= NV; i++) VH[j * (NV + 1) + i] = vertexH(i, j);
+  VH = new Float32Array((NV + 1) * (NV + 1)); for (let j = 0; j <= NV; j++) for (let i = 0; i <= NV; i++) VH[j * (NV + 1) + i] = groundH(i * VS - RG, j * VS - RG);
   const mo = { group: new THREE.Group(), cells: {}, places: [], batches: [], sprites: [], lights: [], extras: [], fallers: [], glowMat: new THREE.MeshBasicMaterial({ color: new THREE.Color(...TH.glow), fog: false }) };
   scene.add(mo.group); padMeshes = []; rings = {};
+  const padKeys = new Set(padList.map(q => key(...q))), keep = (cx, cy) => { const dx = Math.abs(cx + .5 - N / 2) / (N / 2 + RG - .15), dy = Math.abs(cy + .5 - N / 2) / (N / 2 + RG - .15), m = Math.pow(dx * dx * dx + dy * dy * dy, 1 / 3) + (hash(cx + seed, cy * 3) - .5) * .2; return m < .97 || roadDist(cx + .5, cy + .5) < 1.3 || padDist(cx + .5, cy + .5) < 1.2; };
   let maxD = 0;
-  for (let cx = -RG; cx < N + RG; cx++) for (let cy = -RG; cy < N + RG; cy++) {
+  for (let cx = -RG; cx < N + RG; cx++) for (let cy = -RG; cy < N + RG; cy++) { if (!keep(cx, cy)) continue;
     const g = buildChunk(cx, cy, mo.glowMat), c = { x: cx, y: cy, g, delay: (cx + cy + 2 * RG) / (2 * T) * 2.1 + hash(cx + seed, cy) * .3, odelay: hash(cx * 3 + seed, cy * 7) * .9 + (Math.abs(cx - 4.5) + Math.abs(cy - 4.5)) * .06 };
     maxD = Math.max(maxD, c.delay); mo.cells[key(cx, cy)] = c; mo.group.add(g);
-    if (kd(cx, cy) === 'pad') { const d1 = new THREE.Mesh(new THREE.CylinderGeometry(.42, .46, .06, 8), padStone); d1.position.y = PD + .03; d1.receiveShadow = true; const d2 = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .07, 8), padStone2); d2.position.y = PD + .035; d2.receiveShadow = true;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(.33, .4, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.05, .3), transparent: true, opacity: .9, depthWrite: false, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = PD + .075;
+    if (padKeys.has(key(cx, cy))) { const d1 = new THREE.Mesh(new THREE.CylinderGeometry(.42, .47, .07, 10), padStone); d1.position.y = PD + .035; d1.receiveShadow = true; const d2 = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .08, 10), padStone2); d2.position.y = PD + .04; d2.receiveShadow = true;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(.33, .4, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.05, .3), transparent: true, opacity: .9, depthWrite: false, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = PD + .085;
       const hit = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 2, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1; hit.userData.pad = [cx, cy]; g.add(d1, d2, ring, hit); rings[key(cx, cy)] = ring; padMeshes.push(hit); }
   }
   mo.maxD = maxD;
   // ---- props ----
   const PR = PROPS[MAP.theme], used = new Set();
-  const put = (e, x, y, ry, cell, sm = 1, dy = 0) => mo.places.push({ id: e[0], s: e[1] * sm, x, y, h: hAt(x, y) + dy, ry, cell, j: hash(Math.floor(x * 31) + seed, Math.floor(y * 17)) * .25 });
+  const cellKey = (x, y) => key(clamp(Math.floor(x), -RG, N + RG - 1), clamp(Math.floor(y), -RG, N + RG - 1));
+  const put = (e, x, y, ry, sm = 1, dy = 0) => { const ck = cellKey(x, y); if (!mo.cells[ck]) return; mo.places.push({ id: e[0], s: e[1] * sm, x, y, h: hAt(x, y) + dy, ry, cell: ck, j: hash(Math.floor(x * 31) + seed, Math.floor(y * 17)) * .25 }); };
   const pick = (arr, r) => arr[Math.floor(r * arr.length) % arr.length];
-  const flame = (x, y, hh, c, size, cell, light) => { const s = glow(c, size, .6); mo.sprites.push({ s, x, y, h: hh, cell }); mo.group.add(s); if (light && mo.lights.length < 5) { const l = new THREE.PointLight(0xff8a30, 0, 5, 2); l.userData.i = 6; l.position.copy(W3(x, y, hh)); mo.group.add(l); mo.lights.push(l); } };
-  MAP.houses.forEach(([x, y], i) => { const e = PR.houses[i % PR.houses.length], ck = key(x, y); used.add(ck); put(e, x + .5, y + .5, (i % 2) * Math.PI / 2, ck); put(pick(PR.deco, hash(x, y)), x + .5 + .36, y + .5 + .36, hash(x, y) * 6, ck, .8); flame(x + .5, y + .5, PD + .35, 0xffb040, .55, ck); });
-  MAP.ruins.forEach(([x, y], i) => { if (kd(x, y) !== 'rock') return; const e = PR.land[i % PR.land.length], ck = key(x, y); used.add(ck); put(e, x + .5, y + .5, hash(x + 3, y) * 6, ck); });
-  for (let x = -RG; x < N + RG; x++) for (let y = -RG; y < N + RG; y++) {
-    const k = kd(x, y), ck = key(x, y); if (k !== 'rock' || used.has(ck)) continue; const d = pdOf(x, y), r = hash(x + seed, y * 5), R = (n) => hash(x * 7 + n + seed, y * 11 + n * 3);
-    if (d <= 1) { // beside the road
-      let dx = 0, dy = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (kd(x + a, y + b) === 'path') { dx = a; dy = b; }
-      if (r < .2 && (dx || dy)) put(PR.fence, x + .5 + dx * .34, y + .5 + dy * .34, dx ? Math.PI / 2 : 0, ck);
-      else if (r < .3) { put(['flame-brazier-bbf74a', .34], x + .5 + dx * .2, y + .5 + dy * .2, 0, ck); flame(x + .5 + dx * .2, y + .5 + dy * .2, hAt(x + .5, y + .5) + .36, 0xffa030, .8, ck, true); }
-      else if (r < .55) put(pick(PR.deco, R(1)), x + .5 + (R(2) - .5) * .5, y + .5 + (R(3) - .5) * .5, R(4) * 6, ck);
-      else if (r < .72) put(pick(PR.rocks, R(1)), x + .5 + (R(2) - .5) * .4, y + .5 + (R(3) - .5) * .4, R(4) * 6, ck, .7);
-      else if (r < .86) put(pick(PR.trees, R(1)), x + .5 + (R(2) - .5) * .4, y + .5 + (R(3) - .5) * .4, R(4) * 6, ck, .75);
-    } else { const nT = 1 + Math.floor(R(5) * (d >= 3 ? 3 : 2));
-      for (let i = 0; i < nT; i++) put(pick(PR.trees, R(10 + i)), x + .5 + (R(20 + i) - .5) * .8, y + .5 + (R(30 + i) - .5) * .8, R(40 + i) * 6, ck, .85 + R(50 + i) * .4, -.02);
-      if (r < .45) put(pick(PR.rocks, R(6)), x + .5 + (R(7) - .5) * .7, y + .5 + (R(8) - .5) * .7, R(9) * 6, ck, .8 + R(3) * .6); }
-    for (let i = 0; i < 2; i++) if (R(60 + i) < .7) put(pick(PR.tuft, R(70 + i)), x + .5 + (R(80 + i) - .5) * .9, y + .5 + (R(90 + i) - .5) * .9, R(95 + i) * 6, ck);
-  }
-  MAP.glow.forEach(([x, y], i) => { const s = glow(TH.glowC, 2.6, .16); mo.sprites.push({ s, x: x + .5, y: y + .5, h: .5, cell: key(x, y) }); mo.group.add(s); if (i % 2 === 0) { const l = new THREE.PointLight(TH.lightC, 0, 7, 2); l.userData.i = 5; l.position.copy(W3(x + .5, y + .5, .6)); mo.group.add(l); mo.lights.push(l); } });
-  const cnt = {}; mo.places.forEach(p => { p.i = cnt[p.id] = (cnt[p.id] || 0) + 1; p.i--; });
-  for (const id in cnt) { const parts = partsOf(id).map(pt => { const im = new THREE.InstancedMesh(pt.geo, pt.mat, cnt[id]); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; mo.group.add(im); return { im, m: pt.m }; }); mo.batches[id] = parts; }
+  const free = (x, y, rd = .6, pm = .65) => roadDist(x, y) > rd && padDist(x, y) > pm && lakeD(x, y) > .12;
+  const flame = (x, y, hh, c, size, light) => { const ck = cellKey(x, y); if (!mo.cells[ck]) return; const s = glow(c, size, .6); mo.sprites.push({ s, x, y, h: hh, cell: ck }); mo.group.add(s); if (light && mo.lights.length < 7) { const l = new THREE.PointLight(0xff8a30, 0, 4.5, 2); l.userData.i = 7; l.position.copy(W3(x, y, hh + .15)); mo.group.add(l); mo.lights.push(l); } };
+  MAP.houses.forEach(([x, y], i) => { const e = PR.houses[i % PR.houses.length]; used.add(key(x, y)); put(e, x + .5, y + .5, (i % 2) * Math.PI / 2); put(pick(PR.deco, hash(x, y)), x + .5 + .4, y + .5 + .4, hash(x, y) * 6, .8); flame(x + .5, y + .5, PD + .35, 0xffb040, .55, false); });
+  MAP.ruins.forEach(([x, y], i) => { if (!free(x + .5, y + .5, 1, 1)) return; used.add(key(x, y)); put(PR.land[i % PR.land.length], x + .5, y + .5, hash(x + 3, y) * 6); });
+  const L = path.length - 1;
+  for (let d = .7; d < L - .6; d += .5) { const u = d / L, q = CURVE.getPoint(u), tg = CURVE.getTangent(u), i = Math.round(d * 2), side = i % 2 ? 1 : -1, r = hash(i + seed, 11), nx = -tg.z, nz = tg.x, x = q.x + nx * side * .6, y = q.z + nz * side * .6;
+    if (!free(x, y, .5, .72)) continue;
+    if (i % 6 === 3) { put(['flame-brazier-bbf74a', .34], x, y, 0); flame(x, y, hAt(x, y) + .36, 0xffa030, .7, true); }
+    else if (r < .45) put(PR.fence, x, y, Math.atan2(-tg.z, tg.x));
+    else if (r < .7) put(pick(PR.tuft, (r * 7) % 1), x, y, r * 6, 1.3);
+    else if (r < .88) put(pick(PR.deco, (r * 13) % 1), q.x + nx * side * .8, q.z + nz * side * .8, r * 6, .8); }
+  for (let x = -RG; x < N + RG; x++) for (let y = -RG; y < N + RG; y++) { if (used.has(key(x, y)) || !mo.cells[key(x, y)]) continue; const R = n => hash(x * 7 + n + seed, y * 11 + n * 3), dc = roadDist(x + .5, y + .5), cnt = dc > 2.2 ? 3 : dc > 1.3 ? 2 : 1;
+    for (let i = 0; i < cnt; i++) { const px = x + R(20 + i), py = y + R(30 + i); if (!free(px, py, .8, .78)) continue; const hh = hAt(px, py);
+      if (hh > 1.25) { if (R(40 + i) < .6) put(pick(PR.rocks, R(10 + i)), px, py, R(50 + i) * 6, 1 + R(60 + i) * .8); }
+      else if (roadDist(px, py) > 1.15) put(pick(PR.trees, R(10 + i)), px, py, R(40 + i) * 6, .8 + R(50 + i) * .45, -.02);
+      else if (R(60 + i) < .5) put(pick(PR.rocks, R(10 + i)), px, py, R(40 + i) * 6, .65); else put(pick(PR.deco, R(10 + i)), px, py, R(40 + i) * 6, .85); }
+    if (R(6) < .35) { const px = x + R(7), py = y + R(8); if (free(px, py, .8, .78)) put(pick(PR.rocks, R(9)), px, py, R(3) * 6, .7 + R(4) * .6); }
+    for (let i = 0; i < 3; i++) { const px = x + R(80 + i), py = y + R(90 + i); if (R(70 + i) < .75 && free(px, py, .45, .58)) put(pick(PR.tuft, R(75 + i)), px, py, R(95 + i) * 6); } }
+  MAP.glow.forEach(([x, y], i) => { if (!mo.cells[key(x, y)]) return; const s = glow(TH.glowC, 2.6, .16); mo.sprites.push({ s, x: x + .5, y: y + .5, h: .5, cell: key(x, y) }); mo.group.add(s); if (i % 2 === 0) { const l = new THREE.PointLight(TH.lightC, 0, 6, 2); l.userData.i = 5; l.position.copy(W3(x + .5, y + .5, .6)); mo.group.add(l); mo.lights.push(l); } });
+  const cnt = {}; mo.places.forEach(q => { q.i = cnt[q.id] = (cnt[q.id] || 0) + 1; q.i--; });
+  for (const id in cnt) mo.batches[id] = partsOf(id).map(pt => { const im = new THREE.InstancedMesh(pt.geo, pt.mat, cnt[id]); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; mo.group.add(im); return { im, m: pt.m }; });
   // ---- entrance gate and beacon (land last) ----
-  const a0 = path[0], a1 = path[1], ax = a1[0] !== a0[0], gate = new THREE.Group(); gate.add(cloneStatic('arched-cemetery-gate-bdca7c', .3)); gate.rotation.y = ax ? Math.PI / 2 : 0; gate.position.copy(W3(a0[0] + .5, a0[1] + .5, PT));
-  [-1, 1].forEach(s => { const f = glow(0xffa030, .9); f.position.set(s * .55, 1.25, 0); gate.add(f); });
+  const a0 = path[0], t0 = CURVE.getTangent(0), gate = new THREE.Group(); gate.add(cloneStatic('arched-cemetery-gate-bdca7c', .3)); gate.rotation.y = Math.atan2(-t0.z, t0.x) + Math.PI / 2; gate.position.copy(W3(a0[0] + .5, a0[1] + .5, PT));
+  [-1, 1].forEach(s => { const f = glow(0xffa030, .7, .7); f.position.set(s * .55, 1.25, 0); gate.add(f); });
   const ge = path[path.length - 1], beacon = new THREE.Group(); beacon.add(cloneStatic('signal-beacon-tower-9c0d1a', .27)); beacon.position.copy(W3(ge[0] + .5, ge[1] + .5, PT));
-  mo.bflame = [0xffe9a0, 0xffb040, 0xff7a20].map((c, i) => { const s = glow(c, [1.3, 2.1, 3.2][i], [1, .7, .45][i]); s.position.y = 2.75; beacon.add(s); return s; });
-  mo.blight = new THREE.PointLight(0xff9a40, 0, 17, 2); mo.blight.position.set(0, 3, 0); beacon.add(mo.blight);
+  mo.bflame = [0xffe9a0, 0xffb040, 0xff7a20].map((c, i) => { const s = glow(c, [1.2, 1.9, 2.9][i], [1, .6, .35][i]); s.position.y = 2.75; beacon.add(s); return s; });
+  mo.blight = new THREE.PointLight(0xff9a40, 0, 15, 2); mo.blight.position.set(0, 3, 0); beacon.add(mo.blight);
   [gate, beacon].forEach((o, i) => { mo.group.add(o); mo.extras.push({ o, y0: PT, delay: maxD + .9 + i * .45, landed: false, cell: key(...(i ? ge : a0)) }); });
   // ---- particles ----
-  const EN = 300, pp = new Float32Array(EN * 3); for (let i = 0; i < EN; i++) { pp[i * 3] = (Math.random() - .5) * T; pp[i * 3 + 1] = Math.random() * 5; pp[i * 3 + 2] = (Math.random() - .5) * T; }
+  const EN = 260, pp = new Float32Array(EN * 3); for (let i = 0; i < EN; i++) { pp[i * 3] = (Math.random() - .5) * T; pp[i * 3 + 1] = Math.random() * 5; pp[i * 3 + 2] = (Math.random() - .5) * T; }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pp, 3)); mo.pp = pp;
   mo.pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: GT, color: TH.partC, size: TH.part === 'snow' ? .09 : .11, transparent: true, opacity: 0, blending: TH.part === 'snow' ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false })); mo.pts.frustumCulled = false; mo.group.add(mo.pts);
   return mo;
 }
-function disposeMap(mo) { scene.remove(mo.group); mo.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.geometry && !o.geometry.userData.shared && o.geometry !== BOX && o.geometry !== SPH && o.parent && o.parent.isGroup && o.material === TMAT) o.geometry.dispose(); }); }
+function disposeMap(mo) { scene.remove(mo.group); mo.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.material === TMAT) o.geometry.dispose(); }); }
 
 // ---------- map transition: pieces fall away, new pieces drop in, gate and beacon land last ----------
 let TR = null, shake = 0;
@@ -263,7 +279,6 @@ function makeWave(n) { const types = ['skeleton']; if (n >= 2) types.push('rat')
   if (n % 5 === 0) q.push({ t: 'boss', dt: 2 }); return q; }
 function spawn(type, d0 = 0, hpScale = 1, small = 0) { const D = ED[type], hp = D.hp * Math.pow(1.13, Math.max(0, S.wave - 1)) * hpScale, g = mkEnemy(type, small); scene.add(g);
   const e = { type, d: d0, hp, max: hp, sp: D.sp * (.95 + hash(S.kills + S.en.length, S.wave) * .1), ph: Math.random() * 6, g, slow: 0, blk: null, fly: !!D.fly, small }; S.en.push(e); return e; }
-function posAt(d) { const i = clamp(Math.floor(d), 0, path.length - 2), f = clamp(d - i, 0, 1); return [path[i][0] + .5 + (path[i + 1][0] - path[i][0]) * f, path[i][1] + .5 + (path[i + 1][1] - path[i][1]) * f]; }
 const posOf = e => { if (e.fly) { const r = Math.min(1, e.d / (path.length - 1)), a = path[0], b = path[path.length - 1]; return [a[0] + .5 + (b[0] - a[0]) * r, a[1] + .5 + (b[1] - a[1]) * r]; } return posAt(e.d); };
 function say(title, sub, t) { S.banner = { t, title, sub }; }
 
@@ -351,10 +366,10 @@ function sync(t, adt) {
 
 // ---------- camera ----------
 let az = Math.PI / 4, el = .66, azT = az, elT = el;
-function camDist() { const asp = Math.max(2, innerWidth) / Math.max(2, innerHeight), tn = Math.tan(camera.fov * Math.PI / 360); return Math.max(6.5 / tn, 8.4 / (asp * tn)) / zoom; }
+function camDist() { const asp = Math.max(2, innerWidth) / Math.max(2, innerHeight), tn = Math.tan(camera.fov * Math.PI / 360); return Math.max(5.6 / tn, 7.3 / (asp * tn)) / zoom; }
 function cam(t, dt) { az += (azT - az) * .15; el += (elT - el) * .15; const d = camDist(), a = az + Math.sin(t * .12) * .02, tgt = new THREE.Vector3(panX, .35, .2 + panZ); shake = Math.max(0, shake - dt * .6);
   camera.position.set(tgt.x + Math.sin(a) * Math.cos(el) * d + (Math.random() - .5) * shake, tgt.y + Math.sin(el) * d + (Math.random() - .5) * shake, tgt.z + Math.cos(a) * Math.cos(el) * d); camera.lookAt(tgt); }
-function resize() { const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight); renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function resize() { const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight), pr = clamp(540 / h, .45, 1) * Math.min(devicePixelRatio || 1, 1.5); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
 // ---------- UI ----------
