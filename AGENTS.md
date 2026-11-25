@@ -7,7 +7,7 @@ If a skill, agent file or upstream template says something different, this file 
 
 - Static web games hub, hosted on Firebase Hosting (`firebase.json` → `public/`). Live: https://game.alt5713.com/
 - Games: `public/<game>/` — `public/tiny-dash/` (Three.js r128, plain `<script>` tags, no build step),
-  `public/lantern-pass/` (Three.js r160, one HTML file) and `public/lantern-pass-pf/` (Three.js r160 ES modules, third-party GLB models).
+  `public/lantern-pass/` (Three.js r160 ES modules, third-party GLB models; `/lantern-pass-pf/` redirects here).
 - Docs: `docs/` (design → `docs/design/`, production/QA → `docs/production/`, CCGS demo → `docs/ccgs-demo/`).
 - Tests: `tests/unit/` (Vitest), `tests/smoke/` (Playwright). Tools: `tools/`.
 
