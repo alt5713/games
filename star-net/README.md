@@ -90,7 +90,7 @@ npm run sim -- --help
 
 마지막 실행 결과(2026-11-27, 이 컨테이너, Chromium 헤드리스 + SwiftShader):
 
-- `npm test`: 7개 파일, 71개 통과
+- `npm test`: 6개 파일, 71개 통과
 - `npm run test:smoke`: 4개 통과 (타이틀 → 안내 → 고정·흔들기 → 담기 → 작업대/결과, 콘솔 에러 0 / 설정 열고 한↔영 전환·볼륨·초기화 확인 창 / 새로고침 후 메타 유지 / 360×640 세로 화면)
 - `npm run test:night`: 1개 통과 (시드 16, 새벽 도달 후 끝없는 밤 9경 진입, 저장에 새벽 1회·한 바늘만 해금·업적 기록 확인)
 - `npm run lint`, `npm run typecheck`, `npm run build`: 오류 없음
