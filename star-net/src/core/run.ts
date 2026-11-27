@@ -143,6 +143,10 @@ export function scoreContext(state: RunState): ScoreContext {
   };
 }
 
+function nextLookPhase(state: RunState): Phase {
+  return has(state, 'promise_star') && !state.promiseKind ? 'choosePromise' : 'chooseMode';
+}
+
 function shopSize(state: RunState): number {
   return SHOP_SLOTS + (has(state, 'quiet_scope') ? 1 : 0);
 }
@@ -215,7 +219,7 @@ function beginStage(state: RunState, events: RunEvent[]): void {
   state.lastShake = null;
   state.board = Array.from({ length: CELLS }, () => null);
   state.locks = [];
-  state.phase = has(state, 'promise_star') ? 'choosePromise' : 'chooseMode';
+  state.phase = nextLookPhase(state);
   events.push({ type: 'stageStart', stage: state.stage, target: state.target });
 }
 
@@ -374,7 +378,7 @@ export function deposit(state: RunState): RunEvent[] {
     if (state.observationsLeft > 0) state.phase = 'sealOffer';
     else clearStage(state, events);
   } else if (state.observationsLeft > 0) {
-    state.phase = has(state, 'promise_star') ? 'choosePromise' : 'chooseMode';
+    state.phase = nextLookPhase(state);
   } else {
     state.phase = 'lost';
     events.push({ type: 'lost', stage: state.stage });
@@ -402,7 +406,7 @@ export function seal(state: RunState): RunEvent[] {
 
 export function keepObserving(state: RunState): RunEvent[] {
   if (state.phase !== 'sealOffer') return [];
-  state.phase = has(state, 'promise_star') ? 'choosePromise' : 'chooseMode';
+  state.phase = nextLookPhase(state);
   return [];
 }
 

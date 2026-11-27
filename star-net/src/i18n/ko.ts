@@ -121,6 +121,8 @@ export const ko = {
   'codex.achievements': '업적',
   'codex.close': '닫기',
   'codex.runs': '보낸 밤',
+  'codex.bestStage': '최고 도달 경',
+  'codex.dawns': '새벽 횟수',
 
   'unlock.stage3': '3경 도달',
   'unlock.stage5': '5경 도달',

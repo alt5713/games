@@ -20,7 +20,7 @@ interface TutorialStep {
 }
 
 const TUTORIAL: TutorialStep[] = [
-  { key: 'tut.lock', when: (r) => r.phase === 'observe' && r.stats.shakes === 0 },
+  { key: 'tut.lock', when: (r) => r.phase === 'observe' && r.stats.shakes === 0 && run.maxLocks(r) > 0 },
   { key: 'tut.shake', when: (r) => r.phase === 'observe' && r.stats.shakes === 0 },
   { key: 'tut.patterns', when: (r) => r.stats.shakes >= 1 && r.phase === 'observe' },
   { key: 'tut.deposit', when: (r) => r.phase === 'deposit' },
@@ -283,7 +283,7 @@ export class AppUI {
     return `<main class="title-screen">
       <div class="title-art">${silIcon()}</div>
       <div class="title-copy">
-        <h1 class="logo">${esc(t('app.title'))}<small>Starloom</small></h1>
+        <h1 class="logo">${esc(t('app.title'))}<small>${this.game.settings.lang === 'ko' ? 'Starloom' : '별그물'}</small></h1>
         <p class="subtitle">${esc(t('app.subtitle'))}</p>
         <p class="bubble">${esc(t('title.hint'))}</p>
         <div class="menu">
@@ -550,8 +550,8 @@ export class AppUI {
       <h2>${esc(t('codex.title'))}</h2>
       <h3>${esc(t('codex.records'))}</h3>
       <dl class="stats">
-        <div><dt>${esc(t('result.stage'))}</dt><dd data-testid="best-stage">${m.bestStage}</dd></div>
-        <div><dt>${esc(t('result.dawn'))}</dt><dd>${m.dawns}</dd></div>
+        <div><dt>${esc(t('codex.bestStage'))}</dt><dd data-testid="best-stage">${m.bestStage}</dd></div>
+        <div><dt>${esc(t('codex.dawns'))}</dt><dd>${m.dawns}</dd></div>
         <div><dt>${esc(t('result.best'))}</dt><dd>${esc(num(m.bestShake))}</dd></div>
         <div><dt>${esc(t('codex.runs'))}</dt><dd>${m.runs}</dd></div>
       </dl>

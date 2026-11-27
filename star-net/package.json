@@ -8,12 +8,13 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4174 --strictPort",
     "test": "vitest run",
-    "test:smoke": "playwright test",
+    "test:smoke": "playwright test --grep-invert @full",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "sim": "node scripts/sim.ts",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "test:night": "playwright test --grep @full"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

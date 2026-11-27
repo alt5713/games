@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#2a3570"/><stop offset="1" stop-color="#0f1434"/></radialGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="220" fill="url(#bg)"/>
+  <circle cx="512" cy="540" r="380" fill="#7d4a22"/>
+  <circle cx="512" cy="540" r="362" fill="#c58a52"/>
+  <circle cx="512" cy="540" r="330" fill="#7d4a22"/>
+  <circle cx="512" cy="540" r="318" fill="#1b2246"/>
+  <rect x="470" y="130" width="84" height="70" rx="14" fill="#7d4a22"/>
+  <path d="M352 400 L512 540 L672 400 M512 540 L512 720" stroke="#ffd27a" stroke-width="14" stroke-dasharray="26 18" stroke-linecap="round" fill="none"/>
+  <path d="M512 430 l30 80 84 6 -64 54 22 82 -72 -46 -72 46 22 -82 -64 -54 84 -6z" fill="#fff6d6" transform="translate(0 30)"/>
+  <path d="M352 360 l16 40 40 16 -40 16 -16 40 -16 -40 -40 -16 40 -16z" fill="#bfe9ff"/>
+  <path d="M672 360 l16 40 40 16 -40 16 -16 40 -16 -40 -40 -16 40 -16z" fill="#f3a3c4"/>
+  <path d="M512 680 l16 40 40 16 -40 16 -16 40 -16 -40 -40 -16 40 -16z" fill="#f6d36f"/>
+</svg>

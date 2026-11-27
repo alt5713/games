@@ -123,6 +123,8 @@ export const en: Record<MessageKey, string> = {
   'codex.achievements': 'Achievements',
   'codex.close': 'Close',
   'codex.runs': 'Nights played',
+  'codex.bestStage': 'Best watch',
+  'codex.dawns': 'Dawns',
 
   'unlock.stage3': 'Reach watch 3',
   'unlock.stage5': 'Reach watch 5',

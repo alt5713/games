@@ -375,6 +375,19 @@ describe('star threads', () => {
     expect(run.rerollCost(s)).toBe(run.REROLL_BASE + 1);
   });
 
+  it('promise star asks once per watch, not every observation', () => {
+    const s = started(['promise_star']);
+    s.phase = 'choosePromise';
+    s.promiseKind = null;
+    run.choosePromise(s, 'twin');
+    run.chooseMode(s, 'deep');
+    while (s.shakesLeft) run.shake(s);
+    s.obsStarlight = 0;
+    run.deposit(s);
+    expect(s.phase).toBe('chooseMode');
+    expect(s.promiseKind).toBe('twin');
+  });
+
   it('promise star guarantees at least 2 of the chosen kind after every shake', () => {
     const s = observing(['promise_star']);
     for (let i = 0; i < 5; i++) {
