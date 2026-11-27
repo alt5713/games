@@ -1,0 +1,17 @@
+[package]
+name = "starloom"
+version = "0.1.0"
+description = "Starloom (별그물) desktop shell"
+authors = ["StarRoad"]
+edition = "2021"
+publish = false
+
+[lib]
+name = "starloom_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
