@@ -1,9 +1,70 @@
 # 별그물 (Starloom)
 
-StarRoad의 짧은 운·시너지 로그라이트. 밤하늘을 수틀 위에서 흔들어 별을 잇고, 별실로 규칙을 비틀어 새벽 전에 항아리를 채운다. 플레이 캐릭터는 별 재단사 실이.
+StarRoad의 짧은 운·시너지 로그라이트. 밤하늘을 수틀 위에서 흔들어 별을 잇고, 별실로 규칙을 비틀어 새벽 전에 항아리를 채운다. 안내 문구 속 별 재단사 이름은 '실이'(그림은 없다).
 
 - 상태: 첫 개발 빌드 0.1.0 (스팀 출시를 염두에 둔 MVP). 라이브 사이트·스팀에는 올리지 않았다.
 - 폴더: 저장소 루트의 `star-net/` 만 사용. `public/` 과 다른 게임은 건드리지 않았다.
+- 화면 스타일: **B "그림책 밤"** (대표님 선택, 2026-12-10). 브랜치 `feat/web-star-net-style-b`. 게임 규칙은 바꾸지 않았다.
+
+## 화면 스타일 B "그림책 밤"
+
+따뜻한 그림책 속 밤하늘. 남색·보랏빛 하늘, 흐린 구름, 왼쪽 위 종이 등, 오른쪽 아래 불 켜진 마을. 가운데 나무 수틀에 남색 밤천, 그 위에 웃는 얼굴의 별. 패널·버튼은 양피지 종이에 짙은 갈색 글씨. 인형·사람 그림은 없다(타이틀·첫 판 안내·결과 카드의 '실이' 그림을 웃는 별·수틀·종이 등 그림으로 바꿈).
+
+모든 그림은 코드로 그렸다. 별·수틀·무늬는 `src/render/art.ts` 한 곳에 `Pen` 인터페이스로 한 번만 그려 두고, 같은 함수를 PixiJS(수틀), Canvas 2D(대비 렌더러), SVG(아이콘·타이틀 그림)가 함께 쓴다. 그래서 수틀·별실 아이콘·도감·상점·로그의 별 모양이 모두 같다. 이미지·폰트 파일, 외부 CDN 없음(시스템 글꼴).
+
+배치(1280×720):
+
+| 자리 | 내용 |
+| --- | --- |
+| 왼쪽 위 | 구름 배지 "3/8 경" (밤 8경 중 현재 경, 끝없는 밤은 "끝없는 밤 9경") |
+| 왼쪽 가운데 | 코르크 유리 항아리 + 나무 받침, 가로 진행 바, "담긴 별빛 86 / 120", 관측 n / 3 |
+| 왼쪽 아래 | 양피지 점수 카드: 이번 관측 별빛(큰 숫자) + 배수 `xN` + 무늬 기록 |
+| 가운데 | 나무 수틀(위 나사) 4×4 밤천 |
+| 위 가운데 | 남은 흔들기, 고정 수, 메뉴 |
+| 오른쪽 위 | 라벤더 종이 "이슬 12" |
+| 오른쪽 가운데 | 별실 5칸 세로(빈 칸은 희미한 점선 종이) |
+| 오른쪽 아래 | 크고 둥근 황금 양피지 버튼 "하늘 흔들기" (넓게/깊게 보기, 담기, 봉인/계속, 다시 그리기도 이 자리) |
+
+**배수 `xN` 은 표시 전용이다.** 게임에 콤보 규칙은 없다. 마지막 흔들기에서 나온 무늬들의 배수(`ScoredPattern.mult`, 별실 보너스 포함) 중 가장 큰 값이고, 무늬가 없으면 x1. 계산은 `src/ui/display.ts` 의 `displayMultiplier`.
+
+### 색 (`src/content/theme.ts`)
+
+| 쓰임 | 값 |
+| --- | --- |
+| 밤하늘 | 왼쪽 위 `#1d264a` → 오른쪽 위 `#6d5472`, 가운데·아래 `#243562` → `#333c70` |
+| 구름 | `#8c7975`, `#9a8793` (불투명도 0.32, 흐림 필터) |
+| 수틀 나무 | `#a8744a` / 밝은 결 `#c99160` / 안쪽 `#7a5236` / 선 `#3a2618` |
+| 밤천 | `#1b1f33`, 테두리 `#171a38`, 칸 점선 `#e8c67f` 불투명도 0.3 |
+| 종이·버튼 | 양피지 `#f1d9a6`~`#e8c67f`~`#dbbc89`, 버튼 `#cea25d`→`#bb8734`, 글씨 `#3b2412` |
+| 등 불빛 | `#eba03f` |
+
+render/ui 코드에는 색 숫자가 없다(CSS는 `var(--…)` 만 쓰고, 값은 시작할 때 `cssVars()` 가 넣는다). 단위 테스트가 `src/render`, `src/ui` 의 `#hex`/`0x…`/`rgb()` 를 찾으면 실패한다.
+
+### 별 5종 — 모양과 색 둘 다로 구분
+
+| 별 | 모양 | 색 |
+| --- | --- | --- |
+| 이슬별 (dew) | 통통한 둥근 5각 별 + 끝의 작은 반짝임 | `#ffd66b` |
+| 초승달 (crescent) | 초승달 | `#f6e3a1` |
+| 유성 (meteor) | 둥근 머리 + 뒤로 뻗은 꼬리 3줄 | `#f07a4a` |
+| 쌍성 (twin) | 6각 별 두 개가 붙은 모양 | `#8fd9b6` |
+| 북극성 (polaris) | 위아래로 긴 4각 별 + 빛 고리 | `#f3f0ff`, 고리 `#c9bfff` |
+
+모두 점 눈 두 개와 작은 미소가 있다(장식일 뿐, 구분은 실루엣과 색). 별마다 은은한 빛 번짐이 있고, 실루엣이 흐려지지 않게 한 단계 어두운 얇은 테두리를 둘렀다.
+
+### 무늬 선 규칙 (시안의 흐린 실을 고침)
+
+- 실 색 `#ffe08a`, 굵기 = 칸 크기의 8.5%(1280×720에서 칸 약 93px → 약 8px), 바깥에 남색 `#0d1030` 외곽선(칸의 3.4%씩)을 한 겹 둘렀다.
+- 선은 **별 위에** 그리되 별과 별 사이 구간만 그린다(별 얼굴을 가리지 않고, 별에 묻혀 안 보이는 일이 없음). 끝에는 작은 매듭 점.
+- 실(line): 이어진 별 사이를 바늘땀처럼 잇는다.
+- 무리(cluster): 맞닿은 별끼리 모두 굵은 선으로 잇고, 무리에 든 칸마다 금빛 종이 칸을 깐다.
+- 고리(ring): 고리 둘레 별을 잇고, 바깥에 둥근 모서리의 굵은 점선 테두리를 두른다.
+- 무늬가 나오면 해당 별이 잠깐 1.18배로 커지고 밝아지며(움직임 줄이기면 생략), `+180` 같은 점수 팝업이 굵은 금색 글씨 + 남색 외곽선으로 뜬다. 겹치는 팝업은 위로 비켜 선다.
+- 고정한 별: 금색 점선 바늘땀 고리 + 오른쪽 위 핀 + 왼쪽 아래 매듭.
+
+대비(WCAG 대비비, `src/content/theme.ts` 값으로 계산): 실 `#ffe08a` 대 밤천 `#1b1f33` **12.6:1**, 대 `#171a38` 13.1:1, 대 외곽선 `#0d1030` 14.4:1. 종이 위 글씨 `#3b2412` 대 `#e8c67f` 8.9:1, 보조 글씨 `#5f3f22` 대 `#dbbc89` 5.2:1, 버튼 글씨 대 `#cea25d` 6.2:1. 모두 4.5:1 이상.
+
+스크린샷: `docs/screenshots/style-b/` — `main.png`(3경 플레이 중), `combo.png`(흔들기 직후 실·무리·고리와 팝업), `shop_or_result.png`(작업대), `main_mobile_360x640.png`, `tauri_linux_webkitgtk.png`(Tauri 창).
 
 ## 실행 / Run
 
@@ -75,7 +136,36 @@ URL에 `?seed=숫자` 를 붙이면 같은 밤이 재현된다(테스트·버그
 | 별가루 주머니 | 이슬별이 점수를 낼 때마다 +1 | 이슬별 무늬가 나온 흔들기마다 +1 | 칸마다 올리면 한 번에 +6 이상 폭주 |
 | 은하수 리본 | 길이 4 이상 실 | 길이 4 실(4×4 판의 최대 길이) | 같음 |
 
-측정(시드 1~500, 단순 봇, `npm run sim -- --runs 500 --mode wide`): 1~3경 통과 100%, 4경 95.6%, 5경 85.2%, 6경 69.0%, 7경 47.2%, 새벽 23.0%. 넓게/깊게 번갈아 쓰면 새벽 13.8%. 15종 모두 열린 풀은 은하수 리본이 덜 나와 새벽 4.4% → 선반으로 풀을 정리하는 의미가 생긴다. 일지별(15종 풀, 넓게 보기): 긴 밤 17.7%, 한 바늘만 7.7%, 이슬비 1.3%(봇이 이슬을 잘 못 써서 낮게 나왔을 수 있음, 추측).
+### 목표 곡선 표 (`src/content/curves.ts`)
+
+```ts
+export const TARGET_CURVES = {
+  current:       [25, 65, 160, 380, 850, 1800, 3600, 7000],
+  fable_40_3200: [40, 75, 140, 260, 490, 915, 1710, 3200],
+};
+export const ACTIVE_TARGET_CURVE: TargetCurveId = 'current';   // 이 한 줄만 바꾸면 곡선이 바뀐다
+export const ENDLESS_GROWTH = 2.6;                              // 끝없는 밤: 8경 목표 × 2.6^(경-8)
+export const JOURNAL_TARGET_SCALE = { calm: 1, long_night: 1.5, dew_rain: 1, one_needle: 1 };
+```
+
+- 기본은 `current`(대표님이 곡선을 고르지 않음). `core/goals.ts` 는 표를 읽기만 한다.
+- `fable_40_3200`: 이전 세션이 남긴 조정안은 "40 → 3,200"뿐이라 중간값은 내가 정했다: 40에서 3,200까지 등비 보간(경마다 약 ×1.87), 5 단위 반올림. 은하수 리본 등급 낮춤 제안은 이번 범위 밖이라 넣지 않았다.
+- 시뮬에서 곡선 고르기: `npm run sim -- --curve fable_40_3200`. 한 판 상태에 `curve` 를 들고 다니므로(`createRun({ curve })`) 전역 값을 바꾸지 않는다.
+
+두 곡선 비교(2026-12-10, 이 컨테이너, 시드 1~500, 단순 봇 `scripts/sim.ts`, 기본 일지 잔잔한 밤):
+
+| 조건 | 곡선 | 1경 | 2경 | 3경 | 4경 | 5경 | 6경 | 7경 | 새벽(8경) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 시작 10종, 넓게 | current | 100 | 100 | 100 | 95.6 | 85.2 | 69.0 | 47.2 | **23.0** |
+| 시작 10종, 넓게 | fable_40_3200 | 100 | 100 | 100 | 98.8 | 95.8 | 89.4 | 78.4 | **60.8** |
+| 시작 10종, 넓게/깊게 번갈아 | current | 100 | 99.6 | 99.6 | 94.0 | 76.0 | 55.8 | 35.4 | **13.8** |
+| 시작 10종, 넓게/깊게 번갈아 | fable_40_3200 | 100 | 99.6 | 99.6 | 98.4 | 93.0 | 82.6 | 66.4 | **45.0** |
+| 15종 모두, 넓게 | current | 100 | 99.6 | 98.6 | 87.6 | 55.6 | 30.2 | 12.2 | **4.4** |
+| 15종 모두, 넓게 | fable_40_3200 | 100 | 99.6 | 98.6 | 95.4 | 80.0 | 57.0 | 39.2 | **19.8** |
+
+(값은 그 경을 통과한 비율 %. 명령: `npm run sim -- --runs 500 --mode wide|mixed [--all] --curve <id>`.) 40→3,200 곡선은 1경만 조금 어렵고(25→40) 4경부터는 크게 쉬워져, 봇 새벽 도달률이 약 2.6~4.5배가 된다. 사람 플레이 테스트는 아직 없다.
+
+이전 측정(시드 1~500, 단순 봇, `npm run sim -- --runs 500 --mode wide`): 1~3경 통과 100%, 4경 95.6%, 5경 85.2%, 6경 69.0%, 7경 47.2%, 새벽 23.0%. 넓게/깊게 번갈아 쓰면 새벽 13.8%. 15종 모두 열린 풀은 은하수 리본이 덜 나와 새벽 4.4% → 선반으로 풀을 정리하는 의미가 생긴다. 일지별(15종 풀, 넓게 보기): 긴 밤 17.7%, 한 바늘만 7.7%, 이슬비 1.3%(봇이 이슬을 잘 못 써서 낮게 나왔을 수 있음, 추측).
 
 ## 테스트
 
@@ -88,12 +178,14 @@ npm run typecheck
 npm run sim -- --help
 ```
 
-마지막 실행 결과(2026-11-27, 이 컨테이너, Chromium 헤드리스 + SwiftShader):
+마지막 실행 결과(2026-12-10, 브랜치 `feat/web-star-net-style-b`, 이 컨테이너, Chromium 헤드리스 + SwiftShader):
 
-- `npm test`: 6개 파일, 71개 통과
-- `npm run test:smoke`: 4개 통과 (타이틀 → 안내 → 고정·흔들기 → 담기 → 작업대/결과, 콘솔 에러 0 / 설정 열고 한↔영 전환·볼륨·초기화 확인 창 / 새로고침 후 메타 유지 / 360×640 세로 화면)
-- `npm run test:night`: 1개 통과 (시드 16, 새벽 도달 후 끝없는 밤 9경 진입, 저장에 새벽 1회·한 바늘만 해금·업적 기록 확인)
+- `npm test`: 9개 파일, **86개 통과** (기존 71 + 새 15: 레이어 규칙·색 숫자 금지 5, 목표 곡선 6, 점수 카드 배수 4)
+- `npm run test:smoke`: **8개 통과** — 기존 4개(타이틀 → 안내 → 고정·흔들기 → 담기 → 작업대/결과 / 설정 / 새로고침 후 메타 / 360×640) + 새 4개(스타일 B 스크린샷 4장 + 콘솔 에러 0 + 360×640 넘침 없음 / 인형 그림 없음 / `?renderer=fallback` 대비 렌더러 / Tauri CSP 그대로 적용 시 Pixi 수틀)
+- `npm run test:night`: **1개 통과** (시드 16, 새벽 → 끝없는 밤 9경)
 - `npm run lint`, `npm run typecheck`, `npm run build`: 오류 없음
+- 기존 테스트는 한 줄도 고치지 않았다(선택자 `.stage-chip`, `data-testid` 들을 새 화면에서도 그대로 유지).
+- 스크린샷 테스트가 `docs/screenshots/style-b/*.png` 를 다시 만든다(실행할 때마다 덮어씀).
 
 Playwright는 `@playwright/test` 1.63.0 으로 고정했다(이 환경에 깔린 Chromium과 맞춤). 다른 PC에서는 `npx playwright install chromium` 이 한 번 필요할 수 있다.
 
@@ -104,13 +196,14 @@ Vite 7 + TypeScript(strict) + PixiJS 8 + Vitest + Playwright + Tauri 2.
 - 보드와 HUD 중심의 2D 게임이라 3D 엔진이 필요 없다. 수틀·별·연출은 PixiJS(WebGL), HUD·상점·설정은 HTML/CSS.
 - 같은 웹 빌드가 브라우저 데모와 스팀용 데스크톱(Tauri)이 된다. Electron보다 설치 파일이 작고 새 엔진을 들이지 않는다.
 - 게임 로직(`src/core/`: 배치, 무늬, 점수, 별실, 작업대, 목표, 메타, 저장·마이그레이션)은 Pixi·DOM을 쓰지 않는 순수 TypeScript라 Node에서 바로 테스트·시뮬레이션된다. `node scripts/sim.ts` 는 Node 22의 타입 제거 기능으로 별도 도구 없이 돈다.
-- 외부 CDN, 폰트, 이미지 파일 없음. 별·수틀·항아리·실이·별실 아이콘은 코드(Canvas/SVG)로 그렸고, 효과음과 배경음은 Web Audio로 즉석 합성한다(흔들기, 고정, 무늬, 항아리, 봉인, 경 클리어, 별이 짐, 구입, 4화음 루프 BGM).
+- 외부 CDN, 폰트, 이미지 파일 없음. 별·수틀·항아리·종이 등·마을·별실 아이콘은 코드(Pixi Graphics/Canvas/SVG)로 그렸고, 효과음과 배경음은 Web Audio로 즉석 합성한다(흔들기, 고정, 무늬, 항아리, 봉인, 경 클리어, 별이 짐, 구입, 4화음 루프 BGM).
 
 ```
 star-net/
-  src/core/      순수 로직 (run.ts 가 한 밤 상태 기계)
-  src/render/    PixiJS 수틀 렌더러
-  src/ui/        HUD·화면·아이콘·CSS
+  src/core/      규칙과 상태: 배치, 무늬, 점수, 런 진행, 상점, 메타, 저장, 목표 계산 (run.ts 가 한 밤 상태 기계)
+  src/content/   데이터 표와 테마: curves.ts(목표 곡선), theme.ts(색·별 모양·무늬 선·연출 시간), threadLooks.ts(별실 표시 색·아이콘 키)
+  src/render/    art.ts(공용 그림), BoardView.ts(PixiJS), CanvasBoardView.ts(Canvas 2D 대비), createBoard.ts(선택·대비 전환)
+  src/ui/        HUD·화면·아이콘·배경·CSS
   src/audio/     합성 효과음·BGM
   src/input/     키보드·게임패드
   src/platform/  업적 서비스 + Steam 어댑터(no-op)
@@ -118,6 +211,8 @@ star-net/
   src-tauri/     Tauri 2 데스크톱 골격
   tests/unit, tests/smoke, scripts/sim.ts
 ```
+
+의존 방향: `render/ui → content`, `core → content(데이터 표만)`. `core` 는 `render`·`ui`·`pixi.js`·DOM을 import하지 않고, `content` 는 `core/types` 의 타입만 가져온다. `tests/unit/architecture.test.ts` 가 소스를 읽어 이 규칙을 검사한다. 별실의 표시 색은 `core/threads.ts` 에서 `content/threadLooks.ts` 로 옮겼다.
 
 ## 저장
 
@@ -142,17 +237,34 @@ npm run tauri:build   # 설치 파일
 - macOS: Xcode Command Line Tools + Rust 후 `npm run tauri:build` → `bundle/dmg`, `bundle/macos/*.app`. 배포하려면 Apple 서명·공증이 따로 필요.
 - Linux: `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev` 설치 후 `npm run tauri:build` → `bundle/deb`, `bundle/appimage`.
 
-이 세션의 상태(Linux 컨테이너):
+### 수틀이 안 그려지던 문제 (원인·수정·확인)
 
-- 처음 `tauri build` 는 시스템 라이브러리(gdk-3.0/webkit2gtk) 부재로 실패했고, 위 Linux 패키지를 apt로 설치한 뒤 `npx tauri build --no-bundle` 이 성공했다(Rust 1.97, 2분 3초, 바이너리 약 11MB).
-- 그 바이너리를 Xvfb 가상 화면에서 실행해 1280×720 창에 타이틀 화면이 뜨는 것까지 확인했다. 설치 파일(.deb/.AppImage/.msi/.exe) 묶기와 Windows·macOS 빌드는 하지 않았다.
+**원인.** `tauri.conf.json` 의 CSP가 `default-src 'self'` 라서 `script-src` 도 `'self'` 로 묶이고, 문자열로 함수를 만드는 `new Function`(eval)이 막힌다. PixiJS 8은 셰이더 유니폼을 올리는 함수를 실행 중에 `new Function` 으로 만들기 때문에, 렌더러를 만드는 단계에서 `Current environment does not allow unsafe-eval, please use pixi.js/unsafe-eval module` 오류를 던진다. 이전 코드는 이 오류를 `console.warn` 한 줄로 삼키고 넘어가서, **수틀 캔버스가 아예 생기지 않은 채** HUD만 뜬다. 브라우저 개발 서버에는 CSP가 없어서 드러나지 않았다.
+
+- 재현: 브라우저에서 같은 CSP를 응답 헤더로 붙여 이전 빌드를 열면 위 오류가 나고 `.board-host canvas` 가 0개였다.
+- 실제 Tauri 창에서도 확인: 이전 커밋 `c432987` 을 그대로 `tauri build --no-bundle` 해서 Xvfb에서 띄우면 수틀 자리가 비어 있다(`docs/screenshots/style-b/tauri_before_c432987.png`).
+
+**수정.**
+
+1. `src/render/BoardView.ts` 첫 줄에 `import 'pixi.js/unsafe-eval'`. PixiJS가 제공하는 eval 없는 대체 구현을 설치한다. **CSP는 넓히지 않았다**(`'unsafe-eval'`, `blob:` worker 등 추가 없음). 우리 수틀은 텍스처를 불러오지 않아 worker도 필요 없다.
+2. 렌더러 선택을 `src/render/createBoard.ts` 로 모았다. PixiJS가 스스로 WebGL → WebGPU → Pixi Canvas 순으로 고르고, 그래도 초기화가 실패하면 `console.error('[star-net] PixiJS board renderer failed; switching to the Canvas 2D fallback renderer.', err)` 를 남기고 **Canvas 2D 대비 렌더러**(`src/render/CanvasBoardView.ts`)로 넘어간다. 대비 렌더러는 같은 `art.ts` 로 수틀·별·무늬·고정 표시·팝업을 똑같이 그리고 탭도 받는다. WebGL 컨텍스트를 잃으면(`webglcontextlost`) 오류를 남기고 대비 렌더러로 바꾼다.
+3. 크기: `resizeTo` 대신 직접 크기를 잡는다. 처음에 칸 크기가 0이면 1×1로 시작하고, `ResizeObserver` 와 화면을 다시 그릴 때마다 `resize()` 로 실제 크기를 다시 재서 보드를 다시 배치한다(타이틀 화면처럼 수틀 칸이 문서에 없을 때 마운트되는 경우 포함). 배율은 `min(2, devicePixelRatio)`, 투명 배경 유지, `base: './'` 유지.
+4. 테스트 훅: 주소에 `?renderer=fallback` 을 붙이면 대비 렌더러를 강제로 쓴다. 지금 쓰는 렌더러는 `.board-host[data-renderer]` 에 적힌다(`pixi-webgl`/`pixi-webgpu`/`pixi-canvas`/`canvas2d`).
+
+**확인한 것.**
+
+- Playwright `desktop CSP from tauri.conf.json`: `tauri.conf.json` 의 CSP를 그대로 응답 헤더로 붙여 열고, `pixi-*` 렌더러로 수틀이 그려지는지(캔버스 스크린샷을 PNG로 풀어 나무색·별색 픽셀 수를 셈), CSP 위반·콘솔 에러 0을 확인. 통과.
+- Playwright `?renderer=fallback`: Canvas 2D로 수틀·별이 그려지고 칸을 눌러 고정·흔들기가 되는지. 통과.
+- 실제 Linux Tauri 빌드: `npx tauri build --no-bundle` 성공(Rust 1.97, 2분 5초, 바이너리 약 11MB, WebKitGTK 2.52.6). Xvfb 1280×800 에서 띄우고 xdotool로 새 밤 → 잔잔한 밤 → 시작 별실 → 넓게 보기 → 안내 끄기 → 흔들기 2번을 눌러, 수틀·웃는 별·실 무늬가 브라우저와 같게 보이는 것을 화면 캡처로 확인(`docs/screenshots/style-b/tauri_linux_webkitgtk.png`). 이 환경은 GPU가 없어 WebKitGTK의 소프트웨어 경로다.
+
+**확인 못 한 것.** Windows(WebView2)·macOS(WKWebView) 실제 빌드, 설치 파일(.msi/.exe/.deb/.AppImage) 묶기, GPU가 있는 Linux. WebView2는 Chromium 계열이라 위 CSP 테스트(Chromium)와 같은 동작을 할 것으로 추측한다.
 
 ## 수익 구조 (가격은 모두 예시 데이터)
 
 - 스팀: 유료 본편 예시 $8.99 (한화 예시 9,800원). 스팀 빌드에는 광고 없음.
 - 웹 데모: 대표님 허락 뒤에만 공개. 맛보기만 둘지 전체 무료로 둘지는 열린 질문.
 - 웹 광고: 결재 전에는 넣지 않는다. 코드에 광고·결제 SDK, 광고 ID 없음.
-- 나중 꾸미기(예시): 항아리·하늘 천·실이 앞치마 색 팩 $2.99, 또는 본편 포함.
+- 나중 꾸미기(예시): 항아리·하늘 천·종이 등 색 팩 $2.99, 또는 본편 포함.
 - 하지 않을 것: 유료 가챠, 점수·이슬·성공률 판매, 실화폐 도박, 압박 문구.
 
 ## 참고와 IP 점검
