@@ -5,6 +5,7 @@ import { BASE_POINTS, rollBoard } from './stars.ts';
 import { scoreBoard, type ScoreContext } from './scoring.ts';
 import { DEW_RATE, JOURNALS, type JournalRules } from './journals.ts';
 import { NIGHT_STAGES, targetFor } from './goals.ts';
+import { ACTIVE_TARGET_CURVE, type TargetCurveId } from '../content/curves.ts';
 import { MAX_EQUIPPED, RARITY_WEIGHT, THREADS, priceFor, sellValue } from './threads.ts';
 
 export type Phase =
@@ -43,6 +44,7 @@ export interface RunState {
   seed: number;
   rng: number;
   journal: JournalId;
+  curve: TargetCurveId;
   pool: ThreadId[];
   phase: Phase;
   stage: number;
@@ -87,6 +89,7 @@ export interface NewRunOptions {
   seed: number;
   journal: JournalId;
   pool: ThreadId[];
+  curve?: TargetCurveId;
 }
 
 export const STAGE_CLEAR_DEW = 3;
@@ -174,6 +177,7 @@ export function createRun(options: NewRunOptions): RunState {
     seed: options.seed,
     rng: options.seed >>> 0,
     journal: options.journal,
+    curve: options.curve ?? ACTIVE_TARGET_CURVE,
     pool: options.pool.slice(),
     phase: 'pickStart',
     stage: 0,
@@ -209,7 +213,7 @@ export function createRun(options: NewRunOptions): RunState {
 function beginStage(state: RunState, events: RunEvent[]): void {
   state.stage += 1;
   state.stats.bestStage = Math.max(state.stats.bestStage, state.stage);
-  state.target = targetFor(state.stage, rules(state).targetScale);
+  state.target = targetFor(state.stage, rules(state).targetScale, state.curve);
   state.jar = 0;
   state.observation = 0;
   state.observationsLeft = rules(state).observations;

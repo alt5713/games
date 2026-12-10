@@ -8,8 +8,12 @@ import { NIGHT_STAGES, targetFor } from '../core/goals.ts';
 import { JOURNAL_IDS, STAR_KINDS, THREAD_IDS, type JournalId, type StarKind, type ThreadId } from '../core/types.ts';
 import { ACHIEVEMENT_IDS } from '../platform/achievements.ts';
 import { t, num, setLang, type MessageKey } from '../i18n/index.ts';
-import { jarIcon, silIcon, starIcon, threadIcon } from './icons.ts';
-import { BoardView } from '../render/BoardView.ts';
+import { cloudShape, dewIcon, hoopArt, jarIcon, lanternArt, starIcon, threadIcon } from './icons.ts';
+import { makeBackdrop } from './backdrop.ts';
+import { displayMultiplier, fillRatio } from './display.ts';
+import { cssVars } from '../content/theme.ts';
+import type { BoardRenderer, BoardViewOptions } from '../render/board.ts';
+import { createBoard, type RendererRequest } from '../render/createBoard.ts';
 import type { AudioEngine } from '../audio/audio.ts';
 
 type Modal = null | 'settings' | 'codex' | 'pause' | 'confirmReset' | 'confirmGiveUp';
@@ -59,7 +63,9 @@ export class AppUI {
   private readonly audio: AudioEngine;
   private readonly boardHost: HTMLElement;
   private readonly toastHost: HTMLElement;
-  readonly board: BoardView;
+  board: BoardRenderer | null = null;
+  private readonly boardOptions: BoardViewOptions;
+  private readonly rendererRequest: RendererRequest;
   private modal: Modal = null;
   private focusCell = 5;
   private showFocus = false;
@@ -67,7 +73,8 @@ export class AppUI {
   private selectedThread: number | null = null;
   private boardReady = false;
 
-  constructor(root: HTMLElement, game: Game, audio: AudioEngine) {
+  constructor(root: HTMLElement, game: Game, audio: AudioEngine, rendererRequest: RendererRequest = 'auto') {
+    this.rendererRequest = rendererRequest;
     this.root = root;
     this.game = game;
     this.audio = audio;
@@ -77,47 +84,53 @@ export class AppUI {
     this.toastHost.className = 'toasts';
     this.toastHost.setAttribute('role', 'status');
     this.toastHost.setAttribute('aria-live', 'polite');
-    this.board = new BoardView({
+    this.boardOptions = {
       onCellTap: (i) => {
         this.showFocus = false;
         this.focusCell = i;
         this.game.toggleLock(i);
       },
       reduceMotion: () => this.game.settings.reduceMotion,
-    });
+      onContextLost: () => void this.swapToFallback(),
+    };
     root.addEventListener('click', (e) => this.onClick(e));
     root.addEventListener('input', (e) => this.onInput(e));
     game.onEvents((events) => this.onGameEvents(events));
   }
 
   async mount(): Promise<void> {
-    this.makeSky();
+    for (const [k, v] of Object.entries(cssVars())) document.documentElement.style.setProperty(k, v);
+    document.body.prepend(makeBackdrop());
     document.body.appendChild(this.toastHost);
     this.render();
-    try {
-      await this.board.mount(this.boardHost);
-      this.boardReady = true;
-      new ResizeObserver(() => this.board.app.resize()).observe(this.boardHost);
-    } catch (err) {
-      console.warn('board renderer unavailable', err);
-    }
+    await this.startBoard(this.rendererRequest);
+    new ResizeObserver(() => this.board?.resize()).observe(this.boardHost);
     this.render();
   }
 
-  private makeSky(): void {
-    const sky = document.createElement('div');
-    sky.className = 'sky';
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 90; i++) {
-      const s = document.createElement('i');
-      s.style.left = `${(rnd() * 100).toFixed(2)}%`;
-      s.style.top = `${(rnd() * 100).toFixed(2)}%`;
-      s.style.setProperty('--d', `${(2 + rnd() * 5).toFixed(2)}s`);
-      s.style.setProperty('--s', `${(1 + rnd() * 2).toFixed(1)}px`);
-      sky.appendChild(s);
+  private async startBoard(request: RendererRequest): Promise<void> {
+    try {
+      this.board = await createBoard(this.boardHost, this.boardOptions, request);
+      this.boardReady = true;
+      this.boardHost.dataset.renderer = this.board.kind;
+    } catch (err) {
+      this.boardReady = false;
+      console.error('[star-net] no board renderer could start', err);
     }
-    document.body.prepend(sky);
+  }
+
+  private async swapToFallback(): Promise<void> {
+    if (this.board?.kind === 'canvas2d') return;
+    this.board?.destroy();
+    this.board = null;
+    this.boardReady = false;
+    this.boardHost.replaceChildren();
+    await this.startBoard('fallback');
+    this.render();
+  }
+
+  get rendererKind(): string {
+    return this.board?.kind ?? 'none';
   }
 
   get currentModal(): Modal {
@@ -146,7 +159,7 @@ export class AppUI {
           this.audio.play('shake');
           if (e.score.patterns.length) window.setTimeout(() => this.audio.play('pattern', e.score.patterns.length), 260);
           this.render();
-          this.board.animateShake(e.changed, e.transformed, e.score.patterns);
+          this.board?.animateShake(e.changed, e.transformed, e.score.patterns);
           if (r && e.score.total >= r.target * 0.25 && this.game.settings.screenShake && !this.game.settings.reduceMotion) {
             const slot = this.root.querySelector('.board-slot');
             slot?.classList.remove('jolt');
@@ -157,7 +170,7 @@ export class AppUI {
         case 'redraw':
           this.audio.play('shake');
           this.render();
-          this.board.animateRedraw(e.changed);
+          this.board?.animateRedraw(e.changed);
           continue;
         case 'lockToggled':
           this.audio.play('lock');
@@ -255,13 +268,14 @@ export class AppUI {
     this.root.dataset.modal = this.modal ?? '';
     const slot = this.root.querySelector('.board-slot');
     if (slot) slot.prepend(this.boardHost);
+    this.board?.resize();
     this.syncBoard();
     if (activeKey) (this.root.querySelector(`[data-key="${activeKey}"]`) as HTMLElement | null)?.focus();
   }
 
   private syncBoard(): void {
     const r = this.game.run;
-    if (!this.boardReady || !r) return;
+    if (!this.boardReady || !this.board || !r) return;
     const dim = r.phase !== 'observe' && r.phase !== 'deposit';
     this.board.update({
       board: r.board,
@@ -281,11 +295,11 @@ export class AppUI {
   private titleHtml(): string {
     const m = this.game.save.meta;
     return `<main class="title-screen">
-      <div class="title-art">${silIcon()}</div>
-      <div class="title-copy">
+      <div class="title-art">${hoopArt()}${starIcon('dew', 'title-star a')}${starIcon('crescent', 'title-star b')}</div>
+      <div class="title-copy paper-card">
         <h1 class="logo">${esc(t('app.title'))}<small>${this.game.settings.lang === 'ko' ? 'Starloom' : '별그물'}</small></h1>
         <p class="subtitle">${esc(t('app.subtitle'))}</p>
-        <p class="bubble">${esc(t('title.hint'))}</p>
+        <p class="bubble">${starIcon('dew')}<span>${esc(t('title.hint'))}</span></p>
         <div class="menu">
           ${this.btn('newNight', esc(t('title.start')), { cls: 'primary big' })}
           ${this.btn('openCodex', esc(t('title.codex')))}
@@ -322,8 +336,10 @@ export class AppUI {
 
   private runHtml(): string {
     const r = this.game.run as RunState;
-    const stageLabel = r.endless ? t('hud.endless', { n: r.stage }) : t('hud.stageOf', { n: r.stage, total: NIGHT_STAGES });
-    const fill = r.target ? r.jar / r.target : 0;
+    const badge = r.endless
+      ? `<b>${esc(t('hud.endless', { n: r.stage }))}</b>`
+      : `<b>${esc(t('hud.stageBadge', { n: r.stage, total: NIGHT_STAGES }))}</b><small>${esc(t('hud.stageUnit'))}</small>`;
+    const fill = fillRatio(r.jar, r.target);
     const obsShown = Math.max(1, r.observation);
     const totalObs = run.rules(r).observations;
     const last = r.lastShake;
@@ -336,40 +352,45 @@ export class AppUI {
         : `<li class="muted">${esc(t('log.nothing'))}</li>`
       : `<li class="muted">${esc(t('log.empty'))}</li>`;
     const bonus = run.scoreContext(r).patternBonus;
+    const mult = displayMultiplier(last);
     const slots = Array.from({ length: MAX_EQUIPPED }, (_, i) => {
       const id = r.threads[i];
-      if (!id) return `<div class="thread-slot empty"><span>${esc(t('hud.emptySlot'))}</span></div>`;
+      if (!id) return `<div class="thread-slot empty"><span class="slot-hole"></span><span class="slot-name">${esc(t('hud.emptySlot'))}</span></div>`;
       return `<button type="button" class="thread-slot ${this.selectedThread === i ? 'selected' : ''}" data-action="selectThread" data-arg="${i}" data-key="slot-${i}" aria-label="${esc(t(`thread.${id}.name` as MessageKey))}">${threadIcon(id)}<span class="slot-name">${esc(t(`thread.${id}.name` as MessageKey))}</span></button>`;
     }).join('');
     const sel = this.selectedThread !== null ? r.threads[this.selectedThread] : undefined;
     const selInfo = sel ? `<p class="thread-info"><b>${esc(t(`thread.${sel}.name` as MessageKey))}</b> ${esc(t(`thread.${sel}.desc` as MessageKey))}</p>` : '';
     const tut = this.tutorialStep();
+    const active = r.phase === 'observe' || r.phase === 'deposit';
     return `<main class="run-screen">
       <header class="hud-top">
-        <div class="stage-chip">${esc(stageLabel)}</div>
-        <div class="hud-stat"><span>${esc(t('hud.target'))}</span><b data-testid="target">${esc(num(r.target))}</b></div>
-        <div class="hud-stat dew"><span>${esc(t('hud.dew'))}</span><b data-testid="dew">${esc(num(r.dew))}</b></div>
-        ${this.btn('openPause', esc(t('hud.menu')), { cls: 'ghost small', key: 'menu' })}
+        ${active ? `<span class="chip" data-testid="shakes">${esc(t('hud.shakes', { n: r.shakesLeft }))}</span><span class="chip" data-testid="locks">${esc(t('hud.locks', { n: r.locks.length, max: run.maxLocks(r) }))}</span>` : ''}
+        ${this.btn('openPause', esc(t('hud.menu')), { cls: 'small menu-btn', key: 'menu' })}
       </header>
       <section class="side left">
+        <div class="stage-chip cloud-badge">${cloudShape()}<span class="badge-text">${badge}</span></div>
         <div class="jar-card ${r.jar >= r.target ? 'full' : ''}">
           ${jarIcon(fill, r.jar >= r.target)}
-          <div class="jar-text">
-            <span class="label">${esc(t('hud.jar'))}</span>
-            <b data-testid="jar">${esc(num(r.jar))}</b><span class="of">/ ${esc(num(r.target))}</span>
-            <span class="label">${esc(t('hud.thisObs'))} <b data-testid="obs">${esc(num(r.obsStarlight))}</b></span>
+          <div class="jar-meter">
+            <svg class="bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="bar-back" x="0" y="0" width="100" height="10" rx="5"/><rect class="bar-fill" x="0" y="0" width="${(fill * 100).toFixed(1)}" height="10" rx="5"/></svg>
+            <span class="label">${esc(t('hud.jarFill'))}</span>
+            <span class="jar-nums"><b data-testid="jar">${esc(num(r.jar))}</b><span class="of"> / </span><b class="target" data-testid="target">${esc(num(r.target))}</b></span>
           </div>
         </div>
         <div class="obs-info">
-          <span>${esc(t('hud.observation', { n: Math.min(obsShown, totalObs), total: totalObs }))}</span>
-          ${r.phase === 'observe' || r.phase === 'deposit' ? `<span data-testid="shakes">${esc(t('hud.shakes', { n: r.shakesLeft }))}</span><span data-testid="locks">${esc(t('hud.locks', { n: r.locks.length, max: run.maxLocks(r) }))}</span>` : ''}
-          ${bonus ? `<span class="accent">${esc(t('hud.patternBonus', { n: bonus }))}</span>` : ''}
-          ${r.promiseKind ? `<span class="promise">${starIcon(r.promiseKind)}${esc(t(`star.${r.promiseKind}` as MessageKey))}</span>` : ''}
+          <span class="chip">${esc(t('hud.observation', { n: Math.min(obsShown, totalObs), total: totalObs }))}</span>
+          ${bonus ? `<span class="chip accent">${esc(t('hud.patternBonus', { n: bonus }))}</span>` : ''}
+          ${r.promiseKind ? `<span class="chip promise">${starIcon(r.promiseKind)}${esc(t(`star.${r.promiseKind}` as MessageKey))}</span>` : ''}
         </div>
-        <ul class="log" aria-live="polite">${last && last.total ? `<li class="total">${esc(t('log.total', { n: num(last.total) }))}</li>` : ''}${log}</ul>
+        <div class="score-card">
+          <span class="label">${esc(t('hud.thisObs'))}</span>
+          <div class="score-row"><b class="score" data-testid="obs">${esc(num(r.obsStarlight))}</b><span class="mult" data-testid="mult" title="${esc(t('hud.mult'))}">x${mult}</span></div>
+          <ul class="log" aria-live="polite">${last && last.total ? `<li class="total">${esc(t('log.total', { n: num(last.total) }))}</li>` : ''}${log}</ul>
+        </div>
       </section>
       <section class="board-slot">${this.phaseOverlay(r)}</section>
       <section class="side right">
+        <div class="dew-panel">${dewIcon()}<span>${esc(t('hud.dew'))}</span><b data-testid="dew">${esc(num(r.dew))}</b></div>
         <div class="threads">
           <h3>${esc(t('hud.threads', { n: r.threads.length, max: MAX_EQUIPPED }))}</h3>
           <div class="thread-slots">${slots}</div>
@@ -377,7 +398,7 @@ export class AppUI {
         </div>
         <div class="actions">${this.actionsHtml(r)}</div>
       </section>
-      ${tut ? `<aside class="coach">${silIcon()}<div><p>${esc(t(tut.key))}</p><div class="row">${this.btn('tutOk', esc(t('tut.ok')), { cls: 'small primary', key: 'tut-ok' })}${this.btn('tutSkip', esc(t('tut.skip')), { cls: 'small ghost', key: 'tut-skip' })}</div></div></aside>` : ''}
+      ${tut ? `<aside class="coach">${starIcon('dew', 'coach-star')}<div><p>${esc(t(tut.key))}</p><div class="row">${this.btn('tutOk', esc(t('tut.ok')), { cls: 'small primary', key: 'tut-ok' })}${this.btn('tutSkip', esc(t('tut.skip')), { cls: 'small ghost', key: 'tut-skip' })}</div></div></aside>` : ''}
     </main>`;
   }
 
@@ -438,9 +459,9 @@ export class AppUI {
     const equipped = r.threads
       .map((id, i) => `<li>${threadIcon(id)}<span>${esc(t(`thread.${id}.name` as MessageKey))}</span>${this.btn('sell', esc(t('shop.sell', { n: sellValue(id) })), { arg: i, cls: 'small ghost', key: `sell-${i}` })}</li>`)
       .join('');
-    const nextTarget = targetFor(r.stage + 1, run.rules(r).targetScale);
+    const nextTarget = targetFor(r.stage + 1, run.rules(r).targetScale, r.curve);
     return `<div class="board-overlay shop" data-testid="shop">
-      <h2>${esc(t('shop.title'))} <span class="dew-pill">${esc(t('hud.dew'))} ${esc(num(r.dew))}</span></h2>
+      <h2>${esc(t('shop.title'))} <span class="dew-pill">${dewIcon()}${esc(t('hud.dew'))} ${esc(num(r.dew))}</span></h2>
       <p class="muted">${esc(t('shop.subtitle', { max: MAX_EQUIPPED }))}</p>
       <div class="cards offers">${offers}</div>
       <div class="row">${this.btn('reroll', esc(cost === 0 ? t('shop.rerollFree') : t('shop.reroll', { n: cost })), { disabled: r.dew < cost, cls: 'small', key: 'reroll' })}</div>
@@ -459,7 +480,7 @@ export class AppUI {
       ? `<h3>${esc(t('result.unlocks'))}</h3><ul class="unlocks">${res.unlocks.map((u) => `<li>${u.kind === 'thread' ? threadIcon(u.id) : ''}${esc(unlockName(u))}</li>`).join('')}</ul>`
       : '';
     return `<div class="modal-back result-back"><div class="modal result ${res.kind}" role="dialog" aria-modal="true" data-testid="result">
-      <div class="result-art">${res.kind === 'dawn' ? '<div class="sun"></div>' : ''}${silIcon()}</div>
+      <div class="result-art">${res.kind === 'dawn' ? `<div class="sun"></div>${starIcon('dew', 'result-star')}` : lanternArt('result-lantern')}</div>
       <h2>${esc(title)}</h2>
       <p>${esc(sub)}</p>
       <dl class="stats">

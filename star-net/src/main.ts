@@ -23,7 +23,7 @@ const root = document.getElementById('app') as HTMLElement;
 const game = new Game(storage(), seedParam !== null && /^\d+$/.test(seedParam) ? Number(seedParam) : null);
 const audio = new AudioEngine();
 audio.setVolumes(game.settings.bgm, game.settings.sfx);
-const ui = new AppUI(root, game, audio);
+const ui = new AppUI(root, game, audio, params.get('renderer') === 'fallback' ? 'fallback' : 'auto');
 bindKeyboard(root, game, ui);
 bindGamepad(root, game, ui);
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
