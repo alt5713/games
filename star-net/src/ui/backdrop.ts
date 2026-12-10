@@ -39,11 +39,11 @@ function village(): string {
     .map(([x, y, k]) => {
       const w = 26 * k;
       const h = 20 * k;
-      return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${l.house}"/><polygon points="${x - 3},${y} ${x + w / 2},${y - 14 * k} ${x + w + 3},${y}" fill="${l.roof}"/><rect x="${x + w * 0.3}" y="${y + h * 0.3}" width="${w * 0.3}" height="${h * 0.35}" rx="1.5" fill="${l.window}"/>`;
+      return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${l.house}"/><polygon points="${x - 3},${y} ${x + w / 2},${y - 14 * k} ${x + w + 3},${y}" fill="${l.roof}"/><rect x="${x + w * 0.3}" y="${y + h * 0.3}" width="${w * 0.3}" height="${h * 0.35}" rx="1.5" fill="${l.lit}"/>`;
     })
     .join('');
   return `<svg class="village" viewBox="0 0 520 240" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
-  <defs><radialGradient id="town-glow"><stop offset="0" stop-color="${l.window}" stop-opacity=".28"/><stop offset="1" stop-color="${l.window}" stop-opacity="0"/></radialGradient></defs>
+  <defs><radialGradient id="town-glow"><stop offset="0" stop-color="${l.lit}" stop-opacity=".28"/><stop offset="1" stop-color="${l.lit}" stop-opacity="0"/></radialGradient></defs>
   <ellipse cx="350" cy="150" rx="170" ry="70" fill="url(#town-glow)"/>
   <path d="M0 240C80 170 180 150 300 168S470 150 520 130V240z" fill="${l.hillFar}"/>
   ${hs}

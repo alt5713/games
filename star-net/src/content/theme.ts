@@ -20,7 +20,7 @@ export const THEME = {
   },
   cloud: { warm: '#8c7975', cool: '#9a8793', alpha: 0.32 },
   lantern: { glow: '#eba03f', paper: '#f2b45c', paperDeep: '#d9822f', frame: '#3a2618', string: '#c9a46a' },
-  land: { hillFar: '#2b3466', hillNear: '#232a55', house: '#1c2147', roof: '#3a2f52', window: '#f7c66a' },
+  land: { hillFar: '#2b3466', hillNear: '#232a55', house: '#1c2147', roof: '#3a2f52', lit: '#f7c66a' },
   wood: { light: '#c99160', base: '#a8744a', dark: '#7a5236', line: '#3a2618', screw: '#d9c29a' },
   cloth: { base: '#1b1f33', deep: '#171a38', weave: '#2c3358', grid: '#e8c67f', gridAlpha: 0.3, fog: '#9a8793' },
   paper: {
