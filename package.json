@@ -5,7 +5,9 @@
   "scripts": {
     "test": "vitest run",
     "test:smoke": "playwright test",
-    "measure": "node tools/measure.mjs"
+    "measure": "node tools/measure.mjs",
+    "build:playables": "node playables/build.mjs",
+    "test:playables": "playwright test -c playwright.playables.config.js"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
