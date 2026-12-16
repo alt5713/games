@@ -44,7 +44,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;image-renderi
 #lbar{width:220px;height:4px;background:#2a1c12;margin-top:14px}#lbar i{display:block;height:100%;width:0;background:#e0902a}
 #cr{position:fixed;left:50%;bottom:4px;transform:translateX(-50%);font-size:10px;font-weight:400;color:#6a6258}
 #cr a{color:#8a8070}
-@media(max-width:560px){body{font-size:12px}#wv{min-width:120px}#cm{min-width:0;max-width:40vw}}
+@media(max-width:560px){body{font-size:12px}#wv{left:auto;right:12px;transform:none;min-width:120px}#cm{top:64px;min-width:0;max-width:calc(100% - 24px)}#tip{top:128px}#cr{bottom:62px;white-space:nowrap}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>
 </head><body>
